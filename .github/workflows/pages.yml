@@ -37,6 +37,10 @@ jobs:
         env:
           # Origin-restricted Bungie key; ends up in the public bundle by design.
           VITE_BUNGIE_API_KEY: ${{ secrets.BUNGIE_API_KEY }}
+          VITE_GITHUB_OAUTH_CLIENT_ID: ${{ vars.GITHUB_OAUTH_CLIENT_ID }}
+          VITE_OAUTH_WORKER_URL: ${{ vars.OAUTH_WORKER_URL }}
+          VITE_GITHUB_OAUTH_PROXY_URL: ${{ vars.GITHUB_OAUTH_PROXY_URL }}
+          VITE_ALLOWED_GITHUB_USER_IDS: ${{ vars.ALLOWED_GITHUB_USER_IDS }}
         run: npm run build
       - name: Assemble static site
         # Allow-list the consumer endpoints, README landing page, editor, and partner reference.

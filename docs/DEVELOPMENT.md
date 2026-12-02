@@ -21,7 +21,7 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 
 | Command                                      | Purpose                                                                                                                                                                                       |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                                | Start the Vite editor development server. Choose **Use local dev data** to edit a read-only in-memory copy of repository data without a token; Save and Publish are unavailable in this mode. |
+| `npm run dev`                                | Start the Vite editor development server. Choose **Use local dev data** to edit an in-memory copy of repository data without signing in. Save and Publish are unavailable in this mode. |
 | `npm run dev:reference`                      | Start the partner reference at `http://localhost:5174/reference/`.                                                                                                                             |
 | `npm run build`                              | Build the editor into `dist/` for `/editor/` and the partner reference into `dist/reference/` for `/reference/`.                                                                               |
 | `npm test`                                   | Run the Vitest suite.                                                                                                                                                                         |
@@ -329,4 +329,13 @@ Partner apps do not currently consume locale strings, but future breaking schema
 ## One-time GitHub setup
 
 1. In repository **Settings > Pages**, set **Source** to **GitHub Actions**.
-2. Create a fine-grained personal access token scoped only to `Database-Clarity/Character-Stats`, with **Contents: Read and write**, **Pull requests: Read and write**, **Actions: Read and write**, and **Metadata: Read-only**. Keep the token private; the editor stores it in session storage by default and supports opt-in local storage.
+2. Register and install the editor's GitHub App on `Database-Clarity/Character-Stats`.
+   Give it Contents, Pull requests and Actions read/write access. Enable expiring user
+   authorization tokens and register `https://oauth.d2clarity.com/stats/auth/callback`
+   as the callback.
+3. Use a proxied DNS record for `oauth.d2clarity.com`. Deploy the OAuth Worker on
+   `oauth.d2clarity.com/stats/*` with the app credentials, then set the Pages
+   build variables and rerun **Deploy Pages**. The Worker checks
+   the maintainer's numeric GitHub user ID at sign-in and on every refresh. The setup
+   guide covers first deployment, credential rotation and local development.
+   [OAuth Worker setup](../workers/oauth/README.md)

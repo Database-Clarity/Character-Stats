@@ -26,7 +26,7 @@ Requires Node 24 and npm 11.
 
 ```sh
 npm run typecheck      # app + core-only check (core must not depend on DOM or Node)
-npm test               # Vitest: tests/**/*.test.ts and src/editor/**/*.test.ts
+npm test               # Vitest: core, editor, and OAuth Worker tests
 npm test -- tests/movement.test.ts          # run a single test file
 npm test -- -t "name of the test"           # filter tests by name
 npm run format         # Prettier (4 spaces, single quotes, width 100, trailing commas)
@@ -40,7 +40,7 @@ npm run build          # editor -> dist/
 - Don't use port 5173 for the dev server: it's reserved for the owner. Pick another port,
   and stop only the servers you start.
 - In the dev editor, choose **Use local dev data** to edit an in-memory copy of the repository
-  data. This needs no GitHub token, and Save and Publish are disabled.
+  data without signing in. Save and Publish are disabled.
 - For live manifest names and icons, set `VITE_BUNGIE_API_KEY` in the root `.env.local`
   (gitignored).
 

@@ -1,126 +1,91 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { GitHubDataSource, LocalDevDataSource, type DataSource, type LoadedData } from '../data';
 import { GitHubClient } from '../github/client';
+import type { GitHubUser, OAuthSession } from '../github/oauth';
 import { LOCALE_FILE, MOVEMENT_FILE } from '../state/paths';
 import logo from '../assets/clarity-logo.svg';
-export interface LoginSettings {
-    token: string;
-    owner: string;
-    name: string;
-    branch: string;
-    remember: boolean;
-}
-const storageKey = 'character-stats-editor-login';
-function savedSettings(): LoginSettings {
-    const defaults: LoginSettings = {
-        token: '',
-        owner: 'Database-Clarity',
-        name: 'Character-Stats',
-        branch: 'master',
-        remember: false,
-    };
-    try {
-        const saved = localStorage.getItem(storageKey) ?? sessionStorage.getItem(storageKey);
-        if (!saved) return defaults;
-        const parsed = JSON.parse(saved) as Partial<LoginSettings>;
-        return {
-            token: typeof parsed.token === 'string' ? parsed.token : '',
-            owner: defaults.owner,
-            name: defaults.name,
-            branch: parsed.branch || defaults.branch,
-            remember: parsed.remember === true,
-        };
-    } catch {
-        return defaults;
-    }
-}
-export function forgetLogin() {
-    try {
-        localStorage.removeItem(storageKey);
-        sessionStorage.removeItem(storageKey);
-    } catch {
-        /* Storage may be disabled in private browsing. */
-    }
-}
-export function LoginScreen({ onLoad }: { onLoad(source: DataSource, loaded: LoadedData): void }) {
-    const [settings, setSettings] = useState(savedSettings);
+
+const repo = { owner: 'Database-Clarity', name: 'Character-Stats', branch: 'master' };
+
+export function LoginScreen({
+    session,
+    signingOut,
+    signOutError,
+    onSignOut,
+    onLoad,
+}: {
+    session: OAuthSession;
+    signingOut: boolean;
+    signOutError: string;
+    onSignOut(): void;
+    onLoad(source: DataSource, loaded: LoadedData): void;
+}) {
+    const [user, setUser] = useState<GitHubUser | null>();
+    const [remember, setRemember] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const [branchList, setBranchList] = useState({
-        token: '',
-        names: [] as string[],
-        loading: false,
-        error: '',
-    });
-    const token = settings.token.trim();
-    const branchListMatchesToken = branchList.token === token;
-    const branchNames = branchListMatchesToken ? branchList.names : [];
-    const branchesLoading = !!token && (!branchListMatchesToken || branchList.loading);
-    const branchListError = branchListMatchesToken ? branchList.error : '';
-    const branchesReady = branchListMatchesToken && !branchList.loading && !branchList.error;
-    const validBranch = branchesReady && branchNames.includes(settings.branch);
-    function change<K extends keyof LoginSettings>(key: K, value: LoginSettings[K]) {
-        setSettings((current) => ({ ...current, [key]: value }));
-    }
+    const [branch, setBranch] = useState(repo.branch);
+    const [branches, setBranches] = useState<string[] | null>(null);
+    const [branchError, setBranchError] = useState('');
+    const [branchAttempt, setBranchAttempt] = useState(0);
+
     useEffect(() => {
         let cancelled = false;
-        if (!token) {
-            setBranchList({ token: '', names: [], loading: false, error: '' });
-            return () => {
-                cancelled = true;
-            };
-        }
-        setBranchList({ token, names: [], loading: true, error: '' });
-        const timeout = window.setTimeout(() => {
-            const repo = {
-                owner: settings.owner.trim(),
-                name: settings.name.trim(),
-                branch: 'master',
-            };
-            void new GitHubClient(token, repo)
-                .listBranches()
-                .then((names) => {
-                    if (cancelled) return;
-                    setBranchList({ token, names, loading: false, error: '' });
-                    setSettings((current) => {
-                        const branch = names.includes(current.branch)
-                            ? current.branch
-                            : names.includes('master')
-                              ? 'master'
-                              : (names[0] ?? '');
-                        return current.branch === branch ? current : { ...current, branch };
-                    });
-                })
-                .catch((reason: unknown) => {
-                    if (!cancelled)
-                        setBranchList({
-                            token,
-                            names: [],
-                            loading: false,
-                            error: `Could not load branches. ${reason instanceof Error ? reason.message : String(reason)}`,
-                        });
-                });
-        }, 500);
+        void session.restore().then(
+            (profile) => {
+                if (!cancelled) setUser(profile);
+            },
+            (reason: Error) => {
+                if (cancelled) return;
+                setError(reason.message);
+                setUser(null);
+            },
+        );
         return () => {
             cancelled = true;
-            window.clearTimeout(timeout);
         };
-    }, [settings.name, settings.owner, token]);
-    async function connect(local = false) {
-        if (!local && (!token || !validBranch)) return;
+    }, [session]);
+
+    useEffect(() => {
+        if (!user) return;
+        let cancelled = false;
+        void new GitHubClient(session, repo).listBranches().then(
+            (names) => {
+                if (cancelled) return;
+                setBranches(names);
+                setBranch(names.includes(repo.branch) ? repo.branch : (names[0] ?? ''));
+            },
+            (reason: Error) => {
+                if (!cancelled) setBranchError(`Could not load branches. ${reason.message}`);
+            },
+        );
+        return () => {
+            cancelled = true;
+        };
+    }, [branchAttempt, session, user]);
+
+    async function signIn(event: FormEvent) {
+        event.preventDefault();
         setBusy(true);
         setError('');
         try {
-            const repo = {
-                owner: settings.owner.trim(),
-                name: settings.name.trim(),
-                branch: settings.branch.trim(),
-            };
+            await session.signIn(remember);
+        } catch (reason) {
+            setError((reason as Error).message);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function connect(local = false) {
+        if (!local && (!user || !branches?.includes(branch))) return;
+        setBusy(true);
+        setError('');
+        try {
             const source = local
                 ? new LocalDevDataSource()
-                : new GitHubDataSource(new GitHubClient(settings.token.trim(), repo));
+                : new GitHubDataSource(new GitHubClient(session, { ...repo, branch }));
             const loaded = await source.load();
-            // Fail at the login boundary rather than crashing while rendering a malformed repository.
             for (const [path, text] of Object.entries(loaded.files)) {
                 const value: unknown = JSON.parse(text);
                 if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -128,28 +93,15 @@ export function LoginScreen({ onLoad }: { onLoad(source: DataSource, loaded: Loa
             }
             if (!loaded.files[MOVEMENT_FILE] || !loaded.files[LOCALE_FILE])
                 throw new Error(`Repository is missing ${MOVEMENT_FILE} or ${LOCALE_FILE}.`);
-            if (!local) {
-                forgetLogin();
-                try {
-                    (settings.remember ? localStorage : sessionStorage).setItem(
-                        storageKey,
-                        JSON.stringify({ ...settings, ...repo, token: settings.token.trim() }),
-                    );
-                } catch {
-                    /* Connection still works when browser storage is unavailable. */
-                }
-            }
             onLoad(source, loaded);
-        } catch (e) {
-            setError((e as Error).message);
+        } catch (reason) {
+            setError((reason as Error).message);
         } finally {
             setBusy(false);
         }
     }
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        void connect();
-    }
+
+    const screenError = signOutError || error || session.configurationError;
     return (
         <main className="login">
             <div className="brand">
@@ -157,96 +109,101 @@ export function LoginScreen({ onLoad }: { onLoad(source: DataSource, loaded: Loa
             </div>
             <h1>Connect to your repository</h1>
             <p className="muted">
-                Edit source data, review your changes, then save a single commit.
+                {repo.owner}/{repo.name}
             </p>
-            <form onSubmit={submit}>
-                <fieldset disabled={busy}>
-                    <label>
-                        Fine-grained GitHub personal access token
-                        <input
-                            required
-                            type="password"
-                            autoComplete="off"
-                            value={settings.token}
-                            onChange={(e) => change('token', e.target.value)}
-                        />
-                    </label>
-                    <details open>
-                        <summary>Required repository permissions</summary>
-                        <ul>
-                            <li>Contents: read and write</li>
-                            <li>Pull requests: read and write</li>
-                            <li>Actions: read and write</li>
-                            <li>Metadata: read</li>
-                        </ul>
-                        <a
-                            href="https://github.com/settings/personal-access-tokens/new"
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            Create a fine-grained token on GitHub
-                        </a>
-                    </details>
-                    <p className="muted">
-                        Repository: {settings.owner}/{settings.name}
-                    </p>
-                    <label>
-                        Branch
-                        <select
-                            required
-                            value={validBranch ? settings.branch : ''}
-                            disabled={!branchesReady || branchNames.length === 0}
-                            onChange={(e) => change('branch', e.target.value)}
-                        >
-                            <option value="">
-                                {!token
-                                    ? 'Enter a token to list branches'
-                                    : branchesLoading
-                                      ? 'Loading branches…'
-                                      : branchListError
-                                        ? 'Branches unavailable'
-                                        : branchNames.length === 0
-                                          ? 'No branches found'
-                                          : 'Select a branch'}
-                            </option>
-                            {branchNames.map((branch) => (
-                                <option key={branch} value={branch}>
-                                    {branch}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    {branchListError && (
-                        <p className="error" role="alert">
-                            {branchListError}
-                        </p>
-                    )}
-                    <label className="check">
-                        <input
-                            type="checkbox"
-                            checked={settings.remember}
-                            onChange={(e) => change('remember', e.target.checked)}
-                        />
-                        Remember on this device
-                    </label>
-                    <p className="help">
-                        Tokens stay in this browser's sessionStorage by default and are sent only to
-                        api.github.com. Remember on this device keeps the token in localStorage. Use
-                        a trusted device and a repository-scoped token.
-                    </p>
-                    <button className="primary" disabled={!token || !validBranch}>
-                        {busy ? 'Loading data…' : 'Connect to GitHub'}
-                    </button>
-                </fieldset>
-            </form>
+            {signingOut || user === undefined ? (
+                <p role="status">{signingOut ? 'Signing out…' : 'Checking GitHub session…'}</p>
+            ) : user ? (
+                <>
+                    <div className="login-account">
+                        <img src={user.avatar_url} alt="" width="24" height="24" />
+                        <strong>{user.login}</strong>
+                        <button className="login-sign-out" disabled={busy} onClick={onSignOut}>
+                            Sign out
+                        </button>
+                    </div>
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            void connect();
+                        }}
+                    >
+                        <fieldset disabled={busy}>
+                            <label>
+                                Branch
+                                <select
+                                    required
+                                    value={branches?.includes(branch) ? branch : ''}
+                                    disabled={!branches?.length}
+                                    onChange={(event) => setBranch(event.target.value)}
+                                >
+                                    {!branches?.length && (
+                                        <option value="">
+                                            {branchError
+                                                ? 'Branches unavailable'
+                                                : branches
+                                                  ? 'No branches found'
+                                                  : 'Loading branches…'}
+                                        </option>
+                                    )}
+                                    {branches?.map((name) => (
+                                        <option key={name}>{name}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            {branchError && (
+                                <>
+                                    <p className="error" role="alert">
+                                        {branchError}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setBranchError('');
+                                            setBranchAttempt((attempt) => attempt + 1);
+                                        }}
+                                    >
+                                        Retry
+                                    </button>
+                                </>
+                            )}
+                            <button className="primary" disabled={!branches?.includes(branch)}>
+                                {busy ? 'Loading data…' : 'Open branch'}
+                            </button>
+                        </fieldset>
+                    </form>
+                </>
+            ) : signOutError ? (
+                <button onClick={onSignOut}>Retry sign-out</button>
+            ) : (
+                <form onSubmit={signIn}>
+                    <fieldset disabled={busy || !!session.configurationError}>
+                        <label className="check">
+                            <input
+                                type="checkbox"
+                                checked={remember}
+                                onChange={(event) => setRemember(event.target.checked)}
+                            />
+                            Remember on this device
+                        </label>
+                        <button className="primary">
+                            {busy ? 'Opening GitHub…' : 'Sign in with GitHub'}
+                        </button>
+                    </fieldset>
+                </form>
+            )}
             {import.meta.env.DEV && (
-                <button className="local-button" disabled={busy} onClick={() => void connect(true)}>
+                <button
+                    className="local-button"
+                    disabled={busy || signingOut}
+                    onClick={() => void connect(true)}
+                >
                     Use local dev data
                 </button>
             )}
-            {error && (
+            {screenError && (
                 <p className="error" role="alert">
-                    {error}
+                    {screenError}
                 </p>
             )}
         </main>

@@ -13,7 +13,8 @@ import {
     type EditorChange,
 } from './state/editing';
 import { ManifestProvider, ManifestIcon } from './manifest';
-import { LoginScreen, forgetLogin } from './components/LoginScreen';
+import { LoginScreen } from './components/LoginScreen';
+import { OAuthSession } from './github/oauth';
 import type { NavigationRequest } from './components/StatView';
 import { QuickJump } from './components/QuickJump';
 import { ManifestStatusBadge } from './components/ManifestUI';
@@ -136,10 +137,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         lastNavigation: 0,
     });
     const accountLabel = state.source.readOnly ? 'Local dev' : state.source.label;
-    function disconnect() {
-        forgetLogin();
-        onDisconnect();
-    }
+    const exitLabel = state.source.readOnly ? 'Close local data' : 'Sign out';
     function navigateSelection(
         selection: EditorNavigationSelection,
         mode: NavigationMode = 'click',
@@ -465,14 +463,15 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                                 : []
                         }
                         onRecovery={() => setDialog('recovery')}
-                        onSignOut={() => {
+                        exitLabel={exitLabel}
+                        onExit={() => {
                             if (
                                 state.dirty.length ||
                                 Object.keys(state.itemDrafts).length ||
                                 Object.keys(state.drafts).length
                             )
                                 setDisconnecting(true);
-                            else disconnect();
+                            else onDisconnect();
                         }}
                     />
                 </div>
@@ -602,17 +601,21 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             </Suspense>
             {disconnecting && (
                 <ConfirmDialog
-                    title="Sign out"
-                    message="Sign out? Unsaved work remains in local recovery on this browser. Use Recovery to discard stored data."
-                    confirmLabel="Sign out"
+                    title={exitLabel}
+                    message="Unsaved work remains in local recovery on this browser. Use Recovery to discard stored data."
+                    confirmLabel={exitLabel}
                     onClose={() => setDisconnecting(false)}
-                    onConfirm={disconnect}
+                    onConfirm={onDisconnect}
                 />
             )}
         </div>
     );
 }
 export default function App() {
+    const [session] = useState(() => new OAuthSession());
+    const [signingOut, setSigningOut] = useState(false);
+    const [signOutError, setSignOutError] = useState('');
+    const [loginScreen, resetLoginScreen] = useState(0);
     const [recovery, setRecovery] = useState<{
         revision: number;
         snapshot?: RecoverySnapshot | undefined;
@@ -622,6 +625,20 @@ export default function App() {
     const [connection, setConnection] = useState<{ source: DataSource; loaded: LoadedData } | null>(
         null,
     );
+    async function signOut() {
+        setSigningOut(true);
+        setSignOutError('');
+        resetLoginScreen((current) => current + 1);
+        setRecovery({ revision: 0 });
+        setConnection(null);
+        try {
+            await session.signOut();
+        } catch (reason) {
+            setSignOutError((reason as Error).message);
+        } finally {
+            setSigningOut(false);
+        }
+    }
     return connection ? (
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
             <EditorCrashBoundary
@@ -641,8 +658,12 @@ export default function App() {
                         <RecoveryGate>
                             <Workspace
                                 onDisconnect={() => {
-                                    setRecovery({ revision: 0 });
-                                    setConnection(null);
+                                    if (connection.source.readOnly) {
+                                        setRecovery({ revision: 0 });
+                                        setConnection(null);
+                                    } else {
+                                        void signOut();
+                                    }
                                 }}
                             />
                         </RecoveryGate>
@@ -651,6 +672,13 @@ export default function App() {
             </EditorCrashBoundary>
         </Suspense>
     ) : (
-        <LoginScreen onLoad={(source, loaded) => setConnection({ source, loaded })} />
+        <LoginScreen
+            key={loginScreen}
+            session={session}
+            signingOut={signingOut}
+            signOutError={signOutError}
+            onSignOut={() => void signOut()}
+            onLoad={(source, loaded) => setConnection({ source, loaded })}
+        />
     );
 }

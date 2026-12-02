@@ -1,0 +1,27 @@
+name = "character-stats-oauth"
+main = "src/index.ts"
+compatibility_date = "2026-12-02"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "oauth.d2clarity.com/stats/*"
+zone_name = "d2clarity.com"
+
+[vars]
+ALLOWED_GITHUB_USER_IDS = "117818418"
+ALLOWED_ORIGINS = "https://character-stats.d2clarity.com"
+BASE_PATH = "/stats"
+
+[secrets]
+required = ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"]
+
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
+
+# Fetch spans include the full GitHub callback URL.
+[observability.traces]
+enabled = false

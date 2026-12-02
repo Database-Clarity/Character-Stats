@@ -4,9 +4,18 @@ Open the editor at [character-stats.d2clarity.com/editor](https://character-stat
 
 ## Connect
 
-On **Connect to your repository**, enter the **Fine-grained GitHub personal access token**; **Branch** is a dropdown listing the repository's branches after a token is entered (default `master` when available). The repository is fixed to `Database-Clarity/Character-Stats`. The token needs Contents read/write, Pull requests read/write, Actions read/write, and Metadata read permissions. Select **Remember on this device** only on a trusted device (its help text notes that the token is kept in localStorage); otherwise the token stays in session storage. Select **Connect to GitHub** to load the source JSON and English locale for that branch.
+Select **Sign in with GitHub** and authorize the GitHub App as an approved maintainer.
+The editor shows your signed-in account and loads branches for
+`Database-Clarity/Character-Stats`. Choose a branch (defaults to `master` when available)
+and select **Open branch**. If the branch list fails to load, select **Retry**.
 
-For development only, **Use local dev data** opens the checked-out repository's JSON without a token. It is shown as **Local dev** in the ☰ repository menu: edits exist only in memory, and Save and Publish are disabled. This option is not included in production builds.
+Select **Remember on this device** on a trusted device to stay signed in across browser
+sessions. Otherwise your sign-in lasts for the browser session. **Sign out** on the branch
+picker or in the ☰ repository menu clears the GitHub session on this device. Local recovery
+is available after signing back in.
+
+In development, **Use local dev data** opens the checked-out repository's JSON without signing
+in. The ☰ repository menu shows **Local dev**. Save and Publish are disabled in this mode.
 
 ## Navigate and edit
 
@@ -334,11 +343,12 @@ the branch already contains your files and reports success. For a new branch + p
 it sees that the branch you were about to create already holds exactly your files, reuses it
 and opens the PR.
 
-GitHub errors are translated: an invalid or expired token (401), a token without Contents,
-Pull requests or Actions permission or without organization approval (403), rate limits (403 or
-429, with the time to retry from GitHub's headers), a missing repository or branch (404) and
-network failures ("nothing was saved" when the failure came before the branch update). The
-status code is always kept in the message.
+When a GitHub session expires, the editor tries to refresh it. If that fails with a sign-in
+error, sign in again with GitHub. A repository permission error (403) can mean the app needs
+access to the repository or your account needs permission for the operation. For rate limits
+(403 or 429), the editor shows when to retry if GitHub supplies that information. A missing
+repository or branch returns 404. If a network failure occurs before the branch update,
+the editor reports that nothing was saved.
 
 **Save** writes source edits (`sources/`, `locale/en.json`) to the branch or opens
 a PR. On `master`, this redeploys the site and sends English text to Crowdin,
