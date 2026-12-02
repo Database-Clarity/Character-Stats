@@ -11,15 +11,16 @@
     },
     "scripts": {
         "dev": "vite --config config/vite.config.ts",
-        "build": "vite build --config config/vite.config.ts",
+        "dev:reference": "vite --config config/vite.reference.config.ts --port 5174",
+        "build": "vite build --config config/vite.config.ts && vite build --config config/vite.reference.config.ts",
         "test": "vitest run --config config/vitest.config.ts",
         "typecheck": "tsc --noEmit && tsc --noEmit -p config/tsconfig.core.json",
         "validate": "tsx src/cli/validate.ts",
         "build:data": "tsx src/cli/build-data.ts",
         "schema": "tsx src/cli/schema.ts",
         "format:data": "tsx src/cli/format-data.ts",
-        "format": "prettier --write src/core src/cli src/editor tests config/*.ts config/tsconfig.core.json tsconfig.json package.json",
-        "format:check": "prettier --check src/core src/cli src/editor tests config/*.ts config/tsconfig.core.json tsconfig.json package.json"
+        "format": "prettier --write src/core src/cli src/editor src/reference tests config/*.ts config/tsconfig.core.json tsconfig.json package.json",
+        "format:check": "prettier --check src/core src/cli src/editor src/reference tests config/*.ts config/tsconfig.core.json tsconfig.json package.json"
     },
     "dependencies": {
         "react": "^19.2.0",

@@ -3,12 +3,13 @@
 ## Architecture
 
 ```text
-sources/ + locale/en.json -> src/core -> CLI / web editor -> versions/<major>/
+sources/ + locale/en.json -> src/core -> CLI -> versions/<major>/
+                                     -> web editor / partner reference
 ```
 
 - [`sources/`](../sources/) contains stat and movement input JSON. [`locale/en.json`](../locale/en.json) is the editable English source; translated locale files are Crowdin-managed.
 - [`src/core/`](../src/core/) is shared, browser-safe TypeScript. Field/entity/stat registries drive validation, export, schema generation, and editor forms.
-- [`src/cli/`](../src/cli/) contains validation, data-build, and schema-generation entry points. The React editor is in [`src/editor/`](../src/editor/).
+- [`src/cli/`](../src/cli/) contains validation, data-build, and schema-generation entry points. The React editor is in [`src/editor/`](../src/editor/), and the standalone partner reference is in [`src/reference/`](../src/reference/).
 - [`config/`](../config/) contains the Vite, Vitest, and core-only TypeScript configurations. Prettier settings are in `package.json`; the root `tsconfig.json` remains for workspace/editor discovery.
 - [`versions/`](../versions/) contains published exports. [`update.json`](../update.json) identifies the current schema version.
 
@@ -21,10 +22,11 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 | Command                                      | Purpose                                                                                                                                                                                       |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run dev`                                | Start the Vite editor development server. Choose **Use local dev data** to edit a read-only in-memory copy of repository data without a token; Save and Publish are unavailable in this mode. |
-| `npm run build`                              | Build the editor into `dist/` for `/editor/`.                                                                                                                                 |
+| `npm run dev:reference`                      | Start the partner reference at `http://localhost:5174/reference/`.                                                                                                                             |
+| `npm run build`                              | Build the editor into `dist/` for `/editor/` and the partner reference into `dist/reference/` for `/reference/`.                                                                               |
 | `npm test`                                   | Run the Vitest suite.                                                                                                                                                                         |
 | `npm run typecheck`                          | Type-check the app and the DOM/Node-independent core.                                                                                                                                         |
-| `npm run format`                             | Format core, CLI, editor, tests, config files, and `package.json` with Prettier.                                                                                                              |
+| `npm run format`                             | Format core, CLI, editor, partner reference, tests, config files, and `package.json` with Prettier.                                                                                           |
 | `npm run format:check`                       | Check those files for Prettier formatting without writing changes.                                                                                                                            |
 | `npm run validate`                           | Validate sources, English placeholders, and exported JSON against `schema.json`.                                                                                                              |
 | `npm run schema`                             | Generate `schema.json` and `character-stats.d.ts` from the core registry.                                                                                                                     |
@@ -33,6 +35,11 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 
 With npm, pass optional script arguments after `--`, for example
 `npm run build:data -- --release-notes "Adjusted grenade data" --out-dir build-output`.
+
+The partner reference reads the checked-in source data and English locale at build time.
+Keep its curated class and subclass selector lists in `src/reference/loadout.ts` in sync when
+ability eligibility changes. The integration examples describe the published JSON layout and its
+expanded curve arrays.
 There is no manual schema-version argument. The version baseline is
 `defaultConfig.schemaVersion` in [`src/core/config.ts`](../src/core/config.ts)
 (currently `2.0.0`); its patch component must remain `0`. Maintainers bump the
