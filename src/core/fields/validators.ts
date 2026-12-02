@@ -1,4 +1,4 @@
-import { expandCurve, validateCurve } from '../curves';
+import { analyzeCurve, roundValue } from '../curves';
 import {
     isRecord,
     type EntitySpec,
@@ -40,6 +40,10 @@ export function lengthMatches(value: unknown[], sibling: unknown, key: string): 
         : ['Array length must match ' + key + ' array length'];
 }
 
+/** Projects numeric fields to the same precision used in the consumer export. */
+export const projectFieldNumber = (spec: FieldSpec, value: number): number =>
+    spec.round === undefined || !Number.isFinite(value) ? value : roundValue(value, spec.round);
+
 export function validateField(
     spec: FieldSpec,
     value: unknown,
@@ -80,16 +84,26 @@ export function validateField(
         if (!spec.domain) {
             return [issue('Curve field has no domain')];
         }
-        const errors = validateCurve(value, spec.domain);
-        if (errors.length) {
-            return errors.map((e) => issue(e.message));
+        const { issues, samples } = analyzeCurve(value, spec.domain);
+        if (!samples) {
+            return issues.map((e) => issue(e.message));
         }
-        return expandCurve(value as Parameters<typeof expandCurve>[0], spec.domain).flatMap(
-            (n, i) =>
-                validateNumber(n, spec.items ?? {}, spec.items?.integer).map((m) =>
-                    issue(m, path + '[' + i + ']'),
-                ),
+        const errors = samples.flatMap((n, i) =>
+            validateNumber(n, spec.items ?? {}, spec.items?.integer).map((m) =>
+                issue(m, path + '[' + i + ']'),
+            ),
         );
+        if (spec.firstValue !== undefined && samples[0] !== spec.firstValue) {
+            errors.push(issue('Must start at ' + spec.firstValue, path + '[0]'));
+        }
+        if (spec.minimumCurve) {
+            const minimum = analyzeCurve(siblings[spec.minimumCurve], spec.domain).samples;
+            const index = minimum?.findIndex((n, i) => n > samples[i]!);
+            if (index !== undefined && index >= 0) {
+                errors.push(issue('Must be >= ' + spec.minimumCurve, path + '[' + index + ']'));
+            }
+        }
+        return errors;
     }
     if (spec.kind === 'numberArray' || spec.kind === 'intArray' || spec.kind === 'objectArray') {
         if (!Array.isArray(value)) {
@@ -130,18 +144,26 @@ export function validateField(
             }
             seen.add(n);
             errors.push(
-                ...validateNumber(n, spec.items ?? {}, spec.kind === 'intArray').map((m) =>
-                    issue(m, path + '[' + i + ']'),
-                ),
+                ...validateNumber(
+                    n,
+                    spec.items ?? {},
+                    spec.kind === 'intArray' || spec.items?.integer,
+                ).map((m) => issue(m, path + '[' + i + ']')),
             );
         });
         return errors;
     }
-    const errors = validateNumber(
-        value,
-        spec.kind === 'hash' ? { min: 0, max: 4294967295, ...spec } : spec,
-        spec.kind !== 'number',
-    ).map((m) => issue(m));
+    const constraints = spec.kind === 'hash' ? { min: 0, max: 4294967295, ...spec } : spec;
+    const integer = spec.kind !== 'number';
+    const errors = validateNumber(value, constraints, integer).map((m) => issue(m));
+    const projected = typeof value === 'number' ? projectFieldNumber(spec, value) : value;
+    if (!errors.length && projected !== value) {
+        errors.push(
+            ...validateNumber(projected, constraints, integer).map((m) =>
+                issue(m + ' after rounding to ' + spec.round + ' places'),
+            ),
+        );
+    }
     if (spec.kind === 'hash' && spec.warnIfZero && value === 0) {
         errors.push({ path, message: 'Unverified manifest hash (0)', severity: 'warning' });
     }
@@ -166,9 +188,17 @@ export function validateEntity(
     if (!isRecord(value)) {
         return [{ path, message: 'Expected object', severity: 'error' }];
     }
-    const errors = spec.fields.flatMap((f) =>
-        validateField(f, value[f.key], value, path + '.' + f.key),
-    );
+    const errors = spec.fields.flatMap((f) => {
+        const issues = validateField(f, value[f.key], value, path + '.' + f.key);
+        if (f.requires && value[f.key] !== undefined && value[f.requires] === undefined) {
+            issues.push({
+                path: path + '.' + f.requires,
+                message: 'Required when ' + f.key + ' is set',
+                severity: 'error',
+            });
+        }
+        return issues;
+    });
     for (const key of Object.keys(value)) {
         if (!spec.fields.some((f) => f.key === key)) {
             errors.push({ path: path + '.' + key, message: 'Unknown field', severity: 'error' });

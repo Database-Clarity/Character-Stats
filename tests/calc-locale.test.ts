@@ -4,6 +4,8 @@ import {
     calculateActiveRegen,
     effectiveActiveRegen,
     effectiveCooldown,
+    loadoutActiveRegen,
+    loadoutCooldown,
     extractPlaceholders,
     formatChargeList,
     validatePlaceholders,
@@ -102,15 +104,64 @@ describe('context calculations', () => {
             12,
         );
     });
-    it('applies Threaded Specter - Prismatic cooldown scalar to Acrobat’s Dodge - Prismatic', () => {
+    it('exempts Prismatic Acrobat’s Dodge from Threaded Specter', () => {
         const classSource = classData as unknown as StatSource;
         const prismAcrobat = classSource.Abilities!.find((a) => a.Hash === 2711519343)!;
+        const prismGambler = classSource.Abilities!.find((a) => a.Hash === 2711519340)!;
         const threadedSpecter = (classSource.Overrides as Override[]).find(
             (o) => o.Hash === 2835214897,
         )!;
         expect(
             effectiveCooldown(classSource, prismAcrobat, 0, [threadedSpecter], 'PVE').cooldown,
-        ).toBeCloseTo(56 * 1.6666666667, 2);
+        ).toBe(prismAcrobat.BaseCooldown);
+        expect(
+            effectiveCooldown(classSource, prismGambler, 0, [threadedSpecter]).cooldown,
+        ).toBeCloseTo(prismGambler.BaseCooldown * 1.6666666667, 2);
+    });
+    it.each([
+        [1322544481, [1, 0.8]],
+        [3573490508, [0.8]],
+        [1467044898, [0.5, 0.4, 0.5, 0.4]],
+        [1619425569, [1, 1, 0.8]],
+    ])('preserves the Prismatic PvP chunk energy penalty on override %i', (hash, expected) => {
+        const row = classData.Overrides.find((override) => override.Hash === hash)!;
+        expect(row.PVPChunkEnergyOverride).toEqual(expected);
+        expect(row.Requirements).toHaveLength(expected.length);
+    });
+    it('applies only the explicit loadout overrides and uses collection order', () => {
+        const source = fixture().stats.find((s) => s.Name === 'Super')!;
+        const superAbility = source.SuperAbilities![0]!;
+        source.Overrides = [
+            {
+                Hash: 10,
+                Name: 'First',
+                Requirements: [0],
+                CooldownOverride: 100,
+                ActiveRegenOverride: [0.6],
+            },
+            {
+                Hash: 20,
+                Name: 'Second',
+                Requirements: [0],
+                CooldownOverride: 80,
+                ActiveRegenOverride: [0.8],
+            },
+            {
+                Hash: 30,
+                Name: 'Inactive',
+                Requirements: [0],
+                CooldownOverride: 40,
+                ActiveRegenOverride: [0.4],
+            },
+        ];
+        const options = { activeOverrides: [20, 10] };
+        expect(loadoutCooldown(source, superAbility, 0).cooldown).toBe(200);
+        expect(loadoutCooldown(source, superAbility, 0, options)).toMatchObject({
+            cooldown: 80,
+            appliedOverrides: [10, 20],
+        });
+        expect(loadoutActiveRegen(source, superAbility, 0)).toBe(1);
+        expect(loadoutActiveRegen(source, superAbility, 0, options)).toBe(0.8);
     });
     it('supports PvP base cooldowns, cooldown overrides, and scalars when activity is PVP', () => {
         const pvpAbility = {
@@ -207,6 +258,24 @@ describe('locale helpers', () => {
                 severity: 'error',
             }),
         ]);
+    });
+    it('uses the same delimiter and formatter rules for validation and rendering', () => {
+        const source = fixture().stats.find((s) => s.Name === 'Melee')!;
+        const stat = statRegistry.find((s) => s.name === 'Melee')!;
+        const spec = {
+            ...stat,
+            fields: [...stat.fields, { key: 'Text', kind: 'string' as const, description: '' }],
+        };
+        const text = '{{EnergyGainScalar|ScalarPercent}}{{Time}} {{Text|ScalarPercent}} {{Cooldown';
+        expect(validatePlaceholders(text, spec.fields).map((issue) => issue.message)).toEqual([
+            'ScalarPercent requires a numeric field in {{Text|ScalarPercent}}',
+            'Malformed placeholder delimiters or missing name',
+        ]);
+        expect(validatePlaceholders('{{AbilityName|ScalarPercent}}', spec.fields)).toHaveLength(1);
+        expect(validatePlaceholders('Extra }}', spec.fields)).toHaveLength(1);
+        expect(renderTooltip(text, source, spec, 0, { Text: 1, Cooldown: 12 })).toBe(
+            '100%s {{Text|ScalarPercent}} {{Cooldown',
+        );
     });
     it('renders locale IDs and offset-domain curves', () => {
         expect(resolveLocale({ Melee: { Overview: 'Text' } }, 'Melee.Overview')).toBe('Text');

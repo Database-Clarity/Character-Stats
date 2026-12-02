@@ -69,6 +69,9 @@ export function fieldSchema(field: FieldSpec): JsonSchema {
                       ...(field.maxItems === undefined ? {} : { maxItems: field.maxItems }),
                   }),
             ...(field.uniqueItems ? { uniqueItems: true } : {}),
+            ...(field.firstValue === undefined
+                ? {}
+                : { allOf: [{ items: [{ const: field.firstValue }] }] }),
             ...schema,
         };
     }
@@ -84,6 +87,11 @@ function objectSchema(
     extra: Record<string, JsonSchema> = {},
 ): JsonSchema {
     const exported = fields.filter((f) => f.exported !== false && f.published !== false);
+    const dependencies = exported.flatMap((f) =>
+        f.requires && exported.some((other) => other.key === f.requires)
+            ? [[f.key, [f.requires]] as const]
+            : [],
+    );
     return {
         type: 'object',
         additionalProperties: false,
@@ -92,6 +100,7 @@ function objectSchema(
             ...extra,
         },
         required: [...exported.filter((f) => f.required).map((f) => f.key), ...Object.keys(extra)],
+        ...(dependencies.length ? { dependencies: Object.fromEntries(dependencies) } : {}),
     };
 }
 

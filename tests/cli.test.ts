@@ -183,6 +183,34 @@ describe('CLI build and update serialization', () => {
         expect(now).not.toHaveBeenCalled();
         expect(await releaseBytes(out)).toEqual(before);
     });
+    it('materializes a matching root release in a fresh output directory without a new version', async () => {
+        const root = await project();
+        const out = join(root, 'out');
+        await buildData({ root, now: () => releaseTimestamp });
+        const before = await releaseBytes(root);
+        const now = vi.fn(() => releaseTimestamp + 1n);
+        expect(await buildData({ root, outDir: out, now, releaseNotes: 'Extra notes' })).toEqual({
+            changed: false,
+            version: '2.0.0',
+        });
+        expect(now).not.toHaveBeenCalled();
+        expect(await releaseBytes(out)).toEqual(before);
+        expect(await releaseBytes(root)).toEqual(before);
+    });
+
+    it('leaves existing output files intact if it cannot prepare all release paths', async () => {
+        const root = await project();
+        const out = join(root, 'out');
+        await buildData({ root, now: () => releaseTimestamp });
+        const versionDir = join(out, 'versions', '2');
+        const destination = join(versionDir, 'CharacterStatInfo.json');
+        await mkdir(versionDir, { recursive: true });
+        await writeFile(destination, 'existing output');
+        await mkdir(join(out, 'CHANGELOGS.md'));
+        await expect(buildData({ root, outDir: out })).rejects.toThrow();
+        expect(await readFile(destination, 'utf8')).toBe('existing output');
+        await expect(access(join(out, 'update.json'))).rejects.toThrow();
+    });
 
     it('normalizes negative zero to its JSON output before checking for a no-op', async () => {
         const root = await project(),
@@ -251,6 +279,26 @@ describe('CLI build and update serialization', () => {
         expect(await readFile(join(out, 'CHANGELOGS.md'), 'utf8')).toContain(
             `- Changed ${statRegistry[0]!.name} / ${field} to 7 (from 1).`,
         );
+    });
+    it('reports changed overrides and a change to their relative order in the same release', async () => {
+        const root = await project();
+        const out = join(root, 'out');
+        const path = join(root, 'sources', 'stats', 'class.json');
+        const source = fixture().stats.find((stat) => stat.Name === 'Class')!;
+        const first = { Hash: 10, Name: 'First', Requirements: [0], CooldownOverride: 100 };
+        const second = { Hash: 20, Name: 'Second', Requirements: [0], CooldownOverride: 80 };
+        source.Overrides = [first, second];
+        await writeFile(path, serializeSource(source));
+        await buildData({ root, outDir: out, now: () => releaseTimestamp });
+
+        source.Overrides = [second, { ...first, CooldownOverride: 90 }];
+        await writeFile(path, serializeSource(source));
+        await buildData({ root, outDir: out, now: () => releaseTimestamp });
+        const changelog = await readFile(join(out, 'CHANGELOGS.md'), 'utf8');
+        expect(changelog).toContain(
+            '- Changed Class / Overrides / First (10) / CooldownOverride to 90 (from 100).',
+        );
+        expect(changelog).toContain('- Updated Class / Overrides order.');
     });
 
     it('inserts a patch release without consuming a longer pending version heading', async () => {

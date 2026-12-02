@@ -31,7 +31,14 @@ const expressionFunctions: Record<string, ExpressionFunction> = {
     ln: { min: 1, max: 1, run: Math.log },
     exp: { min: 1, max: 1, run: Math.exp },
     pow: { min: 2, max: 2, run: Math.pow },
-    clamp: { min: 3, max: 3, run: (v, lo, hi) => Math.min(hi, Math.max(lo, v)) },
+    clamp: {
+        min: 3,
+        max: 3,
+        run: (value, lower, upper) => {
+            if (lower > upper) throw new Error('clamp lower bound exceeds upper bound');
+            return Math.min(upper, Math.max(lower, value));
+        },
+    },
 };
 
 /** Parses the supported math language; syntax errors include a zero-based position. */
@@ -184,13 +191,28 @@ export function parseExpression(text: string): ExpressionNode {
     return result;
 }
 
-/** Evaluates a parsed or source expression, rejecting non-finite results. */
+const compiledExpressions = new Map<string, (x: number) => number>();
+
+/** Reuses parsed expressions while bounding memory for expressions typed during editing. */
+export function compileExpression(text: string): (x: number) => number {
+    const cached = compiledExpressions.get(text);
+    if (cached) return cached;
+    const node = parseExpression(text);
+    const evaluate = (x: number) => evaluateExpression(node, x);
+    if (compiledExpressions.size >= 256) {
+        compiledExpressions.delete(compiledExpressions.keys().next().value!);
+    }
+    compiledExpressions.set(text, evaluate);
+    return evaluate;
+}
+
+/** Evaluates a parsed or source expression, rejecting non-finite intermediate results. */
 export function evaluateExpression(node: ExpressionNode | string, x: number): number {
     if (typeof node === 'string') {
-        node = parseExpression(node);
+        return compileExpression(node)(x);
     }
 
-    function visit(current: ExpressionNode): number {
+    function evaluate(current: ExpressionNode): number {
         switch (current.type) {
             case 'number':
                 return current.value;
@@ -221,9 +243,13 @@ export function evaluateExpression(node: ExpressionNode | string, x: number): nu
         }
     }
 
-    const result = visit(node);
-    if (!Number.isFinite(result)) {
-        throw new Error('Expression produced a non-finite result at x=' + x);
+    function visit(current: ExpressionNode): number {
+        const result = evaluate(current);
+        if (!Number.isFinite(result)) {
+            throw new Error('Expression produced a non-finite result at x=' + x);
+        }
+        return result;
     }
-    return result;
+
+    return visit(node);
 }

@@ -7,17 +7,18 @@ Tracks unresolved mechanics questions, conflicting community reports, and provis
 ## OQ-1 [BLOCKING `data/passive-regen-overrides`]: Does `AdditionalBaseRegenRate` scale with `EnergyGainScalar`?
 
 ### The conflict
-Two independent community sources disagree on how additive base regeneration bonuses behave in Edge of Fate / Armor 3.0, and the runtime consumer for additive regen slots has not been traced directly in code:
+
+`master` does not carry the additive regeneration overrides. The proposed fields, formula, and data are on the paused `data/passive-regen-overrides` branch. Community sources disagree on how these bonuses behave in Edge of Fate and Armor 3.0.
 
 - **Evidence FOR `EnergyGainScalar` scaling (`A * EnergyGainScalar[stat]`, `0.4` at 0 → `0.9` at 100):**
   - Community *"D2 Ability Cooldowns and Factors"* sheet (*Regen Effects* / *Armor 3.0 Stat Info* tabs) lists effective values at stat 0 / 100 equal to `raw * 0.4` and `raw * 0.9`:
     - Spark of Recharge (`4.0` raw) → `160%` / `360%`
     - Flow State (`2.0` raw) → `80%` / `180%`
     - Starfire Protocol (`0.2` raw) → `8%` / `18%`
-  - Clarity updated **Eye of Another World** (`0.5` raw in live game data / Compendium) in July 2026 to **`45%`**, which matches `50% * 0.90 = 45%` at 100 stat.
+  - Clarity updated **Eye of Another World** (Compendium lists `0.5` raw) in July 2026 to **`45%`**, which matches `50% * 0.90 = 45%` at 100 stat.
 - **Evidence AGAINST `EnergyGainScalar` scaling (unscaled `m + A`):**
   - Community testing reported that **Starfire Protocol** recharges Fusion Grenades **`~20%` faster at 0 stat** and **`~7%` faster at 100 stat**, which matches unscaled `m + 0.20` almost exactly (`1.20 / 1.00 = +20.0%` at 0; `2.95 / 2.75 = +7.27%` at 100).
-  - Structurally in live game data, **Eye of Another World** uses the shared additive regen buff (`+0.5`, same family as Spark of Recharge / Flow State), whereas **Starfire Protocol** does not spawn that buff — it toggles a Fusion Grenade ability key directly. So it is also possible that Starfire and Eye of Another World behave differently from each other.
+  - Eye of Another World and Starfire Protocol may scale differently. Test each Exotic separately.
 
 ### Decisive in-game stopwatch tests (0 stat separates the models cleanly)
 
@@ -38,7 +39,7 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 
 ## OQ-2: `Chaos Accelerant` Handheld Supernova passive regen (`2321824285`)
 
-- Compendium lists `1.154×` passive Grenade Regeneration Speed (Clarity lists `15%`) while Magnetic, Suppressor, Void Spike, or Void Wall is equipped. Currently modeled as multiplicative `Scalar: 0.8665511265` (`1 / 1.154`).
+- Compendium lists `1.154×` passive Grenade Regeneration Speed (Clarity lists `15%`) while Magnetic, Suppressor, Void Spike, or Void Wall is equipped. The paused branch models this as multiplicative `Scalar: 0.8665511265` (`1 / 1.154`).
 - **Needs confirmation:** Time Magnetic Grenade on Void Warlock with Chaos Accelerant at **0 Grenade** (`119.35 s` if multiplicative `1.154×`, vs `137.73 s` baseline) and **100 Grenade** (`43.40 s` if multiplicative `1.154×`, vs `50.08 s` baseline) to confirm it is truly multiplicative rather than additive.
 
 ---
@@ -50,24 +51,23 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 
 ---
 
-## OQ-4: `Unbreakable - Prismatic Aspect` (`1262901521`) non-Void grenade chunk scalars
+## OQ-4: Unbreakable cooldown and Prismatic grenade chunk scalars
 
-- `sources/stats/grenade.json` currently applies `ChunkEnergyOverride: [0.5]` / `PVPChunkEnergyOverride: [0.4]` across all grenades (`Requirements: [0]`).
-- **Needs confirmation:** Verify in-game whether non-Void Prismatic grenades also inherit the `0.5×` PvE / `0.4×` PvP chunk scalar when Unbreakable is equipped.
+- The Void and Prismatic overrides model a `219.6 s` base cooldown. Destiny Data Compendium and Clarity list `152 s`.
+- The Prismatic override applies `0.5×` PvE and `0.4×` PvP chunk scalars to all grenades. Time the passive cooldown with Suppressor Grenade on Void and a non-Void grenade on Prismatic. Measure perk energy on the Prismatic grenade in both activities under fixed stats and conditions.
 
 ---
 
 ## OQ-5: `Class` stat `PVPOvershieldDamageResistance` (`50%`)
 
-- `sources/stats/class.json` sets `PVPOvershieldDamageResistance: 50` (20 eHP at 200 Class) based on Compendium in-game PvP testing (`PVEOvershieldDamageResistance: 25` is verified directly from live game data).
-- **Needs confirmation:** Re-verify in private Crucible match if Class overshield PvP DR changes in future sandbox updates.
+- The `50%` PvP value (20 effective overshield HP at 200 Class) comes from Destiny Data Compendium. Verify it independently with controlled damage in a private Crucible match.
 
 ---
 
 ## OQ-6: `Arbor Warden` (`2445247031`) stacking behavior
 
-- Currently modeled in `sources/stats/class.json` as multiplicative `Scalar` (`0.6910167818` on Towering Barricade → `70 s`, `0.6896551724` on Rally Barricade → `38 s`).
-- **Needs confirmation:** Verify whether Arbor Warden stacks multiplicatively with PvP Bastion (`PVPScalar`) or overrides to a fixed base cooldown (`70 s` / `38 s`) like Icefall Mantle.
+- The model uses cooldown multipliers for `70 s` Towering and `38 s` Rally Barricades. A `70 s` class-slot replacement is another candidate. Destiny Data Compendium lists `38 s` for Rally.
+- Time Towering, Rally, and Thruster with Arbor Warden. Repeat the Barricade tests with Bastion equipped in PvP to distinguish a fixed slot replacement from multiplicative stacking.
 
 ---
 
@@ -75,3 +75,35 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 
 - `defaultConfig.schemaVersion` in `src/core/config.ts` is currently `2.0.0`.
 - When publishing `AdditionalBaseRegenRate` and the Exotic intrinsic plug hash migration to `versions/2/`, confirm whether `2.0.0` is still pre-release (keep `2.0.0`) or if partners already consume `2.0.0` (bump minor/major appropriately).
+
+## OQ-8: Scatter Grenade perk energy
+
+- The current chunk scalar is `0.75×`. Bungie reduced Scatter Grenade's perk energy gain by 12.5% in [Update 9.7.0](https://www.bungie.net/7/en-us/News/Article/destiny_update_9_7_0). The patch wording leaves `0.625×` as a candidate.
+- Measure a fixed perk energy gain and compare it with a known grenade in the same activity, with fixed Grenade stat and loadout.
+
+## OQ-9: Bleak Watcher cooldown coverage
+
+- Check the Stasis cooldown replacement for Duskfield and Shatter Grenades and the Prismatic replacement for Healing and Vortex Grenades. Time each with and without Bleak Watcher at the same Grenade stat and account for the Warlock grenade regen bonus.
+
+## OQ-10: Global Crucible passive cooldown penalties
+
+- Candidate passive regen multipliers in Crucible are `0.8×` for Grenade, Melee, and Class with a further `0.85×` on Prismatic, and `0.75×` for Super with a further `0.95×` on Prismatic. Per-ability `PVPBaseCooldown` currently excludes these mode-wide penalties.
+- Compare equivalent builds in PvE and a private Crucible match, holding stats and equipment fixed. Test both a standalone subclass and Prismatic.
+
+## OQ-11: Bastion PvP cooldown and Rally chunk override
+
+- The model gives `142.7 s` Towering and `108 s` Rally base cooldowns in PvP before mode-wide scaling. Destiny Data Compendium lists `100 s` and `80 s`, respectively.
+- Time both Barricades with Bastion in a private Crucible match and account for the mode's passive regen. Verify the provisional `0.5×` Rally chunk override with a fixed energy source.
+
+## OQ-12: Movement candidates and lane coverage
+
+- **Per Audacia:** four pieces activate *Sublime Transit* (armor set `2618364783`, sandbox perk `3091068917`). Verify the reported `+15` Mobility and `8.5 m/s` sprint floor. Modeling it requires a set-perk reference that activates at four pieces, so a single piece cannot trigger it.
+- **Movement lanes:** measure backward versus sideways movement separately. Check whether One Thousand Voices and Sleeper Simulant penalties affect only standing movement by comparing standing and crouched lanes.
+- **Hunter sprint:** the model uses `8.6 m/s`. Recheck the unmodified Hunter sprint baseline in-game before revisiting the value.
+- **Hip-fire mobility:** reconcile Lion Rampant and Lunafaction Boots measurements with Destiny Data Compendium, measuring grounded hip-fire and ADS under matched weapon and Mobility conditions.
+
+## OQ-13: Other passive candidates
+
+- **Extra ability charges:** The Sixth Coyote, Spirit of the Coyote, Starfire Protocol, Touch of Thunder, Widow's Silk, and Ophidia Spathe. Verify affected abilities and charge counts before adding source data.
+- **Super duration:** test Orpheus Rig with Moebius Quiver (`16 → 20 s`) and Knock 'Em Down with Marksman Golden Gun (`12 → 16 s`).
+- **Weapons:** investigate Iron Battalion's four-piece *Primary Honing* and *The Dragon's Shadow* for eligible passive effects.
