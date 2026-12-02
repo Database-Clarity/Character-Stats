@@ -22,7 +22,7 @@ function row(stats: ReturnType<typeof calculateMovementStats>, key: string) {
 }
 
 describe('movement preview calculations', () => {
-    it('calculates all seven global-only baseline rows through the core calculators', () => {
+    it('calculates all ten baseline rows through the core calculators', () => {
         const data = source();
         const stats = calculateMovementStats(data, titan, 'PVE', {});
         const walk = movementSpeed(
@@ -39,8 +39,11 @@ describe('movement preview calculations', () => {
             'mobility',
             'sprint',
             'walk',
-            'strafe',
+            'backward',
+            'sideways',
             'crouch',
+            'crouchBackward',
+            'crouchSideways',
             'tapJump',
             'holdJump',
         ]);
@@ -76,7 +79,7 @@ describe('movement preview calculations', () => {
         });
         expect(row(stats, 'sprint')).toMatchObject({ baseline: 8, value: 8, delta: 0 });
         expect(row(stats, 'walk')).toMatchObject({ baseline: 5.6, value: 5.6, delta: 0 });
-        expect(row(stats, 'strafe').value).toBeCloseTo(5.6 * 0.85 * 0.8333333, 12);
+        expect(row(stats, 'sideways').value).toBeCloseTo(5.6 * 0.85 * 0.8333333, 12);
         expect(row(stats, 'tapJump').value).toBeCloseTo(1.385 * 0.78, 12);
         expect(row(stats, 'holdJump').value).toBeCloseTo(1.87 * 0.78, 12);
         expect(row(stats, 'holdJump').valueMax).toBeCloseTo(2.066 * 0.78, 12);

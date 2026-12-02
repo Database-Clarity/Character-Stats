@@ -9,12 +9,12 @@ import {
 export interface ActiveMovementSource {
     stacks: number;
     boosted: boolean;
+    equippedPieces?: number;
 }
 
 export type ActiveMovementSources = Record<string, ActiveMovementSource>;
 
-export type MovementStatKey =
-    'mobility' | 'sprint' | 'walk' | 'strafe' | 'crouch' | 'tapJump' | 'holdJump';
+export type MovementStatKey = 'mobility' | ScenarioKey | 'tapJump' | 'holdJump';
 
 export const HOLD_JUMP_RANGE_NOTE =
     'Where you land in this range depends on your frame rate (30 FPS at the lower end up to uncapped/high FPS at the upper end).';
@@ -110,11 +110,16 @@ export function setMovementSourceActive(
             if (candidate.Activation === 'WhileHeld') delete next[candidate.Hash];
         }
     }
-    next[key] = { stacks: 1, boosted: false };
+    next[key] = {
+        stacks: 1,
+        boosted: false,
+        ...(source.RequiredPieces === undefined ? {} : { equippedPieces: source.RequiredPieces }),
+    };
     return next;
 }
 
-type ScenarioKey = 'sprint' | 'walk' | 'strafe' | 'crouch';
+type ScenarioKey =
+    'sprint' | 'walk' | 'backward' | 'sideways' | 'crouch' | 'crouchBackward' | 'crouchSideways';
 type Scenario = Pick<MovementSpeedInput, 'direction' | 'posture' | 'sprint'>;
 
 const scenarios: { key: ScenarioKey; label: string; input: Scenario }[] = [
@@ -123,9 +128,36 @@ const scenarios: { key: ScenarioKey; label: string; input: Scenario }[] = [
         label: 'Sprint',
         input: { direction: 'Forward', posture: 'Standing', sprint: true },
     },
-    { key: 'walk', label: 'Walk', input: { direction: 'Forward', posture: 'Standing' } },
-    { key: 'strafe', label: 'Strafe', input: { direction: 'Strafe', posture: 'Standing' } },
-    { key: 'crouch', label: 'Crouch', input: { direction: 'Forward', posture: 'Crouched' } },
+    {
+        key: 'walk',
+        label: 'Standing forward',
+        input: { direction: 'Forward', posture: 'Standing' },
+    },
+    {
+        key: 'backward',
+        label: 'Standing backward',
+        input: { direction: 'Backward', posture: 'Standing' },
+    },
+    {
+        key: 'sideways',
+        label: 'Standing sideways',
+        input: { direction: 'Sideways', posture: 'Standing' },
+    },
+    {
+        key: 'crouch',
+        label: 'Crouched forward',
+        input: { direction: 'Forward', posture: 'Crouched' },
+    },
+    {
+        key: 'crouchBackward',
+        label: 'Crouched backward',
+        input: { direction: 'Backward', posture: 'Crouched' },
+    },
+    {
+        key: 'crouchSideways',
+        label: 'Crouched sideways',
+        input: { direction: 'Sideways', posture: 'Crouched' },
+    },
 ];
 
 interface Calculation {
@@ -180,7 +212,7 @@ export function calculateMovementStats(
 ): MovementStat[] {
     const activeSources = source.Sources.flatMap((entry) => {
         const state = active[entry.Hash];
-        return state ? [{ hash: entry.Hash, stacks: state.stacks, boosted: state.boosted }] : [];
+        return state ? [{ hash: entry.Hash, ...state }] : [];
     });
     const results = new Map<ScenarioKey, { baseline: Calculation; current: Calculation }>();
 
@@ -264,26 +296,13 @@ export function calculateMovementStats(
         ...(jumpErrors.length ? { error: jumpErrors.join(' · ') } : {}),
     };
 
-    const sprint = results.get('sprint')!,
-        walk = results.get('walk')!;
+    const walk = results.get('walk')!;
     return [
         row('mobility', 'Mobility', 'mobility', walk.baseline, walk.current),
-        row('sprint', 'Sprint', 'm/s', sprint.baseline, sprint.current),
-        row('walk', 'Walk', 'm/s', walk.baseline, walk.current),
-        row(
-            'strafe',
-            'Strafe',
-            'm/s',
-            results.get('strafe')!.baseline,
-            results.get('strafe')!.current,
-        ),
-        row(
-            'crouch',
-            'Crouch',
-            'm/s',
-            results.get('crouch')!.baseline,
-            results.get('crouch')!.current,
-        ),
+        ...scenarios.map(({ key, label }) => {
+            const result = results.get(key)!;
+            return row(key, label, 'm/s', result.baseline, result.current);
+        }),
         tapJumpRow,
         holdJumpRow,
     ];

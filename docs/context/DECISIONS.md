@@ -12,12 +12,14 @@ Record of deliberate decisions made during v2 development so future sessions sta
 ## 2. Exotic armor identity: always use Intrinsic plug hashes
 
 - Every Exotic armor piece in Destiny 2 has multiple equippable armor item hashes across Armor 1.0, Armor 2.0, and Armor 3.0 (Edge of Fate), while **all versions share a single Exotic intrinsic plug hash** (`DestinyInventoryItemDefinition`, `plugCategoryIdentifier: 'intrinsics'`).
-- **Rule:** All Exotic armor entries across both `sources/movement.json` and `sources/stats/*.json` (`Overrides` / `SuperOverrides`) MUST use the **Exotic intrinsic plug hash** as `Hash`, named `<Intrinsic Name> (<Exotic Armor Name>)` (for example, `Cerebral Uplink (Eye of Another World)`, `Fusion Harness (Starfire Protocol)`, `Hawkeye Hack (Celestial Nighthawk)`).
+- **Rule:** All Exotic armor entries across both `sources/movement.json` and `sources/stats/*.json` use the **Exotic intrinsic plug hash** as `Hash`. Override names use the intrinsic name.
+  Keep the original armor item hash in `AlsoMatches`. Matches through both identities
+  apply the override once.
 - Subclass Aspects, Fragments, and Exotic Class Item perks (`Spirit of ...`) use their own plug manifest hashes. Subclass-level overrides (e.g., `Prismatic Titan - Subclass`, `Warlock`) use their subclass/class manifest hash.
 
 ## 3. Mobility `0–100` scale & jump height over raw jump velocity
 
-- **Rescaled Mobility (`0–100`):** Hidden Mobility is rescaled with legacy `30` mapped to `0` (`domain: [0, 100]`, `MaxMobility: 100`). Titan and Warlock start at `BaseMobility: 0`; Hunter starts at `BaseMobility: 70` (PvE) / `BaseMobilityPVP: 40` (PvP). Mobility bonuses (`+20`, `+30/+50/+60`, etc.) remain unchanged deltas.
+- **Rescaled Mobility (`0–100`):** Hidden Mobility is rescaled with legacy `30` mapped to `0` (`domain: [0, 100]`, `MaxMobility: 100`). Titan and Warlock start at `BaseMobility: { pve: 0 }`. Hunter uses `BaseMobility: { pve: 70, pvp: 40 }`. Mobility bonuses (`+20`, `+30/+50/+60`, etc.) remain unchanged deltas.
 - **Jump height over jump velocity:** Raw jump velocity is not consumer-friendly; the database publishes initial ground jump **apex heights** in meters across `0–100` hidden Mobility:
   - `TapJumpHeight` — quick-tap jump apex (`1.385–2.323 m`), independent of frame rate.
   - `HoldJumpHeightMin` — 30 FPS lower bound of full-hold jump apex (`1.870–2.981 m`).
@@ -33,9 +35,16 @@ Record of deliberate decisions made during v2 development so future sessions sta
 
 ## 5. Activity splits (`PVE` vs `PVP`)
 
-- When PvP differs from PvE, model it with a dedicated optional `PVP*` property (`PVPBaseCooldown`, `PVPChunkEnergyScalar`, `PVPCooldownOverride`, `PVPScalar`, `PVPAdditionalBaseRegenRate`, `PVPChunkEnergyOverride`, `PVPActiveRegenScalar`, `PVPActiveRegenOverride`, `PVPEnergyGainScalar`, `BaseMobilityPVP`).
-- Omit the `PVP*` property whenever PvP matches PvE.
-- Keep raw HP and damage resistance as separate properties; never bake inferred effective HP into data fields.
+- Ability and Movement baselines use `{ pve, pvp? }`. Individual override effects also
+  accept `{ pvp }` for PvP-only effects. PvP falls back to PvE and zero remains a value.
+- Stat-level fields retain their independent names when locale placeholders reference
+  them separately, including the `PVE...` and `PVP...` curves and the Super energy
+  curves. Preserve Crowdin placeholder keys and keep raw HP separate from damage resistance.
+- Overrides and their `Rules` are ordered. An empty `Match` matches all loadouts.
+  Supplied positive `Ability`, `Subclass`, and `Super` selectors must all match.
+  The last replacement wins and matching cooldown scalars multiply.
+- Every ability collection is exported as `Abilities`. The `superAbility` role supplies
+  the Super-only data contract.
 
 ## 6. Registry-driven architecture & generated files
 
@@ -57,3 +66,14 @@ Record of deliberate decisions made during v2 development so future sessions sta
 
 - The editor uses GitHub App user authorization with PKCE. The OAuth Worker checks immutable numeric GitHub user IDs on exchange and refresh. The default allowlist contains `117818418` (StardustD2).
 - The Worker handles the `oauth.d2clarity.com/stats/*` route and keeps the rotating refresh token in a host-only HttpOnly cookie with `Path=/stats`. The editor keeps the access token in memory and uses it for GitHub API calls. See [OAuth Worker setup](../../workers/oauth/README.md) for deployment and allowlist changes.
+
+## 10. Movement direction and set activation
+
+- Direction has three values, `Forward`, `Backward`, and `Sideways`. Posture is independent.
+  The latter two directions share the base strafe multiplier and cap. Longitudinal perks
+  apply forward and backward in either posture. Heavy Fusion Rifle speed penalties apply
+  backward and sideways while standing.
+- Armor-set sources use `RefType: 'equipableItemSet'` and store both the set and granted perk
+  hashes. Core applies their effects at the specified `RequiredPieces` threshold using
+  the explicit input count `equippedPieces`. Consumers count equipped armor pieces
+  using Manifest set membership. [Bungie Manifest set definition](https://bungie-net.github.io/multi/schema_Destiny-Definitions-Items-DestinyEquipableItemSetDefinition.html)

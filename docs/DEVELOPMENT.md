@@ -109,11 +109,14 @@ become their increase over the rate at zero stored charges, joined by `|` (`[1, 
 strings. `ChargeList` is valid only on these two contextual tokens; the bare tokens remain valid
 and mean the same thing.
 
-When a measured value differs by activity, model it as separate properties
-(for example, PvE and PvP curves) and place each property in the relevant
-locale text as its own placeholder. Do not add a separate activity selector
-solely to display those values. Keep raw HP and damage resistance as distinct
-properties; do not infer effective HP or an unmeasured activity value.
+Stat-level activity curves and scalars referenced by distinct locale IDs keep their
+existing names. For example, `{{PVEGrenadeDamageIncrease}}` and `{{PVPGrenadeDamageIncrease}}`
+resolve separate stat fields, preserving Crowdin placeholders. The same applies to
+`EnergyGainScalar` and `PVPEnergyGainScalar` on Super. Activity variants on ability and movement
+entities and on individual rules use the `{ pve, pvp? }` leaf shape built by
+`activityNumberField`. PvP falls back to PvE. A PvP-only rule uses `{ pvp }`, with no effect in PvE.
+Zero is a value wherever the field permits it. Keep raw HP and damage resistance as distinct
+properties.
 
 Weapon ReloadSpeed and Handling curves are percentages by which their animation
 durations decrease, not duration multipliers. Convert a measured duration
@@ -140,34 +143,69 @@ objectArrayField('Effects', effectSpec, {
 });
 ```
 
-Both nested helpers take an `EntitySpec`. Fields validate recursively, nested curves expand on export, and nested `Notes` stay editor-only. Arrays support `minItems`, `maxItems`, and `lengthOf`; an entity's `uniqueKey` controls duplicate checks (Movement effects use `Type`). Nested specs generate inline object schemas, so they do not have to be separately registered unless another consumer needs them. Enum and nested-object editing currently uses a generic read-only JSON preview; full editor controls come in step 2.
+Both nested helpers take an `EntitySpec`. Fields validate recursively, nested curves expand on export, and nested `Notes` stay editor-only. Arrays support `minItems`, `maxItems`, and `lengthOf`; an entity's `uniqueKey` controls duplicate checks (Movement effects use `Type`). Nested specs drive both the generated contracts and the editor controls. Use `onlyWhen` for fields required only under a particular enum selection and `aliasesKey` for collections with alternate hashes in the primary identity namespace.
 
 Set `published: false` on a field whose source data must be retained and validated but is not ready for consumers. The editor marks it **Unpublished**; export and schema omit it recursively. This is distinct from `exported: false`, which is for permanent author-only metadata such as `Notes`. Change `published` to `true` (or remove it) when measurements are ready, then regenerate the schema.
 
 ## Ability cooldown calculations
 
-Class, Grenade and Melee cooldowns apply their `CooldownScalars` curve after base replacements and override multipliers. Their `BaseCooldown` and `CooldownOverride` values are cooldowns at a stat value of 0, so `CooldownScalars` is 1 at stat 0. Optional PvP-specific fields (`PVPBaseCooldown`, `PVPChunkEnergyScalar`, `PVPCooldownOverride`, `PVPScalar`, `PVPChunkEnergyOverride`) override their PvE counterparts when `activity` is `'PVP'`. Super cooldowns are independent of the Super stat: they use `BaseCooldown` (or `PVPBaseCooldown`), with applicable `CooldownOverride` replacements and `Scalar` multipliers only. `effectiveCooldown` handles both kinds and accepts an optional `activity` (`'PVE' | 'PVP'`). `calculateCooldown` ignores its curve argument for Super abilities. When a stat has no `CooldownScalars`, both calculators use identity scaling (factor 1), preserving base replacements and override multipliers. Active Super energy gains scale with `EnergyGainScalar` (PvE) or `PVPEnergyGainScalar` (PvP) multiplied by the Super's `ActiveRegenScalar` (or `PVPActiveRegenScalar`, overridden by `SuperOverride.ActiveRegenOverride` / `PVPActiveRegenOverride` via `calculateActiveRegen` / `effectiveActiveRegen`).
+Class, Grenade, Melee, and Super all expose `Abilities`. Super entries use the
+`superAbility` role and carry `ActiveRegenScalar`, optional `BaseDuration`, and its optional
+`EnhancedDurationTooltip`.
 
-For a concrete loadout, use `loadoutCooldown(source, ability, statValue, { activeOverrides, activity })` or `loadoutActiveRegen` with the same options. `activeOverrides` contains equipped override hashes and defaults to an empty list. Filtering preserves source order for last-match precedence. The existing `effectiveCooldown` and `effectiveActiveRegen` helpers continue to default to all source overrides. A Super entry with `EnhancedDurationTooltip` requires `BaseDuration`.
+The loadout calculators accept `{ activeOverrides, activity, subclassHash, superHash }`.
+The override collection is filtered in source order using each row's `Hash` and
+`AlsoMatches`. Passing both identities applies the row once. Exotic armor uses
+the intrinsic plug as `Hash` and the armor item as an alias. Each ordered rule
+matches all supplied positive Manifest selectors in `Match` (`Ability`, `Subclass`,
+`Super`). `Match: {}` applies to all. A missing loadout hash cannot satisfy a selector.
+For Super abilities, the ability's hash is the default equipped Super. Validation
+checks ability and Super selectors against their collections and subclass selectors
+against the playable Manifest hashes in `src/core/subclasses.ts`.
+
+Resolve activity values for `BaseCooldown` and the matching rule effects. Use the
+last replacement in override and rule order. Then multiply all matching `Scalar`
+values, apply `CooldownScalars` at the truncated stat clamped to 0–100, and round
+to three decimals. Super cooldown and stats without a cooldown curve use a curve
+factor of 1. Chunk energy and active Super regeneration use the last replacement
+for the activity. Active Super regeneration additionally multiplies by
+`EnergyGainScalar` or `PVPEnergyGainScalar` at the same stat index.
+`effectiveCooldown` and `effectiveActiveRegen` can preview explicit override rows
+and accept the same selector context as a final argument.
 
 ## Movement data and calculations
 
-`sources/movement.json` contains one `Rules` object, `Classes`, and `Sources`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobilityPVP` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (estimated `1.385–2.323 m`, with about `2–3 cm` of uncertainty from update order at 30 FPS), and the full-hold range `HoldJumpHeightMin` (`1.870–2.981 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
+`sources/movement.json` contains one `Rules` object, `Classes`, and `Sources`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (estimated `1.385–2.323 m`, with about `2–3 cm` of uncertainty from update order at 30 FPS), and the full-hold range `HoldJumpHeightMin` (`1.870–2.981 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
 `GroundedMultiplier` affects all grounded movement, including sprint, without changing jump height. `JumpHeightMultiplier` scales initial ground jump apex height (derived from jump velocity modifiers; class jump abilities are unaffected). `SprintBoost` represents the non-stacking sprint speed floor (such as `8.5 m/s` from movement Exotics), applied as `max(BaseSprintSpeed, SprintBoost)` before sprint/forward multipliers. `StrafeAdditive` and `CrouchAdditive` add flat m/s to their respective lanes before multipliers and caps.
 
-`RefType` selects `DestinyInventoryItemDefinition` (`item`) or `DestinyItemCategoryDefinition` (`itemCategory`). `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs and weapon-stat-dependent penalties (such as Handling-scaled ADS and hip-fire overweight penalties) are out of scope for this database. A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
+`RefType` selects `DestinyInventoryItemDefinition` (`item`), `DestinyItemCategoryDefinition` (`itemCategory`), or
+`DestinyEquipableItemSetDefinition` (`equipableItemSet`). For a set, `Hash` identifies the set,
+`PerkHash` identifies the granted `DestinySandboxPerkDefinition`, and `RequiredPieces` gives
+the minimum number of equipped pieces. Count equipped pieces with the matching Manifest
+`equipableItemSetHash` and pass that count as `equippedPieces` on the active source.
+Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs and weapon-stat-dependent penalties (such as Handling-scaled ADS and hip-fire overweight penalties) are out of scope for this database. A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
 
-`movementSpeed({ classHash, activity, sources, direction, posture, sprint? }, movement)` takes the movement rules as a validated `MovementSource`: the repository's `sources/movement.json` or an edited copy for previews (core does not import repository data). `activity` is `PVE` or `PVP`. Direction (`Forward` or `Strafe`) and posture (`Standing` or `Crouched`) are independent, so crouched strafing is represented directly. `sprint: true` requires `Forward` and `Standing`. It returns `{ mobility, speed, cappedBy? }` with unrounded m/s, and `cappedBy` names the limiting rule. `movementJumpHeight({ classHash, activity, sources }, movement)` resolves the same Mobility and active sources and returns `{ mobility, tap, holdMin, holdMax }` in meters.
+`movementSpeed({ classHash, activity, sources, direction, posture, sprint? }, movement)` takes the movement rules as a validated `MovementSource`: the repository's `sources/movement.json` or an edited copy for previews (core does not import repository data). `activity` is `PVE` or `PVP`. Direction (`Forward`, `Backward`, or `Sideways`) and posture (`Standing` or `Crouched`) are independent. `sprint: true` requires `Forward` and `Standing`. It returns `{ mobility, speed, cappedBy? }` with unrounded m/s, and `cappedBy` names the limiting rule. `movementJumpHeight({ classHash, activity, sources }, movement)` resolves the same Mobility and active sources and returns `{ mobility, tap, holdMin, holdMax }` in meters.
 
 Callers resolve equipped items and held weapons before passing active movement bonuses.
 
 `AlsoMatches` lists additional inventory-item or plug hashes that activate the same source. `Hash` remains its primary identity. The calculator accepts either the primary hash or an alias and rejects activating the same source through multiple hashes. Validation rejects repeated or ambiguous primary hashes and aliases. `AlsoMatches` and `BoostRequiresAll` use `itemRef: 'item'` for item-picker controls. Lightweight aliases cover all verified Lightweight Frame plugs, movement-granting grenade-launcher Micro-Missile frames, and Exotic Intrinsics granting the Lightweight movement bonus, excluding Ergo Sum's sword-frame plug and non-movement frames with the same name.
 
-Apply at most one of Lightweight Frame, SMG MIDA Synergy, or Macro-Tool MIDA Synergy to the same held weapon. Macro-Tool grants 20 Mobility and a `1.1102` forward multiplier when held with MIDA Multi-Tool equipped, matching MIDA Multi-Tool and boosted MIDA Synergy SMGs. `boosted: true` asserts that all required equipment is present. Apply the prerequisite item's own effects separately. `stacks` defaults to 1 and saturates at the last recorded value. Duplicate source hashes, unknown hashes, invalid stack counts, and incompatible sprint direction/posture are rejected.
+Apply at most one of Lightweight Frame, SMG MIDA Synergy, or Macro-Tool MIDA Synergy to the same held weapon. Macro-Tool grants 20 Mobility and a `1.1102` longitudinal multiplier when held with MIDA Multi-Tool equipped, matching MIDA Multi-Tool and boosted MIDA Synergy SMGs. `boosted: true` asserts that all required equipment is present. Apply the prerequisite item's own effects separately. `stacks` defaults to 1 and saturates at the last recorded value. Duplicate source hashes, unknown hashes, invalid stack counts, and incompatible sprint direction/posture are rejected.
 
-The calculator sums Mobility stat points, clamps them to `[0, MaxMobility]`, and evaluates walk speed. It applies lane additives (`StrafeAdditive` / `CrouchAdditive`) and floors the result at zero before lane and global multipliers. It then applies the lowest relevant cap. `ForwardMultiplier` applies to forward walking while standing or crouched and to sprint, but never to strafing. On sprint, `SprintBoost` first raises base sprint speed via `max(BaseSprintSpeed, SprintBoost)`, then `ForwardMultiplier`, `SprintMultiplier`, and `GroundedMultiplier` stack multiplicatively before the forward cap. `GroundedMultiplier` affects every supported grounded state, including sprint, and never jump height. All movement uses the forward cap (9 m/s); strafing also uses the strafe cap (6 m/s), and either crouched direction also uses the crouch cap (4 m/s). Sprint ignores Mobility and the walking base, strafe, and crouch multipliers.
+For walking, sum and clamp Mobility first. Evaluate `WalkSpeed`, apply the base strafe
+multiplier to backward and sideways movement and the base crouch multiplier when crouched,
+then add the applicable lane bonuses and floor the result at zero. Apply speed effects that
+match the direction and optional `Posture`. `LongitudinalMultiplier` applies to forward and
+backward movement, `SidewaysMultiplier` applies to sideways movement, and
+`StrafeMultiplier` effects apply to both backward and sideways. A specified posture limits
+a speed effect to that posture. The Heavy Fusion Rifle penalties use `Standing`.
+Sprint begins at `max(BaseSprintSpeed, SprintBoost)` and receives sprint, forward,
+longitudinal, and grounded multipliers. Apply the lowest applicable speed cap at the end.
+The forward cap applies to every lane, the strafe cap also applies backward and sideways,
+and the crouch cap also applies in all crouched lanes.
 
-Keep core calculation results exact. Editor speed previews use `formatMovementSpeed` from `src/editor/components/previewData.ts` for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**). The formatter handles floating-point noise without changing the core result. The step-1 editor remains a generic read-only JSON fallback; the formatter is ready for step-2 movement previews.
+Keep core calculation results exact. Editor speed previews use `formatMovementSpeed` from `src/editor/components/previewData.ts` for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**). The formatter handles floating-point noise without changing the core result.
 
 ## Adding an entity or collection
 
@@ -296,13 +334,13 @@ These are separate valid segment examples for a `0-100` field; each covers that 
 
 `npm run validate` checks sources, locale placeholders, and exported JSON against the committed draft-06 schema. `npm run schema` regenerates that schema from the registries, and the TypeScript declarations next to it. Warnings do not block data builds; errors do.
 
-Validation checks declared numeric rounding at export precision, whole-number array items, and unique override requirements. `CooldownScalars` starts at 1 and stays positive. `HoldJumpHeightMax` is at least `HoldJumpHeightMin` at every Mobility point.
+Validation checks declared numeric rounding at export precision, whole-number array items, and unique rule selectors and unambiguous override identities. `CooldownScalars` starts at 1 and stays positive. `HoldJumpHeightMax` is at least `HoldJumpHeightMin` at every Mobility point.
 
-`character-stats.d.ts` (repository root, served on Pages beside `schema.json`) declares `CharacterStatInfo` (the main export, including `Movement` and the locale-ID string fields) and `UpdateInfo` (`update.json`), with each property's schema description as JSDoc. [`src/core/declarations.ts`](../src/core/declarations.ts) generates it from `generateSchema()` and supports only the schema features the registries produce (`$ref`, `object`, `array`, `string`, `number`/`integer`, `enum`); an unknown `type` throws, but constraint keywords (`anyOf`, `minItems`/`maxItems`, numeric limits) are not expressed in the types, so partners should still validate against `schema.json` for those. Never hand-edit the file. `tests/declarations.test.ts` checks that the committed file equals the generated output and that exports of the fixture and real sources type-check against it (and a mistyped one does not). Partners copy the file into their project and `import type { CharacterStatInfo } from './character-stats'`; the README has a worked cooldown example that mirrors `calculateCooldown`.
+`character-stats.d.ts` (repository root, served on Pages beside `schema.json`) declares `CharacterStatInfo` (the main export, including `Movement` and the locale-ID string fields) and `UpdateInfo` (`update.json`), with each property's schema description as JSDoc. [`src/core/declarations.ts`](../src/core/declarations.ts) generates the file from `generateSchema()`. Required-property alternatives express the `anyOf` groups used by rules and activity values. Validate data against `schema.json` for array lengths, numeric bounds, and other runtime constraints. Never hand-edit the file. `tests/declarations.test.ts` checks the committed output and compiles fixture and real exports against it. Partners can copy the file into their project and use `import type { CharacterStatInfo } from './character-stats'`. The README has a worked cooldown example that mirrors `calculateCooldown`.
 
 The `ci.yml` workflow runs `typecheck`, `format:check`, `format:data -- --check`, `test` (which includes the checks that the committed `schema.json` and `character-stats.d.ts` match the registries), `validate` and the editor build on every pull request and on pushes to `master`, so editor saves that break validation show up as a failed check before anyone publishes.
 
-Numeric limits encode structure and mathematical meaning, not guessed game-balance ranges. Keep finite numbers, integer hashes/HP/counts, uint32 manifest ranges, curve domains, parallel-array lengths, and nonnegative magnitudes. Cooldowns, recharge-rate multipliers, `SprintBoost`, and movement multipliers remain positive. Energy scalars can be zero and have no upper bound. Base Mobility values have no upper bound; the calculator clamps effective Mobility to the configured curve cap. Mobility and additive speed effects may be negative penalties.
+Numeric limits encode structure and mathematical meaning, not guessed game-balance ranges. Keep finite numbers, integer hashes/HP/counts, uint32 manifest ranges, curve domains, dependent array lengths, and nonnegative magnitudes. Cooldowns, recharge-rate multipliers, `SprintBoost`, and movement multipliers remain positive. Energy scalars can be zero and have no upper bound. Base Mobility values have no upper bound; the calculator clamps effective Mobility to the configured curve cap. Mobility and additive speed effects may be negative penalties.
 
 In the editor, **Publish** dispatches `build-data.yml` on the selected branch. The
 workflow tests and validates, builds the versioned JSON and `update.json`, and

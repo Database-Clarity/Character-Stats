@@ -724,76 +724,6 @@ th {
 .section-bar strong {
     font-size: var(--text-label);
 }
-.requirements-editor {
-    padding: 8px 4px;
-}
-.requirements-editor .help {
-    margin-bottom: 12px;
-}
-.requirement-table th {
-    vertical-align: top;
-    position: relative;
-    font-size: var(--text-label-sm);
-}
-/* Narrow editors scroll the table sideways rather than splitting header words. */
-.requirement-table {
-    min-width: 380px;
-}
-.requirement-table th .check {
-    align-items: start;
-    overflow-wrap: break-word;
-    font-size: var(--text-caption);
-    gap: 6px;
-}
-.requirement-table th .check input {
-    flex-shrink: 0;
-}
-.requirement-table input[type='number'],
-.requirement-table .stepped-number-input {
-    min-width: 64px;
-    max-width: 120px;
-}
-.requirement-table th:first-child {
-    width: 52%;
-}
-.requirement-table th.is-modified {
-    border-top: 2px solid var(--info);
-}
-.requirement-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-.requirement-row > .hash-identity {
-    max-width: none;
-    flex: 1;
-}
-.requirement-row > .hash-identity .identity-text > span {
-    display: -webkit-box;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    white-space: normal;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-}
-.chip-actions {
-    display: flex;
-    gap: 0;
-    margin-left: auto;
-}
-.chip-actions button {
-    font-size: var(--text-label);
-    min-width: 18px;
-    width: 18px;
-    background: transparent;
-    border-color: transparent;
-}
-.revert-inline {
-    min-height: 20px;
-    padding: 0 4px;
-    font-size: var(--text-caption);
-    color: var(--info);
-}
 .number-array .check {
     font-size: var(--text-label-sm);
     margin: 0 0 8px;
@@ -825,13 +755,6 @@ th {
 
 .entity-layout.without-context {
     grid-template-columns: 248px minmax(0, 1fr);
-}
-
-.requirement-row > .hash-identity {
-    padding: 2px 4px;
-    border: 1px solid #495260;
-    border-radius: 3px;
-    background: #20252c;
 }
 
 .identity-icon {

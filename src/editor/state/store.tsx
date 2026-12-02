@@ -507,8 +507,13 @@ export function deriveEditorState(state: EditorState) {
     const movement = state.values[MOVEMENT_FILE];
     const localeValue = state.values[LOCALE_FILE];
     const locale = isRecord(localeValue) ? localeValue : undefined;
+    const superSource = statEntries.find(([, value]) =>
+        Object.values(statSpec(value)?.collections ?? {}).some(
+            (entity) => entity.role === 'superAbility',
+        ),
+    )?.[1];
     const allIssues = statEntries.flatMap(([path, value], index) =>
-        structuralFileIssues(path, value).map((issue) => indexedIssue(issue, index)),
+        structuralFileIssues(path, value, superSource).map((issue) => indexedIssue(issue, index)),
     );
     allIssues.push(...structuralFileIssues(MOVEMENT_FILE, movement));
     if (!locale) {

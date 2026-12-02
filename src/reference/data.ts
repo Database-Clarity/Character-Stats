@@ -35,7 +35,7 @@ export const abilities = {
     Grenade: stats.Grenade.source.Abilities as Ability[],
     Melee: stats.Melee.source.Abilities as Ability[],
     Class: stats.Class.source.Abilities as Ability[],
-    Super: stats.Super.source.SuperAbilities as SuperAbility[],
+    Super: stats.Super.source.Abilities as SuperAbility[],
 };
 export const statKey = (stat: Stat) => String(stats[stat].source.Hash) as keyof CharacterStatInfo;
 export const movement = movementData as unknown as MovementSource;

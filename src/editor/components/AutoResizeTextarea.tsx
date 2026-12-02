@@ -24,14 +24,25 @@ export function AutoResizeTextarea({
     useLayoutEffect(() => {
         const textarea = ref.current;
         if (!textarea) return;
-        let width = textarea.getBoundingClientRect().width;
+        let width: number | undefined;
+        let frame = 0;
         const observer = new ResizeObserver(([entry]) => {
-            if (!entry || Math.abs(entry.contentRect.width - width) < 0.5) return;
-            width = entry.contentRect.width;
-            resizeTextarea(textarea);
+            const nextWidth = entry?.contentRect.width;
+            if (
+                nextWidth === undefined ||
+                (width !== undefined && Math.abs(nextWidth - width) < 0.5)
+            )
+                return;
+            width = nextWidth;
+            cancelAnimationFrame(frame);
+            // This changes the observed element's height, so write after observer delivery.
+            frame = requestAnimationFrame(() => resizeTextarea(textarea));
         });
         observer.observe(textarea);
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+        };
     }, []);
     return (
         <textarea

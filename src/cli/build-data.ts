@@ -6,6 +6,7 @@ import {
     defaultConfig,
     isSchemaVersion,
     isRecord,
+    identityValue,
     movementSpec,
     statRegistry,
     type EntitySpec,
@@ -66,7 +67,7 @@ function summarizeChanges(
     next: unknown,
     path: string,
     collections?: Readonly<Record<string, EntitySpec>>,
-    orderSensitive = false,
+    entity?: EntitySpec,
 ): string[] {
     if (isDeepStrictEqual(previous, next)) return [];
     if (previous === undefined) return [`Added ${path}.`];
@@ -78,29 +79,37 @@ function summarizeChanges(
                 next[key],
                 `${path} / ${key}`,
                 undefined,
-                collections?.[key]?.orderSensitive,
+                collections?.[key] ?? entity?.fields.find((field) => field.key === key)?.entity,
             ),
         );
     }
     if (Array.isArray(previous) && Array.isArray(next)) {
         const entities = [...previous, ...next];
-        if (entities.length > 0 && entities.every((entry) => isRecord(entry) && 'Hash' in entry)) {
-            const before = new Map(previous.map((entry) => [String(entry.Hash), entry])),
-                after = new Map(next.map((entry) => [String(entry.Hash), entry]));
+        const key = entity?.uniqueKey ?? 'Hash';
+        if (entities.length > 0 && entities.every((entry) => isRecord(entry) && key in entry)) {
+            const before = new Map(previous.map((entry) => [identityValue(entry[key]), entry])),
+                after = new Map(next.map((entry) => [identityValue(entry[key]), entry]));
             if (before.size === previous.length && after.size === next.length) {
                 const changes = [...new Set([...before.keys(), ...after.keys()])].flatMap(
                     (hash) => {
-                        const old = before.get(hash),
-                            current = after.get(hash),
-                            label = current?.Name ?? old?.Name ?? hash;
-                        return summarizeChanges(old, current, `${path} / ${label} (${hash})`);
+                        const old = before.get(hash);
+                        const current = after.get(hash);
+                        const name = current?.Name ?? old?.Name;
+                        const label = name ? `${name} (${hash})` : hash === '{}' ? 'All' : hash;
+                        return summarizeChanges(
+                            old,
+                            current,
+                            `${path} / ${label}`,
+                            undefined,
+                            entity,
+                        );
                     },
                 );
                 const commonBefore = [...before.keys()].filter((hash) => after.has(hash));
                 const commonAfter = [...after.keys()].filter((hash) => before.has(hash));
                 if (
                     !changes.length ||
-                    (orderSensitive && !isDeepStrictEqual(commonBefore, commonAfter))
+                    (entity?.orderSensitive && !isDeepStrictEqual(commonBefore, commonAfter))
                 ) {
                     changes.push(`Updated ${path} order.`);
                 }

@@ -20,6 +20,7 @@ export function ItemEditorPane({
     editorValue,
     saved,
     abilities,
+    supers,
     hash,
     manifestName,
     manifestTable,
@@ -51,6 +52,7 @@ export function ItemEditorPane({
     editorValue?: Record<string, unknown> | undefined;
     saved: Record<string, unknown>;
     abilities: Record<string, unknown>[];
+    supers?: readonly Record<string, unknown>[] | undefined;
     hash: number;
     manifestName?: string | undefined;
     manifestTable?: ManifestTable | undefined;
@@ -196,6 +198,7 @@ export function ItemEditorPane({
                                     file={file}
                                     path={`${collection}:${selected}`}
                                     abilities={abilities}
+                                    supers={supers ?? []}
                                     onChange={onChange}
                                 />
                             </DraftValidationContext.Provider>

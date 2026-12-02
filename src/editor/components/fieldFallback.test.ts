@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import movementData from '../../../sources/movement.json';
 import {
     movementSpec,
+    overrideSpec,
     movementSourceSpec,
     movementEffectSpec,
     movementSpeed,
@@ -19,7 +20,18 @@ describe('declarative nested field controls', () => {
         expect(html).toContain('7.00 m/s');
         expect(html).not.toContain('Cap: ');
         expect(html).toContain('Preview class');
-        for (const key of ['mobility', 'sprint', 'walk', 'strafe', 'crouch', 'tapJump', 'holdJump'])
+        for (const key of [
+            'mobility',
+            'sprint',
+            'walk',
+            'backward',
+            'sideways',
+            'crouch',
+            'crouchBackward',
+            'crouchSideways',
+            'tapJump',
+            'holdJump',
+        ])
             expect(html).toContain(`data-stat-key="${key}"`);
         expect(html).toContain('2.00 m');
         expect(html).toContain('2.61–2.84 m');
@@ -53,7 +65,7 @@ describe('declarative nested field controls', () => {
     });
     it('formats editor speed previews to two decimal places without rounding the core result', () => {
         const source = structuredClone(movementData) as unknown as MovementSource;
-        source.Classes.find((entry) => entry.ClassHash === 3655393761)!.BaseMobility = 50;
+        source.Classes.find((entry) => entry.ClassHash === 3655393761)!.BaseMobility.pve = 50;
         const result = movementSpeed(
             {
                 classHash: 3655393761,
@@ -66,12 +78,12 @@ describe('declarative nested field controls', () => {
         );
         expect(result.speed).toBeCloseTo(7.4375, 12);
         expect(formatMovementSpeed(result.speed)).toBe('7.44');
-        source.Classes.find((entry) => entry.ClassHash === 3655393761)!.BaseMobility = 20;
+        source.Classes.find((entry) => entry.ClassHash === 3655393761)!.BaseMobility.pve = 20;
         const crouchStrafe = movementSpeed(
             {
                 classHash: 3655393761,
                 activity: 'PVE',
-                direction: 'Strafe',
+                direction: 'Sideways',
                 posture: 'Crouched',
                 sources: [],
             },
@@ -129,6 +141,27 @@ describe('declarative nested field controls', () => {
             expect(html).toContain('Move effect 1 down');
             expect(html).toContain('data-field="Effects.0.Values"');
         }
+    });
+    it('renders selectors, rule ordering and PvP-only values without the Manifest', () => {
+        const spec = overrideSpec.fields.find((field) => field.key === 'Rules')!;
+        const html = renderToStaticMarkup(
+            createElement(FieldInput, {
+                spec,
+                value: [{ Match: { Ability: 1, Super: 2 }, ChunkEnergyOverride: { pvp: 0 } }],
+                siblings: {},
+                abilities: [{ Hash: 1, Name: 'Selected ability' }],
+                supers: [{ Hash: 2, Name: 'Selected Super' }],
+                file: 'sources/stats/class.json',
+                path: 'Rules',
+                onChange() {},
+            }),
+        );
+        expect(html).toContain('Selected ability');
+        expect(html).toContain('Selected Super');
+        expect(html).toContain('Pick subclass');
+        expect(html).toContain('Move rule 1 up');
+        expect(html).toContain('data-field="Rules.0.ChunkEnergyOverride.pvp"');
+        expect(html).toMatch(/aria-label="PvP"[^>]+value="0"/);
     });
     it('displays nested validation paths and enum descriptions', () => {
         const spec = movementSourceSpec.fields.find((field) => field.key === 'Effects')!;

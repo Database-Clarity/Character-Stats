@@ -1,8 +1,15 @@
-import { isRecord, movementSpec, statRegistry, type EntitySpec, type FieldSpec } from '../../core';
+import {
+    identityValue,
+    isRecord,
+    movementSpec,
+    statRegistry,
+    type EntitySpec,
+    type FieldSpec,
+} from '../../core';
 import { collectionLabel, sentenceCase } from '../components/textFormat';
 import { entityRowKey, identityKey, issueTarget, type ChangeTarget } from './editing';
 import { localeEntryLabel } from './localeText';
-import type { MergeConflict } from './merge';
+import { getAtPath, type MergeConflict, type PathSegment } from './merge';
 import { LOCALE_FILE, MOVEMENT_FILE } from './paths';
 
 const SEPARATOR = ' › ';
@@ -113,13 +120,31 @@ export function conflictLabel(
     if (!stat) return conflict.file;
     const collection = typeof first === 'string' ? collectionsOf(stat)[first] : undefined;
     const named = (conflict.ours ?? conflict.theirs ?? conflict.base) as unknown;
+    function pathLabels(segments: readonly PathSegment[], prefix: readonly PathSegment[]) {
+        const resolved: string[] = [];
+        for (const [index, segment] of segments.entries()) {
+            if (typeof segment === 'string') {
+                resolved.push(segment);
+                continue;
+            }
+            const list = getAtPath(fileValue, [...prefix, ...segments.slice(0, index)]);
+            const row = Array.isArray(list)
+                ? list.findIndex(
+                      (entry) =>
+                          isRecord(entry) && identityValue(entry[segment.key]) === segment.id,
+                  )
+                : -1;
+            if (row >= 0) resolved.push(String(row));
+        }
+        return resolved.join('.');
+    }
     const target: ChangeTarget =
         collection && typeof first === 'string'
             ? {
                   stat,
                   tab: first,
                   ...(typeof second === 'object' ? { itemKey: second.id } : {}),
-                  field: rest.map(String).join('.'),
+                  field: pathLabels(rest, [first, ...(second === undefined ? [] : [second])]),
               }
             : {
                   stat,
@@ -141,6 +166,26 @@ export function conflictLabel(
         label.endsWith(second.id)
         ? label.slice(0, -second.id.length) + entityName
         : label;
+}
+
+/** Field registry entry for a conflict that points into a source document. */
+export function conflictFieldSpec(
+    conflict: MergeConflict,
+    fileValue: unknown,
+): FieldSpec | undefined {
+    if (conflict.file === LOCALE_FILE) return undefined;
+    const [scope, ...rest] = conflict.path;
+    if (typeof scope !== 'string') return undefined;
+    const movement = conflict.file === MOVEMENT_FILE;
+    const stat = movement ? movementSpec.name : isRecord(fileValue) ? fileValue.Name : undefined;
+    if (typeof stat !== 'string') return undefined;
+    const collection = collectionsOf(stat)[scope];
+    const parts = collection || scope === 'Fields' ? rest : [scope, ...rest];
+    return fieldSpecAt({
+        stat,
+        tab: collection ? scope : 'Fields',
+        field: parts.filter((part) => typeof part === 'string').join('.'),
+    });
 }
 
 /** Short single-line text for a conflict value; `undefined` means the entry was removed. */

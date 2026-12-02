@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { GitHubDataSource } from '../data';
 import { GitHubError, type WorkflowRun } from '../github/client';
 import { useEditorDirtyCount, useEditorSelector } from '../state/store';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
@@ -46,7 +45,7 @@ export function PublishDialog({ onClose }: { onClose(): void }) {
     const runStatus = useRef<HTMLParagraphElement>(null);
     const refreshButton = useRef<HTMLButtonElement>(null);
     const errorAlert = useRef<HTMLParagraphElement>(null);
-    const github = source instanceof GitHubDataSource ? source : undefined;
+    const github = source.readOnly ? undefined : source;
     const branch = github?.client.repo.branch;
     const onMaster = branch === 'master';
     // Unadded item drafts are not in `dirty` but are not saved either.

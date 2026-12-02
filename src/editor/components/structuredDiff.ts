@@ -1,4 +1,8 @@
-export type StructuredChangeKind = 'index' | 'segment';
+import { identityValue, isRecord, type FieldSpec } from '../../core';
+import { sameValue } from '../state/editing';
+import { singular } from './textFormat';
+
+export type StructuredChangeKind = 'index' | 'segment' | 'row';
 
 export interface StructuredChange {
     label: string;
@@ -15,10 +19,6 @@ export interface StructuredDiff {
 interface Collection {
     kind: StructuredChangeKind;
     values: unknown[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function collection(value: unknown): Collection | undefined {
@@ -64,7 +64,125 @@ function segmentChanges(index: number, before: unknown, after: unknown): Structu
     return changes;
 }
 
-export function structuredDiff(before: unknown, after: unknown): StructuredDiff | undefined {
+function fieldChanges(
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+    fields: readonly FieldSpec[],
+    prefix = '',
+): StructuredChange[] {
+    return fields.flatMap((field) => {
+        const old = before[field.key];
+        const next = after[field.key];
+        if (sameValue(old, next)) return [];
+        const label = prefix + (field.label ?? field.key);
+        const nested = field.kind === 'object' && objectChanges(old, next, field, label + ' · ');
+        return nested && nested.changes.length
+            ? nested.changes
+            : [{ label, before: old, after: next }];
+    });
+}
+
+function objectChanges(
+    before: unknown,
+    after: unknown,
+    spec: FieldSpec,
+    prefix?: string,
+): StructuredDiff | undefined {
+    if (
+        !spec.entity ||
+        (!isRecord(before) && before !== undefined) ||
+        (!isRecord(after) && after !== undefined)
+    )
+        return undefined;
+    return {
+        kind: 'row',
+        changes: fieldChanges(before ?? {}, after ?? {}, spec.entity.fields, prefix),
+    };
+}
+
+function entityRows(before: unknown, after: unknown, spec: FieldSpec): StructuredDiff | undefined {
+    const entity = spec.entity;
+    const key = entity?.uniqueKey;
+    if (!entity || !key || !Array.isArray(before) || !Array.isArray(after)) return undefined;
+    function positions(list: unknown[]) {
+        const rows = new Map<string, { value: Record<string, unknown>; position: number }>();
+        for (const [index, value] of list.entries()) {
+            if (!isRecord(value) || value[key!] === undefined) return undefined;
+            const id = identityValue(value[key!]);
+            if (rows.has(id)) return undefined;
+            rows.set(id, { value, position: index + 1 });
+        }
+        return rows;
+    }
+    const previous = positions(before);
+    const current = positions(after);
+    if (!previous || !current) return undefined;
+    const label = singular(spec.label ?? spec.key);
+    const previousShared = [...previous.keys()].filter((id) => current.has(id));
+    const currentShared = [...current.keys()].filter((id) => previous.has(id));
+    const changes: StructuredChange[] = [];
+    for (const id of new Set([...previous.keys(), ...current.keys()])) {
+        const old = previous.get(id);
+        const next = current.get(id);
+        if (old && next) {
+            if (previousShared.indexOf(id) !== currentShared.indexOf(id)) {
+                changes.push({
+                    label: `${label} ${old.position} position`,
+                    before: old.position,
+                    after: next.position,
+                });
+            }
+            changes.push(
+                ...fieldChanges(
+                    old.value,
+                    next.value,
+                    entity.fields,
+                    `${label} ${next.position} · `,
+                ),
+            );
+        } else {
+            changes.push({
+                label: `${old ? 'Removed' : 'Added'} ${label.toLowerCase()} ${old?.position ?? next?.position}`,
+                before: old?.value,
+                after: next?.value,
+            });
+        }
+    }
+    return { kind: 'row', changes };
+}
+
+function referenceChanges(before: unknown, after: unknown): StructuredDiff | undefined {
+    const previous = Array.isArray(before) ? before : [];
+    const current = Array.isArray(after) ? after : [];
+    const changes = [
+        ...previous.flatMap((hash, index) =>
+            current.includes(hash)
+                ? []
+                : [{ label: `Removed reference ${index + 1}`, before: hash, after: undefined }],
+        ),
+        ...current.flatMap((hash, index) =>
+            previous.includes(hash)
+                ? []
+                : [{ label: `Added reference ${index + 1}`, before: undefined, after: hash }],
+        ),
+    ];
+    return changes.length ? { kind: 'row', changes } : undefined;
+}
+
+export function structuredDiff(
+    before: unknown,
+    after: unknown,
+    spec?: FieldSpec,
+): StructuredDiff | undefined {
+    const structured =
+        spec?.kind === 'objectArray'
+            ? entityRows(before, after, spec)
+            : spec?.kind === 'object'
+              ? objectChanges(before, after, spec)
+              : spec?.itemRef && spec.uniqueItems
+                ? referenceChanges(before, after)
+                : undefined;
+    if (structured?.changes.length) return structured;
     const previous = collection(before);
     const next = collection(after);
     if (!previous && !next) return undefined;
@@ -97,7 +215,12 @@ export function structuredDiff(before: unknown, after: unknown): StructuredDiff 
             changes.push(...segmentChanges(index, oldValue, newValue));
         else
             changes.push({
-                label: kind === 'segment' ? `Segment ${index + 1}` : `Index ${index}`,
+                label:
+                    kind === 'segment'
+                        ? `Segment ${index + 1}`
+                        : spec?.stackCounts
+                          ? `Stack ${index + 1}`
+                          : `${spec?.indexLabel ?? 'Index'} ${index}`,
                 before: oldValue,
                 after: newValue,
             });

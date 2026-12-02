@@ -154,12 +154,16 @@ export function buildManifestEntries(
     statDefinitions: unknown,
     onProgress?: ProgressCallback,
     itemCategoryDefinitions?: unknown,
+    itemSetDefinitions?: unknown,
+    sandboxPerkDefinitions?: unknown,
 ): ManifestEntry[] {
     const tables: Array<[TableName, unknown]> = [
         ['item', itemDefinitions],
         ['class', classDefinitions],
         ['stat', statDefinitions],
         ['itemCategory', itemCategoryDefinitions],
+        ['equipableItemSet', itemSetDefinitions],
+        ['sandboxPerk', sandboxPerkDefinitions],
     ];
     const ordered = tables.map(([table, source]) => [table, orderedDefinitions(source)] as const);
     const total = ordered.reduce((sum, [, definitions]) => sum + definitions.length, 0);

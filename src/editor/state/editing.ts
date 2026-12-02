@@ -1,5 +1,6 @@
 import {
     isRecord,
+    identityValue,
     statRegistry,
     movementSpec,
     localeFields,
@@ -41,6 +42,10 @@ export interface ValueGroup {
 /** The field whose shared values group a collection's rows (`groupBy` in the registry). */
 export const groupByField = (spec: EntitySpec): FieldSpec | undefined =>
     spec.fields.find((field) => field.groupBy);
+
+export function groupValue(field: FieldSpec, value: unknown): unknown {
+    return field.groupByValue && isRecord(value) ? value[field.groupByValue] : value;
+}
 
 /** `Base cooldown (s)` -> `{ name: 'Base cooldown', unit: 's' }`. */
 export function labelParts(field: FieldSpec): { name: string; unit: string } {
@@ -262,22 +267,6 @@ export function hasDraftIdentity(spec: EntitySpec, value: Record<string, unknown
     return validIdentity && typeof value.Name === 'string' && value.Name.trim().length > 0;
 }
 
-export function revertRequirementTable(
-    value: Record<string, unknown>,
-    specs: readonly FieldSpec[],
-    key: string,
-    saved: Record<string, unknown>,
-) {
-    const next = { ...value };
-    for (const name of [
-        key,
-        ...specs.filter((field) => field.lengthOf === key).map((f) => f.key),
-    ]) {
-        if (saved[name] === undefined) delete next[name];
-        else next[name] = structuredClone(saved[name]);
-    }
-    return next;
-}
 export function numericDefault(field: FieldSpec, array = false): number {
     const c = array ? (field.items ?? {}) : field;
     const low = c.min ?? (c.exclusiveMin === undefined ? 0 : c.exclusiveMin + 0.1);
@@ -341,7 +330,9 @@ export function savedNestedRow(
 ): Record<string, unknown> | undefined {
     if (!key) return isRecord(saved[index]) ? saved[index] : undefined;
     const matches = (entry: unknown): entry is Record<string, unknown> =>
-        isRecord(entry) && row[key] !== undefined && entry[key] === row[key];
+        isRecord(entry) &&
+        row[key] !== undefined &&
+        identityValue(entry[key]) === identityValue(row[key]);
     if (rows.filter(matches).length !== 1) return undefined;
     const originals = saved.filter(matches);
     return originals.length === 1 ? originals[0] : undefined;
@@ -384,50 +375,6 @@ export function createItemDraft(
     value.Name = '';
     return value;
 }
-export function editRequirement(
-    value: Record<string, unknown>,
-    specs: readonly FieldSpec[],
-    key: string,
-    action:
-        | { type: 'add'; hash: number }
-        | { type: 'remove'; index: number }
-        | { type: 'move'; index: number; to: number },
-) {
-    const next = { ...value };
-    const keys = [
-        key,
-        ...specs.filter((f) => f.lengthOf === key && Array.isArray(value[f.key])).map((f) => f.key),
-    ];
-    for (const name of keys) {
-        const current = value[name];
-        const array: unknown[] = Array.isArray(current) ? [...current] : [];
-        if (action.type === 'add')
-            array.push(
-                name === key
-                    ? action.hash
-                    : numericDefault(
-                          specs.find((f) => f.key === name)!,
-                          true,
-                      ),
-            );
-        if (action.type === 'remove') array.splice(action.index, 1);
-        if (action.type === 'move' && action.to >= 0 && action.to < array.length)
-            array.splice(action.to, 0, array.splice(action.index, 1)[0]!);
-        next[name] = array;
-    }
-    return next;
-}
-export function toggleParallel(value: Record<string, unknown>, field: FieldSpec, enabled: boolean) {
-    const next = { ...value };
-    const requirements = value[field.lengthOf!];
-    if (enabled)
-        next[field.key] = Array.from(
-            { length: Array.isArray(requirements) ? requirements.length : 0 },
-            () => numericDefault(field, true),
-        );
-    else delete next[field.key];
-    return next;
-}
 export interface ChangeTarget {
     stat: string;
     tab: string;
@@ -459,7 +406,7 @@ export function collectChanges(
         itemKey?: string,
         item?: string,
     ) {
-        if (equal(before, after)) return;
+        if (sameValue(before, after)) return;
         changes.push({
             id: `${file}:${stat}:${tab}:${itemKey ?? ''}:${field}`,
             file,
@@ -498,7 +445,7 @@ export function collectChanges(
         itemKey?: string,
         item?: string,
     ) {
-        if (equal(before, after)) return;
+        if (sameValue(before, after)) return;
         if (spec.entity && spec.kind === 'object' && isRecord(before) && isRecord(after)) {
             for (const field of spec.entity.fields)
                 fieldChanges(
@@ -517,7 +464,12 @@ export function collectChanges(
             spec.kind === 'objectArray' &&
             Array.isArray(before) &&
             Array.isArray(after) &&
-            before.length === after.length
+            before.length === after.length &&
+            before.every((row, index) => {
+                const next = after[index];
+                const key = spec.entity!.uniqueKey;
+                return !key || (isRecord(row) && isRecord(next) && sameValue(row[key], next[key]));
+            })
         ) {
             before.forEach((old, index) => {
                 const next = after[index];

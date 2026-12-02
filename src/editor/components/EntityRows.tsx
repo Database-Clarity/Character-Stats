@@ -6,6 +6,7 @@ import {
     useRef,
     useState,
     type KeyboardEvent,
+    type ReactNode,
     type RefObject,
     type SyntheticEvent,
 } from 'react';
@@ -13,6 +14,7 @@ import {
     labelParts,
     equal,
     groupRowsByValue,
+    groupValue,
     nextGroupSnapshot,
     type GroupSnapshot,
     type EntityRow,
@@ -45,6 +47,7 @@ export const EntityRows = memo(function EntityRows({
     wheelKeys,
     groupBy,
     editingGroup,
+    headerAction,
     typing = false,
 }: {
     collection: string;
@@ -65,6 +68,7 @@ export const EntityRows = memo(function EntityRows({
     /** Registry field (`groupBy`) whose shared values group the rows. */
     groupBy?: FieldSpec | undefined;
     editingGroup?: string[] | null;
+    headerAction?: ReactNode;
     /** A text field in the editor has focus: rows keep their group until it ends. */
     typing?: boolean;
 }) {
@@ -91,9 +95,10 @@ export const EntityRows = memo(function EntityRows({
             groupBy
                 ? groupRowsByValue(rows, (row) => {
                       const id = rowKey(row);
-                      return snapshotValues?.has(id)
+                      const value = snapshotValues?.has(id)
                           ? snapshotValues.get(id)
                           : row.item[groupBy.key];
+                      return groupValue(groupBy, value);
                   })
                 : undefined,
         [rows, groupBy, snapshotValues, idKey],
@@ -244,6 +249,7 @@ export const EntityRows = memo(function EntityRows({
                     <h2>{collectionLabel(collection)}</h2>
                     <span className="muted mono">{rows.filter((row) => !row.deleted).length}</span>
                     <div className="toolbar">
+                        {headerAction}
                         <button
                             className="icon-button"
                             aria-label={`Add ${entityName} draft`}
@@ -334,8 +340,10 @@ export const EntityRows = memo(function EntityRows({
                                                             .filter(
                                                                 (row) =>
                                                                     !row.deleted &&
-                                                                    row.item[groupBy.key] ===
-                                                                        cooldown,
+                                                                    groupValue(
+                                                                        groupBy,
+                                                                        row.item[groupBy.key],
+                                                                    ) === cooldown,
                                                             )
                                                             .map(rowKey);
                                                         if (currentIds.length > 1)

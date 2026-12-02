@@ -808,6 +808,9 @@ meter::-moz-meter-bar {
     border: 1px solid var(--border);
     border-radius: 6px;
 }
+.speed-sprint {
+    grid-column: 1 / -1;
+}
 .speed > span {
     color: var(--muted);
     font-size: 0.74rem;

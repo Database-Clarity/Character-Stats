@@ -285,18 +285,29 @@ describe('CLI build and update serialization', () => {
         const out = join(root, 'out');
         const path = join(root, 'sources', 'stats', 'class.json');
         const source = fixture().stats.find((stat) => stat.Name === 'Class')!;
-        const first = { Hash: 10, Name: 'First', Requirements: [0], CooldownOverride: 100 };
-        const second = { Hash: 20, Name: 'Second', Requirements: [0], CooldownOverride: 80 };
+        const first = {
+            Hash: 10,
+            Name: 'First',
+            Rules: [{ Match: {}, CooldownOverride: { pve: 100 } }],
+        };
+        const second = {
+            Hash: 20,
+            Name: 'Second',
+            Rules: [{ Match: {}, CooldownOverride: { pve: 80 } }],
+        };
         source.Overrides = [first, second];
         await writeFile(path, serializeSource(source));
         await buildData({ root, outDir: out, now: () => releaseTimestamp });
 
-        source.Overrides = [second, { ...first, CooldownOverride: 90 }];
+        source.Overrides = [
+            second,
+            { ...first, Rules: [{ Match: {}, CooldownOverride: { pve: 90 } }] },
+        ];
         await writeFile(path, serializeSource(source));
         await buildData({ root, outDir: out, now: () => releaseTimestamp });
         const changelog = await readFile(join(out, 'CHANGELOGS.md'), 'utf8');
         expect(changelog).toContain(
-            '- Changed Class / Overrides / First (10) / CooldownOverride to 90 (from 100).',
+            '- Changed Class / Overrides / First (10) / Rules / All / CooldownOverride / pve to 90 (from 100).',
         );
         expect(changelog).toContain('- Updated Class / Overrides order.');
     });

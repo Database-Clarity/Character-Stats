@@ -33,6 +33,14 @@ export interface FieldSpec extends NumericConstraints {
     uniqueItems?: boolean;
     lengthOf?: string;
     requires?: string;
+    /** This field is required and available only for the given sibling enum value. */
+    onlyWhen?: { key: string; value: string };
+    /** Renders the nested numeric activity values together. */
+    activityValue?: boolean;
+    /** Group rows by this child value instead of the complete object. */
+    groupByValue?: string;
+    /** Read this sibling to choose the Manifest definition table. */
+    refTypeField?: string;
     items?: NumericConstraints & { integer?: boolean; precision?: number };
     domain?: Domain;
     firstValue?: number;
@@ -45,9 +53,10 @@ export interface FieldSpec extends NumericConstraints {
     label?: string;
     multiline?: boolean;
     group?: string;
-    itemRef?: 'ability' | 'item' | 'any';
-    refSubclassFilters?: boolean;
+    itemRef?: 'ability' | 'subclass' | 'super' | 'sandboxPerk' | 'item' | 'any';
     indexLabel?: string;
+    stackCounts?: boolean;
+    integerWhen?: { key: string; value: string };
     /** Editor-only: collection rows sharing this field's value are listed and edited as a group. */
     groupBy?: boolean;
     /** Editor-only: offers a 1/y reciprocal view toggle on the curve plot with this label. */
@@ -65,6 +74,8 @@ export interface EntitySpec {
     fields: readonly FieldSpec[];
     anyOf?: readonly (readonly string[])[];
     uniqueKey?: string;
+    /** Alternate identifiers share the primary identity namespace of this collection. */
+    aliasesKey?: string;
     /** Collection order participates in resolving the effects of these entries. */
     orderSensitive?: boolean;
 }
@@ -89,4 +100,17 @@ export function collectionItems(
         const items = source[key];
         return matches(spec) && Array.isArray(items) ? items.filter(isRecord) : [];
     });
+}
+
+/** Stable identity for scalar keys and selectors, independent of JSON property order. */
+export function identityValue(value: unknown): string {
+    return isRecord(value)
+        ? JSON.stringify(
+              Object.fromEntries(
+                  Object.keys(value)
+                      .sort()
+                      .map((key) => [key, value[key]]),
+              ),
+          )
+        : String(value);
 }

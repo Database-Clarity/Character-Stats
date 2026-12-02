@@ -74,14 +74,19 @@ describe('reusable validators', () => {
     });
 });
 describe('entity validation', () => {
-    const ability = { Hash: 1, Name: 'A', BaseCooldown: 12, ChunkEnergyScalar: 0.5 };
+    const ability = {
+        Hash: 1,
+        Name: 'A',
+        BaseCooldown: { pve: 12 },
+        ChunkEnergyScalar: { pve: 0.5 },
+    };
     it('validates ability fields, charge scaling, and editor-only notes', () => {
         expect(validateEntity(abilitySpec, ability)).toEqual([]);
         for (const patch of [
             { Hash: -1 },
             { Name: '' },
-            { BaseCooldown: 0 },
-            { ChunkEnergyScalar: -0.1 },
+            { BaseCooldown: { pve: 0 } },
+            { ChunkEnergyScalar: { pve: -0.1 } },
             { ChargeBasedScaling: [] },
             { ChargeBasedScaling: [1, 0] },
         ]) {
@@ -95,36 +100,51 @@ describe('entity validation', () => {
             expect(
                 validateEntity(abilitySpec, {
                     ...ability,
-                    ChunkEnergyScalar,
+                    ChunkEnergyScalar: { pve: ChunkEnergyScalar },
                     ChargeBasedScaling: [1],
                 }),
             ).toEqual([]);
         expect(validateEntity(abilitySpec, { ...ability, Unknown: 1 })).not.toEqual([]);
     });
     it('allows nonnegative Super regen without an arbitrary upper bound, rejects retired tier', () => {
-        const superAbility = { Hash: 1, Name: 'S', BaseCooldown: 100, ActiveRegenScalar: 1 };
+        const superAbility = {
+            Hash: 1,
+            Name: 'S',
+            BaseCooldown: { pve: 100 },
+            ActiveRegenScalar: { pve: 1 },
+        };
         expect(validateEntity(superAbilitySpec, superAbility)).toEqual([]);
         for (const ActiveRegenScalar of [0, 2, 10]) {
             expect(
-                validateEntity(superAbilitySpec, { ...superAbility, ActiveRegenScalar }),
+                validateEntity(superAbilitySpec, {
+                    ...superAbility,
+                    ActiveRegenScalar: { pve: ActiveRegenScalar },
+                }),
             ).toEqual([]);
         }
         expect(
-            validateEntity(superAbilitySpec, { ...superAbility, ActiveRegenScalar: -1 }),
+            validateEntity(superAbilitySpec, { ...superAbility, ActiveRegenScalar: { pve: -1 } }),
         ).not.toEqual([]);
         expect(validateEntity(superAbilitySpec, { ...superAbility, SuperTier: 1 })).not.toEqual([]);
     });
     it('validates published numeric precision and enhanced Super tooltip dependencies', () => {
-        expect(validateEntity(abilitySpec, { ...ability, BaseCooldown: 0.0004 })).toMatchObject([
-            { path: 'Ability.BaseCooldown', message: expect.stringContaining('after rounding') },
+        expect(
+            validateEntity(abilitySpec, { ...ability, BaseCooldown: { pve: 0.0004 } }),
+        ).toMatchObject([
+            {
+                path: 'Ability.BaseCooldown.pve',
+                message: expect.stringContaining('after rounding'),
+            },
         ]);
-        expect(validateEntity(abilitySpec, { ...ability, BaseCooldown: 0.0006 })).toEqual([]);
+        expect(validateEntity(abilitySpec, { ...ability, BaseCooldown: { pve: 0.0006 } })).toEqual(
+            [],
+        );
         expect(
             validateEntity(superAbilitySpec, {
                 Hash: 1,
                 Name: 'S',
-                BaseCooldown: 100,
-                ActiveRegenScalar: 1,
+                BaseCooldown: { pve: 100 },
+                ActiveRegenScalar: { pve: 1 },
                 EnhancedDurationTooltip: 'Super.Duration',
             }),
         ).toMatchObject([
@@ -134,32 +154,33 @@ describe('entity validation', () => {
             },
         ]);
     });
-    it('enforces lengthOf and anyOf', () => {
-        const override = { Hash: 2, Name: 'O', Requirements: [0, -123, 1] };
-        expect(validateEntity(overrideSpec, override)[0]?.message).toBe(
-            'Set Cooldown override, PvP cooldown override, Cooldown scalar, PvP cooldown scalar, Chunk energy scalar or PvP chunk energy scalar',
-        );
+    it('validates rule selectors, activity values, and unique match identities', () => {
+        const override = { Hash: 2, Name: 'O' };
+        const a = { Match: { Ability: 1, Super: 2 }, Scalar: { pvp: 1 } };
+        const b = { Match: { Super: 2, Ability: 1 }, ChunkEnergyOverride: { pve: 0 } };
+        expect(validateEntity(overrideSpec, { ...override, Rules: [a] })).toEqual([]);
+        expect(validateEntity(overrideSpec, { ...override, Rules: [b] })).toEqual([]);
+        expect(validateEntity(overrideSpec, { ...override, Rules: [a, b] })).toMatchObject([
+            {
+                path: 'Override.Rules[1].Match',
+                message: expect.stringContaining('Duplicate Match'),
+            },
+        ]);
+        for (const Rules of [
+            [],
+            [{ Match: {} }],
+            [{ Match: {}, Scalar: {} }],
+            [{ Match: { Subclass: -1 }, Scalar: { pve: 2 } }],
+        ])
+            expect(validateEntity(overrideSpec, { ...override, Rules })).not.toEqual([]);
         expect(
-            validateEntity(overrideSpec, { ...override, Scalar: [1] }).some((e) =>
-                e.message.includes('length'),
-            ),
-        ).toBe(true);
-        expect(validateEntity(overrideSpec, { ...override, Scalar: [1, 2, 3] })).toEqual([]);
-        expect(
-            validateEntity(overrideSpec, { ...override, Requirements: [1, 1], Scalar: [1, 1] }),
-        ).toMatchObject([{ path: 'Override.Requirements[1]', message: 'Duplicate value: 1' }]);
-        expect(
-            validateEntity(overrideSpec, { ...override, ChunkEnergyOverride: [0.5, 1, 0.5] }),
-        ).toEqual([]);
-        expect(
-            validateEntity(overrideSpec, { ...override, Requirements: [], CooldownOverride: 10 }),
-        ).not.toEqual([]);
-        expect(
-            validateEntity(overrideSpec, { ...override, ChunkEnergyOverride: [-0.1, 1, 0.5] }),
-        ).not.toEqual([]);
-        expect(
-            validateEntity(overrideSpec, { ...override, ChunkEnergyOverride: [0, 0.1, 10] }),
-        ).toEqual([]);
+            validateCollection(overrideSpec, [
+                { ...override, Rules: [a], AlsoMatches: [3] },
+                { ...override, Hash: 3, Rules: [b] },
+            ]),
+        ).toMatchObject([
+            { path: 'Override[1].Hash', message: expect.stringContaining('Duplicate') },
+        ]);
     });
     it('enforces uniqueness within each collection, including movement class hashes', () => {
         expect(
@@ -175,16 +196,28 @@ describe('entity validation', () => {
         ).toBe(true);
         expect(validateCollection(abilitySpec, null)).not.toEqual([]);
     });
-    it('validates full source sets and warns on unknown positive requirement hashes', () => {
+    it('validates full source sets and rejects unknown ability, subclass, and Super selector hashes', () => {
         const data = fixture();
         expect(validateSources(data, fixtureLocale())).toEqual([]);
         data.stats.find((s) => s.Name === 'Melee')!.Overrides = [
-            { Hash: 3, Name: 'O', Requirements: [999], Scalar: [1] },
+            {
+                Hash: 3,
+                Name: 'O',
+                Rules: [{ Match: { Ability: 999, Subclass: 997, Super: 998 }, Scalar: { pve: 1 } }],
+            },
         ];
         expect(validateSources(data)).toEqual([
             expect.objectContaining({
-                severity: 'warning',
+                severity: 'error',
                 message: expect.stringContaining('999'),
+            }),
+            expect.objectContaining({
+                severity: 'error',
+                message: expect.stringContaining('997'),
+            }),
+            expect.objectContaining({
+                severity: 'error',
+                message: expect.stringContaining('998'),
             }),
         ]);
         data.stats[0]!.Hash = 0;

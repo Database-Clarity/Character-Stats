@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { GitHubDataSource } from '../data';
 import { BranchExistsError, StaleHeadError } from '../github/client';
 import { branchNameProblem, defaultBranchName } from '../github/refNames';
-import { conflictLabel, summarizeValue } from '../state/locationLabels';
+import type { FieldSpec } from '../../core';
+import { conflictFieldSpec, conflictLabel, summarizeValue } from '../state/locationLabels';
 import {
     alreadyOnRemote,
     editedSinceMerge,
@@ -38,8 +39,18 @@ function textChange(before: string, after: string) {
     };
 }
 
-function ConflictDiff({ label, base, value }: { label: string; base: unknown; value: unknown }) {
-    const diff = structuredDiff(base, value);
+function ConflictDiff({
+    label,
+    base,
+    value,
+    spec,
+}: {
+    label: string;
+    base: unknown;
+    value: unknown;
+    spec?: FieldSpec | undefined;
+}) {
+    const diff = structuredDiff(base, value, spec);
     if (diff && (diff.changes.length || diff.formatChange)) {
         return (
             <section aria-label={label}>
@@ -76,15 +87,17 @@ export function ConflictValues({
     base,
     working,
     remote,
+    spec,
 }: {
     base: unknown;
     working: unknown;
     remote: unknown;
+    spec?: FieldSpec | undefined;
 }) {
     return (
         <div className="structured-diff">
-            <ConflictDiff label="Base to Working" base={base} value={working} />
-            <ConflictDiff label="Base to Remote" base={base} value={remote} />
+            <ConflictDiff label="Base to Working" base={base} value={working} spec={spec} />
+            <ConflictDiff label="Base to Remote" base={base} value={remote} spec={spec} />
             <details>
                 <summary>Show full Base, Working, and Remote values</summary>
                 {(
@@ -124,7 +137,7 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
     const [success, setSuccess] = useState('');
     const [prUrl, setPrUrl] = useState('');
     const errors = state.issues.filter((issue) => issue.severity === 'error');
-    const github = state.source instanceof GitHubDataSource ? state.source : undefined;
+    const github = state.source.readOnly ? undefined : state.source;
     const baseBranch = github?.client.repo.branch;
     const branchProblem = mode === 'pr' ? branchNameProblem(branch.trim()) : undefined;
     const unresolved = state.conflicts.length;
@@ -394,6 +407,7 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
                                             ))
                                         )}
                                         <ConflictValues
+                                            spec={conflictFieldSpec(conflict, file)}
                                             base={conflict.base}
                                             working={working}
                                             remote={conflict.theirs}

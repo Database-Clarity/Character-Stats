@@ -373,9 +373,6 @@
         width: 20px;
         height: 20px;
     }
-    .requirement-row {
-        flex-wrap: wrap;
-    }
     .page-heading code {
         overflow: hidden;
         white-space: nowrap;
@@ -529,6 +526,9 @@ span[role='img']::after {
 .list-back {
     display: none;
 }
+.entity-list .list-preview-toggle {
+    display: none;
+}
 @media (max-width: 600px) {
     .entity-layout,
     .entity-layout.without-context {
@@ -542,6 +542,9 @@ span[role='img']::after {
         display: inline-block;
         flex: none;
         font-size: var(--text-label-sm);
+    }
+    .entity-list .list-preview-toggle {
+        display: inline-block;
     }
     /* Text tab: the preview controls scroll away with the fields instead of pinning a band. */
     .text-editor {
@@ -626,7 +629,6 @@ span[role='img']::after {
     }
 }
 @media (max-width: 600px) {
-    .requirement-row .identity-hash,
     .context-table .identity-hash {
         display: none;
     }
@@ -644,9 +646,6 @@ span[role='img']::after {
     }
     .context .table-scroll {
         --scroll-bg: var(--surface-inset);
-    }
-    .requirement-row > .hash-identity {
-        flex: 1 1 100%;
     }
     .editor-header {
         min-height: 48px;
@@ -697,8 +696,7 @@ span[role='img']::after {
     ) {
         min-height: 32px;
     }
-    .icon-button,
-    .chip-actions button {
+    .icon-button {
         width: auto;
         min-width: 32px;
         height: 32px;

@@ -3,8 +3,7 @@ import { validateEntity, type EntitySpec } from '../../core';
 import { identityKey } from '../state/editing';
 import { updateProperty } from '../state/store';
 import { FieldInput } from './FieldInput';
-import { Collapse, FieldName } from './EditorPrimitives';
-import { RequirementEditor } from './RequirementEditor';
+import { Collapse } from './EditorPrimitives';
 import { pickedEntry } from './manifestHelpers';
 import { DraftValidationContext, issuesVisible } from './draftValidation';
 
@@ -15,6 +14,7 @@ export function EntityForm({
     file,
     path,
     abilities,
+    supers = [],
     fieldPrefix = '',
     onChange,
 }: {
@@ -23,27 +23,30 @@ export function EntityForm({
     saved: Record<string, unknown>;
     file: string;
     path: string;
-    abilities: Record<string, unknown>[];
+    abilities: readonly Record<string, unknown>[];
+    supers?: readonly Record<string, unknown>[];
     fieldPrefix?: string;
     onChange(next: Record<string, unknown>): void;
 }) {
-    const requirements = spec.fields.filter(
-        (f) =>
-            f.itemRef &&
-            f.kind === 'intArray' &&
-            (f.refSubclassFilters || spec.fields.some((column) => column.lengthOf === f.key)),
+    const visible = spec.fields.filter(
+        (field) => !field.onlyWhen || value[field.onlyWhen.key] === field.onlyWhen.value,
     );
-    const normal = spec.fields.filter(
-        (f) => !requirements.includes(f) && !requirements.some((r) => f.lengthOf === r.key),
-    );
-    const groups = [...new Set(normal.map((f) => f.group ?? 'Properties'))];
+    const groups = [...new Set(visible.map((field) => field.group ?? 'Properties'))];
+    function update(key: string, next: unknown) {
+        let result = updateProperty(value, key, next);
+        for (const field of spec.fields) {
+            if (field.onlyWhen?.key === key && field.onlyWhen.value !== next)
+                result = updateProperty(result, field.key, undefined);
+        }
+        onChange(result);
+    }
     const draftValidation = useContext(DraftValidationContext);
     const issues = issuesVisible(draftValidation, spec.name) ? validateEntity(spec, value) : [];
     return (
         <div className="entity-form">
             {groups.map((group) => (
                 <Collapse key={group} storageKey={`${file}:${path}:${group}`} title={group}>
-                    {normal
+                    {visible
                         .filter((f) => (f.group ?? 'Properties') === group)
                         .map((field) => (
                             <FieldInput
@@ -52,6 +55,8 @@ export function EntityForm({
                                 value={value[field.key]}
                                 saved={saved[field.key]}
                                 siblings={value}
+                                abilities={abilities}
+                                supers={supers}
                                 manifestTable={
                                     spec.role === 'movementClass' && field.key === identityKey(spec)
                                         ? 'class'
@@ -60,32 +65,12 @@ export function EntityForm({
                                 file={file}
                                 path={`${path}.${field.key}`}
                                 fieldPath={`${fieldPrefix}${field.key}`}
-                                onChange={(next) =>
-                                    onChange(updateProperty(value, field.key, next))
-                                }
+                                onChange={(next) => update(field.key, next)}
                                 onPickEntry={(entry) =>
                                     onChange(pickedEntry(spec, value, field.key, entry))
                                 }
                             />
                         ))}
-                </Collapse>
-            ))}
-            {requirements.map((field) => (
-                <Collapse
-                    key={field.key}
-                    storageKey={`${file}:${path}:${field.key}`}
-                    title={<FieldName spec={field} />}
-                >
-                    <RequirementEditor
-                        field={field}
-                        fields={spec.fields}
-                        value={value}
-                        saved={saved}
-                        abilities={abilities}
-                        fieldPrefix={fieldPrefix}
-                        scope={file + ':' + path + ':' + field.key}
-                        onChange={onChange}
-                    />
                 </Collapse>
             ))}
             {issues

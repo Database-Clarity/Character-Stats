@@ -19,8 +19,13 @@ describe('cooldown group member details', () => {
 
     it('lists each ability and resolves manifest names with source-name fallback', () => {
         const members = [
-            { Hash: 1, Name: 'Firebolt', BaseCooldown: 64, ChunkEnergyScalar: 1 },
-            { Hash: 2, Name: 'Source name', BaseCooldown: 64, ChunkEnergyScalar: 0.8 },
+            { Hash: 1, Name: 'Firebolt', BaseCooldown: { pve: 64 }, ChunkEnergyScalar: { pve: 1 } },
+            {
+                Hash: 2,
+                Name: 'Source name',
+                BaseCooldown: { pve: 64 },
+                ChunkEnergyScalar: { pve: 0.8 },
+            },
         ];
         const html = renderToStaticMarkup(
             createElement(AbilityGroupEditor, {
@@ -56,8 +61,8 @@ describe('cooldown group member details', () => {
         const ability = memberDetailValues(abilitySpec, {
             Hash: 1,
             Name: 'Firebolt',
-            BaseCooldown: 64,
-            ChunkEnergyScalar: 1,
+            BaseCooldown: { pve: 64 },
+            ChunkEnergyScalar: { pve: 1 },
         });
         expect(ability.filter(({ field }) => field).map(({ field }) => field?.key)).toEqual(
             abilitySpec.fields
@@ -72,16 +77,16 @@ describe('cooldown group member details', () => {
         const superAbility = memberDetailValues(superAbilitySpec, {
             Hash: 3,
             Name: 'Nova Bomb',
-            BaseCooldown: 600,
-            ActiveRegenScalar: 1.25,
+            BaseCooldown: { pve: 600 },
+            ActiveRegenScalar: { pve: 1.25 },
         });
         expect(superAbility.filter(({ field }) => field).map(({ field }) => field?.key)).toEqual(
             superAbilitySpec.fields
                 .map(({ key }) => key)
                 .filter((key) => key !== 'Hash' && key !== 'Name'),
         );
-        expect(superAbility.find(({ field }) => field?.key === 'ActiveRegenScalar')?.value).toBe(
-            1.25,
+        expect(superAbility.find(({ field }) => field?.key === 'ActiveRegenScalar')?.value).toEqual(
+            { pve: 1.25 },
         );
     });
 
@@ -90,8 +95,8 @@ describe('cooldown group member details', () => {
         const details = memberDetailValues(abilitySpec, {
             Hash: 1,
             Name: 'Firebolt',
-            BaseCooldown: 82.123,
-            ChunkEnergyScalar: 0.855,
+            BaseCooldown: { pve: 82.123 },
+            ChunkEnergyScalar: { pve: 0.855 },
             ChargeBasedScaling: chargeValues,
         });
         expect(
@@ -105,6 +110,6 @@ describe('cooldown group member details', () => {
                 details.find(({ field }) => field?.key === 'BaseCooldown')?.value,
                 abilitySpec.fields.find(({ key }) => key === 'BaseCooldown'),
             ),
-        ).toBe('82.123');
+        ).toContain('82.123');
     });
 });

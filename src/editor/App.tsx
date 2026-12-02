@@ -7,6 +7,7 @@ import {
     adjacentChange,
     changeAffectsStat,
     groupByField,
+    groupValue,
     identityKey,
     indexEntityRows,
     type ChangeTarget,
@@ -195,15 +196,18 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         const group = selection.groupMembers;
         const groupItems = group?.map((id) => currentById.get(id));
         const firstGroupItem = groupItems?.[0];
-        const groupKey = groupByField(collectionSpec)?.key;
+        const groupField = groupByField(collectionSpec);
         const validGroup =
             group !== undefined &&
-            groupKey !== undefined &&
+            groupField !== undefined &&
             group.length > 1 &&
             groupItems !== undefined &&
             firstGroupItem !== undefined &&
             groupItems.every(
-                (item) => item !== undefined && item[groupKey] === firstGroupItem[groupKey],
+                (item) =>
+                    item !== undefined &&
+                    groupValue(groupField, item[groupField.key]) ===
+                        groupValue(groupField, firstGroupItem[groupField.key]),
             );
         return {
             stat,

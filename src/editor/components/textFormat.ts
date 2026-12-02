@@ -3,7 +3,7 @@ export function plural(count: number, singular: string, pluralForm = `${singular
     return `${count} ${count === 1 ? singular : pluralForm}`;
 }
 
-/** Display name for a collection key, e.g. `SuperAbilities` -> `Super abilities`. */
+/** Insert spaces in collection keys used as display labels. */
 export function collectionLabel(key: string): string {
     return key.replace(/([a-z])([A-Z])/g, (_, lower: string, upper: string) => {
         return `${lower} ${upper.toLowerCase()}`;

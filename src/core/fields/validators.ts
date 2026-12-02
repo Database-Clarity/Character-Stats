@@ -1,6 +1,7 @@
 import { analyzeCurve, roundValue } from '../curves';
 import {
     isRecord,
+    identityValue,
     type EntitySpec,
     type FieldSpec,
     type NumericConstraints,
@@ -56,8 +57,11 @@ export function validateField(
         severity: 'error',
     });
 
+    if (spec.onlyWhen && siblings[spec.onlyWhen.key] !== spec.onlyWhen.value) {
+        return value === undefined ? [] : [issue('Only valid for ' + spec.onlyWhen.value)];
+    }
     if (value === undefined) {
-        return spec.required ? [issue('Required')] : [];
+        return spec.required || spec.onlyWhen ? [issue('Required')] : [];
     }
     if (spec.kind === 'enum') {
         return typeof value === 'string' && spec.values?.some((entry) => entry.value === value)
@@ -222,20 +226,26 @@ export function validateCollection(
     if (!Array.isArray(values)) {
         return [{ path, message: 'Expected entity array', severity: 'error' }];
     }
-    const seen = new Set<unknown>();
+    const seen = new Set<string>();
     return values.flatMap((v, i) => {
-        const errors = validateEntity(spec, v, path + '[' + i + ']');
+        const row = path + '[' + i + ']';
+        const errors = validateEntity(spec, v, row);
+        if (!isRecord(v)) return errors;
         const key = spec.uniqueKey ?? 'Hash';
-        if (isRecord(v) && v[key] !== undefined) {
-            if (seen.has(v[key])) {
-                errors.push({
-                    path: path + '[' + i + '].' + key,
-                    message: 'Duplicate ' + key + ': ' + String(v[key]),
-                    severity: 'error',
-                });
+        function register(value: unknown, path: string, label: string) {
+            if (value === undefined) return;
+            const id = identityValue(value);
+            if (seen.has(id)) {
+                errors.push({ path, message: 'Duplicate ' + label + ': ' + id, severity: 'error' });
             }
-            seen.add(v[key]);
+            seen.add(id);
         }
+        register(v[key], row + '.' + key, key);
+        const aliases = spec.aliasesKey && v[spec.aliasesKey];
+        if (Array.isArray(aliases))
+            aliases.forEach((value, index) =>
+                register(value, row + '.' + spec.aliasesKey + '[' + index + ']', 'hash or alias'),
+            );
         return errors;
     });
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     calculateCooldown,
+    calculateChunkEnergy,
     calculateActiveRegen,
     effectiveActiveRegen,
     effectiveCooldown,
@@ -23,47 +24,80 @@ import superData from '../sources/stats/super.json';
 import classData from '../sources/stats/class.json';
 import type { StatSource } from '../src/core';
 const curve: Curve = { Values: Array.from({ length: 101 }, (_, x) => 1 - x / 200) };
-const ability = { Hash: 1, Name: 'A', BaseCooldown: 100, ChunkEnergyScalar: 0.5 };
+const findSuper = (source: StatSource, hash?: number): SuperAbility =>
+    source.Abilities!.find(
+        (entry): entry is SuperAbility =>
+            'ActiveRegenScalar' in entry && (hash === undefined || entry.Hash === hash),
+    )!;
+const ability = { Hash: 1, Name: 'A', BaseCooldown: { pve: 100 }, ChunkEnergyScalar: { pve: 0.5 } };
 describe('context calculations', () => {
     it('clamps above 100 and applies replacement before stacked scalars', () => {
         const overrides: Override[] = [
-            { Hash: 2, Name: 'Scale', Requirements: [1], Scalar: [0.5] },
-            { Hash: 3, Name: 'Replace', Requirements: [0], CooldownOverride: 80, Scalar: [2] },
-            { Hash: 4, Name: 'Other', Requirements: [99], CooldownOverride: 1 },
+            { Hash: 2, Name: 'Scale', Rules: [{ Match: { Ability: 1 }, Scalar: { pve: 0.5 } }] },
+            {
+                Hash: 3,
+                Name: 'Replace',
+                Rules: [{ Match: {}, CooldownOverride: { pve: 80 }, Scalar: { pve: 2 } }],
+            },
+            {
+                Hash: 4,
+                Name: 'Other',
+                Rules: [{ Match: { Ability: 99 }, CooldownOverride: { pve: 1 } }],
+            },
         ];
         expect(calculateCooldown(ability, overrides, curve, 200)).toEqual({
             cooldown: 40,
             effectiveBase: 80,
             appliedOverrides: [2, 3],
-            unresolved: [],
         });
         expect(calculateCooldown(ability, [], curve, 0).cooldown).toBe(100);
     });
-    it('uses per-requirement scalar and reports unresolved subclass filters', () => {
-        const result = calculateCooldown(
-            ability,
-            [{ Hash: 4, Name: 'O', Requirements: [99, 1, -123], Scalar: [9, 0.5, 2] }],
-            curve,
-            0,
-        );
-        expect(result.cooldown).toBe(50);
-        expect(result.unresolved).toEqual([
-            { hash: -123, message: 'subclass filter, cannot resolve' },
-        ]);
+    it('matches ordered wildcard, ability, subclass, and conjunctive rules', () => {
+        const overrides: Override[] = [
+            {
+                Hash: 4,
+                Name: 'Ordered',
+                Rules: [
+                    { Match: {}, CooldownOverride: { pve: 80 }, Scalar: { pve: 2 } },
+                    { Match: { Ability: 1 }, Scalar: { pve: 0.5 } },
+                    { Match: { Subclass: 123 }, CooldownOverride: { pve: 70 } },
+                    {
+                        Match: { Ability: 1, Super: 456 },
+                        CooldownOverride: { pve: 35, pvp: 25 },
+                        Scalar: { pvp: 3 },
+                    },
+                    { Match: { Ability: 99, Super: 456 }, CooldownOverride: { pve: 1 } },
+                ],
+            },
+        ];
+        const run = (activity: 'PVE' | 'PVP', context = {}) =>
+            calculateCooldown(ability, overrides, curve, 0, activity, context).cooldown;
+        expect(run('PVE')).toBe(80);
+        expect(run('PVE', { subclassHash: 123, superHash: 999 })).toBe(70);
+        expect(run('PVE', { subclassHash: 123, superHash: 456 })).toBe(35);
+        expect(run('PVP', { subclassHash: 123, superHash: 456 })).toBe(75);
+        expect(
+            calculateCooldown(
+                ability,
+                [{ ...overrides[0]!, Rules: [...overrides[0]!.Rules].reverse() }],
+                curve,
+                0,
+                'PVE',
+                { subclassHash: 123, superHash: 456 },
+            ).cooldown,
+        ).toBe(80);
     });
     it('calculates active Super regen with activity mode and Super overrides', () => {
         const superAbility: SuperAbility = {
             Hash: 1,
             Name: 'S',
-            BaseCooldown: 556,
-            ActiveRegenScalar: 2.7,
-            PVPActiveRegenScalar: 0.9,
+            BaseCooldown: { pve: 556 },
+            ActiveRegenScalar: { pve: 2.7, pvp: 0.9 },
         };
         const nighthawk: SuperOverride = {
             Hash: 3960926756,
             Name: 'Celestial Nighthawk',
-            Requirements: [1],
-            ActiveRegenOverride: [0.9],
+            Rules: [{ Match: { Ability: 1 }, ActiveRegenOverride: { pve: 0.9 } }],
         };
         expect(calculateActiveRegen(superAbility, curve, 100)).toBeCloseTo(1.35, 12);
         expect(calculateActiveRegen(superAbility, curve, 100, [nighthawk], 'PVE')).toBeCloseTo(
@@ -79,11 +113,11 @@ describe('context calculations', () => {
     });
     it('applies the 0.9x PvP active regen penalty to Prismatic Supers and preserves it under Celestial Nighthawk', () => {
         const superSource = superData as unknown as StatSource;
-        const solarMarksman = superSource.SuperAbilities!.find((a) => a.Hash === 375052468)!;
-        const prismMarksman = superSource.SuperAbilities!.find((a) => a.Hash === 2370269390)!;
-        const prismDeadfall = superSource.SuperAbilities!.find((a) => a.Hash === 2370269389)!;
+        const solarMarksman = findSuper(superSource, 375052468);
+        const prismMarksman = findSuper(superSource, 2370269390);
+        const prismDeadfall = findSuper(superSource, 2370269389);
         const nighthawk = (superSource.Overrides as SuperOverride[]).find(
-            (o) => o.Hash === 3960926756,
+            (o) => o.Hash === 2663272110,
         )!;
         expect(effectiveActiveRegen(superSource, solarMarksman, 100, [], 'PVP')).toBeCloseTo(
             0.9 * 1.15,
@@ -113,45 +147,158 @@ describe('context calculations', () => {
         )!;
         expect(
             effectiveCooldown(classSource, prismAcrobat, 0, [threadedSpecter], 'PVE').cooldown,
-        ).toBe(prismAcrobat.BaseCooldown);
+        ).toBe(prismAcrobat.BaseCooldown.pve);
         expect(
             effectiveCooldown(classSource, prismGambler, 0, [threadedSpecter]).cooldown,
-        ).toBeCloseTo(prismGambler.BaseCooldown * 1.6666666667, 2);
+        ).toBeCloseTo(prismGambler.BaseCooldown.pve * 1.6666666667, 2);
     });
     it.each([
-        [1322544481, [1, 0.8]],
+        [2471523345, [1, 0.8]],
         [3573490508, [0.8]],
-        [1467044898, [0.5, 0.4, 0.5, 0.4]],
-        [1619425569, [1, 1, 0.8]],
-    ])('preserves the Prismatic PvP chunk energy penalty on override %i', (hash, expected) => {
-        const row = classData.Overrides.find((override) => override.Hash === hash)!;
-        expect(row.PVPChunkEnergyOverride).toEqual(expected);
-        expect(row.Requirements).toHaveLength(expected.length);
+        [185514250, [0.5, 0.4, 0.5, 0.4]],
+        [692285813, [1, 1, 0.8, 0.8]],
+    ] as const)(
+        'preserves the Prismatic PvP chunk energy penalty on override %i',
+        (hash, expected) => {
+            const row = (classData.Overrides as Override[]).find(
+                (override) => override.Hash === hash,
+            )!;
+            expect(
+                row.Rules.map(
+                    (rule) => rule.ChunkEnergyOverride?.pvp ?? rule.ChunkEnergyOverride?.pve,
+                ),
+            ).toEqual(expected);
+        },
+    );
+    it.each([
+        [2445247031, 90009855, 489583096, undefined, 70],
+        [2471523345, 1322544481, 2868073560, undefined, 101.3],
+        [185514250, 1467044898, 2868073561, 2529942645, 70],
+        [692285813, 1619425569, 2711519340, 2370269391, 42],
+    ] as const)(
+        'activates class intrinsic %i once by either hash',
+        (plug, item, abilityHash, superHash, cooldown) => {
+            const source = classData as unknown as StatSource;
+            const ability = source.Abilities!.find(({ Hash }) => Hash === abilityHash)!;
+            for (const activity of ['PVE', 'PVP'] as const) {
+                for (const activeOverrides of [[plug], [item], [plug, item, item]]) {
+                    const context = superHash === undefined ? {} : { superHash };
+                    expect(
+                        loadoutCooldown(source, ability, 0, {
+                            activeOverrides,
+                            activity,
+                            ...context,
+                        }),
+                    ).toMatchObject({ cooldown, appliedOverrides: [plug] });
+                }
+            }
+            if (superHash !== undefined) {
+                expect(
+                    loadoutCooldown(source, ability, 0, { activeOverrides: [plug] })
+                        .appliedOverrides,
+                ).toEqual([]);
+                expect(
+                    loadoutCooldown(source, ability, 0, { activeOverrides: [plug], superHash: 1 })
+                        .appliedOverrides,
+                ).toEqual([]);
+            }
+        },
+    );
+    it.each([
+        [2663272110, 3960926756, 2370269390, 0.9, 0.81],
+        [1630940558, 2066430310, 2747500760, 1, 1],
+    ])('activates Super intrinsic %i once by either hash', (plug, item, superHash, pve, pvp) => {
+        const source = superData as unknown as StatSource;
+        const ability = findSuper(source, superHash);
+        for (const activeOverrides of [[plug], [item], [plug, item, item]]) {
+            expect(
+                loadoutCooldown(source, ability, 0, { activeOverrides }).appliedOverrides,
+            ).toEqual([plug]);
+            expect(loadoutActiveRegen(source, ability, 100, { activeOverrides })).toBeCloseTo(
+                pve * 0.9,
+                12,
+            );
+            expect(
+                loadoutActiveRegen(source, ability, 100, { activeOverrides, activity: 'PVP' }),
+            ).toBeCloseTo(pvp * 1.15, 12);
+        }
+    });
+    it('retains the PvP-only Bastion cooldown scalar and its PvE chunk effect', () => {
+        const source = classData as unknown as StatSource;
+        const ability = source.Abilities!.find(({ Hash }) => Hash === 2722641740)!;
+        expect(
+            loadoutCooldown(source, ability, 0, { activeOverrides: [1602994569] }).cooldown,
+        ).toBe(ability.BaseCooldown.pve);
+        expect(
+            loadoutCooldown(source, ability, 0, { activeOverrides: [1602994569], activity: 'PVP' })
+                .cooldown,
+        ).toBe(142.676);
+    });
+    it('uses activity fallback, preserves zero and supports PvP-only replacements', () => {
+        const overrides: Override[] = [
+            {
+                Hash: 20,
+                Name: 'PvP only',
+                Rules: [
+                    { Match: {}, CooldownOverride: { pvp: 50 }, ChunkEnergyOverride: { pvp: 0 } },
+                ],
+            },
+        ];
+        expect(calculateCooldown(ability, overrides, curve, 0, 'PVE').cooldown).toBe(100);
+        expect(calculateCooldown(ability, overrides, curve, 0, 'PVP').cooldown).toBe(50);
+        expect(calculateChunkEnergy(ability, overrides, 'PVE')).toBe(0.5);
+        expect(calculateChunkEnergy(ability, overrides, 'PVP')).toBe(0);
+        const superAbility: SuperAbility = {
+            Hash: 1,
+            Name: 'S',
+            BaseCooldown: { pve: 100 },
+            ActiveRegenScalar: { pve: 2 },
+        };
+        expect(calculateActiveRegen(superAbility, curve, 0, [], 'PVP')).toBe(2);
+        expect(
+            calculateActiveRegen(
+                superAbility,
+                curve,
+                0,
+                [
+                    {
+                        Hash: 20,
+                        Name: 'Suppress PvP only',
+                        Rules: [{ Match: { Super: 1 }, ActiveRegenOverride: { pvp: 0 } }],
+                    },
+                ],
+                'PVP',
+            ),
+        ).toBe(0);
     });
     it('applies only the explicit loadout overrides and uses collection order', () => {
         const source = fixture().stats.find((s) => s.Name === 'Super')!;
-        const superAbility = source.SuperAbilities![0]!;
+        const superAbility = findSuper(source);
         source.Overrides = [
             {
                 Hash: 10,
                 Name: 'First',
-                Requirements: [0],
-                CooldownOverride: 100,
-                ActiveRegenOverride: [0.6],
+                Rules: [
+                    {
+                        Match: {},
+                        CooldownOverride: { pve: 100 },
+                        ActiveRegenOverride: { pve: 0.6 },
+                    },
+                ],
             },
             {
                 Hash: 20,
                 Name: 'Second',
-                Requirements: [0],
-                CooldownOverride: 80,
-                ActiveRegenOverride: [0.8],
+                Rules: [
+                    { Match: {}, CooldownOverride: { pve: 80 }, ActiveRegenOverride: { pve: 0.8 } },
+                ],
             },
             {
                 Hash: 30,
                 Name: 'Inactive',
-                Requirements: [0],
-                CooldownOverride: 40,
-                ActiveRegenOverride: [0.4],
+                Rules: [
+                    { Match: {}, CooldownOverride: { pve: 40 }, ActiveRegenOverride: { pve: 0.4 } },
+                ],
             },
         ];
         const options = { activeOverrides: [20, 10] };
@@ -167,18 +314,19 @@ describe('context calculations', () => {
         const pvpAbility = {
             Hash: 10,
             Name: "Acrobat's Dodge",
-            BaseCooldown: 73,
-            PVPBaseCooldown: 148.5,
-            ChunkEnergyScalar: 0.7,
+            BaseCooldown: { pve: 73, pvp: 148.5 },
+            ChunkEnergyScalar: { pve: 0.7 },
         };
         const pvpOverride: Override = {
             Hash: 20,
             Name: 'Bastion',
-            Requirements: [10],
-            CooldownOverride: 108,
-            PVPCooldownOverride: 135,
-            Scalar: [1],
-            PVPScalar: [1.1],
+            Rules: [
+                {
+                    Match: { Ability: 10 },
+                    CooldownOverride: { pve: 108, pvp: 135 },
+                    Scalar: { pvp: 1.1 },
+                },
+            ],
         };
         expect(calculateCooldown(pvpAbility, [], curve, 0, 'PVE').cooldown).toBe(73);
         expect(calculateCooldown(pvpAbility, [], curve, 0, 'PVP').cooldown).toBe(148.5);
@@ -192,19 +340,21 @@ describe('context calculations', () => {
         'keeps Super cooldown fixed at stat %i, including overrides',
         (statValue) => {
             const source = fixture().stats.find((s) => s.Name === 'Super')!;
-            const superAbility = source.SuperAbilities![0]!;
+            const superAbility = findSuper(source);
             expect(source.Fields).not.toHaveProperty('CooldownScalars');
             expect(effectiveCooldown(source, superAbility, statValue).cooldown).toBe(200);
             expect(calculateCooldown(superAbility, [], curve, statValue).cooldown).toBe(200);
             expect(
                 effectiveCooldown(source, superAbility, statValue, [
-                    { Hash: 3, Name: 'Scale', Requirements: [superAbility.Hash], Scalar: [0.5] },
+                    {
+                        Hash: 3,
+                        Name: 'Scale',
+                        Rules: [{ Match: { Ability: superAbility.Hash }, Scalar: { pve: 0.5 } }],
+                    },
                     {
                         Hash: 4,
                         Name: 'Replace',
-                        Requirements: [0],
-                        CooldownOverride: 80,
-                        Scalar: [2],
+                        Rules: [{ Match: {}, CooldownOverride: { pve: 80 }, Scalar: { pve: 2 } }],
                     },
                 ]).cooldown,
             ).toBe(80);
@@ -216,8 +366,12 @@ describe('context calculations', () => {
             const source = fixture().stats.find((s) => s.Name === 'Melee')!;
             delete source.Fields.CooldownScalars;
             const overrides: Override[] = [
-                { Hash: 3, Name: 'Replace', Requirements: [0], CooldownOverride: 80 },
-                { Hash: 4, Name: 'Scale', Requirements: [ability.Hash], Scalar: [0.5] },
+                { Hash: 3, Name: 'Replace', Rules: [{ Match: {}, CooldownOverride: { pve: 80 } }] },
+                {
+                    Hash: 4,
+                    Name: 'Scale',
+                    Rules: [{ Match: { Ability: ability.Hash }, Scalar: { pve: 0.5 } }],
+                },
             ];
             expect(calculateCooldown(ability, [], undefined, statValue).cooldown).toBe(100);
             expect(effectiveCooldown(source, ability, statValue).cooldown).toBe(100);
