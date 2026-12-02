@@ -58,6 +58,17 @@ describe('ordered override rules', () => {
         expect(resolveConflict(value, conflicts[0]!, 'theirs')).toEqual(remote);
     });
 
+    it('requires an array choice when a changed Match overlaps an edit to the old rule', () => {
+        const renamed = row(404, 2);
+        const ours = doc(a, renamed, c);
+        const remote = doc(a, row(202, 5), c);
+        const { value, conflicts } = mergeFile(file, doc(a, b, c), ours, remote);
+        expect(value).toEqual(ours);
+        expect(conflicts).toHaveLength(1);
+        expect(conflicts[0]?.path).toEqual(['Overrides', { key: 'Hash', id: '99' }, 'Rules']);
+        expect(resolveConflict(value, conflicts[0]!, 'theirs')).toEqual(remote);
+    });
+
     it('merges disjoint PvE and PvP changes and targets conflicts at the activity leaf', () => {
         const local = { ...a, Scalar: { pve: 2 } };
         const remote = { ...a, Scalar: { pve: 1, pvp: 3 } };
@@ -77,6 +88,23 @@ describe('ordered override rules', () => {
         expect(resolveConflict(conflict.value, conflict.conflicts[0]!, 'theirs')).toEqual(
             doc(row(101, 4)),
         );
+    });
+
+    it('requires a choice when independent activity removals would leave an empty effect', () => {
+        const base = doc({ ...a, Scalar: { pve: 1, pvp: 2 } });
+        const ours = doc({ ...a, Scalar: { pvp: 2 } });
+        const remote = doc(a);
+        const result = mergeFile(file, base, ours, remote);
+        expect(result.value).toEqual(ours);
+        expect(result.conflicts).toHaveLength(1);
+        expect(result.conflicts[0]?.path).toEqual([
+            'Overrides',
+            { key: 'Hash', id: '99' },
+            'Rules',
+            { key: 'Match', id: '{"Ability":101}' },
+            'Scalar',
+        ]);
+        expect(resolveConflict(result.value, result.conflicts[0]!, 'theirs')).toEqual(remote);
     });
 });
 

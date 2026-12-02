@@ -140,8 +140,10 @@ the value's typed precision. The ordinary wheel remains scrolling without **Shif
 
 Enum fields use compact selects with sentence-case option names (for example
 *While held*); hover an option for its stored value and description. Object fields
-expand into inline spec-driven groups. Object arrays use compact rows with **Add row**
-and ↑ / ↓ / × controls.
+expand into inline spec-driven groups. Use **Add rule** or **Add effect** for a new row
+and ↑ / ↓ / × to reorder or remove it. In an activity field, enable **Override** beside
+PvP to enter a separate value. Turning it off restores the PvE fallback. If an effect
+has only a PvP value, turning the override off removes that effect from the rule.
 Nested fields have their own validation, modified marker, and revert button.
 Changes **Go to** expands the containing groups and focuses the nested field.
 Adding/removing rows is a parent-array change; reordering rows is meaningful.
@@ -263,7 +265,8 @@ to two decimal places. The **Δ vs no sources** heading gives each speed's signe
 same class and activity with no active optional sources. A stat row shows **Capped: Forward** (or
 Strafe or Crouch) only when a cap actually limits that speed.
 The open preview and its class, activity, and source selections follow you between **Rules**,
-**Classes**, and **Sources**. Validation errors pause the preview and keep those selections.
+**Classes**, and **Sources**. On phones, open **Speed preview** from either the list or
+the selected item. Validation errors pause the preview and keep those selections.
 On taller screens the active-source controls scroll below the summary. On short screens
 the whole preview scrolls and the close button stays visible. Closing the preview returns
 focus to **Speed preview**.
@@ -316,9 +319,12 @@ editor does a three-way merge at the JSON-path level: the base is the file as yo
 *ours* is your edit and *theirs* is the freshly loaded branch version. Collections of
 entities (abilities, sources, classes and so on) merge per entity, keyed by their identity
 field (usually `Hash`), so someone else's change to another ability, or to another field of
-the same ability, is kept next to yours. Added entities from both sides are combined. Entity
-order is not merged: Save writes entities in the canonical (Name) order, so a reordering on
-either side has no lasting effect. Scalars, curves and other arrays merge as whole values.
+the same ability, is kept next to yours. Save sorts unordered collections by name. Overrides
+and their rules retain precedence order, with rules identified by their `Match`. The editor
+combines compatible reorders and prompts for a collection or rule-array choice when the
+precedence is ambiguous or one side removes an ordered row that the other edits. PvE and
+PvP values merge independently when the result satisfies the field's constraints. Curves
+and arrays without registered identities merge as whole values.
 Changes that do not overlap apply automatically; a one-line notice lists the merged files.
 If the same value was changed differently on both sides, or one side deleted an entity the
 other edited, the Save dialog lists each conflict with its readable location (for example

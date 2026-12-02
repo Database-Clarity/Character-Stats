@@ -25,10 +25,9 @@ export const superSpec: StatSpec = {
             items: { min: 0 },
             label: 'PvP energy gain scalar',
             description:
-                'Values represent how effective external sources of Super Energy (Orbs of ' +
-                'Power, exchanging damage, perks, etc.) are in PvP, and multiply each ' +
-                "Super Ability's <PVPActiveRegenScalar> (or <ActiveRegenScalar>) for active " +
-                'Super regeneration in PvP.',
+                'Effectiveness of external Super energy sources in PvP, including Orbs of Power, ' +
+                'damage exchanges, and perks. For active Super regeneration in PvP, multiply this ' +
+                'value by the resolved ActiveRegenScalar for the activity.',
         }),
 
         curve('SuperDamageIncrease', {

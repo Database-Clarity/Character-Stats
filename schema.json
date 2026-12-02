@@ -220,7 +220,7 @@
                     },
                     "uniqueItems": true,
                     "minItems": 1,
-                    "description": "Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply."
+                    "description": "Ordered rules with distinct Match selectors within each override. The last matching replacement wins and all matching cooldown scalars multiply."
                 }
             },
             "required": [
@@ -263,7 +263,7 @@
                     },
                     "uniqueItems": true,
                     "minItems": 1,
-                    "description": "Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply."
+                    "description": "Ordered rules with distinct Match selectors within each override. The last matching replacement wins and all matching cooldown scalars multiply."
                 }
             },
             "required": [
@@ -1144,7 +1144,7 @@
                             ]
                         }
                     ],
-                    "description": "Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds, replace it with applicable CooldownOverride (last matching replacement in collection order), multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)]. Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash requiring consumer-side resolution. Stat values 0-100: index = stat value."
+                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
                 },
                 "EnergyGainScalar": {
                     "type": "array",
@@ -1240,7 +1240,7 @@
                             ]
                         }
                     ],
-                    "description": "Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds, replace it with applicable CooldownOverride (last matching replacement in collection order), multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)]. Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash requiring consumer-side resolution. Stat values 0-100: index = stat value."
+                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
                 },
                 "EnergyGainScalar": {
                     "type": "array",
@@ -1333,7 +1333,7 @@
                     },
                     "minItems": 101,
                     "maxItems": 101,
-                    "description": "Values represent how effective external sources of Super Energy (Orbs of Power, exchanging damage, perks, etc.) are in PvP, and multiply each Super Ability's <PVPActiveRegenScalar> (or <ActiveRegenScalar>) for active Super regeneration in PvP. Stat values 0-100: index = stat value."
+                    "description": "Effectiveness of external Super energy sources in PvP, including Orbs of Power, damage exchanges, and perks. For active Super regeneration in PvP, multiply this value by the resolved ActiveRegenScalar for the activity. Stat values 0-100: index = stat value."
                 },
                 "SuperDamageIncrease": {
                     "type": "array",
@@ -1429,7 +1429,7 @@
                             ]
                         }
                     ],
-                    "description": "Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds, replace it with applicable CooldownOverride (last matching replacement in collection order), multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)]. Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash requiring consumer-side resolution. Stat values 0-100: index = stat value."
+                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
                 },
                 "EnergyGainScalar": {
                     "type": "array",

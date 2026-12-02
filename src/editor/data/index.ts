@@ -4,12 +4,14 @@ export interface LoadedData {
     files: Record<string, string>;
     head: string;
 }
-export interface DataSource {
+interface BaseDataSource {
     readonly label: string;
-    readonly readOnly: boolean;
     load(): Promise<LoadedData>;
 }
-export class GitHubDataSource implements DataSource {
+export type DataSource = BaseDataSource &
+    ({ readonly readOnly: true } | { readonly readOnly: false; readonly client: GitHubClient });
+
+export class GitHubDataSource implements BaseDataSource {
     readonly readOnly = false;
     constructor(readonly client: GitHubClient) {}
     get label() {
@@ -27,7 +29,7 @@ export class GitHubDataSource implements DataSource {
         return { files, head };
     }
 }
-export class LocalDevDataSource implements DataSource {
+export class LocalDevDataSource implements BaseDataSource {
     readonly label = 'Local (read-only dev)';
     readonly readOnly = true;
     async load(): Promise<LoadedData> {

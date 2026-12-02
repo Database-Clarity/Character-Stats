@@ -137,7 +137,7 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
     const [success, setSuccess] = useState('');
     const [prUrl, setPrUrl] = useState('');
     const errors = state.issues.filter((issue) => issue.severity === 'error');
-    const github = state.source instanceof GitHubDataSource ? state.source : undefined;
+    const github = state.source.readOnly ? undefined : state.source;
     const baseBranch = github?.client.repo.branch;
     const branchProblem = mode === 'pr' ? branchNameProblem(branch.trim()) : undefined;
     const unresolved = state.conflicts.length;

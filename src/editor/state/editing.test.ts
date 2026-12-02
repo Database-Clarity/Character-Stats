@@ -237,7 +237,7 @@ describe('nested semantic changes and reverts', () => {
         const next = baseline();
         const source = next.Sources.find((entry) => entry.Effects.length > 1)!;
         source.Effects.reverse();
-        expect(changesFor(next).some((change) => change.field.startsWith('Effects.0.'))).toBe(true);
+        expect(changesFor(next).map((change) => change.field)).toEqual(['Effects']);
         source.Effects.reverse();
         next.Sources.reverse();
         expect(changesFor(next)).toEqual([]);

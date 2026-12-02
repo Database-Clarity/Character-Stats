@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { isRecord, isSubclassHash, validateField, type FieldSpec } from '../../core';
 import { CurveEditor } from './CurveEditor';
 import { type ManifestEntry, type ManifestTable } from '../manifest';
@@ -150,6 +150,7 @@ export function FieldInput({
     onPickEntry,
     onResize,
     manifestTable,
+    toggleDefault,
     abilities = [],
     supers = [],
 }: {
@@ -169,11 +170,14 @@ export function FieldInput({
     onPickEntry?(entry: ManifestEntry): void;
     onResize?: ((next: number[], removedIndex?: number) => void) | undefined;
     manifestTable?: ManifestTable | undefined;
+    /** Enables an optional activity input with this numeric fallback. */
+    toggleDefault?: number | undefined;
     abilities?: readonly Record<string, unknown>[];
     supers?: readonly Record<string, unknown>[];
 }) {
     const id = useId();
     const [picker, setPicker] = useState(false);
+    const rowControls = useRef(new Map<number, HTMLDivElement>());
     const showIssues = useIssuesVisible(fieldPath);
     const issues = showIssues && spec.kind !== 'curve' ? validateField(spec, value, siblings) : [];
     const label = spec.label ?? spec.key;
@@ -204,6 +208,21 @@ export function FieldInput({
                     : 'item';
     const nested = spec.entity;
     const rows: unknown[] = Array.isArray(value) ? value : [];
+    function moveRow(index: number, target: number, direction: 'up' | 'down') {
+        const next = [...rows];
+        next.splice(target, 0, next.splice(index, 1)[0]);
+        onChange(next);
+        requestAnimationFrame(() => {
+            const controls = rowControls.current.get(target);
+            const preferred = controls?.querySelector<HTMLButtonElement>(
+                `[data-move=${direction}]`,
+            );
+            (preferred?.disabled
+                ? controls?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+                : preferred
+            )?.focus();
+        });
+    }
     return (
         <Modified
             field={fieldPath}
@@ -233,6 +252,14 @@ export function FieldInput({
                                 file={file}
                                 path={path + '.' + field.key}
                                 fieldPath={fieldPath + '.' + field.key}
+                                toggleDefault={
+                                    field.key === 'pvp'
+                                        ? typeof current.pve === 'number' &&
+                                          !validateField(field, current.pve, current).length
+                                            ? current.pve
+                                            : numericDefault(field)
+                                        : undefined
+                                }
                                 onChange={(next) => {
                                     const result = updateNestedField(current, field.key, next);
                                     onChange(
@@ -301,36 +328,29 @@ export function FieldInput({
                                         <strong>
                                             {rowName} {index + 1}
                                         </strong>
-                                        <div className="toolbar">
+                                        <div
+                                            className="toolbar"
+                                            ref={(controls) => {
+                                                if (controls)
+                                                    rowControls.current.set(index, controls);
+                                                else rowControls.current.delete(index);
+                                            }}
+                                        >
                                             <button
                                                 className="icon-button"
                                                 aria-label={`Move ${rowName.toLowerCase()} ${index + 1} up`}
+                                                data-move="up"
                                                 disabled={index === 0}
-                                                onClick={() => {
-                                                    const next = [...rows];
-                                                    next.splice(
-                                                        index - 1,
-                                                        0,
-                                                        next.splice(index, 1)[0],
-                                                    );
-                                                    onChange(next);
-                                                }}
+                                                onClick={() => moveRow(index, index - 1, 'up')}
                                             >
                                                 ↑
                                             </button>
                                             <button
                                                 className="icon-button"
                                                 aria-label={`Move ${rowName.toLowerCase()} ${index + 1} down`}
+                                                data-move="down"
                                                 disabled={index === rows.length - 1}
-                                                onClick={() => {
-                                                    const next = [...rows];
-                                                    next.splice(
-                                                        index + 1,
-                                                        0,
-                                                        next.splice(index, 1)[0],
-                                                    );
-                                                    onChange(next);
-                                                }}
+                                                onClick={() => moveRow(index, index + 1, 'down')}
                                             >
                                                 ↓
                                             </button>
@@ -456,7 +476,7 @@ export function FieldInput({
                                     onChange([...rows, defaults]);
                                 }}
                             >
-                                + Add row
+                                + Add {rowName.toLowerCase()}
                             </button>
                         </>
                     )}
@@ -592,25 +612,65 @@ export function FieldInput({
                                         }
                                     />
                                 ) : (
-                                    <NumberInput
-                                        id={id}
-                                        aria-label={label}
-                                        aria-required={!!(spec.required || spec.onlyWhen)}
-                                        aria-invalid={issues.length > 0}
-                                        inputMode={spec.kind === 'number' ? 'decimal' : 'numeric'}
-                                        allowEmpty={!spec.required && !spec.onlyWhen}
-                                        step={numberStep(value, spec, spec.kind !== 'number')}
-                                        constraints={spec}
-                                        value={
-                                            typeof value === 'number' && Number.isFinite(value)
-                                                ? value
-                                                : ''
-                                        }
-                                        aria-describedby={describedBy}
-                                        onChangeValue={(raw) =>
-                                            onChange(raw === '' ? undefined : Number(raw))
-                                        }
-                                    />
+                                    <>
+                                        {toggleDefault !== undefined && (
+                                            <label className="check activity-toggle">
+                                                <input
+                                                    type="checkbox"
+                                                    aria-label={`Enable ${label} value`}
+                                                    checked={value !== undefined}
+                                                    onChange={(event) =>
+                                                        onChange(
+                                                            event.target.checked
+                                                                ? toggleDefault
+                                                                : undefined,
+                                                        )
+                                                    }
+                                                />
+                                                Override
+                                            </label>
+                                        )}
+                                        <NumberInput
+                                            key={
+                                                toggleDefault === undefined
+                                                    ? undefined
+                                                    : String(value !== undefined)
+                                            }
+                                            id={id}
+                                            aria-label={label}
+                                            aria-required={
+                                                !!(
+                                                    spec.required ||
+                                                    spec.onlyWhen ||
+                                                    (toggleDefault !== undefined &&
+                                                        value !== undefined)
+                                                )
+                                            }
+                                            aria-invalid={issues.length > 0}
+                                            inputMode={
+                                                spec.kind === 'number' ? 'decimal' : 'numeric'
+                                            }
+                                            disabled={
+                                                toggleDefault !== undefined && value === undefined
+                                            }
+                                            allowEmpty={
+                                                toggleDefault === undefined &&
+                                                !spec.required &&
+                                                !spec.onlyWhen
+                                            }
+                                            step={numberStep(value, spec, spec.kind !== 'number')}
+                                            constraints={spec}
+                                            value={
+                                                typeof value === 'number' && Number.isFinite(value)
+                                                    ? value
+                                                    : ''
+                                            }
+                                            aria-describedby={describedBy}
+                                            onChangeValue={(raw) =>
+                                                onChange(raw === '' ? undefined : Number(raw))
+                                            }
+                                        />
+                                    </>
                                 )}
                                 {spec.kind === 'hash' && typeof value === 'number' && (
                                     <div className="hash-resolution">

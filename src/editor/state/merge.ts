@@ -197,12 +197,21 @@ export function mergeJson(
         const byId = (items: unknown[], list: string[]) =>
             new Map(list.map((id, index) => [id, items[index]]));
         const maps = { b: byId(b, ids.b), o: byId(o, ids.o), t: byId(t, ids.t) };
+        const ordered = registry.orderedAt?.(path);
+        // A row conflict alone cannot restore its precedence or account for a changed identity.
+        if (
+            ordered &&
+            ids.b.some((id) => {
+                if (maps.o.has(id) === maps.t.has(id)) return false;
+                const retained = maps.o.has(id) ? maps.o.get(id) : maps.t.get(id);
+                return !sameValue(maps.b.get(id), retained);
+            })
+        )
+            return undefined;
         // Our order wins only when we alone reordered; otherwise follow the remote order.
         const oursFirst = reordered(ids.o, ids.b) && !reordered(ids.t, ids.b);
         const order = oursFirst ? [...ids.o, ...ids.t] : [...ids.t, ...ids.o];
-        const sequence = registry.orderedAt?.(path)
-            ? mergeOrder(ids.b, ids.o, ids.t, [...new Set(order)])
-            : order;
+        const sequence = ordered ? mergeOrder(ids.b, ids.o, ids.t, [...new Set(order)]) : order;
         if (!sequence) return undefined;
         const merged: unknown[] = [];
         for (const id of new Set(sequence)) {

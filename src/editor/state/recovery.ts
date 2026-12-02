@@ -1,5 +1,5 @@
 import { isRecord } from '../../core';
-import { GitHubDataSource, LocalDevDataSource, type DataSource } from '../data';
+import type { DataSource } from '../data';
 import type { MergeConflict, PathSegment } from './merge';
 import { LOCALE_FILE, MOVEMENT_FILE } from './paths';
 
@@ -435,12 +435,9 @@ function pruneSnapshots(
 }
 
 export function recoveryKey(source: DataSource): string {
-    if (source instanceof GitHubDataSource) {
-        const { owner, name, branch } = source.client.repo;
-        return `github:${JSON.stringify([owner, name, branch])}`;
-    }
-    if (source instanceof LocalDevDataSource) return 'local:dev';
-    throw new Error('Cannot create a recovery key for an unsupported data source.');
+    if (source.readOnly) return 'local:dev';
+    const { owner, name, branch } = source.client.repo;
+    return `github:${JSON.stringify([owner, name, branch])}`;
 }
 
 function openRecoveryDatabase(): Promise<IDBDatabase> {

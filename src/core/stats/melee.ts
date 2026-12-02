@@ -16,11 +16,10 @@ export const meleeSpec: StatSpec = {
             label: 'Cooldown scalar',
             reciprocalLabel: 'Recharge rate (1/y)',
             description:
-                'Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown ' +
-                'in seconds, replace it with applicable CooldownOverride (last matching replacement ' +
-                'in collection order), multiply all matching Scalar entries, then multiply by ' +
-                'CooldownScalars[min(stat value, 100)]. Requirements select with 0 as wildcard, ' +
-                'positive ability hash, or negative subclass hash requiring consumer-side resolution.',
+                'Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it ' +
+                'after resolving BaseCooldown, the last matching CooldownOverride, and every ' +
+                'matching Scalar for the selected activity. Evaluate active Overrides and their ' +
+                'Rules in order. All supplied Match selectors must match the loadout.',
         }),
 
         curve('EnergyGainScalar', {

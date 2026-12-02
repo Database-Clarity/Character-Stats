@@ -93,6 +93,7 @@ if (!guardian) throw new Error('Unknown class');
 const base = forActivity(guardian.BaseMobility)!;
 // For equipableItemSet sources, count equipped items whose Manifest set hash
 // matches source.Hash. Activate source.PerkHash at source.RequiredPieces.
+// Sublime Transit needs four Per Audacia pieces and grants +15 Mobility and an 8.5 m/s sprint floor.
 const activeSets = Sources.filter(source =>
     source.RefType === 'equipableItemSet' &&
     source.RequiredPieces !== undefined &&
@@ -102,8 +103,9 @@ const mobility = clamp(base + mobilityDeltas, 0, Rules.MaxMobility);
 // Start with WalkSpeed[mobility]. Apply StrafeMultiplier for Backward or
 // Sideways and CrouchMultiplier when crouched. Then apply lane additive bonuses.
 // Sprint: max(guardian.BaseSprintSpeed, activeSprintBoost).
-// Use Forward + Standing for sprint. Apply effect multipliers for the
-// direction and any matching Posture. Then apply ForwardSpeedCap and any
+// Use Forward + Standing for sprint. LongitudinalMultiplier covers Forward
+// and Backward. SidewaysMultiplier covers Sideways. Standing-only penalties
+// apply only while standing. Then apply ForwardSpeedCap and any
 // applicable StrafeSpeedCap or CrouchSpeedCap (the lowest applicable cap wins).
 const tap = Rules.TapJumpHeight[mobility] * jumpHeightMultiplier;
 const holdMin = Rules.HoldJumpHeightMin[mobility] * jumpHeightMultiplier;

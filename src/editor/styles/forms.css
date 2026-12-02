@@ -738,6 +738,10 @@
     min-width: 52px;
 }
 
-.activity-value input {
+.activity-value input[type='number'] {
     width: 100%;
+}
+
+.activity-toggle {
+    margin-bottom: 4px;
 }

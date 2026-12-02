@@ -77,7 +77,7 @@ The Bungie Manifest links these Exotic armor variants to shared intrinsic plugs.
 | Icefall Mantle | Glacial Guard | `185514250` | `1734674241` | `1467044898` | `class.json` |
 | Mask of Bakris | Light Shift | `692285813` | `508515818` | `1619425569` | `class.json` |
 | Celestial Nighthawk | Hawkeye Hack | `2663272110` | `3960926756` | `1321354573` | `super.json` |
-| Pyrogale Gauntlets | Blazing Maul | `1630940558` | `864224653` | `2066430310` | `super.json` |
+| Pyrogale Gauntlets | Percussive Flames | `1630940558` | `864224653` | `2066430310` | `super.json` |
 
 ## 5. Movement & Jump Height (`sources/movement.json`)
 

@@ -358,9 +358,10 @@ export function EntityList({
     }
     function closeContext() {
         setContextOpen(false);
-        requestAnimationFrame(() =>
-            layout.current?.querySelector<HTMLElement>('.context-toggle')?.focus(),
-        );
+        requestAnimationFrame(() => {
+            const toggles = layout.current?.querySelectorAll<HTMLElement>('.context-toggle');
+            [...(toggles ?? [])].find((toggle) => toggle.getClientRects().length)?.focus();
+        });
     }
     function toggleContext() {
         if (contextOpen) closeContext();
@@ -541,6 +542,18 @@ export function EntityList({
                 typing={typing}
                 groupBy={groupByField(spec)}
                 editingGroup={editingGroup}
+                headerAction={
+                    context && (
+                        <button
+                            className="context-toggle list-preview-toggle"
+                            aria-expanded={contextOpen}
+                            aria-controls={contextId}
+                            onClick={toggleContext}
+                        >
+                            Speed preview
+                        </button>
+                    )
+                }
                 wheelKeys={wheelKeys}
                 onSearch={setSearch}
                 {...rowHandlers}

@@ -342,7 +342,8 @@ function overrideEntity(name: string, rule: EntitySpec): EntitySpec {
                 label: 'Rules',
                 help: 'Rules are evaluated in this order for the selected ability and loadout.',
                 description:
-                    'Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply.',
+                    'Ordered rules with distinct Match selectors within each override. The last ' +
+                    'matching replacement wins and all matching cooldown scalars multiply.',
                 minItems: 1,
                 uniqueItems: true,
             }),

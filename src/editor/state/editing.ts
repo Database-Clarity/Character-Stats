@@ -465,14 +465,11 @@ export function collectChanges(
             Array.isArray(before) &&
             Array.isArray(after) &&
             before.length === after.length &&
-            (!spec.entity.orderSensitive ||
-                before.every((row, index) => {
-                    const next = after[index];
-                    const key = spec.entity!.uniqueKey;
-                    return (
-                        !key || (isRecord(row) && isRecord(next) && sameValue(row[key], next[key]))
-                    );
-                }))
+            before.every((row, index) => {
+                const next = after[index];
+                const key = spec.entity!.uniqueKey;
+                return !key || (isRecord(row) && isRecord(next) && sameValue(row[key], next[key]));
+            })
         ) {
             before.forEach((old, index) => {
                 const next = after[index];

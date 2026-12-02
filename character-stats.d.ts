@@ -2,6 +2,10 @@
 // Types for the published Destiny 2 Character Stats files (see README.md).
 // Usage: import type { CharacterStatInfo, UpdateInfo } from './character-stats';
 
+/** Each tuple lists the properties required by one valid alternative. */
+type RequireAny<T, Alternatives extends readonly (keyof T)[]> =
+    T & (Alternatives extends unknown ? Required<Pick<T, Alternatives[number]>> : never);
+
 /**
  * Contains a locale ID that you can use to grab the description for the item in your selected
  * language. The ID is provided in a [key].[value] format where there can be an arbitrary number of
@@ -156,7 +160,10 @@ export interface Override {
     Name: string;
     /** Alternate inventory item hashes that activate this override once. */
     AlsoMatches?: number[];
-    /** Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply. */
+    /**
+     * Ordered rules with distinct Match selectors within each override. The last matching
+     * replacement wins and all matching cooldown scalars multiply.
+     */
     Rules: OverrideRule[];
 }
 
@@ -170,7 +177,10 @@ export interface SuperOverride {
     Name: string;
     /** Alternate inventory item hashes that activate this override once. */
     AlsoMatches?: number[];
-    /** Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply. */
+    /**
+     * Ordered rules with distinct Match selectors within each override. The last matching
+     * replacement wins and all matching cooldown scalars multiply.
+     */
     Rules: SuperOverrideRule[];
 }
 
@@ -183,105 +193,75 @@ export interface RuleMatch {
     Super?: number;
 }
 
-export type OverrideRule = {
+export type OverrideRule = RequireAny<{
     /** Conjunction of the supplied selectors. An empty object matches all. */
     Match: RuleMatch;
     /**
      * Replacement base cooldown in seconds. The last matching replacement wins. PvP uses the PvE
      * value when omitted. When PvE is omitted, the rule has no effect in PvE.
      */
-    CooldownOverride?: {
+    CooldownOverride?: RequireAny<{
         /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
         pve?: number;
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
-    } & ({ pve: number } | { pvp: number });
+    }, ["pve"] | ["pvp"]>;
     /**
      * Cooldown multiplier. Multiply all matching scalars after selecting the base cooldown. PvP
      * uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE.
      */
-    Scalar?: {
+    Scalar?: RequireAny<{
         /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
         pve?: number;
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
-    } & ({ pve: number } | { pvp: number });
+    }, ["pve"] | ["pvp"]>;
     /**
      * Replacement chunk energy scalar. The last matching replacement wins. PvP uses the PvE value
      * when omitted. When PvE is omitted, the rule has no effect in PvE.
      */
-    ChunkEnergyOverride?: {
+    ChunkEnergyOverride?: RequireAny<{
         /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
         pve?: number;
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
-    } & ({ pve: number } | { pvp: number });
-} & ({ CooldownOverride: {
-    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
-    pve?: number;
-    /** PvP uses the PvE value when omitted. */
-    pvp?: number;
-} & ({ pve: number } | { pvp: number }) } | { Scalar: {
-    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
-    pve?: number;
-    /** PvP uses the PvE value when omitted. */
-    pvp?: number;
-} & ({ pve: number } | { pvp: number }) } | { ChunkEnergyOverride: {
-    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
-    pve?: number;
-    /** PvP uses the PvE value when omitted. */
-    pvp?: number;
-} & ({ pve: number } | { pvp: number }) });
+    }, ["pve"] | ["pvp"]>;
+}, ["CooldownOverride"] | ["Scalar"] | ["ChunkEnergyOverride"]>;
 
-export type SuperOverrideRule = {
+export type SuperOverrideRule = RequireAny<{
     /** Conjunction of the supplied selectors. An empty object matches all. */
     Match: RuleMatch;
     /**
      * Replacement base cooldown in seconds. The last matching replacement wins. PvP uses the PvE
      * value when omitted. When PvE is omitted, the rule has no effect in PvE.
      */
-    CooldownOverride?: {
+    CooldownOverride?: RequireAny<{
         /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
         pve?: number;
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
-    } & ({ pve: number } | { pvp: number });
+    }, ["pve"] | ["pvp"]>;
     /**
      * Cooldown multiplier. Multiply all matching scalars after selecting the base cooldown. PvP
      * uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE.
      */
-    Scalar?: {
+    Scalar?: RequireAny<{
         /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
         pve?: number;
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
-    } & ({ pve: number } | { pvp: number });
+    }, ["pve"] | ["pvp"]>;
     /**
      * Replacement active regeneration scalar. The last matching replacement wins. PvP uses the PvE
      * value when omitted. When PvE is omitted, the rule has no effect in PvE.
      */
-    ActiveRegenOverride?: {
+    ActiveRegenOverride?: RequireAny<{
         /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
         pve?: number;
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
-    } & ({ pve: number } | { pvp: number });
-} & ({ CooldownOverride: {
-    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
-    pve?: number;
-    /** PvP uses the PvE value when omitted. */
-    pvp?: number;
-} & ({ pve: number } | { pvp: number }) } | { Scalar: {
-    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
-    pve?: number;
-    /** PvP uses the PvE value when omitted. */
-    pvp?: number;
-} & ({ pve: number } | { pvp: number }) } | { ActiveRegenOverride: {
-    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
-    pve?: number;
-    /** PvP uses the PvE value when omitted. */
-    pvp?: number;
-} & ({ pve: number } | { pvp: number }) });
+    }, ["pve"] | ["pvp"]>;
+}, ["CooldownOverride"] | ["Scalar"] | ["ActiveRegenOverride"]>;
 
 export interface MovementClass {
     /** D2 Manifest class hash. */
@@ -502,11 +482,10 @@ export interface Melee {
      */
     ChargeBasedScalingTooltip: ChargeBasedScalingTooltip;
     /**
-     * Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds,
-     * replace it with applicable CooldownOverride (last matching replacement in collection order),
-     * multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)].
-     * Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash
-     * requiring consumer-side resolution. Stat values 0-100: index = stat value.
+     * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
+     * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
+     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
+     * must match the loadout. Stat values 0-100: index = stat value.
      */
     CooldownScalars: number[];
     /**
@@ -566,11 +545,10 @@ export interface Grenade {
      */
     ChargeBasedScalingTooltip: ChargeBasedScalingTooltip;
     /**
-     * Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds,
-     * replace it with applicable CooldownOverride (last matching replacement in collection order),
-     * multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)].
-     * Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash
-     * requiring consumer-side resolution. Stat values 0-100: index = stat value.
+     * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
+     * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
+     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
+     * must match the loadout. Stat values 0-100: index = stat value.
      */
     CooldownScalars: number[];
     /**
@@ -626,10 +604,9 @@ export interface Super {
      */
     EnergyGainScalar: number[];
     /**
-     * Values represent how effective external sources of Super Energy (Orbs of Power, exchanging
-     * damage, perks, etc.) are in PvP, and multiply each Super Ability's <PVPActiveRegenScalar> (or
-     * <ActiveRegenScalar>) for active Super regeneration in PvP. Stat values 0-100: index = stat
-     * value.
+     * Effectiveness of external Super energy sources in PvP, including Orbs of Power, damage
+     * exchanges, and perks. For active Super regeneration in PvP, multiply this value by the
+     * resolved ActiveRegenScalar for the activity. Stat values 0-100: index = stat value.
      */
     PVPEnergyGainScalar: number[];
     /**
@@ -688,11 +665,10 @@ export interface Class {
      */
     ChargeBasedScalingTooltip: ChargeBasedScalingTooltip;
     /**
-     * Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds,
-     * replace it with applicable CooldownOverride (last matching replacement in collection order),
-     * multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)].
-     * Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash
-     * requiring consumer-side resolution. Stat values 0-100: index = stat value.
+     * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
+     * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
+     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
+     * must match the loadout. Stat values 0-100: index = stat value.
      */
     CooldownScalars: number[];
     /**

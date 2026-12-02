@@ -646,7 +646,7 @@
         },
         {
             "Hash": 1630940558,
-            "Name": "Blazing Maul",
+            "Name": "Percussive Flames",
             "AlsoMatches": [
                 2066430310
             ],
@@ -660,7 +660,7 @@
                     }
                 }
             ],
-            "Notes": "Removes the PvE roaming Super active regeneration bonus from Burning Maul."
+            "Notes": "Pyrogale Gauntlets remove the PvE roaming Super active regeneration bonus from Burning Maul."
         }
     ]
 }

@@ -33,15 +33,15 @@ middleware or configuration changes are needed.
 - `state/paths.ts` holds the source path constants (`MOVEMENT_FILE`, `LOCALE_FILE`, `STATS_DIR`)
   and `statFilePath`, which finds a stat's file; use them instead of path literals.
 - `state/editing.ts` contains tested pure helpers: identity-based change targets,
-  cyclic change navigation (including shared locale consumers), spec-based draft defaults, atomic requirement /
-  dependent numeric-array resizing and ordered rule edits. Order changes appear for collections with precedence.
+  cyclic change navigation (including shared locale consumers), spec-based draft defaults,
+  dependent numeric-array resizing and ordered rule edits.
 - `StatView` renders registered fields and collection tabs without per-stat form
   wiring. `FieldInput` handles all field kinds; numeric arrays have individual
   controls, not JSON textareas. `EntityForm` groups fields from their spec.
   Enums use described selects, objects use collapsible nested forms, and object
   arrays use reorderable/removable spec-driven rows. Nested field paths flow into
   modified markers, validation and Go-to targets. Structural array changes revert
-  at the parent; same-length row edits are tracked by slot and field. Unpublished
+  at the parent; edits to rows with unchanged identities are tracked by slot and field. Unpublished
   fields retain their controls and show an inline unpublished tag rendered by `FieldName` from `spec.published === false`.
 - `EntityList` owns the three-pane collection layout, pinned draft row, sorted
   source/deleted rows, and per-item actions. Hash edits keep the selected item and
@@ -109,11 +109,14 @@ middleware or configuration changes are needed.
   Rules, Classes, and Sources share the panel's open state and scenario. An invalid edit
   pauses the results while keeping the scenario available for when the data is fixed.
   On short screens the preview scrolls as one pane and its close button stays in reach.
-  Source RefType scopes lookups/icons/hash pickers to items or item categories;
-  collection manifest drafts infer RefType from the picked definition table.
+  Phone layouts expose the preview in both the list and the detail header.
+  Source RefType scopes lookups, icons, and hash pickers to items, item categories,
+  or equipable item sets. The set's granted perk resolves in the sandbox-perk table.
+  Collection manifest drafts infer RefType from the picked definition table.
   Movement Sources place AlsoMatches immediately after Hash and RefType.
 - `PendingChanges` groups semantic changes by stat/tab/item/field and shows
-  structured array/curve changes by index or segment with old &rarr; new values and
+  structured changes by activity, row identity, reference, or curve segment or index.
+  It shows old &rarr; new values with
   keyboard-accessible expanded old/new details. It keeps stable per-file line diffs
   and confirmed file/all discard.
 - `SaveDialog` serializes with core `serializeSource`; English JSON retains insertion
@@ -129,7 +132,10 @@ middleware or configuration changes are needed.
   reload and merge, or cancel. The `rebase` action runs `state/merge.ts`: a pure three-way
   JSON-path merge per dirty file (base = old `originalValues`, ours = `values`, theirs = the
   reloaded file). Entity collections merge per entity using `identityKey` from the registry
-  (`identityResolver`); every other array and scalar merges as a whole value. Overlaps become
+  (`identityResolver`). Ordered overrides and rules merge by identity when their precedence
+  can be determined. Overlapping row removals and edits require an array choice. Activity
+  objects can merge their leaves independently. Arrays without registered identities and
+  scalars merge as a whole value. Overlaps become
   `state.conflicts` (our value stays in `values` until resolved); the Save dialog lists them
   with `conflictLabel`, offers Keep mine / Take theirs (nothing preselected) and blocks Save
   until the `resolve-conflict` action has cleared them. `resolveConflict` applies against the
