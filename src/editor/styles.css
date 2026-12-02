@@ -28,13 +28,13 @@
     gap: 4px 8px;
     padding: 8px;
     border-bottom: 1px solid var(--border);
-    background: #191c21;
+    background: var(--surface-subtle);
 }
 .movement-settings .inline {
     grid-template-columns: 52px minmax(0, 1fr);
     gap: 6px;
     margin: 0;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .movement-settings .inline select {
     max-width: 100%;
@@ -43,7 +43,7 @@
     flex-shrink: 0;
     padding: 6px 8px 8px;
     border-bottom: 1px solid var(--border);
-    background: #191c21;
+    background: var(--surface-subtle);
 }
 .movement-summary-heading,
 .movement-source-heading {
@@ -54,12 +54,12 @@
 }
 .movement-summary-heading > strong,
 .movement-source-heading > strong {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .movement-summary-heading > span,
 .movement-source-heading > small {
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--text-caption);
 }
 .movement-stats {
     display: grid;
@@ -81,22 +81,22 @@
 .movement-stat-label {
     min-width: 0;
     color: #c3c8d2;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .movement-stat-value {
     min-width: 0;
 }
 .movement-stat-value > strong {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     white-space: nowrap;
 }
 .movement-stat-cap {
-    font-size: 9px;
+    font-size: var(--text-caption-xs);
     white-space: nowrap;
 }
 .movement-delta {
     justify-self: end;
-    font-size: 10px;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
@@ -112,13 +112,13 @@
 .movement-stat-note {
     grid-column: 1 / -1;
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--text-caption);
     line-height: 1.35;
 }
 .movement-stat-error {
     grid-column: 2 / -1;
     color: var(--error);
-    font-size: 10px;
+    font-size: var(--text-caption);
     overflow-wrap: anywhere;
 }
 .movement-source-selection {
@@ -142,7 +142,7 @@
 .movement-source > small {
     display: block;
     margin-left: 22px;
-    font-size: 10px;
+    font-size: var(--text-caption);
 }
 .movement-source-controls {
     display: flex;
@@ -150,7 +150,7 @@
     gap: 4px 12px;
     align-items: center;
     margin: 4px 0 0 22px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .movement-source-controls > label {
     display: flex;
@@ -168,7 +168,7 @@
 }
 .movement-stack-control > span {
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--text-caption);
 }
 .movement-stack-options {
     display: flex;
@@ -180,7 +180,7 @@
     min-width: 24px;
     min-height: 23px;
     padding: 1px 5px;
-    font-size: 10px;
+    font-size: var(--text-caption);
     line-height: 16px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -189,6 +189,7 @@
     *::after {
         scroll-behavior: auto !important;
         animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }
 @media (max-width: 1279px) {
@@ -209,7 +210,7 @@
     }
     .context-toggle {
         display: inline-block;
-        font-size: 11px;
+        font-size: var(--text-label-sm);
     }
     .context-open .context-slot {
         display: block;
@@ -219,7 +220,7 @@
         bottom: 0;
         width: min(400px, 100%);
         max-width: 100%;
-        z-index: 20;
+        z-index: var(--layer-context);
         border-left: 1px solid #687280;
     }
     .context-close {
@@ -227,8 +228,8 @@
         position: absolute;
         right: 8px;
         top: 12px;
-        z-index: 21;
-        background: #20252d;
+        z-index: var(--layer-context-controls);
+        background: var(--surface-overlay);
     }
     .context .pane-header {
         padding-right: 44px;
@@ -253,7 +254,7 @@
 }
 @media (max-width: 480px) {
     .movement-source-selection > .help {
-        font-size: 10px;
+        font-size: var(--text-caption);
         line-height: 13px;
     }
 }
@@ -265,11 +266,11 @@
         padding-left: 8px;
     }
     .source-label {
-        font-size: 10px;
+        font-size: var(--text-caption);
     }
     .quick-jump-button {
         min-width: 0;
-        font-size: 11px;
+        font-size: var(--text-label-sm);
         gap: 8px;
     }
     .long-content {
@@ -303,8 +304,8 @@
    in sync with `compactShellQuery` in App.tsx. */
 @media (max-width: 800px), (max-height: 500px) {
     .workspace {
-        grid-template-columns: 1fr;
-        grid-template-rows: 44px 40px minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(44px, auto) minmax(40px, auto) minmax(0, 1fr);
     }
     .topbar .source-label,
     .manifest-status,
@@ -339,7 +340,7 @@
     .sidebar > button {
         width: auto;
         padding: 4px 8px;
-        font-size: 11px;
+        font-size: var(--text-label-sm);
         border-left: 0;
         border-bottom: 2px solid transparent;
     }
@@ -421,7 +422,7 @@
     .toolbar-manifest .manifest-status {
         padding-right: 2px;
         padding-left: 2px;
-        font-size: 10px;
+        font-size: var(--text-caption);
     }
     .more-menu {
         margin-left: 0;
@@ -445,7 +446,7 @@
 }
 .outline-shell:not([open]) > summary {
     padding: 3px 12px;
-    font-size: 10px;
+    font-size: var(--text-caption);
     text-align: right;
 }
 @media (max-width: 1100px) {
@@ -456,7 +457,7 @@
     .outline-shell,
     .outline-shell:not([open]) {
         position: relative;
-        z-index: 15;
+        z-index: var(--layer-outline);
         width: auto;
         min-width: 0;
         max-width: none;
@@ -467,14 +468,14 @@
     }
     .outline-shell > summary {
         padding: 3px 12px;
-        font-size: 10px;
+        font-size: var(--text-caption);
         text-align: right;
     }
     .outline-shell[open] > .outline {
         position: absolute;
         top: 100%;
         right: 12px;
-        z-index: 16;
+        z-index: var(--layer-outline-controls);
         width: min(260px, calc(100% - 24px));
         max-height: min(60vh, 420px);
         border: 1px solid var(--border);
@@ -485,7 +486,7 @@
 
 /* Menus are portaled out of independently scrolling panes. */
 .menu-popup {
-    z-index: 100;
+    z-index: var(--layer-floating);
     right: auto;
     bottom: auto;
 }
@@ -539,7 +540,7 @@ span[role='img']::after {
     .list-back {
         display: inline-block;
         flex: none;
-        font-size: 11px;
+        font-size: var(--text-label-sm);
     }
     /* Text tab: the preview controls scroll away with the fields instead of pinning a band. */
     .text-editor {
@@ -563,11 +564,11 @@ span[role='img']::after {
         grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
     }
     .entity-layout.context-open.detail-open > .entity-list,
-    .entity-layout.context-open:not(.detail-open) > .item-editor {
+    .entity-layout.context-open:not(.detail-open):not(.movement-rules-layout) > .item-editor {
         display: none;
     }
     .entity-layout.context-open > .context-slot {
-        position: static;
+        position: relative;
         width: auto;
         min-width: 0;
         max-width: none;
@@ -589,14 +590,33 @@ span[role='img']::after {
         white-space: nowrap;
     }
     .validation > summary {
-        min-height: 24px;
+        min-height: var(--control-sm);
         padding-top: 2px;
         padding-bottom: 2px;
     }
 }
-@media (max-width: 600px) {
-    .context-open .context-slot {
+@media (max-width: 700px), (max-height: 500px) {
+    .tabs {
+        overflow-x: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--scroll-thumb) transparent;
+    }
+    .tabs > button {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+    .topbar {
+        flex-wrap: wrap;
+        padding-block: 4px;
+    }
+    .topbar .toolbar {
+        min-width: 0;
+        justify-content: flex-end;
+    }
+    .context-slot:has(.movement-context) {
         overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-color: var(--scroll-thumb) transparent;
     }
     .movement-context {
         height: auto;
@@ -607,22 +627,26 @@ span[role='img']::after {
         flex: none;
         overflow: visible;
     }
+}
+@media (max-width: 600px) {
     .requirement-row .identity-hash,
     .context-table .identity-hash {
         display: none;
     }
     .table-scroll {
-        --scroll-bg: #181b20;
+        --scroll-bg: var(--panel);
         background:
             linear-gradient(to right, var(--scroll-bg) 30%, transparent) 0 0 / 24px 100% no-repeat
                 local,
             linear-gradient(to left, var(--scroll-bg) 30%, transparent) 100% 0 / 24px 100% no-repeat
                 local,
-            linear-gradient(to right, #8892a380, transparent) 0 0 / 10px 100% no-repeat scroll,
-            linear-gradient(to left, #8892a380, transparent) 100% 0 / 10px 100% no-repeat scroll;
+            linear-gradient(to right, var(--scroll-edge), transparent) 0 0 / 10px 100% no-repeat
+                scroll,
+            linear-gradient(to left, var(--scroll-edge), transparent) 100% 0 / 10px 100% no-repeat
+                scroll;
     }
     .context .table-scroll {
-        --scroll-bg: #15171b;
+        --scroll-bg: var(--surface-inset);
     }
     .requirement-row > .hash-identity {
         flex: 1 1 100%;
@@ -641,7 +665,7 @@ span[role='img']::after {
 }
 @media (max-height: 500px) {
     .workspace {
-        grid-template-rows: 40px 36px minmax(0, 1fr);
+        grid-template-rows: minmax(40px, auto) minmax(36px, auto) minmax(0, 1fr);
     }
     .sidebar > button {
         min-height: 32px;
@@ -710,4 +734,54 @@ span[role='img']::after {
     .movement-source > label.check {
         min-height: 36px;
     }
+}
+
+.plot-sample {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: var(--text-label-sm);
+}
+.plot-sample input {
+    width: min(128px, 100%);
+}
+.undo-delete {
+    position: absolute;
+    inset: auto 8px 8px 8px;
+    z-index: var(--layer-list);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--surface-overlay);
+}
+.member-card {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: flex-start;
+}
+.member-card-open {
+    font-size: var(--text-label-sm);
+}
+.member-card-action {
+    color: var(--info);
+    font-size: var(--text-label-sm);
+}
+.dialog-loading {
+    position: fixed;
+    z-index: var(--layer-floating);
+    inset: 12px 12px auto auto;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-overlay);
+}
+.context .pinned-controls label.inline {
+    grid-template-columns: max-content minmax(0, 1fr);
 }

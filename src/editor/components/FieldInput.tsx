@@ -1,10 +1,17 @@
 import { useId, useState } from 'react';
 import { isRecord, validateField, type FieldSpec } from '../../core';
 import { CurveEditor } from './CurveEditor';
-import type { ManifestEntry } from '../manifest';
+import type { ManifestEntry, ManifestTable } from '../manifest';
 import { HashIdentity, ManifestPicker } from './ManifestUI';
 import { Modified, Collapse, FieldHelp, FieldName, fieldHelpText } from './EditorPrimitives';
-import { fieldDefault, numericDefault, updateNestedField } from '../state/editing';
+import {
+    equal,
+    fieldDefault,
+    numericDefault,
+    savedNestedRow,
+    updateNestedField,
+    updateParallelArrays,
+} from '../state/editing';
 import { EntityForm } from './EntityForm';
 import { numberStep } from './numberStep';
 import { ReferenceArrayInput } from './ReferenceArrayInput';
@@ -20,12 +27,18 @@ export function NumberArrayInput({
     onChange,
     stackCounts = false,
     integerValues = false,
+    seed,
+    onResize,
+    invalid,
 }: {
     spec: FieldSpec;
     value: unknown;
     onChange(value: unknown): void;
     stackCounts?: boolean;
     integerValues?: boolean;
+    seed?: number[] | undefined;
+    onResize?: ((next: number[], removedIndex?: number) => void) | undefined;
+    invalid?: boolean;
 }) {
     const array = Array.isArray(value) ? (value as number[]) : [];
     return (
@@ -38,9 +51,11 @@ export function NumberArrayInput({
                         onChange={(e) =>
                             onChange(
                                 e.target.checked
-                                    ? Array.from({ length: spec.minItems ?? 1 }, () =>
-                                          numericDefault(spec, true),
-                                      )
+                                    ? seed
+                                        ? [...seed]
+                                        : Array.from({ length: spec.minItems ?? 1 }, () =>
+                                              numericDefault(spec, true),
+                                          )
                                     : undefined,
                             )
                         }
@@ -73,39 +88,46 @@ export function NumberArrayInput({
                                                 spec.kind === 'intArray' ||
                                                 spec.items?.integer,
                                         )}
+                                        aria-invalid={invalid}
                                         constraints={spec.items}
                                         value={Number.isFinite(number) ? number : ''}
                                         onChangeValue={(raw) =>
                                             onChange(
                                                 array.map((n, index) =>
-                                                    index === i
-                                                        ? raw === ''
-                                                            ? NaN
-                                                            : Number(raw)
-                                                        : n,
+                                                    index === i ? Number(raw) : n,
                                                 ),
                                             )
                                         }
                                     />
                                 </label>
-                                <button
-                                    className="icon-button danger"
-                                    aria-label={`Remove ${spec.label ?? spec.key} ${stackCounts ? 'stacks' : (spec.indexLabel ?? 'index')} ${stackCounts ? i + 1 : i}`}
-                                    onClick={() =>
-                                        onChange(array.filter((_, index) => i !== index))
-                                    }
-                                >
-                                    ×
-                                </button>
+                                {!spec.lengthOf && (
+                                    <button
+                                        className="icon-button danger"
+                                        aria-label={`Remove ${spec.label ?? spec.key} ${stackCounts ? 'stacks' : (spec.indexLabel ?? 'index')} ${stackCounts ? i + 1 : i}`}
+                                        onClick={() => {
+                                            const next = array.filter((_, index) => i !== index);
+                                            if (onResize) onResize(next, i);
+                                            else onChange(next);
+                                        }}
+                                    >
+                                        ×
+                                    </button>
+                                )}
                             </div>
                         ))}
                     </div>
-                    <button
-                        disabled={spec.maxItems !== undefined && array.length >= spec.maxItems}
-                        onClick={() => onChange([...array, numericDefault(spec, true)])}
-                    >
-                        + Add value
-                    </button>
+                    {!spec.lengthOf && (
+                        <button
+                            disabled={spec.maxItems !== undefined && array.length >= spec.maxItems}
+                            onClick={() => {
+                                const next = [...array, numericDefault(spec, true)];
+                                if (onResize) onResize(next);
+                                else onChange(next);
+                            }}
+                        >
+                            + Add value
+                        </button>
+                    )}
                 </>
             )}
         </div>
@@ -124,6 +146,8 @@ export function FieldInput({
     onRevert,
     onChange,
     onPickEntry,
+    onResize,
+    manifestTable,
 }: {
     spec: FieldSpec;
     value: unknown;
@@ -138,21 +162,24 @@ export function FieldInput({
     onChange(value: unknown): void;
     /** Replaces the default pick behaviour (setting only this hash). */
     onPickEntry?(entry: ManifestEntry): void;
+    onResize?: ((next: number[], removedIndex?: number) => void) | undefined;
+    manifestTable?: ManifestTable | undefined;
 }) {
     const id = useId();
     const [picker, setPicker] = useState(false);
     const showIssues = useIssuesVisible(fieldPath);
-    const issues = showIssues ? validateField(spec, value, siblings) : [];
+    const issues = showIssues && spec.kind !== 'curve' ? validateField(spec, value, siblings) : [];
     const label = spec.label ?? spec.key;
     const errorId = (index: number) => `${id}-error-${index}`;
     const describedBy = [`${id}-help`, ...issues.map((_, index) => errorId(index))].join(' ');
     const rowName = singular(label);
     const table =
-        siblings.RefType === 'itemCategory'
+        manifestTable ??
+        (siblings.RefType === 'itemCategory'
             ? 'itemCategory'
             : siblings.RefType === 'item'
               ? 'item'
-              : undefined;
+              : undefined);
     const nested = spec.entity;
     const rows: unknown[] = Array.isArray(value) ? value : [];
     return (
@@ -258,35 +285,81 @@ export function FieldInput({
                                         </div>
                                     </div>
                                     {isRecord(row) ? (
-                                        nested.fields.map((field) => (
-                                            <FieldInput
-                                                key={field.key}
-                                                spec={field}
-                                                value={row[field.key]}
-                                                saved={
-                                                    Array.isArray(saved) && isRecord(saved[index])
-                                                        ? saved[index][field.key]
-                                                        : undefined
-                                                }
-                                                siblings={row}
-                                                file={file}
-                                                path={`${path}.${index}.${field.key}`}
-                                                fieldPath={`${fieldPath}.${index}.${field.key}`}
-                                                onChange={(next) =>
-                                                    onChange(
-                                                        rows.map((item, i) =>
-                                                            i === index
-                                                                ? updateNestedField(
-                                                                      row,
-                                                                      field.key,
-                                                                      next,
-                                                                  )
-                                                                : item,
-                                                        ),
-                                                    )
-                                                }
-                                            />
-                                        ))
+                                        nested.fields.map((field) => {
+                                            const originalRow = savedNestedRow(
+                                                rows,
+                                                Array.isArray(saved) ? saved : [],
+                                                row,
+                                                nested.uniqueKey,
+                                                index,
+                                            );
+                                            const replaceRow = (next: Record<string, unknown>) =>
+                                                onChange(
+                                                    rows.map((item, i) =>
+                                                        i === index ? next : item,
+                                                    ),
+                                                );
+                                            function update(next: unknown) {
+                                                const hasParallel = nested!.fields.some(
+                                                    (candidate) => candidate.lengthOf === field.key,
+                                                );
+                                                replaceRow(
+                                                    hasParallel && Array.isArray(next)
+                                                        ? updateParallelArrays(
+                                                              row as Record<string, unknown>,
+                                                              nested!.fields,
+                                                              field.key,
+                                                              next,
+                                                          )
+                                                        : updateNestedField(
+                                                              row as Record<string, unknown>,
+                                                              field.key,
+                                                              next,
+                                                          ),
+                                                );
+                                            }
+                                            return (
+                                                <FieldInput
+                                                    key={field.key}
+                                                    spec={field}
+                                                    value={row[field.key]}
+                                                    saved={originalRow?.[field.key]}
+                                                    siblings={row}
+                                                    file={file}
+                                                    path={path + '.' + index + '.' + field.key}
+                                                    fieldPath={
+                                                        fieldPath + '.' + index + '.' + field.key
+                                                    }
+                                                    modified={
+                                                        nested.uniqueKey && !originalRow
+                                                            ? !equal(saved, rows)
+                                                            : undefined
+                                                    }
+                                                    revertTitle={
+                                                        nested.uniqueKey && !originalRow
+                                                            ? 'Restore the saved array'
+                                                            : undefined
+                                                    }
+                                                    onRevert={() =>
+                                                        originalRow || !nested.uniqueKey
+                                                            ? update(originalRow?.[field.key])
+                                                            : onChange(structuredClone(saved))
+                                                    }
+                                                    onResize={(next, removedIndex) =>
+                                                        replaceRow(
+                                                            updateParallelArrays(
+                                                                row,
+                                                                nested.fields,
+                                                                field.key,
+                                                                next,
+                                                                removedIndex,
+                                                            ),
+                                                        )
+                                                    }
+                                                    onChange={update}
+                                                />
+                                            );
+                                        })
                                     ) : (
                                         <p className="error">
                                             Expected an object. Remove this row and add a new one.
@@ -380,7 +453,7 @@ export function FieldInput({
                             <ReferenceArrayInput
                                 spec={spec}
                                 value={value}
-                                table={table}
+                                table={spec.itemRef === 'any' ? undefined : 'item'}
                                 onChange={onChange}
                             />
                         ) : spec.kind === 'numberArray' || spec.kind === 'intArray' ? (
@@ -388,6 +461,13 @@ export function FieldInput({
                                 spec={spec}
                                 value={value}
                                 onChange={onChange}
+                                onResize={onResize}
+                                seed={
+                                    spec.lengthOf && Array.isArray(siblings[spec.lengthOf])
+                                        ? (siblings[spec.lengthOf] as number[])
+                                        : undefined
+                                }
+                                invalid={issues.some((issue) => issue.severity === 'error')}
                                 integerValues={
                                     siblings.Type === 'Mobility' &&
                                     (spec.key === 'Values' || spec.key === 'BoostedValues')
@@ -455,6 +535,7 @@ export function FieldInput({
                                         aria-required={!!spec.required}
                                         aria-invalid={issues.length > 0}
                                         inputMode={spec.kind === 'number' ? 'decimal' : 'numeric'}
+                                        allowEmpty={!spec.required}
                                         step={numberStep(value, spec, spec.kind !== 'number')}
                                         constraints={spec}
                                         value={
@@ -475,7 +556,12 @@ export function FieldInput({
                                 )}
                                 {spec.kind === 'hash' && (
                                     <button onClick={() => setPicker(true)}>
-                                        Pick {table === 'itemCategory' ? 'category' : 'item'}
+                                        Pick{' '}
+                                        {table === 'class'
+                                            ? 'class'
+                                            : table === 'itemCategory'
+                                              ? 'category'
+                                              : 'item'}
                                     </button>
                                 )}
                             </>

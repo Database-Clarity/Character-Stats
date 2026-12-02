@@ -8,6 +8,20 @@ import {
     outlineDefaultOpen,
 } from './outlineDefault';
 
+export function useDockedContext(): boolean {
+    const [docked, setDocked] = useState(
+        () => typeof window === 'undefined' || window.matchMedia('(min-width: 1280px)').matches,
+    );
+    useEffect(() => {
+        const query = window.matchMedia('(min-width: 1280px)');
+        const update = () => setDocked(query.matches);
+        query.addEventListener('change', update);
+        update();
+        return () => query.removeEventListener('change', update);
+    }, []);
+    return docked;
+}
+
 export function Collapse({
     storageKey,
     title,
@@ -141,7 +155,11 @@ export function LongPage({
     const root = useRef<HTMLDivElement>(null);
     const [active, setActive] = useState(items[0]?.id);
     const [outlineOpen, setOutlineOpen] = useState(() =>
-        initialOutlineOpen(window.innerWidth, items.length, outlineChoices.get(label)),
+        initialOutlineOpen(
+            typeof window === 'undefined' ? 0 : window.innerWidth,
+            items.length,
+            outlineChoices.get(label),
+        ),
     );
     // Whether the layout scrolls `.long-content` or an ancestor (phones); bumps to re-observe.
     const [layout, setLayout] = useState(0);
@@ -219,9 +237,26 @@ export function LongPage({
                                 ).find((e) => e.dataset.outline === item.id);
                                 if (!el) return;
                                 el.querySelector('details')?.setAttribute('open', '');
-                                el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-                                if (window.matchMedia('(max-width: 1100px)').matches)
+                                el.scrollIntoView({
+                                    block: 'start',
+                                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+                                        .matches
+                                        ? 'instant'
+                                        : 'smooth',
+                                });
+                                if (window.matchMedia('(max-width: 1100px)').matches) {
                                     setOutlineOpen(false);
+                                    const target =
+                                        el.querySelector<HTMLElement>('summary') ??
+                                        el.querySelector<HTMLElement>(
+                                            'input, select, textarea, button:not(.revert-field)',
+                                        );
+                                    if (target) target.focus({ preventScroll: true });
+                                    else {
+                                        el.tabIndex = -1;
+                                        el.focus({ preventScroll: true });
+                                    }
+                                }
                             }}
                         >
                             {item.label}

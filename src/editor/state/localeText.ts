@@ -2,15 +2,57 @@ import { isRecord, type EntitySpec, type LocaleData } from '../../core';
 import { identityKey } from './editing';
 import { sentenceCase } from '../components/textFormat';
 
-export function updateLocaleText(locale: LocaleData, id: string, text: string): LocaleData {
+export function updateLocaleText(
+    locale: LocaleData,
+    id: string,
+    text: string | undefined,
+    saved?: LocaleData,
+): LocaleData {
     const keys = id.split('.'),
         result = structuredClone(locale);
     let node = result;
+    const parents: [LocaleData, string][] = [];
     for (const key of keys.slice(0, -1)) {
-        if (!isRecord(node[key])) node[key] = {};
+        if (!Object.hasOwn(node, key) || !isRecord(node[key])) {
+            if (text === undefined) return locale;
+            Object.defineProperty(node, key, {
+                value: {},
+                writable: true,
+                enumerable: true,
+                configurable: true,
+            });
+        }
+        parents.push([node, key]);
         node = node[key] as LocaleData;
     }
-    node[keys.at(-1)!] = text;
+    const key = keys.at(-1)!;
+    if (text === undefined) {
+        delete node[key];
+        for (let index = parents.length - 1; index >= 0; index--) {
+            if (Object.keys(node).length) break;
+            const [parent, name] = parents[index]!;
+            const savedBranch = saved && localeValueAt(saved, keys.slice(0, index + 1).join('.'));
+            if (isRecord(savedBranch)) break;
+            if (typeof savedBranch === 'string') {
+                Object.defineProperty(parent, name, {
+                    value: savedBranch,
+                    writable: true,
+                    enumerable: true,
+                    configurable: true,
+                });
+                break;
+            }
+            delete parent[name];
+            node = parent;
+        }
+    } else {
+        Object.defineProperty(node, key, {
+            value: text,
+            writable: true,
+            enumerable: true,
+            configurable: true,
+        });
+    }
     return result;
 }
 

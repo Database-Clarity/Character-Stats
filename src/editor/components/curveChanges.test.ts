@@ -18,9 +18,9 @@ describe('changedSegmentKeys', () => {
     });
 
     it('marks every input of a new or retyped segment', () => {
-        expect(keys(undefined, constant)).toEqual(['From', 'To', 'Value']);
-        expect(keys(expression, constant)).toEqual(['From', 'To', 'Value']);
-        expect(keys(undefined, expression)).toEqual(['From', 'To', 'Expression']);
+        expect(keys(undefined, constant)).toEqual(['Type', 'From', 'To', 'Value']);
+        expect(keys(expression, constant)).toEqual(['Type', 'From', 'To', 'Value']);
+        expect(keys(undefined, expression)).toEqual(['Type', 'From', 'To', 'Expression']);
     });
 
     it('lists changed Linear point axes and treats added points as fully changed', () => {
@@ -40,7 +40,7 @@ describe('changedSegmentKeys', () => {
             ],
         };
         expect(keys(saved, linear)).toEqual(['Points.1.y', 'Points.2.x', 'Points.2.y']);
-        expect(keys(constant, linear)).toHaveLength(6);
+        expect(keys(constant, linear)).toHaveLength(7);
     });
 });
 

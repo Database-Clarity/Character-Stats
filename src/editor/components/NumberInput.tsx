@@ -1,4 +1,4 @@
-import { useEffect, useRef, type InputHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from 'react';
 import type { NumericConstraints } from '../../core';
 import { normalizeWheelDeltaY } from './navigationShortcuts';
 
@@ -8,6 +8,7 @@ type NumberInputProps = Omit<
 > & {
     step: number;
     value: number | string;
+    allowEmpty?: boolean;
     constraints?: NumericConstraints | undefined;
     onChangeValue(value: string): void;
 };
@@ -48,54 +49,31 @@ export function boundedStepNumericValue(
     direction: -1 | 1,
     constraints: NumericConstraints = {},
 ): string {
-    const nextValue = stepNumericValue(value, step, direction),
-        current = Number(value === '' ? 0 : value),
-        next = Number(nextValue);
-    if (!Number.isFinite(current) || !Number.isFinite(next)) return nextValue;
-
-    if (direction > 0) {
-        if (
-            (constraints.max !== undefined && current >= constraints.max) ||
-            (constraints.exclusiveMax !== undefined && current >= constraints.exclusiveMax) ||
-            (constraints.max !== undefined &&
-                current < constraints.max &&
-                next > constraints.max) ||
-            (constraints.exclusiveMax !== undefined &&
-                current < constraints.exclusiveMax &&
-                next >= constraints.exclusiveMax)
-        )
-            return String(value);
-    } else if (
-        (constraints.min !== undefined && current <= constraints.min) ||
-        (constraints.exclusiveMin !== undefined && current <= constraints.exclusiveMin) ||
-        (constraints.min !== undefined && current > constraints.min && next < constraints.min) ||
-        (constraints.exclusiveMin !== undefined &&
-            current > constraints.exclusiveMin &&
-            next <= constraints.exclusiveMin)
-    ) {
+    if (
+        !Number.isFinite(Number(value)) ||
+        !Number.isFinite(step) ||
+        step <= 0 ||
+        (typeof value === 'string' &&
+            value !== '' &&
+            !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value))
+    )
         return String(value);
+    const nextValue = stepNumericValue(value, step, direction);
+    const current = Number(value);
+    const stepped = Number(nextValue);
+    if (!Number.isFinite(stepped)) return String(value);
+    if (direction > 0) {
+        if (constraints.max !== undefined && current >= constraints.max) return String(value);
+        const next = Math.min(stepped, constraints.max ?? Infinity);
+        if (constraints.exclusiveMax !== undefined && next >= constraints.exclusiveMax)
+            return String(value);
+        return next === stepped ? nextValue : String(next);
     }
-    return nextValue;
-}
-
-function scrollFocusedInput(event: WheelEvent, element: HTMLInputElement): void {
-    if (document.activeElement !== element || event.deltaY === 0) return;
-    event.preventDefault();
-    const delta = normalizeWheelDeltaY(event.deltaY, event.deltaMode, window.innerHeight);
-    let ancestor = element.parentElement;
-    while (ancestor) {
-        const style = window.getComputedStyle(ancestor),
-            maxScroll = ancestor.scrollHeight - ancestor.clientHeight,
-            canScroll =
-                /(auto|scroll|overlay)/.test(style.overflowY) &&
-                maxScroll > 0 &&
-                (delta > 0 ? ancestor.scrollTop < maxScroll : ancestor.scrollTop > 0);
-        if (canScroll) {
-            ancestor.scrollTop = Math.max(0, Math.min(maxScroll, ancestor.scrollTop + delta));
-            return;
-        }
-        ancestor = ancestor.parentElement;
-    }
+    if (constraints.min !== undefined && current <= constraints.min) return String(value);
+    const next = Math.max(stepped, constraints.min ?? -Infinity);
+    if (constraints.exclusiveMin !== undefined && next <= constraints.exclusiveMin)
+        return String(value);
+    return next === stepped ? nextValue : String(next);
 }
 
 export function NumberInput({
@@ -103,44 +81,69 @@ export function NumberInput({
     value,
     onChangeValue,
     constraints,
+    allowEmpty = false,
     ...props
 }: NumberInputProps) {
     const label = props['aria-label'] ?? props.id ?? 'value';
     const input = useRef<HTMLInputElement>(null);
-    const inputValue = String(value),
-        canStep = (direction: -1 | 1) =>
-            !props.disabled &&
-            !props.readOnly &&
-            boundedStepNumericValue(value, step, direction, constraints) !== inputValue;
+    const errorId = useId();
+    const [draft, setDraft] = useState<{ raw: string; working: number | string }>();
+    const invalidDraft = draft && Object.is(draft.working, value) ? draft : undefined;
+    const inputValue = invalidDraft?.raw ?? String(value);
+    const bounds = {
+        ...constraints,
+        ...(typeof props.min === 'number' ? { min: props.min } : {}),
+        ...(typeof props.max === 'number' ? { max: props.max } : {}),
+    };
+    const nextValue = (direction: -1 | 1) =>
+        boundedStepNumericValue(value, step, direction, bounds);
+    const canStep = (direction: -1 | 1) =>
+        !props.disabled && !props.readOnly && nextValue(direction) !== inputValue;
+    function change(raw: string, badInput = false) {
+        if (badInput || (raw === '' ? !allowEmpty : !Number.isFinite(Number(raw)))) {
+            setDraft({ raw, working: value });
+            return;
+        }
+        setDraft(undefined);
+        onChangeValue(raw);
+    }
+    const wheel = useRef({ delta: 0, timestamp: 0 });
     useEffect(() => {
         const element = input.current;
         if (!element) return;
         const onWheel = (event: WheelEvent) => {
-            if (event.altKey && event.shiftKey) {
-                event.preventDefault();
+            if (
+                !event.shiftKey ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.getModifierState('AltGraph') ||
+                element.disabled ||
+                element.readOnly ||
+                inputValue === ''
+            ) {
+                wheel.current.delta = 0;
                 return;
             }
-            if (event.ctrlKey || event.metaKey || event.getModifierState('AltGraph')) return;
-            if (!event.shiftKey) {
-                scrollFocusedInput(event, element);
+            const delta = normalizeWheelDeltaY(event.deltaY, event.deltaMode, window.innerHeight);
+            if (!delta) return;
+            const direction = delta < 0 ? 1 : -1;
+            const next = nextValue(direction);
+            if (next === inputValue) {
+                wheel.current.delta = 0;
                 return;
             }
-            if (element.disabled || element.readOnly) {
-                scrollFocusedInput(event, element);
-                return;
-            }
-            if (value === '' || !Number.isFinite(Number(value)) || event.deltaY === 0) {
-                scrollFocusedInput(event, element);
-                return;
-            }
+            if (
+                Math.sign(wheel.current.delta) !== Math.sign(delta) ||
+                event.timeStamp - wheel.current.timestamp > 250
+            )
+                wheel.current.delta = 0;
+            wheel.current.timestamp = event.timeStamp;
+            wheel.current.delta += delta;
+            if (Math.abs(wheel.current.delta) < 40) return;
+            wheel.current.delta = 0;
             event.preventDefault();
-            const next = boundedStepNumericValue(
-                value,
-                step,
-                event.deltaY < 0 ? 1 : -1,
-                constraints,
-            );
-            if (next !== inputValue) onChangeValue(next);
+            change(next);
         };
         element.addEventListener('wheel', onWheel, { passive: false });
         return () => element.removeEventListener('wheel', onWheel);
@@ -155,24 +158,38 @@ export function NumberInput({
                 step="any"
                 min={props.min ?? constraints?.min}
                 max={props.max ?? constraints?.max}
-                value={value}
-                onChange={(event) => onChangeValue(event.target.value)}
+                value={inputValue}
+                required={props.required || !!invalidDraft}
+                aria-invalid={invalidDraft ? true : props['aria-invalid']}
+                aria-describedby={
+                    invalidDraft
+                        ? [props['aria-describedby'], errorId].filter(Boolean).join(' ')
+                        : props['aria-describedby']
+                }
+                data-numeric-draft-invalid={invalidDraft ? true : undefined}
+                onChange={(event) =>
+                    change(event.currentTarget.value, event.currentTarget.validity.badInput)
+                }
                 onKeyDown={(event) => {
                     props.onKeyDown?.(event);
                     if (event.defaultPrevented) return;
-                    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                    if (event.key === 'Escape' && invalidDraft) {
                         event.preventDefault();
-                        onChangeValue(
-                            boundedStepNumericValue(
-                                value,
-                                step,
-                                event.key === 'ArrowUp' ? 1 : -1,
-                                constraints,
-                            ),
-                        );
+                        event.stopPropagation();
+                        setDraft(undefined);
                     }
+                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                    event.preventDefault();
+                    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const direction = event.key === 'ArrowUp' ? 1 : -1;
+                    if (canStep(direction)) change(nextValue(direction));
                 }}
             />
+            {invalidDraft && (
+                <span className="sr-only" id={errorId}>
+                    Enter a number or press Escape to restore the previous value.
+                </span>
+            )}
             <div className="stepped-number-controls" aria-label={`${label} step controls`}>
                 <button
                     type="button"
@@ -181,9 +198,7 @@ export function NumberInput({
                     title={`Increase by ${step}`}
                     disabled={!canStep(1)}
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() =>
-                        onChangeValue(boundedStepNumericValue(value, step, 1, constraints))
-                    }
+                    onClick={() => change(nextValue(1))}
                 >
                     <span aria-hidden="true">▲</span>
                 </button>
@@ -194,9 +209,7 @@ export function NumberInput({
                     title={`Decrease by ${step}`}
                     disabled={!canStep(-1)}
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() =>
-                        onChangeValue(boundedStepNumericValue(value, step, -1, constraints))
-                    }
+                    onClick={() => change(nextValue(-1))}
                 >
                     <span aria-hidden="true">▼</span>
                 </button>

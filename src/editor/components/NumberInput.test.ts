@@ -13,7 +13,7 @@ describe('NumberInput', () => {
 
     it('respects inclusive and exclusive bounds without discarding manual precision', () => {
         expect(boundedStepNumericValue(0.855, 0.01, 1, { max: 0.875 })).toBe('0.865');
-        expect(boundedStepNumericValue(0.855, 0.01, -1, { min: 0.85 })).toBe('0.855');
+        expect(boundedStepNumericValue(0.855, 0.01, -1, { min: 0.85 })).toBe('0.85');
         expect(boundedStepNumericValue(0.01, 0.01, -1, { exclusiveMin: 0 })).toBe('0.01');
         expect(boundedStepNumericValue(0.99, 0.01, 1, { exclusiveMax: 1 })).toBe('0.99');
         expect(boundedStepNumericValue(-2.855, 1, 1, { min: 0 })).toBe('-1.855');

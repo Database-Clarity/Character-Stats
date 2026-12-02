@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { isRecord, statRegistry } from '../core';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { isRecord, movementSpec, statRegistry, type StatSpec } from '../core';
 import type { DataSource, LoadedData } from './data';
 import { EditorProvider, useEditor } from './state/store';
 import { statFilePath } from './state/paths';
@@ -8,21 +8,18 @@ import {
     changeAffectsStat,
     groupByField,
     identityKey,
+    indexEntityRows,
     type ChangeTarget,
     type EditorChange,
 } from './state/editing';
 import { ManifestProvider, ManifestIcon } from './manifest';
 import { LoginScreen, forgetLogin } from './components/LoginScreen';
-import { StatView, movementViewSpec, type NavigationRequest } from './components/StatView';
-import { PendingChanges } from './components/PendingChanges';
-import { SaveDialog } from './components/SaveDialog';
-import { PublishDialog } from './components/PublishDialog';
+import type { NavigationRequest } from './components/StatView';
 import { QuickJump } from './components/QuickJump';
 import { ManifestStatusBadge } from './components/ManifestUI';
 import logo from './assets/clarity-logo.svg';
 import mobility from './assets/mobility.png';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { EditorCrashBoundary, RecoveryDialog, RecoveryGate } from './components/Recovery';
 import type { RecoverySnapshot } from './state/recovery';
 import {
     consumeWheelNavigation,
@@ -56,6 +53,33 @@ function useMediaQuery(query: string) {
     }, [query]);
     return matches;
 }
+
+const StatView = lazy(() =>
+    import('./components/StatView').then(({ StatView }) => ({ default: StatView })),
+);
+const PendingChanges = lazy(() =>
+    import('./components/PendingChanges').then(({ PendingChanges }) => ({
+        default: PendingChanges,
+    })),
+);
+const SaveDialog = lazy(() =>
+    import('./components/SaveDialog').then(({ SaveDialog }) => ({ default: SaveDialog })),
+);
+const PublishDialog = lazy(() =>
+    import('./components/PublishDialog').then(({ PublishDialog }) => ({ default: PublishDialog })),
+);
+const loadRecovery = () => import('./components/Recovery');
+const EditorCrashBoundary = lazy(() =>
+    loadRecovery().then(({ EditorCrashBoundary }) => ({ default: EditorCrashBoundary })),
+);
+const RecoveryGate = lazy(() =>
+    loadRecovery().then(({ RecoveryGate }) => ({ default: RecoveryGate })),
+);
+const RecoveryDialog = lazy(() =>
+    loadRecovery().then(({ RecoveryDialog }) => ({ default: RecoveryDialog })),
+);
+const movementViewSpec: StatSpec = { ...movementSpec, hash: 0 };
+const openDialog = 'dialog[open], [role="dialog"]:not([hidden])';
 
 const mainNavigationItems = [...statRegistry, movementViewSpec];
 const initialNavigationSelection: EditorNavigationSelection = {
@@ -146,19 +170,16 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                 isRecord(originalFile) && Array.isArray(originalFile[tab]) ? originalFile[tab] : []
             ).filter(isRecord),
             draftKey = `${file}:${tab}`;
+        const { currentById, savedById } = indexEntityRows(currentItems, originalItems, idKey);
         let itemKey = selection.itemKey;
         if (
             itemKey === 'draft'
                 ? !state.itemDrafts[draftKey]
-                : itemKey !== null &&
-                  !currentItems.some((item) => String(item[idKey]) === itemKey) &&
-                  !originalItems.some((item) => String(item[idKey]) === itemKey)
+                : itemKey !== null && !currentById.has(itemKey) && !savedById.has(itemKey)
         )
             itemKey = null;
         const group = selection.groupMembers;
-        const groupItems = group?.map((id) =>
-            currentItems.find((item) => String(item[idKey]) === id),
-        );
+        const groupItems = group?.map((id) => currentById.get(id));
         const firstGroupItem = groupItems?.[0];
         const groupKey = groupByField(collectionSpec)?.key;
         const validGroup =
@@ -231,8 +252,8 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             window.addEventListener('beforeunload', listener);
         return () => window.removeEventListener('beforeunload', listener);
     }, [state.dirty.length, state.itemDrafts, state.drafts]);
-    const latest = useRef({ next, selectStat, dialog });
-    latest.current = { next, selectStat, dialog };
+    const latest = useRef({ next, selectStat, dialog, disconnecting });
+    latest.current = { next, selectStat, dialog, disconnecting };
     useEffect(() => {
         const workspace = workspaceRef.current;
         if (!workspace) return;
@@ -245,10 +266,13 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             if (!active) resetWheelNavigation(statWheelNavigation.current);
         };
         const listener = (event: KeyboardEvent) => {
+            if (
+                latest.current.dialog ||
+                latest.current.disconnecting ||
+                document.querySelector(openDialog)
+            )
+                return;
             updateStatNavigationHighlight(event);
-            // Save, Publish and Recovery may be mid-request; global shortcuts must not unmount them.
-            const modalOpen = ['save', 'publish', 'recovery'].includes(latest.current.dialog ?? '');
-            if (modalOpen) return;
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
                 event.preventDefault();
                 setDialog('jump');
@@ -262,7 +286,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             ) {
                 event.preventDefault();
                 const input = document.querySelector<HTMLInputElement>('[data-collection-search]');
-                if (input) input.focus();
+                if (input?.getClientRects().length) input.focus();
                 else setDialog('jump');
             }
         };
@@ -285,6 +309,12 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             clearStatNavigation();
         };
         const onWheel = (event: WheelEvent) => {
+            if (
+                latest.current.dialog ||
+                latest.current.disconnecting ||
+                document.querySelector(openDialog)
+            )
+                return;
             if (!hasExactCtrlAltModifiers(event, isComposing.current) || event.deltaY === 0) return;
             event.preventDefault();
             event.stopPropagation();
@@ -536,26 +566,40 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                 )}
                 <ValidationPanel onGo={go} />
                 {file ? (
-                    <StatView
-                        key={section}
-                        spec={spec}
-                        file={file}
-                        movement={section === 'Movement'}
-                        request={request}
-                        selection={navigationSelection}
-                        onNavigate={navigateSelection}
-                    />
+                    <Suspense fallback={<p role="status">Loading editor…</p>}>
+                        <StatView
+                            key={section}
+                            spec={spec}
+                            file={file}
+                            movement={section === 'Movement'}
+                            request={request}
+                            selection={navigationSelection}
+                            onNavigate={navigateSelection}
+                        />
+                    </Suspense>
                 ) : (
                     <p className="error">No source file found for {section}.</p>
                 )}
             </main>
-            {dialog === 'pending' && (
-                <PendingChanges onClose={() => setDialog(null)} onGo={goChange} />
-            )}
-            {dialog === 'save' && <SaveDialog onClose={() => setDialog(null)} />}
-            {dialog === 'publish' && <PublishDialog onClose={() => setDialog(null)} />}
-            {dialog === 'jump' && <QuickJump onClose={() => setDialog(null)} onGo={go} />}
-            {dialog === 'recovery' && <RecoveryDialog onClose={() => setDialog(null)} />}
+            <Suspense
+                fallback={
+                    <p className="dialog-loading" role="status">
+                        Loading dialog…
+                    </p>
+                }
+            >
+                {dialog === 'pending' && (
+                    <PendingChanges
+                        onClose={() => setDialog(null)}
+                        onGo={goChange}
+                        onGoDraft={go}
+                    />
+                )}
+                {dialog === 'save' && <SaveDialog onClose={() => setDialog(null)} />}
+                {dialog === 'publish' && <PublishDialog onClose={() => setDialog(null)} />}
+                {dialog === 'jump' && <QuickJump onClose={() => setDialog(null)} onGo={go} />}
+                {dialog === 'recovery' && <RecoveryDialog onClose={() => setDialog(null)} />}
+            </Suspense>
             {disconnecting && (
                 <ConfirmDialog
                     title="Sign out"
@@ -579,31 +623,33 @@ export default function App() {
         null,
     );
     return connection ? (
-        <EditorCrashBoundary
-            key={recovery.revision}
-            source={connection.source}
-            recover={(snapshot) =>
-                setRecovery(({ revision }) => ({ revision: revision + 1, snapshot }))
-            }
-        >
-            <ManifestProvider>
-                <EditorProvider
-                    source={connection.source}
-                    loaded={connection.loaded}
-                    snapshot={recovery.snapshot}
-                >
-                    <ConnectionObserver onChange={setConnection} />
-                    <RecoveryGate>
-                        <Workspace
-                            onDisconnect={() => {
-                                setRecovery({ revision: 0 });
-                                setConnection(null);
-                            }}
-                        />
-                    </RecoveryGate>
-                </EditorProvider>
-            </ManifestProvider>
-        </EditorCrashBoundary>
+        <Suspense fallback={<p role="status">Opening workspace…</p>}>
+            <EditorCrashBoundary
+                key={recovery.revision}
+                source={connection.source}
+                recover={(snapshot) =>
+                    setRecovery(({ revision }) => ({ revision: revision + 1, snapshot }))
+                }
+            >
+                <ManifestProvider>
+                    <EditorProvider
+                        source={connection.source}
+                        loaded={connection.loaded}
+                        snapshot={recovery.snapshot}
+                    >
+                        <ConnectionObserver onChange={setConnection} />
+                        <RecoveryGate>
+                            <Workspace
+                                onDisconnect={() => {
+                                    setRecovery({ revision: 0 });
+                                    setConnection(null);
+                                }}
+                            />
+                        </RecoveryGate>
+                    </EditorProvider>
+                </ManifestProvider>
+            </EditorCrashBoundary>
+        </Suspense>
     ) : (
         <LoginScreen onLoad={(source, loaded) => setConnection({ source, loaded })} />
     );
