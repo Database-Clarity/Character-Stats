@@ -509,31 +509,31 @@ export const movementRulesSpec: EntitySpec = {
     name: 'MovementRules',
     fields: [
         curve('WalkSpeed', {
-            help: 'Forward walking speed in m/s for each hidden Mobility stat value (0–130). Strafe and crouch speeds are multiples of it.',
+            help: 'Forward walking speed in m/s for each hidden Mobility stat value (0–100). Strafe and crouch speeds are multiples of it.',
             label: 'Walk speed (m/s)',
-            domain: [0, 130],
-            description: 'Forward walk speed in m/s by hidden Mobility stat (0–130).',
+            domain: [0, 100],
+            description: 'Forward walk speed in m/s by hidden Mobility stat (0–100).',
         }),
         curve('TapJumpHeight', {
-            help: 'Initial ground jump apex height in meters from a quick tap for each hidden Mobility stat value (0–130). Independent of frame rate; does not cover class jump abilities.',
+            help: 'Initial ground jump apex height in meters from a quick tap for each hidden Mobility stat value (0–100). Independent of frame rate; does not cover class jump abilities.',
             label: 'Tap jump height (m)',
-            domain: [0, 130],
+            domain: [0, 100],
             description:
-                'Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–130), independent of frame rate.',
+                'Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100), independent of frame rate.',
         }),
         curve('HoldJumpHeightMin', {
-            help: 'Lower bound of the full-hold ground jump apex height range in meters (30 FPS) for each hidden Mobility stat value (0–130). Where you land in the hold-jump range depends on your frame rate.',
+            help: 'Lower bound of the full-hold ground jump apex height range in meters (30 FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
             label: 'Hold jump height min (m)',
-            domain: [0, 130],
+            domain: [0, 100],
             description:
-                'Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate.',
+                'Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate.',
         }),
         curve('HoldJumpHeightMax', {
-            help: 'Upper bound of the full-hold ground jump apex height range in meters (uncapped/high FPS) for each hidden Mobility stat value (0–130). Where you land in the hold-jump range depends on your frame rate.',
+            help: 'Upper bound of the full-hold ground jump apex height range in meters (uncapped/high FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
             label: 'Hold jump height max (m)',
-            domain: [0, 130],
+            domain: [0, 100],
             description:
-                'Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate.',
+                'Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate.',
         }),
         numberField('StrafeMultiplier', {
             help: 'Multiplier on walk speed when moving left, right or backward: 0.85 is 85% of walk speed.',
@@ -569,7 +569,7 @@ export const movementRulesSpec: EntitySpec = {
             help: "Highest hidden Mobility stat value that has an effect; higher totals count as this value. It can't exceed the Walk speed curve's range.",
             label: 'Max Mobility',
             min: 0,
-            max: 130,
+            max: 100,
             description:
                 'Highest effective hidden Mobility stat; capped at the WalkSpeed curve domain.',
         }),

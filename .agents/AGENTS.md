@@ -7,8 +7,12 @@ Destiny 2 character-stat database (ability cooldowns, stat curves, movement spee
 third-party apps like DIM and D2ArmorPicker download, plus a React web editor used to
 maintain it. The detailed guides are [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) (data model,
 how to add fields, entities and stats, versioning), [src/editor/README.md](../src/editor/README.md)
-(editor architecture) and [docs/EDITOR.md](../docs/EDITOR.md) (end-user editor guide). Read the
-relevant one before making non-trivial changes. This file only summarizes them.
+(editor architecture) and [docs/EDITOR.md](../docs/EDITOR.md) (end-user editor guide). Living
+project state, settled decisions, mechanics specs, and open verification questions live in
+[docs/context/README.md](../docs/context/README.md) (`STATE.md`, `DECISIONS.md`,
+`MECHANICS_SPEC.md`, `OPEN_QUESTIONS.md`). Read the relevant ones before making non-trivial
+changes, and update them when state, decisions, or open questions change. This file only
+summarizes them.
 
 ## Branches
 

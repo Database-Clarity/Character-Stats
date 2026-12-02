@@ -49,7 +49,7 @@ describe('exports and generated schema', () => {
             TapJumpHeight: 'Movement.TapJumpHeight',
             HoldJumpHeight: 'Movement.HoldJumpHeight',
             Rules: {
-                MaxMobility: 130,
+                MaxMobility: 100,
             },
         });
         const exportedRules = (
@@ -62,14 +62,13 @@ describe('exports and generated schema', () => {
                 };
             }
         ).Rules;
-        expect(exportedRules.WalkSpeed).toHaveLength(131);
+        expect(exportedRules.WalkSpeed).toHaveLength(101);
         expect(exportedRules.WalkSpeed[0]).toBe(5.6);
-        expect(exportedRules.WalkSpeed[30]).toBe(5.6);
-        expect(exportedRules.WalkSpeed[100]).toBe(7);
-        expect(exportedRules.WalkSpeed[130]).toBe(7.6);
-        expect(exportedRules.TapJumpHeight).toHaveLength(131);
-        expect(exportedRules.HoldJumpHeightMin).toHaveLength(131);
-        expect(exportedRules.HoldJumpHeightMax).toHaveLength(131);
+        expect(exportedRules.WalkSpeed[70]).toBe(7);
+        expect(exportedRules.WalkSpeed[100]).toBe(7.6);
+        expect(exportedRules.TapJumpHeight).toHaveLength(101);
+        expect(exportedRules.HoldJumpHeightMin).toHaveLength(101);
+        expect(exportedRules.HoldJumpHeightMax).toHaveLength(101);
         expect(exportedRules.TapJumpHeight[0]).toBe(1.385);
         expect(exportedRules.HoldJumpHeightMin[0]).toBe(1.87);
         expect(exportedRules.HoldJumpHeightMax[0]).toBe(2.066);

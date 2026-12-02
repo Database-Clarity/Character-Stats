@@ -301,7 +301,7 @@ export function movementSpeed(
             multipliers.ForwardMultiplier *
             multipliers.GroundedMultiplier;
     } else {
-        let baseWalk = evaluateCurve(rules.WalkSpeed, mobility, [0, 130]);
+        let baseWalk = evaluateCurve(rules.WalkSpeed, mobility, [0, 100]);
         if (input.direction === 'Strafe') baseWalk *= rules.StrafeMultiplier;
         if (input.posture === 'Crouched') baseWalk *= rules.CrouchMultiplier;
         // Additive bonuses apply to the base lane before multiplicative modifiers.
@@ -331,13 +331,13 @@ export function movementJumpHeight(
     return {
         mobility,
         tap:
-            evaluateCurve(rules.TapJumpHeight, mobility, [0, 130]) *
+            evaluateCurve(rules.TapJumpHeight, mobility, [0, 100]) *
             multipliers.JumpHeightMultiplier,
         holdMin:
-            evaluateCurve(rules.HoldJumpHeightMin, mobility, [0, 130]) *
+            evaluateCurve(rules.HoldJumpHeightMin, mobility, [0, 100]) *
             multipliers.JumpHeightMultiplier,
         holdMax:
-            evaluateCurve(rules.HoldJumpHeightMax, mobility, [0, 130]) *
+            evaluateCurve(rules.HoldJumpHeightMax, mobility, [0, 100]) *
             multipliers.JumpHeightMultiplier,
     };
 }
