@@ -1,10 +1,10 @@
-import { expandCurve, roundValue, type Curve } from './curves';
+import { expandCurve, type Curve } from './curves';
 import { defaultConfig, type ExportConfig } from './config';
 import { statRegistry, localeFields } from './stats';
 import { movementSpec } from './movement';
 import { localeId } from './locale';
 import type { SourceSet } from './sources';
-import type { EntitySpec, FieldSpec } from './fields';
+import { projectFieldNumber, type EntitySpec, type FieldSpec } from './fields';
 
 export type ExportData = Record<string, unknown>;
 
@@ -29,8 +29,8 @@ export function exportFields(
                     );
                 } else if (f.kind === 'curve' && f.domain) {
                     result = expandCurve(result as Curve, f.domain, config.rounding);
-                } else if (typeof result === 'number' && f.round !== undefined) {
-                    result = roundValue(result, f.round);
+                } else if (typeof result === 'number') {
+                    result = projectFieldNumber(f, result);
                 }
                 return [f.key, result];
             }),

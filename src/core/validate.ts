@@ -75,10 +75,7 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                             issues.push(
                                 ...validatePlaceholders(
                                     text,
-                                    [
-                                        ...spec.fields.map((item) => item.key),
-                                        ...entity.fields.map((item) => item.key),
-                                    ],
+                                    [...spec.fields, ...entity.fields],
                                     'locale.' + id,
                                 ),
                             );
@@ -119,13 +116,7 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                 if (text === undefined) {
                     error('locale.' + id, 'Missing English locale string');
                 } else {
-                    issues.push(
-                        ...validatePlaceholders(
-                            text,
-                            spec.fields.map((f) => f.key),
-                            'locale.' + id,
-                        ),
-                    );
+                    issues.push(...validatePlaceholders(text, spec.fields, 'locale.' + id));
                 }
             }
         }

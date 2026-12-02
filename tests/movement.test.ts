@@ -45,7 +45,7 @@ describe('movement calculator', () => {
                 expect(movementSpeed(input({ sources: [{ hash: alias }] }))).toEqual(expected);
         }
         const lightweight = data().Sources.find((source) => source.Hash === 1458010786)!;
-        expect(lightweight.AlsoMatches).toHaveLength(35);
+        expect(lightweight.AlsoMatches).toHaveLength(36);
         expect(lightweight.AlsoMatches).toContain(3758615625);
         expect(lightweight.AlsoMatches).toContain(540070330);
         expect(lightweight.AlsoMatches).toContain(745725302);
@@ -55,10 +55,27 @@ describe('movement calculator', () => {
         expect(lightweight.AlsoMatches).toContain(4108848057);
         expect(lightweight.AlsoMatches).toContain(425960662);
         expect(lightweight.AlsoMatches).not.toContain(2753228730);
-        expect(lightweight.AlsoMatches).not.toContain(3377988521);
+        expect(lightweight.AlsoMatches).toContain(3377988521);
         expect(lightweight.AlsoMatches).not.toContain(2928496916);
         const midaSynergy = data().Sources.find((source) => source.Hash === 2213377102)!;
         expect(midaSynergy.AlsoMatches).toContain(2470575005);
+        expect(midaSynergy.AlsoMatches).not.toContain(2179934441);
+    });
+    it('floors signed movement lanes at zero', () => {
+        const source = data();
+        source.Sources.push({
+            Hash: 1,
+            Name: 'Lane penalty',
+            RefType: 'item',
+            Activation: 'WhileHeld',
+            Effects: [
+                { Type: 'StrafeAdditive', Values: [-10] },
+                { Type: 'CrouchAdditive', Values: [-10] },
+            ],
+        });
+        const sources = [{ hash: 1 }];
+        expect(movementSpeed(input({ direction: 'Strafe', sources }), source).speed).toBe(0);
+        expect(movementSpeed(input({ posture: 'Crouched', sources }), source).speed).toBe(0);
     });
     it('applies MIDA Multi-Tool and boosted MIDA Synergy', () => {
         const multiTool = movementSpeed(input({ sources: [{ hash: 377257911 }] }));

@@ -255,8 +255,8 @@ export interface MovementRules {
      */
     WalkSpeed: number[];
     /**
-     * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100),
-     * independent of frame rate. Stat values 0-100: index = stat value.
+     * Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat
+     * (0–100). Stat values 0-100: index = stat value.
      */
     TapJumpHeight: number[];
     /**
@@ -746,8 +746,8 @@ export interface Weapons {
      */
     PVPDamageIncrease: number[];
     /**
-     * Values represent the chance of spawning Large Ammo Bricks through the Ammo Meter system when
-     * the Weapons stat is enhanced. Stat values 100-200: index = stat value - 100.
+     * Chance that an ammo brick contains more ammo when the Weapons stat is enhanced. Stat values
+     * 100-200: index = stat value - 100.
      */
     LargeAmmoBrickChance: number[];
 }
@@ -761,8 +761,8 @@ export interface Movement {
          */
         WalkSpeed: number[];
         /**
-         * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat
-         * (0–100), independent of frame rate. Stat values 0-100: index = stat value.
+         * Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility
+         * stat (0–100). Stat values 0-100: index = stat value.
          */
         TapJumpHeight: number[];
         /**

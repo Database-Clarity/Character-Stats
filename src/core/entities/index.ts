@@ -246,6 +246,7 @@ export const superAbilitySpec: EntitySpec = {
             help: "Locale ID of the text that explains this Super's longer duration when the Super stat is enhanced. Set it together with Base duration.",
             label: 'Enhanced duration tooltip',
             required: false,
+            requires: 'BaseDuration',
             description:
                 'Locale ID for the enhanced-duration tooltip. Set only for Supers with ' +
                 'a measured duration benefit.',
@@ -258,6 +259,7 @@ export const superAbilitySpec: EntitySpec = {
 export const overrideSpec: EntitySpec = {
     name: 'Override',
     role: 'override',
+    orderSensitive: true,
     fields: [
         hashField('Hash', {
             help: 'Manifest hash of the item that triggers this override, such as an aspect, fragment, exotic or subclass. Use Pick item to search.',
@@ -275,6 +277,7 @@ export const overrideSpec: EntitySpec = {
             itemRef: 'ability',
             refSubclassFilters: true,
             minItems: 1,
+            uniqueItems: true,
             items: { min: -4294967295, max: 4294967295 },
             description:
                 'Any matching requirement selects this override for abilities in the same stat: ' +
@@ -369,6 +372,7 @@ export const overrideSpec: EntitySpec = {
 export const superOverrideSpec: EntitySpec = {
     name: 'SuperOverride',
     role: 'override',
+    orderSensitive: true,
     fields: [
         hashField('Hash', {
             help: 'Manifest hash of the item that triggers this override, such as an exotic, aspect or subclass. Use Pick item to search.',
@@ -386,6 +390,7 @@ export const superOverrideSpec: EntitySpec = {
             itemRef: 'ability',
             refSubclassFilters: true,
             minItems: 1,
+            uniqueItems: true,
             items: { min: -4294967295, max: 4294967295 },
             description:
                 'Any matching requirement selects this override for Supers: ' +
@@ -515,11 +520,11 @@ export const movementRulesSpec: EntitySpec = {
             description: 'Forward walk speed in m/s by hidden Mobility stat (0–100).',
         }),
         curve('TapJumpHeight', {
-            help: 'Initial ground jump apex height in meters from a quick tap for each hidden Mobility stat value (0–100). Independent of frame rate; does not cover class jump abilities.',
+            help: 'Estimated initial ground jump apex height in meters from a quick tap at each hidden Mobility stat value (0–100). Update timing can shift the result by about 2–3 cm at 30 FPS.',
             label: 'Tap jump height (m)',
             domain: [0, 100],
             description:
-                'Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100), independent of frame rate.',
+                'Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).',
         }),
         curve('HoldJumpHeightMin', {
             help: 'Lower bound of the full-hold ground jump apex height range in meters (30 FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
@@ -529,6 +534,7 @@ export const movementRulesSpec: EntitySpec = {
                 'Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate.',
         }),
         curve('HoldJumpHeightMax', {
+            minimumCurve: 'HoldJumpHeightMin',
             help: 'Upper bound of the full-hold ground jump apex height range in meters (uncapped/high FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
             label: 'Hold jump height max (m)',
             domain: [0, 100],

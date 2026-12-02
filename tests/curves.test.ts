@@ -56,6 +56,8 @@ describe('safe expression language', () => {
         );
         expect(() => evaluateExpression('1/0', 0)).toThrow('non-finite');
         expect(() => evaluateExpression('sqrt(-1)', 0)).toThrow('non-finite');
+        expect(() => evaluateExpression('min(1, 1/(x-x))', 0)).toThrow('non-finite');
+        expect(() => evaluateExpression('clamp(x, 2, 1)', 0)).toThrow('lower bound');
     });
 });
 describe('piecewise curves', () => {
@@ -116,6 +118,26 @@ describe('piecewise curves', () => {
                 [0, 3],
             ),
         ).toEqual([{ x: 3, message: 'Uncovered x 3' }]);
+    });
+    it('caches the analysis per immutable curve and protects it from mutations of returned values', () => {
+        const original: Curve = {
+            Domain: [0, 1],
+            Segments: [{ Type: 'Expression', From: 0, To: 1, Expression: '1 / (x + 3)' }],
+        };
+        const samples = expandCurve(original, original.Domain);
+        samples[0] = 100;
+        expect(expandCurve(original, original.Domain)).toEqual([0.333, 0.25]);
+        expect(expandCurve(original, original.Domain, 4)).toEqual([0.3333, 0.25]);
+        const replacement = {
+            ...original,
+            Segments: [{ ...original.Segments[0]!, Expression: '1 / x' }],
+        };
+        const issues = validateCurve(replacement, replacement.Domain);
+        expect(issues).toEqual([
+            { x: 0, message: 'Expression produced a non-finite result at x=0' },
+        ]);
+        issues[0]!.message = 'changed';
+        expect(() => expandCurve(replacement, original.Domain)).toThrow('non-finite result at x=0');
     });
     it('merges consecutive gap and overlap values into ranges', () => {
         expect(

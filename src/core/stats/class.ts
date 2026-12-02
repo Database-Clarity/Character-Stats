@@ -11,7 +11,8 @@ export const classSpec: StatSpec = {
         curve('CooldownScalars', {
             help: "Multiplier on every ability's cooldown at each stat value (0–100): 1 keeps the base cooldown, 0.5 halves it. Stat values above 100 use the value at 100. Cooldown = Base cooldown (or a matching Cooldown override) × matching override Cooldown scalars × this value. Pick an ability to see the result in the Cooldown context panel.",
             domain: [0, 100],
-            items: { min: 0 },
+            items: { exclusiveMin: 0 },
+            firstValue: 1,
             label: 'Cooldown scalar',
             reciprocalLabel: 'Recharge rate (1/y)',
             description:

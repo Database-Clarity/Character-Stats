@@ -213,7 +213,7 @@
         {
             "Hash": 1458010786,
             "Name": "Lightweight Frame",
-            "Notes": "Verified Lightweight Frame intrinsics, Enhanced GL Micro-Missile Frame plugs (540070330, 745725302, 1278053348, 4024789138), Heat Lightweight frames (2167115920, 4108848057), and 7 Exotic Intrinsics granting the Lightweight movement bonus (Fighting Lion, Chaperone, Le Monarque, Manticore, Verglas Curve, Alethonym, Third Iteration). Excludes 2753228730 (Ergo Sum sword-frame plug sets sword heavy-attack type only and does not grant Lightweight movement speed) and pruned unlinked stub 3377988521.",
+            "Notes": "Verified Lightweight Frame intrinsics, Enhanced GL Micro-Missile Frame plugs (540070330, 745725302, 1278053348, 4024789138), Heat Lightweight frames (2167115920, 4108848057), and 7 Exotic Intrinsics granting the Lightweight movement bonus (Fighting Lion, Chaperone, Le Monarque, Manticore, Verglas Curve, Alethonym, Third Iteration). Excludes 2753228730 (Ergo Sum sword-frame plug sets sword heavy-attack type only and does not grant Lightweight movement speed). The Bungie Manifest links Lightweight Frame alias 3377988521 to nine craftable weapons, including Submission, Swordbreaker, and Chattering Bone.",
             "RefType": "item",
             "AlsoMatches": [
                 118439741,
@@ -243,6 +243,7 @@
                 2636679416,
                 3048420653,
                 3272152575,
+                3377988521,
                 3472640090,
                 3725333007,
                 3728676938,
@@ -307,12 +308,11 @@
         {
             "Hash": 2213377102,
             "Name": "MIDA Synergy",
-            "Notes": "Base Lightweight (+20 Mobility, x1.0625) stacks with the MIDA Mini-Tool synergy bonus (x1.0449) when MIDA Multi-Tool is equipped -> 1.0625 * 1.0449 = 1.1102. Do not also apply Lightweight Frame for this weapon.",
+            "Notes": "Base Lightweight (+20 Mobility, x1.0625) stacks with the MIDA Mini-Tool synergy bonus (x1.0449) when MIDA Multi-Tool is equipped -> 1.0625 * 1.0449 = 1.1102. Do not also apply Lightweight Frame for this weapon. Legacy MIDA Synergy trait 2179934441 is unlinked in the Bungie Manifest and grants no base Lightweight bonus.",
             "RefType": "item",
             "AlsoMatches": [
                 1057935015,
                 1891876363,
-                2179934441,
                 2470575005,
                 2670025099
             ],

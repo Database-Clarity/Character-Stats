@@ -1,4 +1,5 @@
-import { evaluateExpression, parseExpression } from './expression';
+import { defaultConfig } from '../config';
+import { compileExpression } from './expression';
 export * from './expression';
 
 /** Inclusive integer stat values covered by a curve. */
@@ -16,6 +17,21 @@ export interface CurveIssue {
     message: string;
     x?: number;
 }
+
+interface CurveAnalysis {
+    readonly issues: readonly Readonly<CurveIssue>[];
+    readonly samples?: readonly number[];
+}
+
+interface CachedCurve {
+    from: number;
+    to: number;
+    round: number | undefined;
+    raw: CurveAnalysis;
+    projections: Map<number, CurveAnalysis>;
+}
+
+const curveCache = new WeakMap<object, CachedCurve>();
 
 const object = (v: unknown): v is Record<string, unknown> =>
     typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -63,22 +79,21 @@ export function checkCoverage(segments: readonly CurveSegment[], domain: Domain)
     return errors;
 }
 
-export function validateCurve(value: unknown, domain: Domain): CurveIssue[] {
-    if (!object(value)) {
-        return [{ message: 'Expected a curve object' }];
-    }
+function sampleCurve(value: Record<string, unknown>, domain: Domain): CurveAnalysis {
     if ('Values' in value) {
         if (Object.keys(value).some((k) => k !== 'Values')) {
-            return [{ message: 'Raw curve accepts only Values' }];
+            return { issues: [{ message: 'Raw curve accepts only Values' }] };
         }
         if (!Array.isArray(value.Values) || value.Values.length !== domain[1] - domain[0] + 1) {
-            return [{ message: 'Values length must match domain [' + domain + ']' }];
+            return { issues: [{ message: 'Values length must match domain [' + domain + ']' }] };
         }
-        return value.Values.flatMap((n, i) =>
+        const samples = [...value.Values] as number[];
+        const issues = samples.flatMap((n, i) =>
             finite(n)
                 ? []
                 : [{ message: 'Expected finite number at x=' + (domain[0] + i), x: domain[0] + i }],
         );
+        return issues.length ? { issues } : { issues: [], samples };
     }
     const errors: CurveIssue[] = [];
     if (Object.keys(value).some((k) => !['Domain', 'Round', 'Segments'].includes(k))) {
@@ -101,8 +116,9 @@ export function validateCurve(value: unknown, domain: Domain): CurveIssue[] {
         errors.push({ message: 'Round must be an integer from 0 to 12' });
     }
     if (!Array.isArray(value.Segments) || value.Segments.length === 0) {
-        return [...errors, { message: 'Expected at least one segment' }];
+        return { issues: [...errors, { message: 'Expected at least one segment' }] };
     }
+    const expressions = new Map<number, (x: number) => number>();
     value.Segments.forEach((segment: unknown, i: number) => {
         const fail = (message: string) => errors.push({ message: 'Segment ' + i + ': ' + message });
 
@@ -163,7 +179,7 @@ export function validateCurve(value: unknown, domain: Domain): CurveIssue[] {
                     fail('Expected expression string');
                 } else {
                     try {
-                        parseExpression(segment.Expression);
+                        expressions.set(i, compileExpression(segment.Expression));
                     } catch (e) {
                         fail((e as Error).message);
                     }
@@ -174,23 +190,102 @@ export function validateCurve(value: unknown, domain: Domain): CurveIssue[] {
         }
     });
     if (errors.length) {
-        return errors;
+        return { issues: errors };
     }
     const curve = value as unknown as Extract<Curve, { Segments: CurveSegment[] }>;
     errors.push(...checkCoverage(curve.Segments, domain));
-    if (!errors.length) {
-        for (let x = domain[0]; x <= domain[1]; x++) {
+    if (errors.length) return { issues: errors };
+
+    const samples = new Array<number>(domain[1] - domain[0] + 1);
+    curve.Segments.forEach((segment, i) => {
+        const [from, to] = bounds(segment);
+        const expression = expressions.get(i);
+        for (let x = from; x <= to; x++) {
             try {
-                evaluateCurve(curve, x, domain);
+                samples[x - domain[0]] = sampleSegment(segment, x, expression);
             } catch (e) {
                 errors.push({ x, message: (e as Error).message });
             }
         }
-    }
-    return errors;
+    });
+    return errors.length ? { issues: errors.sort((a, b) => a.x! - b.x!) } : { issues: [], samples };
 }
 
-export function evaluateCurve(curve: Curve, x: number, domain: Domain, defaultRound = 3): number {
+function sampleSegment(
+    segment: CurveSegment,
+    x: number,
+    expression?: (x: number) => number,
+): number {
+    let result: number;
+    if (segment.Type === 'Constant') {
+        result = segment.Value;
+    } else if (segment.Type === 'Expression') {
+        result = (expression ?? compileExpression(segment.Expression))(x);
+    } else {
+        const index = segment.Points.findIndex((p) => p[0] >= x);
+        const nextPoint = segment.Points[index]!;
+        if (nextPoint[0] === x) {
+            result = nextPoint[1];
+        } else {
+            const previousPoint = segment.Points[index - 1]!;
+            result =
+                previousPoint[1] +
+                ((nextPoint[1] - previousPoint[1]) * (x - previousPoint[0])) /
+                    (nextPoint[0] - previousPoint[0]);
+        }
+    }
+    if (!Number.isFinite(result)) {
+        throw new Error('Non-finite curve value at x=' + x);
+    }
+    return result;
+}
+
+/** Analyzes an immutable curve. Edits must replace the curve object. */
+export function analyzeCurve(
+    value: unknown,
+    domain: Domain,
+    defaultRound = defaultConfig.rounding,
+): CurveAnalysis {
+    if (!object(value)) return { issues: [{ message: 'Expected a curve object' }] };
+    let cached = curveCache.get(value);
+    if (!cached || cached.from !== domain[0] || cached.to !== domain[1]) {
+        const result = sampleCurve(value, domain);
+        const issues = Object.freeze(result.issues.map((issue) => Object.freeze(issue)));
+        const raw = result.samples
+            ? Object.freeze({ issues, samples: Object.freeze(result.samples) })
+            : Object.freeze({ issues });
+        cached = {
+            from: domain[0],
+            to: domain[1],
+            raw,
+            round: typeof value.Round === 'number' ? value.Round : undefined,
+            projections: new Map(),
+        };
+        curveCache.set(value, cached);
+    }
+    if (!cached.raw.samples || 'Values' in value) return cached.raw;
+    const digits = cached.round ?? defaultRound;
+    let projection = cached.projections.get(digits);
+    if (!projection) {
+        projection = Object.freeze({
+            issues: cached.raw.issues,
+            samples: Object.freeze(cached.raw.samples.map((n) => roundValue(n, digits))),
+        });
+        cached.projections.set(digits, projection);
+    }
+    return projection;
+}
+
+export function validateCurve(value: unknown, domain: Domain): CurveIssue[] {
+    return analyzeCurve(value, domain).issues.map((issue) => ({ ...issue }));
+}
+
+export function evaluateCurve(
+    curve: Curve,
+    x: number,
+    domain: Domain,
+    defaultRound = defaultConfig.rounding,
+): number {
     if (!Number.isInteger(x) || x < domain[0] || x > domain[1]) {
         throw new Error('x outside integer curve domain: ' + x);
     }
@@ -208,37 +303,15 @@ export function evaluateCurve(curve: Curve, x: number, domain: Domain, defaultRo
     if (matches.length !== 1) {
         throw new Error('Curve must cover x=' + x + ' exactly once');
     }
-    const segment = matches[0]!;
-    let result: number;
-    if (segment.Type === 'Constant') {
-        result = segment.Value;
-    } else if (segment.Type === 'Expression') {
-        result = evaluateExpression(segment.Expression, x);
-    } else {
-        const index = segment.Points.findIndex((p) => p[0] >= x);
-        const nextPoint = segment.Points[index]!;
-        if (nextPoint[0] === x) {
-            result = nextPoint[1];
-        } else {
-            const previousPoint = segment.Points[index - 1]!;
-            result =
-                previousPoint[1] +
-                ((nextPoint[1] - previousPoint[1]) * (x - previousPoint[0])) /
-                    (nextPoint[0] - previousPoint[0]);
-        }
-    }
-    if (!Number.isFinite(result)) {
-        throw new Error('Non-finite curve value at x=' + x);
-    }
-    return roundValue(result, curve.Round ?? defaultRound);
+    return roundValue(sampleSegment(matches[0]!, x), curve.Round ?? defaultRound);
 }
 
-export function expandCurve(curve: Curve, domain: Domain, defaultRound = 3): number[] {
-    const errors = validateCurve(curve, domain);
-    if (errors.length) {
-        throw new Error(errors.map((e) => e.message).join('; '));
-    }
-    return Array.from({ length: domain[1] - domain[0] + 1 }, (_, i) =>
-        evaluateCurve(curve, domain[0] + i, domain, defaultRound),
-    );
+export function expandCurve(
+    curve: Curve,
+    domain: Domain,
+    defaultRound = defaultConfig.rounding,
+): number[] {
+    const { issues, samples } = analyzeCurve(curve, domain, defaultRound);
+    if (!samples) throw new Error(issues.map((e) => e.message).join('; '));
+    return [...samples];
 }

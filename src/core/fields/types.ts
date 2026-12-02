@@ -32,8 +32,11 @@ export interface FieldSpec extends NumericConstraints {
     maxItems?: number;
     uniqueItems?: boolean;
     lengthOf?: string;
+    requires?: string;
     items?: NumericConstraints & { integer?: boolean; precision?: number };
     domain?: Domain;
+    firstValue?: number;
+    minimumCurve?: string;
     precision?: number;
     round?: number;
     exported?: boolean;
@@ -62,6 +65,8 @@ export interface EntitySpec {
     fields: readonly FieldSpec[];
     anyOf?: readonly (readonly string[])[];
     uniqueKey?: string;
+    /** Collection order participates in resolving the effects of these entries. */
+    orderSensitive?: boolean;
 }
 
 export interface ValidationIssue {
