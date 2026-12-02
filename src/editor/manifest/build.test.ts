@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { abilityKindOf, buildManifestEntries } from './build';
-import { createManifestSearchIndex, lookupManifestEntry, searchManifestEntries } from './search';
+import {
+    createManifestSearchIndex,
+    lookupManifestEntry,
+    searchManifestEntries,
+    searchManifestGroups,
+} from './search';
 
 const itemDefinitions = {
     '101': {
@@ -92,17 +97,37 @@ describe('manifest definition transformation', () => {
         expect(abilityKindOf(entries.find((entry) => entry.hash === 102)!)).toBe('grenade');
     });
 
-    it('ranks prefix and word matches before substring matches and deduplicates by index order', () => {
+    it('ranks prefix and word matches and preserves alternate hashes with identical metadata', () => {
         const entries = buildManifestEntries(itemDefinitions, classDefinitions, statDefinitions);
         const index = createManifestSearchIndex(entries);
         const results = searchManifestEntries(index, 'ARCbolt', {
             filter: (entry) => entry.table === 'item',
             limit: 10,
         });
-        expect(results.map((entry) => entry.hash)).toEqual([102, 103]);
+        expect(results.map((entry) => entry.hash)).toEqual([102, 101, 103]);
         expect(
             searchManifestEntries(index, 'Arcbolt', { filter: (entry) => entry.table === 'stat' }),
         ).toEqual([]);
+    });
+
+    it('routes each match once into separate groups with independent limits', () => {
+        const index = createManifestSearchIndex(
+            buildManifestEntries(itemDefinitions, classDefinitions, statDefinitions),
+        );
+        const groupFor = (entry: { hash: number }) =>
+            entry.hash === 102 ? 0 : entry.hash === 103 ? 1 : 2;
+        const route = vi.fn(groupFor);
+        const groups = searchManifestGroups(index, 'arcbolt', {
+            groups: 3,
+            limit: 1,
+            groupFor: route,
+        });
+        expect(groups.map((group) => group.map((entry) => entry.hash))).toEqual([
+            [102],
+            [103],
+            [101],
+        ]);
+        expect(route).toHaveBeenCalledTimes(3);
     });
 
     it('includes item categories and supports table-scoped hash lookup', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ManifestIcon, useManifest, type ManifestEntry, type ManifestTable } from '../manifest';
 import { identityLabel, manifestStateMessage } from './manifestHelpers';
 export { collectionFilter } from './manifestHelpers';
@@ -85,13 +85,21 @@ export function ManifestStatusBadge() {
             <button
                 className="manifest-status ready"
                 onClick={refresh}
-                title={`${text}. Click to refresh.`}
+                title={
+                    status.refreshError
+                        ? `Using manifest ${status.version}. Refresh failed: ${status.refreshError}`
+                        : `${text}. Click to refresh.`
+                }
                 aria-label="Refresh manifest"
             >
-                <span className="success" aria-hidden="true">
+                <span className={status.refreshError ? 'warning' : 'success'} aria-hidden="true">
                     ●
                 </span>{' '}
-                Manifest
+                {status.refreshError
+                    ? 'Cached manifest'
+                    : status.refreshing
+                      ? 'Refreshing manifest…'
+                      : 'Manifest'}
             </button>
         );
     return (
@@ -100,6 +108,16 @@ export function ManifestStatusBadge() {
         </span>
     );
 }
+
+export function currentPickerEntry(
+    liveQuery: string,
+    resultQuery: string,
+    selectable: readonly (readonly ManifestEntry[])[],
+): ManifestEntry | undefined {
+    if (liveQuery !== resultQuery) return undefined;
+    return selectable.find((entries) => entries.length)?.[0];
+}
+
 export function ManifestPicker({
     title,
     filter,
@@ -120,64 +138,41 @@ export function ManifestPicker({
     /** Hashes already in the collection: listed last as disabled "added" rows. */
     existing?: ReadonlySet<number>;
 }) {
-    const { search, status } = useManifest();
+    const { searchGroups, status } = useManifest();
     const [query, setQuery] = useState('');
     const [pickedTable, setPickedTable] = useState<ManifestTable>('item');
     const searchTable = chooseTable ? pickedTable : table;
     const [debouncedQuery, setDebouncedQuery] = useState('');
+    const results = useRef<HTMLDivElement>(null);
+    const currentQuery = query === debouncedQuery;
     useEffect(() => {
         const timer = setTimeout(() => setDebouncedQuery(query), 120);
         return () => clearTimeout(timer);
     }, [query]);
     const groups = useMemo(() => {
         if (status.state !== 'ready') return [];
-        const added = (entry: ManifestEntry) => !!existing?.has(entry.hash);
-        const inTable = (entry: ManifestEntry) =>
-            (!searchTable || entry.table === searchTable) && !added(entry);
-        const list = [
-            filter
-                ? {
-                      title: 'Suggested',
-                      entries: search(debouncedQuery, {
-                          filter: (entry) => inTable(entry) && filter(entry),
-                          limit: 40,
-                      }),
-                  }
-                : {
-                      title: 'Matches',
-                      entries: search(debouncedQuery, { filter: inTable, limit: 40 }),
-                  },
-            ...(filter
-                ? [
-                      {
-                          title: 'Other matches',
-                          entries: search(debouncedQuery, {
-                              filter: (entry) => inTable(entry) && !filter(entry),
-                              limit: 40,
-                          }),
-                      },
-                  ]
-                : []),
-            ...(existing?.size
-                ? [
-                      {
-                          title: 'Already added',
-                          entries: search(debouncedQuery, {
-                              filter: (entry) =>
-                                  (!searchTable || entry.table === searchTable) && added(entry),
-                              limit: 40,
-                          }),
-                      },
-                  ]
-                : []),
-        ];
+        const titles = filter ? ['Suggested', 'Other matches'] : ['Matches'];
+        const addedGroup = titles.length;
+        if (existing?.size) titles.push('Already added');
+        const matches = searchGroups(debouncedQuery, {
+            groups: titles.length,
+            limit: 40,
+            groupFor: (entry) => {
+                if (searchTable && searchTable !== entry.table) return undefined;
+                if (existing?.has(entry.hash)) return addedGroup;
+                return !filter || filter(entry) ? 0 : 1;
+            },
+        });
+        const list = titles.map((title, i) => ({
+            title,
+            entries: matches[i] ?? [],
+            added: i === addedGroup,
+        }));
         return debouncedQuery.trim() ? list.filter((group) => group.entries.length) : list;
-    }, [search, status.state, debouncedQuery, filter, searchTable, existing]);
+    }, [searchGroups, status.state, debouncedQuery, filter, searchTable, existing]);
     const count = groups.reduce((total, group) => total + group.entries.length, 0);
     function focusResult() {
-        document
-            .querySelector<HTMLButtonElement>('dialog .picker-results button:not(:disabled)')
-            ?.focus();
+        results.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     }
     return (
         <Modal title={title} onClose={onClose}>
@@ -206,14 +201,20 @@ export function ManifestPicker({
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     onKeyDown={(event) => {
+                        if (event.nativeEvent.isComposing) return;
                         if (event.key === 'ArrowDown') {
                             event.preventDefault();
                             focusResult();
                         }
                         if (event.key === 'Enter') {
-                            const first = groups
-                                .filter((group) => group.title !== 'Already added')
-                                .flatMap((group) => group.entries)[0];
+                            event.preventDefault();
+                            const first = currentPickerEntry(
+                                event.currentTarget.value,
+                                debouncedQuery,
+                                groups
+                                    .filter((group) => !group.added)
+                                    .map((group) => group.entries),
+                            );
                             if (first) onPick(first);
                         }
                     }}
@@ -222,12 +223,21 @@ export function ManifestPicker({
             </label>
             <p className="help" role="status">
                 {status.state === 'ready'
-                    ? `${count} results - up to 40 per group`
+                    ? currentQuery
+                        ? `${count} results - up to 40 per group`
+                        : 'Searching…'
                     : manifestStateMessage(status)}
             </p>
             {status.state === 'error' && <p className="warning">{status.error}</p>}
+            {status.state === 'ready' && status.refreshError && (
+                <p className="warning" role="status">
+                    Using cached manifest {status.version}. Refresh failed ({status.refreshError}).
+                </p>
+            )}
             <div
+                ref={results}
                 className="picker-results"
+                aria-busy={!currentQuery}
                 onKeyDown={(event) => {
                     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
                     const buttons = Array.from(
@@ -250,11 +260,10 @@ export function ManifestPicker({
                     <section key={group.title} aria-label={group.title}>
                         <h4>{group.title}</h4>
                         {group.entries.map((entry) => {
-                            const added = !!existing?.has(entry.hash);
                             return (
                                 <button
                                     key={`${entry.table}:${entry.hash}`}
-                                    disabled={added}
+                                    disabled={group.added || !currentQuery}
                                     onClick={() => onPick(entry)}
                                 >
                                     <HashIdentity
@@ -262,7 +271,7 @@ export function ManifestPicker({
                                         name={entry.name}
                                         table={entry.table}
                                     />
-                                    {added && <span className="badge">added</span>}
+                                    {group.added && <span className="badge">added</span>}
                                 </button>
                             );
                         })}
@@ -271,11 +280,11 @@ export function ManifestPicker({
                         )}
                     </section>
                 ))}
-                {status.state === 'ready' && !count && (
+                {status.state === 'ready' && currentQuery && !count && (
                     <p className="muted">No matching entries.</p>
                 )}
             </div>
-            {onCreateBlank && (status.state !== 'ready' || !count) && (
+            {onCreateBlank && (status.state !== 'ready' || (currentQuery && !count)) && (
                 <button onClick={onCreateBlank}>Create blank draft</button>
             )}
         </Modal>

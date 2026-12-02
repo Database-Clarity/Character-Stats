@@ -1,11 +1,17 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ManifestStatus } from '../manifest';
-import { HashIdentity, ManifestPicker, ManifestStatusBadge } from './ManifestUI';
+import type { ManifestEntry, ManifestStatus } from '../manifest';
+import {
+    currentPickerEntry,
+    HashIdentity,
+    ManifestPicker,
+    ManifestStatusBadge,
+} from './ManifestUI';
 
 const manifest = vi.hoisted(() => ({
     status: { state: 'disabled', reason: 'No API key' } as ManifestStatus,
+    entries: [] as ManifestEntry[],
 }));
 vi.mock('../manifest', async (original) => ({
     ...(await original<typeof import('../manifest')>()),
@@ -13,6 +19,7 @@ vi.mock('../manifest', async (original) => ({
         status: manifest.status,
         lookup: () => undefined,
         search: () => [],
+        searchGroups: () => [manifest.entries],
         subclasses: () => [],
         refresh: () => {},
     }),
@@ -79,5 +86,32 @@ describe('manifest availability and picker states', () => {
         expect(html).toContain('Other matches');
         expect(html).toContain('No matching entries');
         expect(html).not.toContain('type="checkbox"');
+    });
+
+    it('shows cached results and their alternate hashes when a refresh fails', () => {
+        manifest.status = { state: 'ready', version: 'cached-v1', refreshError: 'Network error' };
+        manifest.entries = [
+            { table: 'item', hash: 12345, name: 'Shared name' },
+            { table: 'item', hash: 67890, name: 'Shared name' },
+        ];
+        try {
+            const html = picker();
+            expect(html).toContain(
+                'Using cached manifest cached-v1. Refresh failed (Network error).',
+            );
+            expect(html).toContain('12345');
+            expect(html).toContain('67890');
+            expect(html).not.toContain('Create blank draft');
+        } finally {
+            manifest.entries = [];
+        }
+    });
+
+    it('blocks Enter selection until displayed results match the live input', () => {
+        const previous = { table: 'item', hash: 12345, name: 'Old' } as const;
+        const next = { table: 'item', hash: 67890, name: 'New' } as const;
+        expect(currentPickerEntry('67890', 'old', [[previous]])).toBeUndefined();
+        expect(currentPickerEntry('67890', '67890', [[], [next]])).toBe(next);
+        expect(currentPickerEntry('67890', '67890', [])).toBeUndefined();
     });
 });
