@@ -4,6 +4,7 @@ import { movementSpeed, type MovementSource } from '../../core';
 import {
     calculateMovementStats,
     formatMovementDelta,
+    HOLD_JUMP_RANGE_NOTE,
     movementStackCount,
     reconcileMovementSources,
     reconcileWhileHeldSources,
@@ -21,7 +22,7 @@ function row(stats: ReturnType<typeof calculateMovementStats>, key: string) {
 }
 
 describe('movement preview calculations', () => {
-    it('calculates all five global-only baseline rows through the core calculator', () => {
+    it('calculates all seven global-only baseline rows through the core calculators', () => {
         const data = source();
         const stats = calculateMovementStats(data, titan, 'PVE', {});
         const walk = movementSpeed(
@@ -40,6 +41,8 @@ describe('movement preview calculations', () => {
             'walk',
             'strafe',
             'crouch',
+            'tapJump',
+            'holdJump',
         ]);
         expect(row(stats, 'mobility')).toMatchObject({
             value: walk.mobility,
@@ -47,31 +50,48 @@ describe('movement preview calculations', () => {
             delta: 0,
             unit: 'mobility',
         });
+        expect(row(stats, 'tapJump')).toMatchObject({
+            value: 1.385,
+            baseline: 1.385,
+            delta: 0,
+            unit: 'm',
+        });
+        expect(row(stats, 'holdJump')).toMatchObject({
+            value: 1.87,
+            valueMax: 2.066,
+            baseline: 1.87,
+            baselineMax: 2.066,
+            delta: 0,
+            deltaMax: 0,
+            unit: 'm',
+            note: HOLD_JUMP_RANGE_NOTE,
+        });
         for (const stat of stats) expect(stat.delta).toBe(0);
     });
 
-    it('previews sword guarding as grounded-only and keeps other selected source effects', () => {
+    it('previews Sleeper Simulant strafe and ground jump height penalties while keeping sprint unchanged', () => {
         const data = source();
-        const guard = data.Sources.find((entry) => entry.Hash === 54)!;
-        expect(guard.Effects).toEqual([{ Type: 'GroundedNonSprintMultiplier', Values: [0.85] }]);
         const stats = calculateMovementStats(data, titan, 'PVE', {
-            54: selection,
-            1888623310: { ...selection, boosted: true },
+            3884127242: selection,
         });
-        expect(row(stats, 'sprint').baseline).toBe(8);
-        expect(row(stats, 'sprint').value).toBeCloseTo(8.8816, 12);
-        expect(row(stats, 'sprint').delta).toBeCloseTo(0.8816, 12);
-        expect(row(stats, 'walk').baseline).toBe(5.6);
-        expect(row(stats, 'walk').value).toBeCloseTo(5.66202, 12);
+        expect(row(stats, 'sprint')).toMatchObject({ baseline: 8, value: 8, delta: 0 });
+        expect(row(stats, 'walk')).toMatchObject({ baseline: 5.6, value: 5.6, delta: 0 });
+        expect(row(stats, 'strafe').value).toBeCloseTo(5.6 * 0.85 * 0.8333333, 12);
+        expect(row(stats, 'tapJump').value).toBeCloseTo(1.385 * 0.78, 12);
+        expect(row(stats, 'holdJump').value).toBeCloseTo(1.87 * 0.78, 12);
+        expect(row(stats, 'holdJump').valueMax).toBeCloseTo(2.066 * 0.78, 12);
     });
 
-    it('reports positive mobility and sprint changes from a real Lightweight source', () => {
+    it('reports positive mobility, sprint, and jump height changes from a real Lightweight source', () => {
         const stats = calculateMovementStats(source(), titan, 'PVE', {
             1458010786: selection,
         });
         expect(row(stats, 'mobility')).toMatchObject({ baseline: 30, value: 50, delta: 20 });
         expect(row(stats, 'sprint')).toMatchObject({ baseline: 8, value: 8.5, delta: 0.5 });
         expect(row(stats, 'sprint').cappedBy).toBeUndefined();
+        expect(row(stats, 'tapJump').delta).toBeGreaterThan(0);
+        expect(row(stats, 'holdJump').delta).toBeGreaterThan(0);
+        expect(row(stats, 'holdJump').deltaMax).toBeGreaterThan(0);
     });
 
     it('keeps core calculation errors visible without substituting fallback speeds', () => {
@@ -102,34 +122,40 @@ describe('movement preview calculations', () => {
         });
         expect(formatMovementDelta(0.0000004, 'm/s').direction).toBe('neutral');
         expect(formatMovementDelta(0.000001, 'm/s').text).toBe('+0.000001 m/s');
+        expect(formatMovementDelta(0.16, 'm', 0.17)).toMatchObject({
+            direction: 'increase',
+            arrow: '↑',
+            text: '+0.16–0.17 m',
+        });
     });
 });
 
 describe('exclusive WhileHeld source selection', () => {
-    it('replaces and clears WhileHeld sources while preserving Always and Conditional sources', () => {
+    it('replaces and clears WhileHeld sources while preserving Always sources', () => {
         const data = source();
-        const always = data.Sources.find((entry) => entry.Activation === 'Always')!;
-        const conditional = data.Sources.find((entry) => entry.Activation === 'Conditional')!;
+        const alwaysSources = data.Sources.filter((entry) => entry.Activation === 'Always');
+        const firstAlways = alwaysSources[0]!;
+        const secondAlways = alwaysSources[1]!;
         const lightweight = data.Sources.find((entry) => entry.Hash === 1458010786)!;
         const mida = data.Sources.find((entry) => entry.Hash === 377257911)!;
         expect(lightweight.Activation).toBe('WhileHeld');
         expect(mida.Activation).toBe('WhileHeld');
 
         let active: ActiveMovementSources = {};
-        active = setMovementSourceActive(active, data.Sources, always.Hash, true);
-        active = setMovementSourceActive(active, data.Sources, conditional.Hash, true);
+        active = setMovementSourceActive(active, data.Sources, firstAlways.Hash, true);
+        active = setMovementSourceActive(active, data.Sources, secondAlways.Hash, true);
         active = setMovementSourceActive(active, data.Sources, lightweight.Hash, true);
         active = setMovementSourceActive(active, data.Sources, mida.Hash, true);
         expect(active).toEqual({
-            [always.Hash]: selection,
-            [conditional.Hash]: selection,
+            [firstAlways.Hash]: selection,
+            [secondAlways.Hash]: selection,
             [mida.Hash]: selection,
         });
 
         active = setMovementSourceActive(active, data.Sources, mida.Hash, false);
         expect(active).toEqual({
-            [always.Hash]: selection,
-            [conditional.Hash]: selection,
+            [firstAlways.Hash]: selection,
+            [secondAlways.Hash]: selection,
         });
     });
 });

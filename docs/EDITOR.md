@@ -240,8 +240,8 @@ silently applied. Large tables scroll below their sticky header.
 ### Movement
 
 Movement has **Rules**, **Classes**, **Sources**, and **Text** tabs. Rules edits
-the shared curves, multipliers, and caps. JumpHeight remains tagged **unpublished** until
-measured data is available. Classes and Sources use the normal list, isolated
+the shared curves (`WalkSpeed`, `TapJumpHeight`, `HoldJumpHeightMin`,
+`HoldJumpHeightMax`), multipliers, and caps. Classes and Sources use the normal list, isolated
 draft, editor, and context layout. Source **RefType** chooses items or item
 categories for hash resolution and the field picker. **AlsoMatches** appears
 immediately after **Hash** and **RefType** in the source form. **Add from manifest**
@@ -251,10 +251,10 @@ are small numeric inputs labelled by stack count starting at 1; core checks thei
 lengths and effect-type uniqueness.
 
 The speed preview uses the current validated Movement data and core
-`movementSpeed`. Pick a class and PvE/PvP to compare Mobility, Sprint, Walk, Strafe, and Crouch speeds together.
-Activate sources explicitly (rows are labelled Always, While held or Conditional), set stack counts, and use **Boosted** to assert all
-of that source's prerequisite equipment is present. Conditions and loadout
-compatibility are not inferred: select only applicable sources, not both
+`movementSpeed` / `movementJumpHeight`. Pick a class and PvE/PvP to compare Mobility, Sprint, Walk, Strafe, Crouch, Tap jump, and Hold jump (with its frame-rate-dependent range note) together.
+Activate sources explicitly (rows are labelled Always or While held), set stack counts, and use **Boosted** to assert all
+of that source's prerequisite equipment is present. Loadout
+compatibility is not inferred: select only applicable sources, not both
 Lightweight Frame and MIDA Synergy for the same weapon.
 
 The pinned controls/results show effective Mobility and speed

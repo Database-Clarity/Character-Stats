@@ -94,13 +94,13 @@ middleware or configuration changes are needed.
 - Movement shows Rules plus Classes/Sources collections. The Rules tab lists the
   `Rules` object's fields directly with an outline, using the same `FieldsPage` as stat
   Fields tabs. `MovementContext`
-  validates working data before calling core `movementSpeed` and keeps Mobility,
-  Sprint, Walk, Strafe and Crouch results visible together. Class and activity
+  validates working data before calling core `movementSpeed` and `movementJumpHeight`, keeping Mobility,
+  Sprint, Walk, Strafe, Crouch, Tap jump, and Hold jump (range + frame-rate note) visible together. Class and activity
   are global settings; every row shows its signed delta (under a **Δ vs no sources** heading) against the same settings
   with no active optional sources. `Capped:` labels appear only on rows a cap limits, and source rows show readable activation labels; caps and calculation errors remain visible.
   Active sources retain their stack and boosted controls;
   selecting a WhileHeld source replaces the previous one, and unchecking it clears
-  that selection without removing Always or Conditional sources. The summary and
+  that selection without removing Always sources. The summary and
   source selector stay together in one panel; below 1280px that panel is a toggled
   panel opened with **Speed preview**, like Context on other stats.
   Invalid data shows errors, not fallback speeds.

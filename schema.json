@@ -413,6 +413,36 @@
                     "maxItems": 131,
                     "description": "Forward walk speed in m/s by hidden Mobility stat (0–130). Stat values 0-130: index = stat value."
                 },
+                "TapJumpHeight": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "minItems": 131,
+                    "maxItems": 131,
+                    "description": "Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–130), independent of frame rate. Stat values 0-130: index = stat value."
+                },
+                "HoldJumpHeightMin": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "minItems": 131,
+                    "maxItems": 131,
+                    "description": "Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate. Stat values 0-130: index = stat value."
+                },
+                "HoldJumpHeightMax": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "minItems": 131,
+                    "maxItems": 131,
+                    "description": "Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate. Stat values 0-130: index = stat value."
+                },
                 "StrafeMultiplier": {
                     "type": "number",
                     "exclusiveMinimum": 0,
@@ -447,6 +477,9 @@
             },
             "required": [
                 "WalkSpeed",
+                "TapJumpHeight",
+                "HoldJumpHeightMin",
+                "HoldJumpHeightMax",
                 "StrafeMultiplier",
                 "CrouchMultiplier",
                 "ForwardSpeedCap",
@@ -472,7 +505,7 @@
                         "StrafeAdditive",
                         "CrouchAdditive",
                         "GroundedMultiplier",
-                        "GroundedNonSprintMultiplier"
+                        "JumpHeightMultiplier"
                     ],
                     "oneOf": [
                         {
@@ -512,8 +545,8 @@
                             "description": "Multiply all grounded movement, including sprint; does not affect jump height."
                         },
                         {
-                            "const": "GroundedNonSprintMultiplier",
-                            "description": "Multiply grounded movement except sprint; does not affect jump height."
+                            "const": "JumpHeightMultiplier",
+                            "description": "Approximate multiplier on initial ground jump apex height (derived from jump velocity modifiers; does not affect class jumps)."
                         }
                     ],
                     "description": "Movement effect to apply."
@@ -549,7 +582,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 4294967295,
-                    "description": "Manifest inventory item, plug, mod or perk hash, item-category hash, or stable buff identifier according to RefType; 0 warns that verification is needed."
+                    "description": "Manifest inventory item, plug, mod or perk hash, or item-category hash according to RefType; 0 warns that verification is needed."
                 },
                 "Name": {
                     "type": "string",
@@ -560,8 +593,7 @@
                     "type": "string",
                     "enum": [
                         "item",
-                        "itemCategory",
-                        "buff"
+                        "itemCategory"
                     ],
                     "oneOf": [
                         {
@@ -571,13 +603,9 @@
                         {
                             "const": "itemCategory",
                             "description": "DestinyItemCategoryDefinition hash."
-                        },
-                        {
-                            "const": "buff",
-                            "description": "Global subclass status or combatant buff without a single inventory-item manifest hash (for example Amplified or Speed Booster)."
                         }
                     ],
-                    "description": "Manifest definition table or buff identity used by Hash."
+                    "description": "Manifest definition table used by Hash."
                 },
                 "AlsoMatches": {
                     "type": "array",
@@ -594,8 +622,7 @@
                     "type": "string",
                     "enum": [
                         "Always",
-                        "WhileHeld",
-                        "Conditional"
+                        "WhileHeld"
                     ],
                     "oneOf": [
                         {
@@ -605,10 +632,6 @@
                         {
                             "const": "WhileHeld",
                             "description": "Active while the matching weapon is readied."
-                        },
-                        {
-                            "const": "Conditional",
-                            "description": "Active only while the localized Condition is satisfied."
                         }
                     ],
                     "description": "When this source applies; callers select active sources."
@@ -632,7 +655,7 @@
                                     "StrafeAdditive",
                                     "CrouchAdditive",
                                     "GroundedMultiplier",
-                                    "GroundedNonSprintMultiplier"
+                                    "JumpHeightMultiplier"
                                 ],
                                 "oneOf": [
                                     {
@@ -672,8 +695,8 @@
                                         "description": "Multiply all grounded movement, including sprint; does not affect jump height."
                                     },
                                     {
-                                        "const": "GroundedNonSprintMultiplier",
-                                        "description": "Multiply grounded movement except sprint; does not affect jump height."
+                                        "const": "JumpHeightMultiplier",
+                                        "description": "Approximate multiplier on initial ground jump apex height (derived from jump velocity modifiers; does not affect class jumps)."
                                     }
                                 ],
                                 "description": "Movement effect to apply."
@@ -1359,6 +1382,36 @@
                             "maxItems": 131,
                             "description": "Forward walk speed in m/s by hidden Mobility stat (0–130). Stat values 0-130: index = stat value."
                         },
+                        "TapJumpHeight": {
+                            "type": "array",
+                            "items": {
+                                "type": "number",
+                                "minimum": 0
+                            },
+                            "minItems": 131,
+                            "maxItems": 131,
+                            "description": "Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–130), independent of frame rate. Stat values 0-130: index = stat value."
+                        },
+                        "HoldJumpHeightMin": {
+                            "type": "array",
+                            "items": {
+                                "type": "number",
+                                "minimum": 0
+                            },
+                            "minItems": 131,
+                            "maxItems": 131,
+                            "description": "Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate. Stat values 0-130: index = stat value."
+                        },
+                        "HoldJumpHeightMax": {
+                            "type": "array",
+                            "items": {
+                                "type": "number",
+                                "minimum": 0
+                            },
+                            "minItems": 131,
+                            "maxItems": 131,
+                            "description": "Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate. Stat values 0-130: index = stat value."
+                        },
                         "StrafeMultiplier": {
                             "type": "number",
                             "exclusiveMinimum": 0,
@@ -1393,6 +1446,9 @@
                     },
                     "required": [
                         "WalkSpeed",
+                        "TapJumpHeight",
+                        "HoldJumpHeightMin",
+                        "HoldJumpHeightMax",
                         "StrafeMultiplier",
                         "CrouchMultiplier",
                         "ForwardSpeedCap",
@@ -1433,6 +1489,14 @@
                 "SprintSpeed": {
                     "type": "string",
                     "description": "Locale ID for Movement.SprintSpeed"
+                },
+                "TapJumpHeight": {
+                    "type": "string",
+                    "description": "Locale ID for Movement.TapJumpHeight"
+                },
+                "HoldJumpHeight": {
+                    "type": "string",
+                    "description": "Locale ID for Movement.HoldJumpHeight"
                 }
             },
             "required": [
@@ -1443,7 +1507,9 @@
                 "WalkSpeed",
                 "StrafeSpeed",
                 "CrouchSpeed",
-                "SprintSpeed"
+                "SprintSpeed",
+                "TapJumpHeight",
+                "HoldJumpHeight"
             ]
         },
         "CharacterStats": {

@@ -6,10 +6,18 @@ export const movementSpec = {
     fields: [
         objectField('Rules', movementRulesSpec, {
             label: 'Rules',
-            help: 'Movement rules shared by every class: walk speed by Mobility stat, state multipliers and speed caps.',
+            help: 'Movement rules shared by every class: walk speed and jump heights by Mobility stat, state multipliers and speed caps.',
             description: 'Shared movement curves, state multipliers, and caps.',
         }),
     ],
     collections: { Classes: movementClassSpec, Sources: movementSourceSpec },
-    localeKeys: ['Overview', 'WalkSpeed', 'StrafeSpeed', 'CrouchSpeed', 'SprintSpeed'],
+    localeKeys: [
+        'Overview',
+        'WalkSpeed',
+        'StrafeSpeed',
+        'CrouchSpeed',
+        'SprintSpeed',
+        'TapJumpHeight',
+        'HoldJumpHeight',
+    ],
 };

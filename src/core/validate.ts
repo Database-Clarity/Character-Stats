@@ -177,20 +177,6 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
             movement.Sources.forEach((source: unknown, index: number) => {
                 if (!isRecord(source)) return;
                 const path = 'movement.Sources[' + index + ']';
-                if (
-                    source.Activation === 'Conditional' &&
-                    locale &&
-                    !resolveLocale(
-                        locale,
-                        'Movement.Sources.' + String(source.Hash) + '.Condition',
-                    )?.trim()
-                ) {
-                    issues.push({
-                        path: 'locale.Movement.Sources.' + String(source.Hash) + '.Condition',
-                        message: 'Conditional movement source is missing English Condition text',
-                        severity: 'warning',
-                    });
-                }
                 if (Array.isArray(source.Effects))
                     source.Effects.forEach((effect: unknown, effectIndex: number) => {
                         if (!isRecord(effect)) return;

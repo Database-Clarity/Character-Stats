@@ -120,16 +120,13 @@ describe('editor in-memory state', () => {
             message: 'Unknown placeholder {{UnknownToken}}',
         });
     });
-    it('reports the missing Condition text warning that npm run validate reports', () => {
+    it('reports the missing movement locale text warning that npm run validate reports', () => {
         const state = initial();
         const locale = structuredClone(state.values['locale/en.json']) as {
-            Movement: { Sources: Record<string, { Condition?: string }> };
+            Movement: Record<string, unknown>;
         };
-        const movement = state.values['sources/movement.json'] as {
-            Sources: { Hash: number; Activation: string }[];
-        };
-        const conditional = movement.Sources.find((s) => s.Activation === 'Conditional')!;
-        delete locale.Movement.Sources[String(conditional.Hash)]!.Condition;
+        const movement = state.values['sources/movement.json'];
+        delete locale.Movement.HoldJumpHeight;
         const changed = editorReducer(state, {
             type: 'set',
             file: 'locale/en.json',

@@ -79,7 +79,9 @@ const movementClassKeys = {
 
 const movementRulesKeys = {
     WalkSpeed: true,
-    JumpHeight: true,
+    TapJumpHeight: true,
+    HoldJumpHeightMin: true,
+    HoldJumpHeightMax: true,
     StrafeMultiplier: true,
     CrouchMultiplier: true,
     ForwardSpeedCap: true,

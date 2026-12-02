@@ -20,17 +20,84 @@
                 }
             ]
         },
-        "JumpHeight": {
+        "TapJumpHeight": {
             "Domain": [
                 0,
                 130
             ],
+            "Round": 3,
             "Segments": [
                 {
                     "Type": "Constant",
                     "From": 0,
+                    "To": 29,
+                    "Value": 1.385
+                },
+                {
+                    "Type": "Expression",
+                    "From": 30,
+                    "To": 40,
+                    "Expression": "(5.6 + 0.01 * (x - 30) + 0.33528)^2 / 25.428"
+                },
+                {
+                    "Type": "Expression",
+                    "From": 41,
                     "To": 130,
-                    "Value": 0
+                    "Expression": "(5.7 + 1.65 / 90 * (x - 40) + 0.33528)^2 / 25.428"
+                }
+            ]
+        },
+        "HoldJumpHeightMin": {
+            "Domain": [
+                0,
+                130
+            ],
+            "Round": 3,
+            "Segments": [
+                {
+                    "Type": "Constant",
+                    "From": 0,
+                    "To": 29,
+                    "Value": 1.87
+                },
+                {
+                    "Type": "Expression",
+                    "From": 30,
+                    "To": 40,
+                    "Expression": "0.0397354 * (5.6 + 0.01 * (x - 30))^2 + 0.120603 * (5.6 + 0.01 * (x - 30)) - 0.05191"
+                },
+                {
+                    "Type": "Expression",
+                    "From": 41,
+                    "To": 130,
+                    "Expression": "0.0397354 * (5.7 + 1.65 / 90 * (x - 40))^2 + 0.120603 * (5.7 + 1.65 / 90 * (x - 40)) - 0.05191"
+                }
+            ]
+        },
+        "HoldJumpHeightMax": {
+            "Domain": [
+                0,
+                130
+            ],
+            "Round": 3,
+            "Segments": [
+                {
+                    "Type": "Constant",
+                    "From": 0,
+                    "To": 29,
+                    "Value": 2.066
+                },
+                {
+                    "Type": "Expression",
+                    "From": 30,
+                    "To": 40,
+                    "Expression": "0.0393267264 * (5.6 + 0.01 * (x - 30))^2 + 0.1559248858 * (5.6 + 0.01 * (x - 30)) - 0.0408893388"
+                },
+                {
+                    "Type": "Expression",
+                    "From": 41,
+                    "To": 130,
+                    "Expression": "0.0393267264 * (5.7 + 1.65 / 90 * (x - 40))^2 + 0.1559248858 * (5.7 + 1.65 / 90 * (x - 40)) - 0.0408893388"
                 }
             ]
         },
@@ -67,7 +134,7 @@
         {
             "Hash": 1657056865,
             "Name": "Ahamkara's Eye (One Thousand Voices)",
-            "Notes": "Exotic Fusion Rifle intrinsic (weapon hash 2069224589): while readied, multiplies sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and jump velocity by 0.875x; forward walk and sprint are unaffected.",
+            "Notes": "Exotic Fusion Rifle intrinsic (weapon hash 2069224589): while readied, multiplies sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and initial ground jump velocity by 0.875x (~0.79x ground jump apex height); forward walk and sprint are unaffected.",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
@@ -76,44 +143,11 @@
                     "Values": [
                         0.8333333
                     ]
-                }
-            ]
-        },
-        {
-            "Hash": 1,
-            "Name": "Amplified",
-            "Notes": "Global Arc subclass buff (15s): +50 Mobility, +1 m/s sideways strafe speed, +2 m/s^2 run acceleration, and extended slide.",
-            "RefType": "buff",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "Mobility",
-                    "Values": [
-                        50
-                    ]
                 },
                 {
-                    "Type": "StrafeAdditive",
+                    "Type": "JumpHeightMultiplier",
                     "Values": [
-                        1
-                    ]
-                }
-            ]
-        },
-        {
-            "Hash": 354401740,
-            "Name": "Assassin's Blade",
-            "Notes": "Sword trait (base 354401740, enhanced 3678483220): x1.5 forward walk and x1.2 acceleration for 5s (6s enhanced) after a sword final blow.",
-            "RefType": "item",
-            "AlsoMatches": [
-                3678483220
-            ],
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "ForwardMultiplier",
-                    "Values": [
-                        1.5
+                        0.79
                     ]
                 }
             ]
@@ -121,7 +155,7 @@
         {
             "Hash": 3884127242,
             "Name": "Dornröschen (Sleeper Simulant)",
-            "Notes": "Exotic Linear Fusion Rifle intrinsic (weapon hash 4036115577): while readied, multiplies sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and jump velocity by ~0.8696x; forward walk and sprint are unaffected.",
+            "Notes": "Exotic Linear Fusion Rifle intrinsic (weapon hash 4036115577): while readied, multiplies sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and initial ground jump velocity by ~0.8696x (~0.78x ground jump apex height); forward walk and sprint are unaffected.",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
@@ -130,41 +164,26 @@
                     "Values": [
                         0.8333333
                     ]
+                },
+                {
+                    "Type": "JumpHeightMultiplier",
+                    "Values": [
+                        0.78
+                    ]
                 }
             ]
         },
         {
             "Hash": 2272984656,
             "Name": "Echo of Dilation",
-            "Notes": "Void Fragment: doubles crouch movement speed (x2.0), always reaching the 4 m/s crouch speed cap.",
+            "Notes": "Void Fragment: passively doubles crouch movement speed (x2.0), always reaching the 4 m/s crouch speed cap.",
             "RefType": "item",
-            "Activation": "Conditional",
+            "Activation": "Always",
             "Effects": [
                 {
                     "Type": "CrouchMultiplier",
                     "Values": [
                         2
-                    ]
-                }
-            ]
-        },
-        {
-            "Hash": 2272984657,
-            "Name": "Echo of Domineering",
-            "Notes": "Void Fragment: grants x1.05 walk and strafe speed (and x1.2 acceleration) for 10s after suppressing a target.",
-            "RefType": "item",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "ForwardMultiplier",
-                    "Values": [
-                        1.05
-                    ]
-                },
-                {
-                    "Type": "StrafeMultiplier",
-                    "Values": [
-                        1.05
                     ]
                 }
             ]
@@ -188,7 +207,7 @@
         {
             "Hash": 1694242450,
             "Name": "Hydraulic Boosters (St0mp-EE5)",
-            "Notes": "Exotic Hunter leg intrinsic (item 193869520): grants the non-stacking 8.5 m/s sprint boost, extended slide, and jump enhancement (sprint boost is redundant with Hunter's 8.6 m/s base sprint speed).",
+            "Notes": "Exotic Hunter leg intrinsic (item 193869520): grants the non-stacking 8.5 m/s sprint boost, extended slide, and class jump enhancement (sprint boost is redundant with Hunter's 8.6 m/s base sprint speed).",
             "RefType": "item",
             "Activation": "Always",
             "Effects": [
@@ -207,45 +226,6 @@
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
-                {
-                    "Type": "SprintBoost",
-                    "Values": [
-                        8.5
-                    ]
-                }
-            ]
-        },
-        {
-            "Hash": 2450788523,
-            "Name": "Killing Wind",
-            "Notes": "Weapon trait (base 2450788523, enhanced 4207509907): grants +50 Mobility for 5.5s on final blow.",
-            "RefType": "item",
-            "AlsoMatches": [
-                4207509907
-            ],
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "Mobility",
-                    "Values": [
-                        50
-                    ]
-                }
-            ]
-        },
-        {
-            "Hash": 2341747657,
-            "Name": "Kismet (Fortune's Favor)",
-            "Notes": "Exotic Hunter leg intrinsic (item 4010324161): grants +50 Mobility, non-stacking 8.5 m/s sprint boost, and extended slide for 5s when Overshield depletes after a kill with Overshield.",
-            "RefType": "item",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "Mobility",
-                    "Values": [
-                        50
-                    ]
-                },
                 {
                     "Type": "SprintBoost",
                     "Values": [
@@ -434,48 +414,6 @@
             ]
         },
         {
-            "Hash": 897181301,
-            "Name": "Rapid Cooldown (Fr0st-EE5)",
-            "Notes": "Exotic Hunter leg intrinsic (item 609852545): grants the non-stacking 8.5 m/s sprint boost for 10s after using a Class Ability (redundant with Hunter's 8.6 m/s base sprint speed).",
-            "RefType": "item",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "SprintBoost",
-                    "Values": [
-                        8.5
-                    ]
-                }
-            ]
-        },
-        {
-            "Hash": 2,
-            "Name": "Speed Booster",
-            "Notes": "Global Arc subclass buff (after sprinting 2.5s while Amplified): raises base sprint via SprintBoost and applies x5 forward / x2 strafe multipliers, hitting the 9 m/s forward/sprint and 6 m/s strafe speed caps (+25% jump velocity, extended slide).",
-            "RefType": "buff",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "SprintBoost",
-                    "Values": [
-                        8.5
-                    ]
-                },
-                {
-                    "Type": "ForwardMultiplier",
-                    "Values": [
-                        5
-                    ]
-                },
-                {
-                    "Type": "StrafeMultiplier",
-                    "Values": [
-                        2
-                    ]
-                }
-            ]
-        },
-        {
             "Hash": 3347978673,
             "Name": "Strange Protractor (Transversive Steps)",
             "Notes": "Exotic Warlock leg intrinsic (item 138282166): grants the non-stacking 8.5 m/s sprint boost, extended slide, and +5 m/s crouched speed (always reaching the 4 m/s crouch speed cap).",
@@ -497,25 +435,11 @@
             ]
         },
         {
-            "Hash": 54,
-            "Name": "Sword guarding",
-            "RefType": "itemCategory",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "GroundedNonSprintMultiplier",
-                    "Values": [
-                        0.85
-                    ]
-                }
-            ]
-        },
-        {
             "Hash": 117669763,
             "Name": "The Dance (Radiant Dance Machines)",
             "Notes": "Exotic Hunter leg intrinsic (item 1702288800): passively active while a Primary weapon is readied and not aiming down sights. Grants +30 Mobility, x1.045 forward/backward walk and sprint speed (and crouched forward/backward), x1.1 sideways strafe speed (standing and crouched), and x1.2 run/crouch acceleration.",
             "RefType": "item",
-            "Activation": "Conditional",
+            "Activation": "WhileHeld",
             "Effects": [
                 {
                     "Type": "Mobility",
@@ -533,51 +457,6 @@
                     "Type": "StrafeMultiplier",
                     "Values": [
                         1.1
-                    ]
-                }
-            ]
-        },
-        {
-            "Hash": 25692695,
-            "Name": "The Scientific Method (Tractor Cannon)",
-            "Notes": "Trait plug for Tractor Cannon (weapon hash 3580904581, 6s): x1.5 forward walk and x1.2 acceleration (strafe/crouch/jump unaffected; hits 9 m/s sprint cap).",
-            "RefType": "item",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "ForwardMultiplier",
-                    "Values": [
-                        1.5
-                    ]
-                }
-            ]
-        },
-        {
-            "Hash": 3469412970,
-            "Name": "Whisper of Hedrons",
-            "Notes": "Stasis Fragment: grants +30 Mobility (and +30 Health) for 11s after freezing a target.",
-            "RefType": "item",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "Mobility",
-                    "Values": [
-                        30
-                    ]
-                }
-            ]
-        },
-        {
-            "Hash": 3072857252,
-            "Name": "Wraithwalk (Heartshadow Catalyst)",
-            "Notes": "Heartshadow Catalyst (3072857252): while invisible with weapon ready and reserves remaining, grants x1.5 forward walk and x1.2 acceleration (strafe/crouch/jump unaffected; hits 9 m/s sprint cap).",
-            "RefType": "item",
-            "Activation": "Conditional",
-            "Effects": [
-                {
-                    "Type": "ForwardMultiplier",
-                    "Values": [
-                        1.5
                     ]
                 }
             ]
