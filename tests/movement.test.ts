@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import movementData from '../sources/movement.json';
 import english from '../locale/en.json';
 import {
+    movementJumpHeight as calculateMovementJumpHeight,
     movementSpeed as calculateMovementSpeed,
     validateSources,
+    type MovementJumpHeightInput,
     type MovementSource,
     type MovementSpeedInput,
 } from '../src/core';
@@ -14,6 +16,11 @@ const movementSpeed = (
     input: MovementSpeedInput,
     source = movementData as unknown as MovementSource,
 ) => calculateMovementSpeed(input, source);
+
+const movementJumpHeight = (
+    input: MovementJumpHeightInput,
+    source = movementData as unknown as MovementSource,
+) => calculateMovementJumpHeight(input, source);
 
 const titan = 3655393761,
     hunter = 671679327,
@@ -53,7 +60,7 @@ describe('movement calculator', () => {
         const midaSynergy = data().Sources.find((source) => source.Hash === 2213377102)!;
         expect(midaSynergy.AlsoMatches).toContain(2470575005);
     });
-    it('applies MIDA Multi-Tool, boosted MIDA Synergy, Wraithwalk, and The Scientific Method', () => {
+    it('applies MIDA Multi-Tool and boosted MIDA Synergy', () => {
         const multiTool = movementSpeed(input({ sources: [{ hash: 377257911 }] }));
         expect(multiTool.mobility).toBe(50);
         expect(multiTool.speed).toBeCloseTo(6 * 1.1102, 12);
@@ -61,18 +68,6 @@ describe('movement calculator', () => {
         const boostedSmg = movementSpeed(input({ sources: [{ hash: 2213377102, boosted: true }] }));
         expect(boostedSmg.mobility).toBe(50);
         expect(boostedSmg.speed).toBeCloseTo(6 * 1.1102, 12);
-
-        for (const hash of [25692695, 3072857252]) {
-            expect(movementSpeed(input({ sources: [{ hash }] })).speed).toBeCloseTo(5.6 * 1.5, 12);
-            expect(movementSpeed(input({ sources: [{ hash }], sprint: true }))).toEqual({
-                mobility: 30,
-                speed: 9,
-                cappedBy: 'ForwardSpeedCap',
-            });
-            expect(
-                movementSpeed(input({ sources: [{ hash }], direction: 'Strafe' })).speed,
-            ).toBeCloseTo(5.6 * 0.85, 12);
-        }
     });
     it('applies the boosted Macro-Tool mobility and forward bonus only when MIDA Multi-Tool is equipped', () => {
         const source = data();
@@ -224,7 +219,7 @@ describe('movement calculator', () => {
             ),
         ).toEqual({ mobility: 120, speed: 9, cappedBy: 'ForwardSpeedCap' });
     });
-    it('applies StrafeAdditive, CrouchAdditive, CrouchMultiplier, Peacekeepers, and Speed Booster', () => {
+    it('applies CrouchAdditive, CrouchMultiplier, Peacekeepers, and StrafeAdditive', () => {
         // Peacekeepers: +30 Mobility (60 -> 6.2 m/s), SprintBoost 8.5
         const pk = movementSpeed(input({ sources: [{ hash: 3241194941 }] }));
         expect(pk.mobility).toBe(60);
@@ -232,18 +227,7 @@ describe('movement calculator', () => {
         expect(movementSpeed(input({ sprint: true, sources: [{ hash: 3241194941 }] })).speed).toBe(
             8.5,
         );
-        // Killing Wind: +50 Mobility (80 -> 6.6 m/s)
-        expect(movementSpeed(input({ sources: [{ hash: 2450788523 }] }))).toEqual({
-            mobility: 80,
-            speed: 6.6,
-        });
-        // Amplified: +50 Mobility (80 -> 6.6 m/s), +1 m/s strafe additive -> 6.6*0.85 + 1 = 6.61 -> 6 cap
-        expect(movementSpeed(input({ direction: 'Strafe', sources: [{ hash: 1 }] }))).toEqual({
-            mobility: 80,
-            speed: 6,
-            cappedBy: 'StrafeSpeedCap',
-        });
-        // Transversive Steps (+5 crouch additive) & Echo of Dilation (x2 crouch) hit CrouchSpeedCap
+        // Transversive Steps (+5 crouch additive) & Echo of Dilation (x2 crouch, Always) hit CrouchSpeedCap
         for (const hash of [3347978673, 2272984656]) {
             expect(movementSpeed(input({ posture: 'Crouched', sources: [{ hash }] }))).toEqual({
                 mobility: 30,
@@ -251,13 +235,21 @@ describe('movement calculator', () => {
                 cappedBy: 'CrouchSpeedCap',
             });
         }
-        // Speed Booster hits forward/sprint 9 m/s cap and strafe 6 m/s cap
-        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 2 }] }))).toEqual({
-            mobility: 30,
-            speed: 9,
-            cappedBy: 'ForwardSpeedCap',
+        expect(data().Sources.find((entry) => entry.Hash === 2272984656)?.Activation).toBe(
+            'Always',
+        );
+        // Synthetic StrafeAdditive applies before StrafeSpeedCap
+        const source = data();
+        source.Sources.push({
+            Hash: 999,
+            Name: 'Strafe add',
+            RefType: 'item',
+            Activation: 'Always',
+            Effects: [{ Type: 'StrafeAdditive', Values: [2] }],
         });
-        expect(movementSpeed(input({ direction: 'Strafe', sources: [{ hash: 2 }] }))).toEqual({
+        expect(
+            movementSpeed(input({ direction: 'Strafe', sources: [{ hash: 999 }] }), source),
+        ).toEqual({
             mobility: 30,
             speed: 6,
             cappedBy: 'StrafeSpeedCap',
@@ -272,7 +264,7 @@ describe('movement calculator', () => {
             Activation: 'Always',
             Effects: [{ Type: 'GroundedMultiplier', Values: [0.85] }],
         });
-        const sources = [{ hash: 1888623310 }, { hash: 1458010786 }, { hash: 54 }, { hash: 123 }];
+        const sources = [{ hash: 1888623310 }, { hash: 1458010786 }, { hash: 123 }];
         for (const order of [sources, [...sources].reverse()]) {
             const result = movementSpeed(input({ sprint: true, sources: order }), source);
             expect(result.mobility).toBe(50);
@@ -285,33 +277,71 @@ describe('movement calculator', () => {
             ),
         ).toEqual({ mobility: 50, speed: 8.5 });
     });
-    it('applies sword-guarding penalty to grounded movement but not sprint', () => {
-        const source = data();
-        const guard = source.Sources.find((entry) => entry.Hash === 54)!;
-        expect(guard).toMatchObject({
-            Name: 'Sword guarding',
-            RefType: 'itemCategory',
-            Activation: 'Conditional',
-            Effects: [{ Type: 'GroundedNonSprintMultiplier', Values: [0.85] }],
+    it('calculates tap and full-hold FPS-range ground jump heights and JumpHeightMultiplier penalties', () => {
+        // Titan / Warlock base (30 Mobility)
+        expect(movementJumpHeight({ classHash: titan, activity: 'PVE', sources: [] })).toEqual({
+            mobility: 30,
+            tap: 1.385,
+            holdMin: 1.87,
+            holdMax: 2.066,
         });
-        expect(movementSpeed(input({ sources: [{ hash: 54 }] }), source).speed).toBeCloseTo(
-            5.6 * 0.85,
-            12,
-        );
+        // Hunter PvP (70 Mobility) and PvE (100 Mobility)
+        expect(movementJumpHeight({ classHash: hunter, activity: 'PVP', sources: [] })).toEqual({
+            mobility: 70,
+            tap: 1.705,
+            holdMin: 2.254,
+            holdMax: 2.47,
+        });
+        expect(movementJumpHeight({ classHash: hunter, activity: 'PVE', sources: [] })).toEqual({
+            mobility: 100,
+            tap: 2.002,
+            holdMin: 2.606,
+            holdMax: 2.838,
+        });
+        // Max Mobility (130)
         expect(
-            movementSpeed(input({ posture: 'Crouched', sources: [{ hash: 54 }] }), source).speed,
-        ).toBeCloseTo(5.6 * 0.55 * 0.85, 12);
-        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 54 }] }), source).speed).toBe(
+            movementJumpHeight({
+                classHash: hunter,
+                activity: 'PVE',
+                sources: [{ hash: 1133590731, stacks: 1 }],
+            }),
+        ).toEqual({
+            mobility: 130,
+            tap: 2.323,
+            holdMin: 2.981,
+            holdMax: 3.23,
+        });
+        // Lightweight (+20 Mobility) increases Titan ground jump height
+        const lightweightJump = movementJumpHeight({
+            classHash: titan,
+            activity: 'PVE',
+            sources: [{ hash: 1458010786 }],
+        });
+        expect(lightweightJump.mobility).toBe(50);
+        expect(lightweightJump.tap).toBeGreaterThan(1.385);
+        expect(lightweightJump.holdMin).toBeGreaterThan(1.87);
+        expect(lightweightJump.holdMax).toBeGreaterThan(2.066);
+        // Sleeper Simulant (0.78x) and One Thousand Voices (0.79x) reduce ground jump apex heights
+        const sleeperJump = movementJumpHeight({
+            classHash: titan,
+            activity: 'PVE',
+            sources: [{ hash: 3884127242 }],
+        });
+        expect(sleeperJump.tap).toBeCloseTo(1.385 * 0.78, 12);
+        expect(sleeperJump.holdMin).toBeCloseTo(1.87 * 0.78, 12);
+        expect(sleeperJump.holdMax).toBeCloseTo(2.066 * 0.78, 12);
+        const onkJump = movementJumpHeight({
+            classHash: titan,
+            activity: 'PVE',
+            sources: [{ hash: 1657056865 }],
+        });
+        expect(onkJump.tap).toBeCloseTo(1.385 * 0.79, 12);
+        expect(onkJump.holdMin).toBeCloseTo(1.87 * 0.79, 12);
+        expect(onkJump.holdMax).toBeCloseTo(2.066 * 0.79, 12);
+        // JumpHeightMultiplier does not change walk or sprint speed
+        expect(movementSpeed(input({ sources: [{ hash: 3884127242 }] })).speed).toBe(5.6);
+        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 3884127242 }] })).speed).toBe(
             8,
-        );
-    });
-    it('keeps sword guard multiplicative with other active sources without changing sprint applicability', () => {
-        const source = data();
-        const sources = [{ hash: 54 }, { hash: 1888623310, boosted: true }];
-        expect(movementSpeed(input({ sources }), source).speed).toBeCloseTo(6 * 0.85 * 1.1102, 12);
-        expect(movementSpeed(input({ sprint: true, sources }), source).speed).toBeCloseTo(
-            8 * 1.1102,
-            12,
         );
     });
     it('keeps GroundedMultiplier applicable to sprint', () => {
@@ -461,7 +491,7 @@ describe('movement source validation', () => {
         ).toEqual([]);
     });
     it('rejects ambiguous, repeated, invalid and empty aliases', () => {
-        for (const aliases of [[54], [123, 123], [0], [-1], [4294967296], [1.5], []]) {
+        for (const aliases of [[1133590731], [123, 123], [0], [-1], [4294967296], [1.5], []]) {
             const source = fixture();
             source.movement = data();
             source.movement.Sources[0]!.AlsoMatches = aliases;
@@ -489,12 +519,17 @@ describe('movement source validation', () => {
             true,
         );
     });
-    it('keeps Wraithwalk on the verified inventory catalyst rather than a perk RefType', () => {
-        expect(data().Sources.find((entry) => entry.Hash === 3072857252)).toMatchObject({
-            RefType: 'item',
-            Name: 'Wraithwalk (Heartshadow Catalyst)',
-        });
-        expect(data().Sources.some((entry) => entry.Hash === 3936394000)).toBe(false);
+    it('restricts repository movement sources to passive Always and WhileHeld entries only', () => {
+        for (const entry of data().Sources) {
+            expect(['Always', 'WhileHeld']).toContain(entry.Activation);
+            expect(entry.RefType).toBe('item');
+        }
+        expect(data().Sources.find((entry) => entry.Hash === 117669763)?.Activation).toBe(
+            'WhileHeld',
+        );
+        expect(data().Sources.find((entry) => entry.Hash === 2272984656)?.Activation).toBe(
+            'Always',
+        );
     });
     it('accepts repository sources and locale without issues', () => {
         const source = fixture();
@@ -506,24 +541,21 @@ describe('movement source validation', () => {
             ),
         ).toEqual([]);
     });
-    it('warns for a 0 reference and a missing conditional locale string without blocking export', () => {
+    it('warns for a 0 reference without blocking export', () => {
         const source = fixture();
         source.movement.Sources = [
             {
                 Hash: 0,
                 Name: 'Unverified',
                 RefType: 'item',
-                Activation: 'Conditional',
+                Activation: 'Always',
                 Effects: [{ Type: 'Mobility', Values: [0] }],
             },
         ];
         const warnings = validateSources(source, english);
-        expect(warnings).toHaveLength(2);
+        expect(warnings).toHaveLength(1);
         expect(warnings.every((issue) => issue.severity === 'warning')).toBe(true);
-        expect(warnings.map((issue) => issue.path)).toEqual([
-            'movement.Sources[0].Hash',
-            'locale.Movement.Sources.0.Condition',
-        ]);
+        expect(warnings.map((issue) => issue.path)).toEqual(['movement.Sources[0].Hash']);
     });
     it('rejects nested invalid effect types, stack lengths, duplicate types, and unknown keys', () => {
         const source = fixture();

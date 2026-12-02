@@ -254,6 +254,23 @@ export interface MovementRules {
      * value.
      */
     WalkSpeed: number[];
+    /**
+     * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–130),
+     * independent of frame rate. Stat values 0-130: index = stat value.
+     */
+    TapJumpHeight: number[];
+    /**
+     * Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden
+     * Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate.
+     * Stat values 0-130: index = stat value.
+     */
+    HoldJumpHeightMin: number[];
+    /**
+     * Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by
+     * hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame
+     * rate. Stat values 0-130: index = stat value.
+     */
+    HoldJumpHeightMax: number[];
     /** Multiplier for left, right, and backward walking. */
     StrafeMultiplier: number;
     /** Multiplier for crouched walking. */
@@ -270,7 +287,7 @@ export interface MovementRules {
 
 export interface MovementEffect {
     /** Movement effect to apply. */
-    Type: "Mobility" | "SprintBoost" | "ForwardMultiplier" | "SprintMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "StrafeAdditive" | "CrouchAdditive" | "GroundedMultiplier" | "GroundedNonSprintMultiplier";
+    Type: "Mobility" | "SprintBoost" | "ForwardMultiplier" | "SprintMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "StrafeAdditive" | "CrouchAdditive" | "GroundedMultiplier" | "JumpHeightMultiplier";
     /**
      * Entry i is the effect value with i + 1 stacks; length 1 for nonstacking effects. Unknown
      * Mobility/additive values use 0; unknown multipliers use 1.
@@ -282,8 +299,8 @@ export interface MovementEffect {
 
 export interface MovementSource {
     /**
-     * Manifest inventory item, plug, mod or perk hash, item-category hash, or stable buff
-     * identifier according to RefType; 0 warns that verification is needed.
+     * Manifest inventory item, plug, mod or perk hash, or item-category hash according to RefType;
+     * 0 warns that verification is needed.
      */
     Hash: number;
     /**
@@ -291,19 +308,19 @@ export interface MovementSource {
      * name from the D2 Manifest.
      */
     Name: string;
-    /** Manifest definition table or buff identity used by Hash. */
-    RefType: "item" | "itemCategory" | "buff";
+    /** Manifest definition table used by Hash. */
+    RefType: "item" | "itemCategory";
     /**
      * Other inventory-item or plug hashes that activate this same source. Hash remains the primary
      * identity; apply the source only once.
      */
     AlsoMatches?: number[];
     /** When this source applies; callers select active sources. */
-    Activation: "Always" | "WhileHeld" | "Conditional";
+    Activation: "Always" | "WhileHeld";
     /** Effects from this source, with at most one entry for each effect type. */
     Effects: Array<{
         /** Movement effect to apply. */
-        Type: "Mobility" | "SprintBoost" | "ForwardMultiplier" | "SprintMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "StrafeAdditive" | "CrouchAdditive" | "GroundedMultiplier" | "GroundedNonSprintMultiplier";
+        Type: "Mobility" | "SprintBoost" | "ForwardMultiplier" | "SprintMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "StrafeAdditive" | "CrouchAdditive" | "GroundedMultiplier" | "JumpHeightMultiplier";
         /**
          * Entry i is the effect value with i + 1 stacks; length 1 for nonstacking effects. Unknown
          * Mobility/additive values use 0; unknown multipliers use 1.
@@ -743,6 +760,23 @@ export interface Movement {
          * stat value.
          */
         WalkSpeed: number[];
+        /**
+         * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat
+         * (0–130), independent of frame rate. Stat values 0-130: index = stat value.
+         */
+        TapJumpHeight: number[];
+        /**
+         * Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden
+         * Mobility stat (0–130). Where you land within the hold-jump range depends on your frame
+         * rate. Stat values 0-130: index = stat value.
+         */
+        HoldJumpHeightMin: number[];
+        /**
+         * Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by
+         * hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your
+         * frame rate. Stat values 0-130: index = stat value.
+         */
+        HoldJumpHeightMax: number[];
         /** Multiplier for left, right, and backward walking. */
         StrafeMultiplier: number;
         /** Multiplier for crouched walking. */
@@ -768,6 +802,10 @@ export interface Movement {
     CrouchSpeed: string;
     /** Locale ID for Movement.SprintSpeed */
     SprintSpeed: string;
+    /** Locale ID for Movement.TapJumpHeight */
+    TapJumpHeight: string;
+    /** Locale ID for Movement.HoldJumpHeight */
+    HoldJumpHeight: string;
 }
 
 /** Root keys are decimal-string stat manifest hashes plus the non-hash Movement key. */

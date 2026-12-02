@@ -74,7 +74,9 @@ export interface MovementClass {
 
 export interface MovementRules {
     WalkSpeed: Curve;
-    JumpHeight: Curve;
+    TapJumpHeight: Curve;
+    HoldJumpHeightMin: Curve;
+    HoldJumpHeightMax: Curve;
     StrafeMultiplier: number;
     CrouchMultiplier: number;
     ForwardSpeedCap: number;
@@ -93,7 +95,7 @@ export type MovementEffectType =
     | 'StrafeAdditive'
     | 'CrouchAdditive'
     | 'GroundedMultiplier'
-    | 'GroundedNonSprintMultiplier';
+    | 'JumpHeightMultiplier';
 export interface MovementEffect {
     Type: MovementEffectType;
     Values: number[];
@@ -103,8 +105,8 @@ export interface MovementEffect {
 export interface MovementSourceEntry {
     Hash: number;
     Name: string;
-    RefType: 'item' | 'itemCategory' | 'buff';
-    Activation: 'Always' | 'WhileHeld' | 'Conditional';
+    RefType: 'item' | 'itemCategory';
+    Activation: 'Always' | 'WhileHeld';
     Effects: MovementEffect[];
     AlsoMatches?: number[];
     BoostRequiresAll?: number[];
@@ -512,12 +514,26 @@ export const movementRulesSpec: EntitySpec = {
             domain: [0, 130],
             description: 'Forward walk speed in m/s by hidden Mobility stat (0–130).',
         }),
-        curve('JumpHeight', {
-            help: "Placeholder for jump height by Mobility stat. Measured apex values aren't published yet, so it isn't exported.",
-            label: 'Jump height',
+        curve('TapJumpHeight', {
+            help: 'Initial ground jump apex height in meters from a quick tap for each hidden Mobility stat value (0–130). Independent of frame rate; does not cover class jump abilities.',
+            label: 'Tap jump height (m)',
             domain: [0, 130],
-            published: false,
-            description: 'Unpublished jump-height placeholder; measured values are not available.',
+            description:
+                'Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–130), independent of frame rate.',
+        }),
+        curve('HoldJumpHeightMin', {
+            help: 'Lower bound of the full-hold ground jump apex height range in meters (30 FPS) for each hidden Mobility stat value (0–130). Where you land in the hold-jump range depends on your frame rate.',
+            label: 'Hold jump height min (m)',
+            domain: [0, 130],
+            description:
+                'Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate.',
+        }),
+        curve('HoldJumpHeightMax', {
+            help: 'Upper bound of the full-hold ground jump apex height range in meters (uncapped/high FPS) for each hidden Mobility stat value (0–130). Where you land in the hold-jump range depends on your frame rate.',
+            label: 'Hold jump height max (m)',
+            domain: [0, 130],
+            description:
+                'Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate.',
         }),
         numberField('StrafeMultiplier', {
             help: 'Multiplier on walk speed when moving left, right or backward: 0.85 is 85% of walk speed.',
@@ -607,9 +623,9 @@ export const movementEffectSpec: EntitySpec = {
                         'Multiply all grounded movement, including sprint; does not affect jump height.',
                 },
                 {
-                    value: 'GroundedNonSprintMultiplier',
+                    value: 'JumpHeightMultiplier',
                     description:
-                        'Multiply grounded movement except sprint; does not affect jump height.',
+                        'Approximate multiplier on initial ground jump apex height (derived from jump velocity modifiers; does not affect class jumps).',
                 },
             ],
             {
@@ -644,7 +660,7 @@ export const movementSourceSpec: EntitySpec = {
             help: 'Manifest hash of the item, mod, perk or plug that grants this effect, of an item category when Reference type is item category, or a stable buff ID when Reference type is buff. Use Pick item to search; 0 marks a hash that still needs checking.',
             warnIfZero: true,
             description:
-                'Manifest inventory item, plug, mod or perk hash, item-category hash, or stable buff identifier according to RefType; 0 warns that verification is needed.',
+                'Manifest inventory item, plug, mod or perk hash, or item-category hash according to RefType; 0 warns that verification is needed.',
         }),
         nameField(),
         enumField(
@@ -656,16 +672,11 @@ export const movementSourceSpec: EntitySpec = {
                         'DestinyInventoryItemDefinition hash (inventory item, plug, mod or perk).',
                 },
                 { value: 'itemCategory', description: 'DestinyItemCategoryDefinition hash.' },
-                {
-                    value: 'buff',
-                    description:
-                        'Global subclass status or combatant buff without a single inventory-item manifest hash (for example Amplified or Speed Booster).',
-                },
             ],
             {
                 label: 'Reference type',
-                help: 'Whether Hash is a specific item, perk or mod, an item category such as Swords, or a global subclass buff.',
-                description: 'Manifest definition table or buff identity used by Hash.',
+                help: 'Whether Hash is a specific item, perk or mod, or an item category.',
+                description: 'Manifest definition table used by Hash.',
             },
         ),
         integerArrayField('AlsoMatches', {
@@ -684,14 +695,10 @@ export const movementSourceSpec: EntitySpec = {
             [
                 { value: 'Always', description: 'Active while equipped.' },
                 { value: 'WhileHeld', description: 'Active while the matching weapon is readied.' },
-                {
-                    value: 'Conditional',
-                    description: 'Active only while the localized Condition is satisfied.',
-                },
             ],
             {
                 label: 'Activation',
-                help: 'When this source applies: Always (while equipped), WhileHeld (only while that weapon is out) or Conditional (only while its Condition text is true). Tick sources in the Speed preview to test them.',
+                help: 'When this source applies: Always (while equipped) or WhileHeld (only while that weapon is out). Tick sources in the Speed preview to test them.',
                 description: 'When this source applies; callers select active sources.',
             },
         ),

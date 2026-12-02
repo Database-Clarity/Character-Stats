@@ -70,7 +70,7 @@
 }
 .movement-stat {
     display: grid;
-    grid-template-columns: 46px minmax(64px, 1fr) 64px minmax(84px, 1.1fr);
+    grid-template-columns: 56px minmax(72px, 1fr) 60px minmax(84px, 1.1fr);
     align-items: center;
     gap: 2px 4px;
     min-width: 0;
@@ -108,6 +108,12 @@
 }
 .movement-delta--neutral {
     color: var(--muted);
+}
+.movement-stat-note {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.35;
 }
 .movement-stat-error {
     grid-column: 2 / -1;

@@ -1,4 +1,10 @@
-import { movementSpeed, type MovementSource, type MovementSpeedInput } from '../../core';
+import {
+    movementJumpHeight,
+    movementSpeed,
+    type MovementJumpHeightResult,
+    type MovementSource,
+    type MovementSpeedInput,
+} from '../../core';
 
 export interface ActiveMovementSource {
     stacks: number;
@@ -7,16 +13,24 @@ export interface ActiveMovementSource {
 
 export type ActiveMovementSources = Record<string, ActiveMovementSource>;
 
-export type MovementStatKey = 'mobility' | 'sprint' | 'walk' | 'strafe' | 'crouch';
+export type MovementStatKey =
+    'mobility' | 'sprint' | 'walk' | 'strafe' | 'crouch' | 'tapJump' | 'holdJump';
+
+export const HOLD_JUMP_RANGE_NOTE =
+    'Where you land in this range depends on your frame rate (30 FPS at the lower end up to uncapped/high FPS at the upper end).';
 
 export interface MovementStat {
     key: MovementStatKey;
     label: string;
-    unit: 'mobility' | 'm/s';
+    unit: 'mobility' | 'm/s' | 'm';
     value?: number;
+    valueMax?: number;
     baseline?: number;
+    baselineMax?: number;
     delta?: number;
+    deltaMax?: number;
     cappedBy?: string;
+    note?: string;
     error?: string;
 }
 
@@ -41,7 +55,6 @@ export function reconcileWhileHeldSources(
     );
     if (activeWhileHeld.length < 2) return active;
 
-    const keepHash = activeWhileHeld[0]!.Hash;
     const reconciled = { ...active };
     for (const source of activeWhileHeld.slice(1)) delete reconciled[source.Hash];
     return reconciled;
@@ -101,7 +114,7 @@ export function setMovementSourceActive(
     return next;
 }
 
-type ScenarioKey = Exclude<MovementStatKey, 'mobility'>;
+type ScenarioKey = 'sprint' | 'walk' | 'strafe' | 'crouch';
 type Scenario = Pick<MovementSpeedInput, 'direction' | 'posture' | 'sprint'>;
 
 const scenarios: { key: ScenarioKey; label: string; input: Scenario }[] = [
@@ -122,6 +135,11 @@ interface Calculation {
     error?: string;
 }
 
+interface JumpCalculation {
+    result?: MovementJumpHeightResult;
+    error?: string;
+}
+
 function calculate(
     source: MovementSource,
     classHash: number,
@@ -136,6 +154,19 @@ function calculate(
             mobility: result.mobility,
             ...(result.cappedBy ? { cappedBy: result.cappedBy } : {}),
         };
+    } catch (cause) {
+        return { error: cause instanceof Error ? cause.message : String(cause) };
+    }
+}
+
+function calculateJump(
+    source: MovementSource,
+    classHash: number,
+    activity: MovementSpeedInput['activity'],
+    sources: MovementSpeedInput['sources'],
+): JumpCalculation {
+    try {
+        return { result: movementJumpHeight({ classHash, activity, sources }, source) };
     } catch (cause) {
         return { error: cause instanceof Error ? cause.message : String(cause) };
     }
@@ -159,6 +190,9 @@ export function calculateMovementStats(
             current: calculate(source, classHash, activity, scenario.input, activeSources),
         });
     }
+
+    const jumpBaseline = calculateJump(source, classHash, activity, []);
+    const jumpCurrent = calculateJump(source, classHash, activity, activeSources);
 
     const row = (
         key: MovementStatKey,
@@ -187,6 +221,49 @@ export function calculateMovementStats(
         };
     };
 
+    const jumpErrors = [
+        jumpBaseline.error ? `Baseline: ${jumpBaseline.error}` : '',
+        jumpCurrent.error ? `Current: ${jumpCurrent.error}` : '',
+    ].filter(Boolean);
+
+    const tapJumpRow: MovementStat = {
+        key: 'tapJump',
+        label: 'Tap jump',
+        unit: 'm',
+        ...(jumpBaseline.result === undefined ? {} : { baseline: jumpBaseline.result.tap }),
+        ...(jumpCurrent.result === undefined ? {} : { value: jumpCurrent.result.tap }),
+        ...(jumpBaseline.result === undefined || jumpCurrent.result === undefined
+            ? {}
+            : { delta: jumpCurrent.result.tap - jumpBaseline.result.tap }),
+        ...(jumpErrors.length ? { error: jumpErrors.join(' · ') } : {}),
+    };
+
+    const holdJumpRow: MovementStat = {
+        key: 'holdJump',
+        label: 'Hold jump',
+        unit: 'm',
+        note: HOLD_JUMP_RANGE_NOTE,
+        ...(jumpBaseline.result === undefined
+            ? {}
+            : {
+                  baseline: jumpBaseline.result.holdMin,
+                  baselineMax: jumpBaseline.result.holdMax,
+              }),
+        ...(jumpCurrent.result === undefined
+            ? {}
+            : {
+                  value: jumpCurrent.result.holdMin,
+                  valueMax: jumpCurrent.result.holdMax,
+              }),
+        ...(jumpBaseline.result === undefined || jumpCurrent.result === undefined
+            ? {}
+            : {
+                  delta: jumpCurrent.result.holdMin - jumpBaseline.result.holdMin,
+                  deltaMax: jumpCurrent.result.holdMax - jumpBaseline.result.holdMax,
+              }),
+        ...(jumpErrors.length ? { error: jumpErrors.join(' · ') } : {}),
+    };
+
     const sprint = results.get('sprint')!,
         walk = results.get('walk')!;
     return [
@@ -207,6 +284,8 @@ export function calculateMovementStats(
             results.get('crouch')!.baseline,
             results.get('crouch')!.current,
         ),
+        tapJumpRow,
+        holdJumpRow,
     ];
 }
 
@@ -228,23 +307,36 @@ function formatDeltaAmount(value: number, unit: MovementStat['unit']): string {
 export function formatMovementDelta(
     delta: number,
     unit: MovementStat['unit'],
+    deltaMax?: number,
 ): FormattedMovementDelta {
     const rounded = Number(delta.toFixed(6));
-    const unitLabel = unit === 'mobility' ? 'Mobility' : 'm/s';
-    if (rounded === 0) {
+    const roundedMax = deltaMax === undefined ? rounded : Number(deltaMax.toFixed(6));
+    const unitLabel = unit === 'mobility' ? 'Mobility' : unit;
+    if (rounded === 0 && roundedMax === 0) {
         return {
             direction: 'neutral',
             arrow: '—',
-            text: unit === 'mobility' ? '0 Mobility' : '0.00 m/s',
+            text: unit === 'mobility' ? '0 Mobility' : `0.00 ${unitLabel}`,
             accessibleLabel: 'Same as with no sources',
         };
     }
-    const direction = rounded > 0 ? 'increase' : 'decrease';
+    const direction = roundedMax > 0 || rounded > 0 ? 'increase' : 'decrease';
+    const sign = direction === 'increase' ? '+' : '-';
+    if (roundedMax !== rounded) {
+        const low = formatDeltaAmount(rounded, unit);
+        const high = formatDeltaAmount(roundedMax, unit);
+        return {
+            direction,
+            arrow: direction === 'increase' ? '↑' : '↓',
+            text: `${sign}${low}–${high} ${unitLabel}`,
+            accessibleLabel: `${direction === 'increase' ? 'Increase' : 'Decrease'} of ${low} to ${high} ${unitLabel} compared with no sources`,
+        };
+    }
     const amount = formatDeltaAmount(rounded, unit);
     return {
         direction,
         arrow: direction === 'increase' ? '↑' : '↓',
-        text: `${rounded > 0 ? '+' : '-'}${amount} ${unitLabel}`,
+        text: `${sign}${amount} ${unitLabel}`,
         accessibleLabel: `${direction === 'increase' ? 'Increase' : 'Decrease'} of ${amount} ${unitLabel} compared with no sources`,
     };
 }

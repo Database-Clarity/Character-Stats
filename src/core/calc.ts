@@ -181,7 +181,7 @@ export function effectiveSuperDuration(
 export interface MovementSpeedInput {
     classHash: number;
     activity: ActivityMode;
-    /** Active sources only; callers resolve held/category/conditional activation. */
+    /** Active sources only; callers resolve equipped and held-weapon activation. */
     sources: readonly { hash: number; stacks?: number; boosted?: boolean }[];
     direction: 'Forward' | 'Strafe';
     posture: 'Standing' | 'Crouched';
@@ -194,20 +194,24 @@ export interface MovementSpeedResult {
     cappedBy?: 'ForwardSpeedCap' | 'StrafeSpeedCap' | 'CrouchSpeedCap';
 }
 
-/** Speed for the given movement rules (the repository's or an edited copy for previews). */
-export function movementSpeed(
-    input: MovementSpeedInput,
-    source: MovementSource,
-): MovementSpeedResult {
+export interface MovementJumpHeightInput {
+    classHash: number;
+    activity: ActivityMode;
+    /** Active sources only; callers resolve equipped and held-weapon activation. */
+    sources: readonly { hash: number; stacks?: number; boosted?: boolean }[];
+}
+
+export interface MovementJumpHeightResult {
+    mobility: number;
+    tap: number;
+    holdMin: number;
+    holdMax: number;
+}
+
+function resolveMovementContext(input: MovementJumpHeightInput, source: MovementSource) {
     const character = source.Classes.find((entry) => entry.ClassHash === input.classHash);
     if (!character) throw new Error('Unknown movement class ' + input.classHash);
     if (input.activity !== 'PVE' && input.activity !== 'PVP') throw new Error('Unknown activity');
-    if (!['Forward', 'Strafe'].includes(input.direction))
-        throw new Error('Unknown movement direction');
-    if (!['Standing', 'Crouched'].includes(input.posture))
-        throw new Error('Unknown movement posture');
-    if (input.sprint && (input.direction !== 'Forward' || input.posture !== 'Standing'))
-        throw new Error('Sprint requires forward standing movement');
     const rules = source.Rules;
     let mobility =
         input.activity === 'PVP'
@@ -228,7 +232,7 @@ export function movementSpeed(
         StrafeMultiplier: 1,
         CrouchMultiplier: 1,
         GroundedMultiplier: 1,
-        GroundedNonSprintMultiplier: 1,
+        JumpHeightMultiplier: 1,
     };
     const seen = new Set<number>();
     const activeSourceHashes = new Set<number>();
@@ -264,6 +268,30 @@ export function movementSpeed(
         }
     }
     mobility = Math.max(0, Math.min(rules.MaxMobility, mobility));
+    return {
+        character,
+        rules,
+        mobility,
+        sprintBoost,
+        strafeAdditive,
+        crouchAdditive,
+        multipliers,
+    };
+}
+
+/** Speed for the given movement rules (the repository's or an edited copy for previews). */
+export function movementSpeed(
+    input: MovementSpeedInput,
+    source: MovementSource,
+): MovementSpeedResult {
+    const { character, rules, mobility, sprintBoost, strafeAdditive, crouchAdditive, multipliers } =
+        resolveMovementContext(input, source);
+    if (!['Forward', 'Strafe'].includes(input.direction))
+        throw new Error('Unknown movement direction');
+    if (!['Standing', 'Crouched'].includes(input.posture))
+        throw new Error('Unknown movement posture');
+    if (input.sprint && (input.direction !== 'Forward' || input.posture !== 'Standing'))
+        throw new Error('Sprint requires forward standing movement');
     let speed: number;
     if (input.sprint) {
         const baseSprint = Math.max(character.BaseSprintSpeed, sprintBoost);
@@ -283,7 +311,7 @@ export function movementSpeed(
         if (input.direction === 'Forward') speed *= multipliers.ForwardMultiplier;
         if (input.direction === 'Strafe') speed *= multipliers.StrafeMultiplier;
         if (input.posture === 'Crouched') speed *= multipliers.CrouchMultiplier;
-        speed *= multipliers.GroundedMultiplier * multipliers.GroundedNonSprintMultiplier;
+        speed *= multipliers.GroundedMultiplier;
     }
     let cappedBy: NonNullable<MovementSpeedResult['cappedBy']> = 'ForwardSpeedCap';
     if (input.direction === 'Strafe' && rules.StrafeSpeedCap < rules[cappedBy])
@@ -292,4 +320,24 @@ export function movementSpeed(
         cappedBy = 'CrouchSpeedCap';
     const cap = rules[cappedBy];
     return speed > cap ? { mobility, speed: cap, cappedBy } : { mobility, speed };
+}
+
+/** Initial ground jump apex heights (tap and full-hold FPS range) in meters. */
+export function movementJumpHeight(
+    input: MovementJumpHeightInput,
+    source: MovementSource,
+): MovementJumpHeightResult {
+    const { rules, mobility, multipliers } = resolveMovementContext(input, source);
+    return {
+        mobility,
+        tap:
+            evaluateCurve(rules.TapJumpHeight, mobility, [0, 130]) *
+            multipliers.JumpHeightMultiplier,
+        holdMin:
+            evaluateCurve(rules.HoldJumpHeightMin, mobility, [0, 130]) *
+            multipliers.JumpHeightMultiplier,
+        holdMax:
+            evaluateCurve(rules.HoldJumpHeightMax, mobility, [0, 130]) *
+            multipliers.JumpHeightMultiplier,
+    };
 }

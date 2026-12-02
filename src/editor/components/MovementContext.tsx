@@ -111,25 +111,29 @@ function MovementControls({ source }: { source: MovementSource }) {
                         const delta =
                             stat.delta === undefined
                                 ? undefined
-                                : formatMovementDelta(stat.delta, stat.unit);
+                                : formatMovementDelta(stat.delta, stat.unit, stat.deltaMax);
+                        const displayValue =
+                            stat.value === undefined
+                                ? 'Unavailable'
+                                : stat.key === 'mobility'
+                                  ? formatMovementStat(stat.value)
+                                  : stat.unit === 'm' && stat.valueMax !== undefined
+                                    ? `${formatMovementSpeed(stat.value)}–${formatMovementSpeed(stat.valueMax)} m`
+                                    : `${formatMovementSpeed(stat.value)} ${stat.unit}`;
                         return (
                             <li
                                 className="movement-stat"
                                 data-stat-key={stat.key}
                                 data-value={stat.value}
+                                data-value-max={stat.valueMax}
                                 data-baseline={stat.baseline}
                                 data-delta={stat.delta}
+                                title={stat.note}
                                 key={stat.key}
                             >
                                 <span className="movement-stat-label">{stat.label}</span>
                                 <span className="movement-stat-value">
-                                    <strong>
-                                        {stat.value === undefined
-                                            ? 'Unavailable'
-                                            : stat.key === 'mobility'
-                                              ? formatMovementStat(stat.value)
-                                              : `${formatMovementSpeed(stat.value)} m/s`}
-                                    </strong>
+                                    <strong>{displayValue}</strong>
                                 </span>
                                 <span className="movement-stat-cap" title={stat.cappedBy}>
                                     {stat.unit === 'm/s' &&
@@ -147,6 +151,9 @@ function MovementControls({ source }: { source: MovementSource }) {
                                         <span aria-hidden="true">{delta.arrow}</span> {delta.text}
                                     </span>
                                 )}
+                                {stat.note && (
+                                    <small className="muted movement-stat-note">{stat.note}</small>
+                                )}
                                 {stat.error && (
                                     <small className="movement-stat-error" role="alert">
                                         {stat.error}
@@ -162,8 +169,8 @@ function MovementControls({ source }: { source: MovementSource }) {
                     <strong>Active sources</strong>
                 </header>
                 <p className="help">
-                    Select only sources whose conditions are met. Another "While held" choice
-                    replaces the current one; uncheck it to clear it. Other sources stay selected.
+                    Select equipped or held sources. Another "While held" choice replaces the
+                    current one; uncheck it to clear it. "Always" sources stay selected.
                 </p>
                 <div className="scroll-pane movement-source-list">
                     {source.Sources.map((entry) => {
@@ -190,7 +197,7 @@ function MovementControls({ source }: { source: MovementSource }) {
                                     <HashIdentity
                                         hash={entry.Hash}
                                         name={entry.Name}
-                                        table={entry.RefType === 'buff' ? undefined : entry.RefType}
+                                        table={entry.RefType}
                                         compact
                                     />
                                 </label>

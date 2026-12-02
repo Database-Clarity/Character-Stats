@@ -39,11 +39,13 @@
     },
     "ChargeBasedScaling": "The passive recharge speed of {{AbilityName}} is increased by {{ChargeBasedScaling|ChargeList}} when you have {{ChargeCount|ChargeList}} active charges stored up.",
     "Movement": {
-        "Overview": "Hidden Mobility is measured in stat points, up to 130. Mobility increases walking speed from 30 to 130. Sprint speed does not depend on Mobility. Additive bonuses apply to the base lane before multiplicative bonuses, then speed caps apply. Jump height is not included because measured apex values are not published yet.",
+        "Overview": "Hidden Mobility is measured in stat points, up to 130. Mobility increases walking speed and initial ground jump height from 30 to 130. Sprint speed does not depend on Mobility. Additive bonuses apply to the base lane before multiplicative bonuses, then speed caps apply.",
         "WalkSpeed": "Forward walk speed is 5.6 m/s at 0–30 Mobility, then 5 + 0.02 times your hidden Mobility stat up to 7.6 m/s at 130. Forward movement, including sprint, is capped at 9 m/s. Forward multipliers affect forward walking and sprint, but never strafing.",
         "StrafeSpeed": "Walking left, right, or backward uses 0.85 times your base walk speed, with a cap of 6 m/s. Forward-only bonuses do not apply.",
         "CrouchSpeed": "Crouching uses 0.55 times your walking speed, in either direction, with a cap of 4 m/s. Forward-only bonuses apply while crouch-walking forward, not while crouch-strafing.",
         "SprintSpeed": "Base sprint speed is 8 m/s for Titans and Warlocks, and 8.6 m/s for Hunters. Non-stacking sprint boosts (such as movement Exotics) raise base sprint speed to at least 8.5 m/s before multipliers. Lightweight weapons provide a 1.0625 forward multiplier that stacks up to the 9 m/s cap.",
+        "TapJumpHeight": "Initial ground jump apex height from a quick tap scales from 1.39 m at 0–30 Mobility up to 2.32 m at 130 Mobility, independent of frame rate. Applies only to the initial ground jump, not class jump abilities.",
+        "HoldJumpHeight": "Initial ground jump apex height when holding jump spans a range from 1.87–2.07 m at 0–30 Mobility up to 2.98–3.23 m at 130 Mobility. Where you land within this range depends on your frame rate (30 FPS at the lower end up to uncapped/high FPS at the upper end). Applies only to the initial ground jump, not class jump abilities.",
         "Classes": {
             "671679327": {
                 "Description": "Hunters have a 70|100 baseline Mobility stat in PvP|PvE and an 8.6 m/s base sprint speed."
@@ -56,36 +58,11 @@
             }
         },
         "Sources": {
-            "1": {
-                "Description": "Amplified grants +50 Mobility and +1 m/s strafe speed (plus extended slide).",
-                "Condition": "While Amplified."
-            },
-            "2": {
-                "Description": "Speed Booster grants the non-stacking 8.5 m/s sprint boost and reaches the 9 m/s forward/sprint and 6 m/s strafe speed caps.",
-                "Condition": "After sprinting for 2.5 seconds while Amplified."
-            },
-            "54": {
-                "Description": "Guarding with a sword decreases movement speed by 15%.",
-                "Condition": "While guarding with a sword."
-            },
-            "25692695": {
-                "Description": "The Scientific Method increases forward walking speed by 50% and sprint speed up to the 9 m/s cap without increasing jump height.",
-                "Condition": "For 6 seconds after dealing damage with Tractor Cannon."
-            },
             "117669763": {
-                "Description": "The Dance grants +30 Mobility, 4.5% faster forward movement and sprint speed, and 10% faster sideways strafe speed while hip-firing a Primary weapon.",
-                "Condition": "While a Primary weapon is readied and not aiming down sights."
-            },
-            "354401740": {
-                "Description": "Assassin's Blade increases forward walking speed by 50% and sprint speed up to the 9 m/s cap.",
-                "Condition": "For 5 seconds (6 seconds enhanced) after a sword final blow."
+                "Description": "The Dance grants +30 Mobility, 4.5% faster forward movement and sprint speed, and 10% faster sideways strafe speed while a Primary weapon is readied and not aiming down sights."
             },
             "377257911": {
                 "Description": "Grants +20 Mobility and an 11.02% forward movement speed multiplier while held."
-            },
-            "897181301": {
-                "Description": "Rapid Cooldown grants the non-stacking 8.5 m/s sprint boost.",
-                "Condition": "For 10 seconds after using a Class Ability."
             },
             "1133590731": {
                 "Description": "Enhanced Athletics grants +30|+50|+60 Mobility with 1|2|3 mods equipped."
@@ -94,7 +71,7 @@
                 "Description": "Grants Lightweight benefits while held: +20 Mobility and a 6.25% forward movement speed multiplier."
             },
             "1657056865": {
-                "Description": "Ahamkara's Eye reduces strafe and backward walking speed by 16.67% while One Thousand Voices is readied."
+                "Description": "Ahamkara's Eye reduces strafe and backward walking speed by 16.67% and initial ground jump height by roughly 21% while One Thousand Voices is readied."
             },
             "1694242448": {
                 "Description": "Illegally Modded Holster grants the non-stacking 8.5 m/s sprint boost while a Hand Cannon is readied."
@@ -103,31 +80,13 @@
                 "Description": "Hydraulic Boosters grants the non-stacking 8.5 m/s sprint boost."
             },
             "1888623310": {
-                "Description": "While MIDA Multi-Tool is equipped, MIDA Synergy shotguns grant +20 Mobility and an 11.02% forward movement speed multiplier while held.",
-                "Condition": "While MIDA Macro-Tool is held and MIDA Multi-Tool is equipped."
+                "Description": "While MIDA Multi-Tool is equipped, MIDA Synergy shotguns grant +20 Mobility and an 11.02% forward movement speed multiplier while held."
             },
             "2213377102": {
                 "Description": "MIDA Synergy grants Lightweight movement bonuses (+20 Mobility and a 6.25% forward multiplier) on Submachine Guns, increasing the forward multiplier to 11.02% when MIDA Multi-Tool is equipped."
             },
             "2272984656": {
-                "Description": "Echo of Dilation doubles crouched movement speed up to the 4 m/s crouch cap.",
-                "Condition": "While crouched."
-            },
-            "2272984657": {
-                "Description": "Echo of Domineering increases forward walking, sprint, and strafe speed by 5%.",
-                "Condition": "For 10 seconds after suppressing a target."
-            },
-            "2341747657": {
-                "Description": "Kismet grants +50 Mobility and the non-stacking 8.5 m/s sprint boost.",
-                "Condition": "For 5 seconds after Overshield depletes following a final blow with Overshield."
-            },
-            "2450788523": {
-                "Description": "Killing Wind grants +50 Mobility.",
-                "Condition": "For 5.5 seconds after a weapon final blow."
-            },
-            "3072857252": {
-                "Description": "Wraithwalk increases forward walking speed by 50% and sprint speed up to the 9 m/s cap without increasing jump height.",
-                "Condition": "While invisible with the Heartshadow Catalyst equipped, weapon readied, and ammo in reserves."
+                "Description": "Echo of Dilation doubles crouched movement speed up to the 4 m/s crouch cap."
             },
             "3241194941": {
                 "Description": "Mecha Holster grants +30 Mobility and the non-stacking 8.5 m/s sprint boost while a Submachine Gun is readied."
@@ -138,12 +97,8 @@
             "3347978673": {
                 "Description": "Strange Protractor grants the non-stacking 8.5 m/s sprint boost and maximizes crouched movement speed at the 4 m/s crouch cap."
             },
-            "3469412970": {
-                "Description": "Whisper of Hedrons grants +30 Mobility.",
-                "Condition": "For 11 seconds after freezing a target."
-            },
             "3884127242": {
-                "Description": "Dornröschen reduces strafe and backward walking speed by 16.67% while Sleeper Simulant is readied."
+                "Description": "Dornröschen reduces strafe and backward walking speed by 16.67% and initial ground jump height by roughly 22% while Sleeper Simulant is readied."
             }
         }
     }
