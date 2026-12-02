@@ -3,101 +3,77 @@
         "WalkSpeed": {
             "Domain": [
                 0,
-                130
+                100
             ],
             "Segments": [
                 {
-                    "Type": "Constant",
-                    "From": 0,
-                    "To": 29,
-                    "Value": 5.6
-                },
-                {
                     "Type": "Expression",
-                    "From": 30,
-                    "To": 130,
-                    "Expression": "5 + 0.02*x"
+                    "From": 0,
+                    "To": 100,
+                    "Expression": "5.6 + 0.02*x"
                 }
             ]
         },
         "TapJumpHeight": {
             "Domain": [
                 0,
-                130
+                100
             ],
             "Round": 3,
             "Segments": [
                 {
-                    "Type": "Constant",
+                    "Type": "Expression",
                     "From": 0,
-                    "To": 29,
-                    "Value": 1.385
+                    "To": 10,
+                    "Expression": "(5.6 + 0.01 * x + 0.33528)^2 / 25.428"
                 },
                 {
                     "Type": "Expression",
-                    "From": 30,
-                    "To": 40,
-                    "Expression": "(5.6 + 0.01 * (x - 30) + 0.33528)^2 / 25.428"
-                },
-                {
-                    "Type": "Expression",
-                    "From": 41,
-                    "To": 130,
-                    "Expression": "(5.7 + 1.65 / 90 * (x - 40) + 0.33528)^2 / 25.428"
+                    "From": 11,
+                    "To": 100,
+                    "Expression": "(5.7 + 1.65 / 90 * (x - 10) + 0.33528)^2 / 25.428"
                 }
             ]
         },
         "HoldJumpHeightMin": {
             "Domain": [
                 0,
-                130
+                100
             ],
             "Round": 3,
             "Segments": [
                 {
-                    "Type": "Constant",
+                    "Type": "Expression",
                     "From": 0,
-                    "To": 29,
-                    "Value": 1.87
+                    "To": 10,
+                    "Expression": "0.0397354 * (5.6 + 0.01 * x)^2 + 0.120603 * (5.6 + 0.01 * x) - 0.05191"
                 },
                 {
                     "Type": "Expression",
-                    "From": 30,
-                    "To": 40,
-                    "Expression": "0.0397354 * (5.6 + 0.01 * (x - 30))^2 + 0.120603 * (5.6 + 0.01 * (x - 30)) - 0.05191"
-                },
-                {
-                    "Type": "Expression",
-                    "From": 41,
-                    "To": 130,
-                    "Expression": "0.0397354 * (5.7 + 1.65 / 90 * (x - 40))^2 + 0.120603 * (5.7 + 1.65 / 90 * (x - 40)) - 0.05191"
+                    "From": 11,
+                    "To": 100,
+                    "Expression": "0.0397354 * (5.7 + 1.65 / 90 * (x - 10))^2 + 0.120603 * (5.7 + 1.65 / 90 * (x - 10)) - 0.05191"
                 }
             ]
         },
         "HoldJumpHeightMax": {
             "Domain": [
                 0,
-                130
+                100
             ],
             "Round": 3,
             "Segments": [
                 {
-                    "Type": "Constant",
+                    "Type": "Expression",
                     "From": 0,
-                    "To": 29,
-                    "Value": 2.066
+                    "To": 10,
+                    "Expression": "0.0393267264 * (5.6 + 0.01 * x)^2 + 0.1559248858 * (5.6 + 0.01 * x) - 0.0408893388"
                 },
                 {
                     "Type": "Expression",
-                    "From": 30,
-                    "To": 40,
-                    "Expression": "0.0393267264 * (5.6 + 0.01 * (x - 30))^2 + 0.1559248858 * (5.6 + 0.01 * (x - 30)) - 0.0408893388"
-                },
-                {
-                    "Type": "Expression",
-                    "From": 41,
-                    "To": 130,
-                    "Expression": "0.0393267264 * (5.7 + 1.65 / 90 * (x - 40))^2 + 0.1559248858 * (5.7 + 1.65 / 90 * (x - 40)) - 0.0408893388"
+                    "From": 11,
+                    "To": 100,
+                    "Expression": "0.0393267264 * (5.7 + 1.65 / 90 * (x - 10))^2 + 0.1559248858 * (5.7 + 1.65 / 90 * (x - 10)) - 0.0408893388"
                 }
             ]
         },
@@ -106,27 +82,27 @@
         "ForwardSpeedCap": 9,
         "StrafeSpeedCap": 6,
         "CrouchSpeedCap": 4,
-        "MaxMobility": 130
+        "MaxMobility": 100
     },
     "Classes": [
         {
             "Name": "Hunter",
             "ClassHash": 671679327,
-            "Notes": "Update 9.1.5 set Hunter baseline Mobility to 100 PvE / 70 PvP and default sprint speed to 8.6 m/s.",
-            "BaseMobility": 100,
-            "BaseMobilityPVP": 70,
+            "Notes": "Update 9.1.5 set Hunter baseline Mobility to 70 PvE / 40 PvP (rescaled with 30 as 0) and default sprint speed to 8.6 m/s.",
+            "BaseMobility": 70,
+            "BaseMobilityPVP": 40,
             "BaseSprintSpeed": 8.6
         },
         {
             "Name": "Titan",
             "ClassHash": 3655393761,
-            "BaseMobility": 30,
+            "BaseMobility": 0,
             "BaseSprintSpeed": 8
         },
         {
             "Name": "Warlock",
             "ClassHash": 2271682572,
-            "BaseMobility": 30,
+            "BaseMobility": 0,
             "BaseSprintSpeed": 8
         }
     ],

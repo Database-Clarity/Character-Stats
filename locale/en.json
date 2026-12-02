@@ -39,22 +39,22 @@
     },
     "ChargeBasedScaling": "The passive recharge speed of {{AbilityName}} is increased by {{ChargeBasedScaling|ChargeList}} when you have {{ChargeCount|ChargeList}} active charges stored up.",
     "Movement": {
-        "Overview": "Hidden Mobility is measured in stat points, up to 130. Mobility increases walking speed and initial ground jump height from 30 to 130. Sprint speed does not depend on Mobility. Additive bonuses apply to the base lane before multiplicative bonuses, then speed caps apply.",
-        "WalkSpeed": "Forward walk speed is 5.6 m/s at 0–30 Mobility, then 5 + 0.02 times your hidden Mobility stat up to 7.6 m/s at 130. Forward movement, including sprint, is capped at 9 m/s. Forward multipliers affect forward walking and sprint, but never strafing.",
+        "Overview": "Hidden Mobility is measured in stat points, from 0 to 100. Mobility increases walking speed and initial ground jump height. Sprint speed does not depend on Mobility. Additive bonuses apply to the base lane before multiplicative bonuses, then speed caps apply.",
+        "WalkSpeed": "Forward walk speed is 5.6 + 0.02 times your hidden Mobility stat, from 5.6 m/s at 0 Mobility up to 7.6 m/s at 100. Forward movement, including sprint, is capped at 9 m/s. Forward multipliers affect forward walking and sprint, but never strafing.",
         "StrafeSpeed": "Walking left, right, or backward uses 0.85 times your base walk speed, with a cap of 6 m/s. Forward-only bonuses do not apply.",
         "CrouchSpeed": "Crouching uses 0.55 times your walking speed, in either direction, with a cap of 4 m/s. Forward-only bonuses apply while crouch-walking forward, not while crouch-strafing.",
         "SprintSpeed": "Base sprint speed is 8 m/s for Titans and Warlocks, and 8.6 m/s for Hunters. Non-stacking sprint boosts (such as movement Exotics) raise base sprint speed to at least 8.5 m/s before multipliers. Lightweight weapons provide a 1.0625 forward multiplier that stacks up to the 9 m/s cap.",
-        "TapJumpHeight": "Initial ground jump apex height from a quick tap scales from 1.39 m at 0–30 Mobility up to 2.32 m at 130 Mobility, independent of frame rate. Applies only to the initial ground jump, not class jump abilities.",
-        "HoldJumpHeight": "Initial ground jump apex height when holding jump spans a range from 1.87–2.07 m at 0–30 Mobility up to 2.98–3.23 m at 130 Mobility. Where you land within this range depends on your frame rate (30 FPS at the lower end up to uncapped/high FPS at the upper end). Applies only to the initial ground jump, not class jump abilities.",
+        "TapJumpHeight": "Initial ground jump apex height from a quick tap scales from 1.39 m at 0 Mobility up to 2.32 m at 100 Mobility, independent of frame rate. Applies only to the initial ground jump, not class jump abilities.",
+        "HoldJumpHeight": "Initial ground jump apex height when holding jump spans a range from 1.87–2.07 m at 0 Mobility up to 2.98–3.23 m at 100 Mobility. Where you land within this range depends on your frame rate (30 FPS at the lower end up to uncapped/high FPS at the upper end). Applies only to the initial ground jump, not class jump abilities.",
         "Classes": {
             "671679327": {
-                "Description": "Hunters have a 70|100 baseline Mobility stat in PvP|PvE and an 8.6 m/s base sprint speed."
+                "Description": "Hunters have a 40|70 baseline Mobility stat in PvP|PvE and an 8.6 m/s base sprint speed."
             },
             "2271682572": {
-                "Description": "Warlocks have a 30 baseline Mobility stat."
+                "Description": "Warlocks have a 0 baseline Mobility stat."
             },
             "3655393761": {
-                "Description": "Titans have a 30 baseline Mobility stat."
+                "Description": "Titans have a 0 baseline Mobility stat."
             }
         },
         "Sources": {

@@ -62,11 +62,11 @@ describe('movement calculator', () => {
     });
     it('applies MIDA Multi-Tool and boosted MIDA Synergy', () => {
         const multiTool = movementSpeed(input({ sources: [{ hash: 377257911 }] }));
-        expect(multiTool.mobility).toBe(50);
+        expect(multiTool.mobility).toBe(20);
         expect(multiTool.speed).toBeCloseTo(6 * 1.1102, 12);
 
         const boostedSmg = movementSpeed(input({ sources: [{ hash: 2213377102, boosted: true }] }));
-        expect(boostedSmg.mobility).toBe(50);
+        expect(boostedSmg.mobility).toBe(20);
         expect(boostedSmg.speed).toBeCloseTo(6 * 1.1102, 12);
     });
     it('applies the boosted Macro-Tool mobility and forward bonus only when MIDA Multi-Tool is equipped', () => {
@@ -85,7 +85,7 @@ describe('movement calculator', () => {
         const boostedWalk = movementSpeed(
             input({ sources: [{ hash: 1888623310, boosted: true }] }),
         );
-        expect(boostedWalk.mobility).toBe(50);
+        expect(boostedWalk.mobility).toBe(20);
         expect(boostedWalk.speed).toBeCloseTo(6 * 1.1102, 12);
         expect(
             movementSpeed(input({ sources: [{ hash: 1888623310, boosted: true }], sprint: true }))
@@ -111,51 +111,51 @@ describe('movement calculator', () => {
         ).toThrow('Duplicate active movement source');
     });
     it('uses current source data by default and class-specific PvE/PvP Mobility and sprint speeds', () => {
-        expect(movementSpeed(input())).toEqual({ mobility: 30, speed: 5.6 });
-        expect(movementSpeed(input({ classHash: warlock }))).toEqual({ mobility: 30, speed: 5.6 });
-        expect(movementSpeed(input({ classHash: hunter }))).toEqual({ mobility: 100, speed: 7 });
+        expect(movementSpeed(input())).toEqual({ mobility: 0, speed: 5.6 });
+        expect(movementSpeed(input({ classHash: warlock }))).toEqual({ mobility: 0, speed: 5.6 });
+        expect(movementSpeed(input({ classHash: hunter }))).toEqual({ mobility: 70, speed: 7 });
         expect(movementSpeed(input({ classHash: hunter, activity: 'PVP' }))).toEqual({
-            mobility: 70,
+            mobility: 40,
             speed: 6.4,
         });
-        expect(movementSpeed(input({ activity: 'PVP' }))).toEqual({ mobility: 30, speed: 5.6 });
+        expect(movementSpeed(input({ activity: 'PVP' }))).toEqual({ mobility: 0, speed: 5.6 });
         expect(movementSpeed(input({ classHash: hunter, sprint: true }))).toEqual({
-            mobility: 100,
+            mobility: 70,
             speed: 8.6,
         });
     });
-    it('reproduces 50-Mobility strafe and 100-Mobility Lightweight speeds without rounding', () => {
+    it('reproduces 20-Mobility strafe and 70-Mobility Lightweight speeds without rounding', () => {
         const source = data();
-        source.Classes[0]!.BaseMobility = 50;
+        source.Classes[0]!.BaseMobility = 20;
         expect(
             movementSpeed(input({ classHash: hunter, direction: 'Strafe' }), source).speed,
         ).toBeCloseTo(5.1, 12);
-        source.Classes[0]!.BaseMobility = 80;
+        source.Classes[0]!.BaseMobility = 50;
         const options = input({
             classHash: hunter,
             sources: [{ hash: 1458010786 }],
         });
-        expect(movementSpeed(options, source)).toMatchObject({ mobility: 100 });
+        expect(movementSpeed(options, source)).toMatchObject({ mobility: 70 });
         expect(movementSpeed(options, source).speed).toBeCloseTo(7 * 1.0625, 12);
     });
     it.each([
-        [1, 60],
-        [2, 80],
-        [3, 90],
-        [9, 90],
+        [1, 30],
+        [2, 50],
+        [3, 60],
+        [9, 60],
     ])('selects cumulative Athletics values at %i stacks', (stacks, mobility) => {
         expect(movementSpeed(input({ sources: [{ hash: 1133590731, stacks }] })).mobility).toBe(
             mobility,
         );
     });
-    it('clamps Mobility to both ends and uses flat 5.6 m/s walk speed below 30 Mobility', () => {
+    it('clamps Mobility to both ends of the 0–100 range', () => {
         const source = data();
         expect(
             movementSpeed(
                 input({ classHash: hunter, sources: [{ hash: 1133590731, stacks: 3 }] }),
                 source,
             ),
-        ).toEqual({ mobility: 130, speed: 7.6 });
+        ).toEqual({ mobility: 100, speed: 7.6 });
         source.Classes[0]!.BaseMobility = -50;
         expect(movementSpeed(input({ classHash: hunter }), source)).toEqual({
             mobility: 0,
@@ -169,13 +169,13 @@ describe('movement calculator', () => {
                 .speed,
         ).toBe(8);
         expect(movementSpeed(input({ sprint: true, sources: [{ hash: 1458010786 }] }))).toEqual({
-            mobility: 50,
+            mobility: 20,
             speed: 8.5,
         });
         // Non-stacking 8.5 m/s SprintBoost raises Titan/Warlock base sprint to 8.5, does not stack with itself,
         // is redundant on Hunter (base 8.6), and stacks with ForwardMultiplier up to ForwardSpeedCap.
         expect(movementSpeed(input({ sprint: true, sources: [{ hash: 3241194942 }] }))).toEqual({
-            mobility: 30,
+            mobility: 0,
             speed: 8.5,
         });
         expect(
@@ -185,12 +185,12 @@ describe('movement calculator', () => {
                     sources: [{ hash: 3241194942 }, { hash: 3347978673 }],
                 }),
             ),
-        ).toEqual({ mobility: 30, speed: 8.5 });
+        ).toEqual({ mobility: 0, speed: 8.5 });
         expect(
             movementSpeed(
                 input({ classHash: hunter, sprint: true, sources: [{ hash: 1694242450 }] }),
             ),
-        ).toEqual({ mobility: 100, speed: 8.6 });
+        ).toEqual({ mobility: 70, speed: 8.6 });
         expect(
             movementSpeed(
                 input({
@@ -198,7 +198,7 @@ describe('movement calculator', () => {
                     sources: [{ hash: 3241194942 }, { hash: 1458010786 }],
                 }),
             ),
-        ).toEqual({ mobility: 50, speed: 9, cappedBy: 'ForwardSpeedCap' });
+        ).toEqual({ mobility: 20, speed: 9, cappedBy: 'ForwardSpeedCap' });
         const source = data();
         source.Sources.push({
             Hash: 123,
@@ -212,17 +212,17 @@ describe('movement calculator', () => {
                 input({ sprint: true, sources: [{ hash: 1458010786 }, { hash: 123 }] }),
                 source,
             ),
-        ).toEqual({ mobility: 50, speed: 9, cappedBy: 'ForwardSpeedCap' });
+        ).toEqual({ mobility: 20, speed: 9, cappedBy: 'ForwardSpeedCap' });
         expect(
             movementSpeed(
                 input({ classHash: hunter, sprint: true, sources: [{ hash: 1458010786 }] }),
             ),
-        ).toEqual({ mobility: 120, speed: 9, cappedBy: 'ForwardSpeedCap' });
+        ).toEqual({ mobility: 90, speed: 9, cappedBy: 'ForwardSpeedCap' });
     });
     it('applies CrouchAdditive, CrouchMultiplier, Peacekeepers, and StrafeAdditive', () => {
-        // Peacekeepers: +30 Mobility (60 -> 6.2 m/s), SprintBoost 8.5
+        // Peacekeepers: +30 Mobility (30 -> 6.2 m/s), SprintBoost 8.5
         const pk = movementSpeed(input({ sources: [{ hash: 3241194941 }] }));
-        expect(pk.mobility).toBe(60);
+        expect(pk.mobility).toBe(30);
         expect(pk.speed).toBeCloseTo(6.2, 12);
         expect(movementSpeed(input({ sprint: true, sources: [{ hash: 3241194941 }] })).speed).toBe(
             8.5,
@@ -230,7 +230,7 @@ describe('movement calculator', () => {
         // Transversive Steps (+5 crouch additive) & Echo of Dilation (x2 crouch, Always) hit CrouchSpeedCap
         for (const hash of [3347978673, 2272984656]) {
             expect(movementSpeed(input({ posture: 'Crouched', sources: [{ hash }] }))).toEqual({
-                mobility: 30,
+                mobility: 0,
                 speed: 4,
                 cappedBy: 'CrouchSpeedCap',
             });
@@ -250,7 +250,7 @@ describe('movement calculator', () => {
         expect(
             movementSpeed(input({ direction: 'Strafe', sources: [{ hash: 999 }] }), source),
         ).toEqual({
-            mobility: 30,
+            mobility: 0,
             speed: 6,
             cappedBy: 'StrafeSpeedCap',
         });
@@ -267,7 +267,7 @@ describe('movement calculator', () => {
         const sources = [{ hash: 1888623310 }, { hash: 1458010786 }, { hash: 123 }];
         for (const order of [sources, [...sources].reverse()]) {
             const result = movementSpeed(input({ sprint: true, sources: order }), source);
-            expect(result.mobility).toBe(50);
+            expect(result.mobility).toBe(20);
             expect(result.speed).toBeCloseTo(8 * 1.0625 * 0.85, 12);
             expect(result.cappedBy).toBeUndefined();
         }
@@ -275,30 +275,30 @@ describe('movement calculator', () => {
             movementSpeed(
                 input({ sprint: true, sources: [{ hash: 1888623310 }, { hash: 1458010786 }] }),
             ),
-        ).toEqual({ mobility: 50, speed: 8.5 });
+        ).toEqual({ mobility: 20, speed: 8.5 });
     });
     it('calculates tap and full-hold FPS-range ground jump heights and JumpHeightMultiplier penalties', () => {
-        // Titan / Warlock base (30 Mobility)
+        // Titan / Warlock base (0 Mobility)
         expect(movementJumpHeight({ classHash: titan, activity: 'PVE', sources: [] })).toEqual({
-            mobility: 30,
+            mobility: 0,
             tap: 1.385,
             holdMin: 1.87,
             holdMax: 2.066,
         });
-        // Hunter PvP (70 Mobility) and PvE (100 Mobility)
+        // Hunter PvP (40 Mobility) and PvE (70 Mobility)
         expect(movementJumpHeight({ classHash: hunter, activity: 'PVP', sources: [] })).toEqual({
-            mobility: 70,
+            mobility: 40,
             tap: 1.705,
             holdMin: 2.254,
             holdMax: 2.47,
         });
         expect(movementJumpHeight({ classHash: hunter, activity: 'PVE', sources: [] })).toEqual({
-            mobility: 100,
+            mobility: 70,
             tap: 2.002,
             holdMin: 2.606,
             holdMax: 2.838,
         });
-        // Max Mobility (130)
+        // Max Mobility (100)
         expect(
             movementJumpHeight({
                 classHash: hunter,
@@ -306,7 +306,7 @@ describe('movement calculator', () => {
                 sources: [{ hash: 1133590731, stacks: 1 }],
             }),
         ).toEqual({
-            mobility: 130,
+            mobility: 100,
             tap: 2.323,
             holdMin: 2.981,
             holdMax: 3.23,
@@ -317,7 +317,7 @@ describe('movement calculator', () => {
             activity: 'PVE',
             sources: [{ hash: 1458010786 }],
         });
-        expect(lightweightJump.mobility).toBe(50);
+        expect(lightweightJump.mobility).toBe(20);
         expect(lightweightJump.tap).toBeGreaterThan(1.385);
         expect(lightweightJump.holdMin).toBeGreaterThan(1.87);
         expect(lightweightJump.holdMax).toBeGreaterThan(2.066);
@@ -373,7 +373,7 @@ describe('movement calculator', () => {
         });
         expect(
             movementSpeed(input({ direction, posture, sources: [{ hash: 123 }] }), source),
-        ).toEqual({ mobility: 30, speed, cappedBy });
+        ).toEqual({ mobility: 0, speed, cappedBy });
     });
     it.each([
         ['Forward', 'Standing', 6 * 1.0625],
@@ -392,13 +392,13 @@ describe('movement calculator', () => {
         const source = data();
         source.Rules.StrafeSpeedCap = 2;
         expect(movementSpeed(input({ direction: 'Strafe', posture: 'Crouched' }), source)).toEqual({
-            mobility: 30,
+            mobility: 0,
             speed: 2,
             cappedBy: 'StrafeSpeedCap',
         });
         source.Rules.ForwardSpeedCap = 1;
         expect(movementSpeed(input({ direction: 'Strafe', posture: 'Crouched' }), source)).toEqual({
-            mobility: 30,
+            mobility: 0,
             speed: 1,
             cappedBy: 'ForwardSpeedCap',
         });
@@ -413,10 +413,10 @@ describe('movement calculator', () => {
                 input({ sources: [{ hash: 1133590731, stacks: 2, boosted: true }] }),
                 source,
             ).mobility,
-        ).toBe(90);
+        ).toBe(60);
         expect(
             movementSpeed(input({ sources: [{ hash: 1133590731, stacks: 2 }] }), source).mobility,
-        ).toBe(80);
+        ).toBe(50);
     });
     it('rejects unknown classes/sources, duplicate sources, invalid stacks and invalid sprint states', () => {
         for (const options of [
@@ -624,7 +624,7 @@ describe('movement source validation', () => {
             },
             repo,
         );
-        expect(rdmForward.mobility).toBe(100);
+        expect(rdmForward.mobility).toBe(70);
         expect(rdmForward.speed).toBeCloseTo(7.0 * 1.045, 10);
         const rdmSprint = movementSpeed(
             {
@@ -648,7 +648,7 @@ describe('movement source validation', () => {
             },
             repo,
         );
-        expect(rdmStrafe.mobility).toBe(60);
+        expect(rdmStrafe.mobility).toBe(30);
         expect(rdmStrafe.speed).toBeCloseTo(6.2 * 0.85 * 1.1, 10);
     });
 });

@@ -53,7 +53,7 @@ describe('declarative nested field controls', () => {
     });
     it('formats editor speed previews to two decimal places without rounding the core result', () => {
         const source = structuredClone(movementData) as unknown as MovementSource;
-        source.Classes.find((entry) => entry.ClassHash === 3655393761)!.BaseMobility = 80;
+        source.Classes.find((entry) => entry.ClassHash === 3655393761)!.BaseMobility = 50;
         const result = movementSpeed(
             {
                 classHash: 3655393761,
@@ -66,7 +66,7 @@ describe('declarative nested field controls', () => {
         );
         expect(result.speed).toBeCloseTo(7.4375, 12);
         expect(formatMovementSpeed(result.speed)).toBe('7.44');
-        source.Classes.find((entry) => entry.ClassHash === 3655393761)!.BaseMobility = 50;
+        source.Classes.find((entry) => entry.ClassHash === 3655393761)!.BaseMobility = 20;
         const crouchStrafe = movementSpeed(
             {
                 classHash: 3655393761,

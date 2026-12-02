@@ -57,28 +57,27 @@ export function fixture(): SourceSet {
         movement: {
             Rules: {
                 WalkSpeed: {
-                    Domain: [0, 130],
+                    Domain: [0, 100],
                     Segments: [
-                        { Type: 'Constant', From: 0, To: 29, Value: 5.6 },
-                        { Type: 'Expression', From: 30, To: 130, Expression: '5 + 0.02*x' },
+                        { Type: 'Expression', From: 0, To: 100, Expression: '5.6 + 0.02*x' },
                     ],
                 },
-                TapJumpHeight: { Values: Array(131).fill(1.385) },
-                HoldJumpHeightMin: { Values: Array(131).fill(1.87) },
-                HoldJumpHeightMax: { Values: Array(131).fill(2.066) },
+                TapJumpHeight: { Values: Array(101).fill(1.385) },
+                HoldJumpHeightMin: { Values: Array(101).fill(1.87) },
+                HoldJumpHeightMax: { Values: Array(101).fill(2.066) },
                 StrafeMultiplier: 0.85,
                 CrouchMultiplier: 0.55,
                 ForwardSpeedCap: 9,
                 StrafeSpeedCap: 6,
                 CrouchSpeedCap: 4,
-                MaxMobility: 130,
+                MaxMobility: 100,
             },
             Sources: [],
             Classes: [
                 {
                     ClassHash: 3655393761,
                     Name: 'Titan',
-                    BaseMobility: 30,
+                    BaseMobility: 0,
                     BaseSprintSpeed: 8,
                     Notes: 'Do not export',
                 },

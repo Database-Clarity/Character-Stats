@@ -250,25 +250,25 @@ export interface MovementClass {
 
 export interface MovementRules {
     /**
-     * Forward walk speed in m/s by hidden Mobility stat (0–130). Stat values 0-130: index = stat
+     * Forward walk speed in m/s by hidden Mobility stat (0–100). Stat values 0-100: index = stat
      * value.
      */
     WalkSpeed: number[];
     /**
-     * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–130),
-     * independent of frame rate. Stat values 0-130: index = stat value.
+     * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100),
+     * independent of frame rate. Stat values 0-100: index = stat value.
      */
     TapJumpHeight: number[];
     /**
      * Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden
-     * Mobility stat (0–130). Where you land within the hold-jump range depends on your frame rate.
-     * Stat values 0-130: index = stat value.
+     * Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate.
+     * Stat values 0-100: index = stat value.
      */
     HoldJumpHeightMin: number[];
     /**
      * Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by
-     * hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your frame
-     * rate. Stat values 0-130: index = stat value.
+     * hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame
+     * rate. Stat values 0-100: index = stat value.
      */
     HoldJumpHeightMax: number[];
     /** Multiplier for left, right, and backward walking. */
@@ -756,25 +756,25 @@ export interface Movement {
     /** Shared movement curves, state multipliers, and caps. */
     Rules: {
         /**
-         * Forward walk speed in m/s by hidden Mobility stat (0–130). Stat values 0-130: index =
+         * Forward walk speed in m/s by hidden Mobility stat (0–100). Stat values 0-100: index =
          * stat value.
          */
         WalkSpeed: number[];
         /**
          * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat
-         * (0–130), independent of frame rate. Stat values 0-130: index = stat value.
+         * (0–100), independent of frame rate. Stat values 0-100: index = stat value.
          */
         TapJumpHeight: number[];
         /**
          * Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden
-         * Mobility stat (0–130). Where you land within the hold-jump range depends on your frame
-         * rate. Stat values 0-130: index = stat value.
+         * Mobility stat (0–100). Where you land within the hold-jump range depends on your frame
+         * rate. Stat values 0-100: index = stat value.
          */
         HoldJumpHeightMin: number[];
         /**
          * Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by
-         * hidden Mobility stat (0–130). Where you land within the hold-jump range depends on your
-         * frame rate. Stat values 0-130: index = stat value.
+         * hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your
+         * frame rate. Stat values 0-100: index = stat value.
          */
         HoldJumpHeightMax: number[];
         /** Multiplier for left, right, and backward walking. */

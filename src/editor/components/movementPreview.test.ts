@@ -86,7 +86,7 @@ describe('movement preview calculations', () => {
         const stats = calculateMovementStats(source(), titan, 'PVE', {
             1458010786: selection,
         });
-        expect(row(stats, 'mobility')).toMatchObject({ baseline: 30, value: 50, delta: 20 });
+        expect(row(stats, 'mobility')).toMatchObject({ baseline: 0, value: 20, delta: 20 });
         expect(row(stats, 'sprint')).toMatchObject({ baseline: 8, value: 8.5, delta: 0.5 });
         expect(row(stats, 'sprint').cappedBy).toBeUndefined();
         expect(row(stats, 'tapJump').delta).toBeGreaterThan(0);
@@ -190,13 +190,13 @@ describe('movement stack selection', () => {
         const atFirstStack = calculateMovementStats(data, titan, 'PVE', {
             [stackable.Hash]: { stacks: 1, boosted: false },
         });
-        expect(row(atFirstStack, 'mobility').value).toBe(40);
+        expect(row(atFirstStack, 'mobility').value).toBe(10);
         expect(row(atFirstStack, 'sprint').value).toBeCloseTo(8.08, 12);
 
         const atSecondStack = calculateMovementStats(data, titan, 'PVE', {
             [stackable.Hash]: { stacks: 2, boosted: false },
         });
-        expect(row(atSecondStack, 'mobility').value).toBe(50);
+        expect(row(atSecondStack, 'mobility').value).toBe(20);
         expect(row(atSecondStack, 'sprint').value).toBeCloseTo(8.16, 12);
 
         const boosted = reconcileMovementSources(
@@ -205,7 +205,7 @@ describe('movement stack selection', () => {
         );
         expect(boosted[stackable.Hash]).toEqual({ stacks: 3, boosted: true });
         const boostedStats = calculateMovementStats(data, titan, 'PVE', boosted);
-        expect(row(boostedStats, 'mobility').value).toBe(70);
+        expect(row(boostedStats, 'mobility').value).toBe(40);
         expect(row(boostedStats, 'sprint').value).toBeCloseTo(8.24, 12);
 
         stackable.Effects[0]!.BoostedValues = [20];
