@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { GitHubDataSource } from '../data';
 import { GitHubError, type WorkflowRun } from '../github/client';
-import { useEditor } from '../state/store';
+import { useEditorDirtyCount, useEditorSelector } from '../state/store';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { Modal } from './Modal';
 function describe(error: unknown): string {
@@ -16,26 +16,63 @@ function startedAt(run: WorkflowRun): string {
     return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 }
 
+type RunLookup = 'loading' | 'loaded' | 'error';
+
+export function publishRunMessage(
+    lookup: RunLookup,
+    runs: readonly WorkflowRun[],
+    dispatchTime: number,
+) {
+    if (lookup === 'loading') return 'Checking for the workflow run…';
+    if (lookup === 'error') return 'Could not load workflow runs. Refresh to try again.';
+    const newRun = runs.some((run) => Date.parse(run.created_at) >= dispatchTime);
+    return newRun
+        ? 'Recent workflow runs loaded.'
+        : 'The new run hasn’t appeared yet. Refresh runs to check again.';
+}
+
 export function PublishDialog({ onClose }: { onClose(): void }) {
-    const { source, dirty, itemDrafts } = useEditor();
+    const source = useEditorSelector((state) => state.source);
+    const dirtyCount = useEditorDirtyCount();
+    const draftCount = useEditorSelector((state) => Object.keys(state.itemDrafts).length);
     const [releaseNotes, setReleaseNotes] = useState('');
     const [busy, setBusy] = useState(false);
-    const [dispatched, setDispatched] = useState(false);
+    const [dispatchTime, setDispatchTime] = useState<number>();
+    const dispatched = dispatchTime !== undefined;
+    const [lookup, setLookup] = useState<RunLookup>('loading');
     const [runs, setRuns] = useState<WorkflowRun[]>([]);
     const [error, setError] = useState('');
     const [experimental, setExperimental] = useState(false);
+    const runStatus = useRef<HTMLParagraphElement>(null);
+    const refreshButton = useRef<HTMLButtonElement>(null);
+    const errorAlert = useRef<HTMLParagraphElement>(null);
     const github = source instanceof GitHubDataSource ? source : undefined;
     const branch = github?.client.repo.branch;
     const onMaster = branch === 'master';
     // Unadded item drafts are not in `dirty` but are not saved either.
-    const unsaved = dirty.length + Object.keys(itemDrafts).length;
+    const unsaved = dirtyCount + draftCount;
     const blocked = !github || unsaved > 0 || (!onMaster && !experimental);
+
+    useEffect(() => {
+        if (dispatched) runStatus.current?.focus();
+    }, [dispatched]);
+    useEffect(() => {
+        if (lookup !== 'loading' && document.activeElement === runStatus.current)
+            refreshButton.current?.focus();
+    }, [lookup, dispatched]);
+    useEffect(() => {
+        if (error && !dispatched) errorAlert.current?.focus();
+    }, [error, dispatched]);
+
     async function refresh() {
         if (!github) return;
+        setLookup('loading');
         setError('');
         try {
             setRuns(await github.client.listWorkflowRuns());
+            setLookup('loaded');
         } catch (e) {
+            setLookup('error');
             setError(describe(e));
         }
     }
@@ -44,10 +81,12 @@ export function PublishDialog({ onClose }: { onClose(): void }) {
         if (!github || busy || blocked) return;
         setBusy(true);
         setError('');
+        // GitHub reports run creation times with second-level precision.
+        const started = Math.floor(Date.now() / 1000) * 1000;
         try {
             await github.client.dispatchWorkflow(releaseNotes);
-            setDispatched(true);
-            await refresh();
+            setDispatchTime(started);
+            void refresh();
         } catch (e) {
             setError(describe(e));
         } finally {
@@ -104,36 +143,40 @@ export function PublishDialog({ onClose }: { onClose(): void }) {
                             disabled={busy}
                         />
                     </label>
-                    <button className="primary" disabled={busy || blocked}>
+                    <button className="primary" disabled={blocked} aria-disabled={busy}>
                         {busy ? 'Dispatching…' : 'Dispatch build workflow'}
                     </button>
                 </form>
             ) : (
                 <>
-                    <p className="success" role="status">
-                        Workflow dispatched. The new run may take a few seconds to appear.
+                    <p ref={runStatus} className="success" role="status" tabIndex={-1}>
+                        Workflow dispatched. {publishRunMessage(lookup, runs, dispatchTime)}
                     </p>
                     <button
-                        disabled={busy}
+                        ref={refreshButton}
+                        aria-disabled={lookup === 'loading'}
                         onClick={() => {
-                            setBusy(true);
-                            void refresh().finally(() => setBusy(false));
+                            if (lookup !== 'loading') void refresh();
                         }}
                     >
                         Refresh runs
                     </button>
-                    <h3>Recent dispatches on this branch</h3>
-                    <ul>
-                        {runs.map((run) => (
-                            <li key={run.id}>
-                                <a href={run.html_url} target="_blank" rel="noreferrer">
-                                    {run.display_title} #{run.id}
-                                </a>{' '}
-                                {startedAt(run) && <>({startedAt(run)}) </>}—{' '}
-                                {run.conclusion ?? run.status}
-                            </li>
-                        ))}
-                    </ul>
+                    {!!runs.length && (
+                        <>
+                            <h3>Recent dispatches on this branch</h3>
+                            <ul aria-busy={lookup === 'loading'}>
+                                {runs.map((run) => (
+                                    <li key={run.id}>
+                                        <a href={run.html_url} target="_blank" rel="noreferrer">
+                                            {run.display_title} #{run.id}
+                                        </a>{' '}
+                                        {startedAt(run) && <>({startedAt(run)}) </>}—{' '}
+                                        {run.conclusion ?? run.status}
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                 </>
             )}
             {github && (
@@ -144,7 +187,7 @@ export function PublishDialog({ onClose }: { onClose(): void }) {
                 </p>
             )}
             {error && (
-                <p className="error" role="alert">
+                <p ref={errorAlert} className="error" role="alert" tabIndex={-1}>
                     {error}
                 </p>
             )}

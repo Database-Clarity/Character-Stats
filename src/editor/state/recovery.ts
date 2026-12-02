@@ -11,10 +11,13 @@ export interface StoredConflict {
     base?: unknown;
     ours?: unknown;
     theirs?: unknown;
+    columns?: string[];
 }
 
 export interface RecoverySnapshot {
     id: string;
+    /** Absent in snapshots written before sessions owned their autosaves. */
+    sessionId?: string;
     timestamp: number;
     head: string;
     originals: Record<string, string>;
@@ -35,6 +38,7 @@ export function encodeConflicts(conflicts: readonly MergeConflict[]): StoredConf
             id: conflict.id,
             file: conflict.file,
             path: conflict.path,
+            ...(conflict.columns ? { columns: conflict.columns } : {}),
         };
         for (const key of ['base', 'ours', 'theirs'] as const)
             if (conflict[key] !== undefined) stored[key] = conflict[key];
@@ -50,6 +54,7 @@ export function decodeConflicts(stored: readonly StoredConflict[] = []): MergeCo
         base: conflict.base,
         ours: conflict.ours,
         theirs: conflict.theirs,
+        ...(conflict.columns ? { columns: conflict.columns } : {}),
     }));
 }
 
@@ -60,6 +65,16 @@ export interface RecoveryRecord {
 
 export const MAX_SNAPSHOTS = 30;
 export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function newRecoveryId(): string {
+    return (
+        globalThis.crypto?.randomUUID?.() ??
+        `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+    );
+}
+
+// Module lifetime tracks the tab's page, including provider remounts after a crash.
+export const recoverySessionId = newRecoveryId();
 
 const DATABASE_NAME = 'character-stats-recovery';
 const OBJECT_STORE_NAME = 'snapshots';
@@ -73,12 +88,16 @@ function requireRecord(value: unknown, description: string): Record<string, unkn
     return value;
 }
 
-function isJsonValue(value: unknown, ancestors = new WeakSet<object>()): boolean {
+function isJsonValue(
+    value: unknown,
+    allowDraftNumbers: boolean,
+    ancestors = new WeakSet<object>(),
+): boolean {
     if (
         value === null ||
         typeof value === 'string' ||
         typeof value === 'boolean' ||
-        (typeof value === 'number' && Number.isFinite(value))
+        (typeof value === 'number' && (allowDraftNumbers || Number.isFinite(value)))
     )
         return true;
     if (typeof value !== 'object' || ancestors.has(value)) return false;
@@ -99,7 +118,7 @@ function isJsonValue(value: unknown, ancestors = new WeakSet<object>()): boolean
                 descriptor !== undefined &&
                 descriptor.enumerable === true &&
                 'value' in descriptor &&
-                isJsonValue(descriptor.value, ancestors);
+                isJsonValue(descriptor.value, allowDraftNumbers, ancestors);
         }
     } else {
         const prototype = Object.getPrototypeOf(value);
@@ -115,7 +134,7 @@ function isJsonValue(value: unknown, ancestors = new WeakSet<object>()): boolean
                 descriptor !== undefined &&
                 descriptor.enumerable === true &&
                 'value' in descriptor &&
-                isJsonValue(descriptor.value, ancestors);
+                isJsonValue(descriptor.value, allowDraftNumbers, ancestors);
         }
     }
     ancestors.delete(value);
@@ -133,6 +152,11 @@ function validateSnapshot(value: unknown, index: number): RecoverySnapshot {
     const snapshot = requireRecord(value, label);
     if (typeof snapshot.id !== 'string' || snapshot.id.trim() === '')
         invalidRecovery(`${label}.id must be a non-empty string`);
+    if (
+        snapshot.sessionId !== undefined &&
+        (typeof snapshot.sessionId !== 'string' || !snapshot.sessionId.trim())
+    )
+        invalidRecovery(`${label}.sessionId must be a non-empty string`);
     if (
         typeof snapshot.timestamp !== 'number' ||
         !Number.isSafeInteger(snapshot.timestamp) ||
@@ -230,19 +254,83 @@ function validateMerge(
             invalidRecovery(`${where}.file must be one of the snapshot files`);
         if (!Array.isArray(conflict.path) || !conflict.path.every(isPathSegment))
             invalidRecovery(`${where}.path must be an array of keys or entity references`);
+        if (
+            conflict.columns !== undefined &&
+            (!Array.isArray(conflict.columns) ||
+                conflict.columns.length < 2 ||
+                conflict.columns[0] !== conflict.path.at(-1) ||
+                !conflict.columns.every((column) => typeof column === 'string') ||
+                new Set(conflict.columns).size !== conflict.columns.length ||
+                ![conflict.base, conflict.ours, conflict.theirs].every(isRecord))
+        )
+            invalidRecovery(`${where}.columns must describe a parallel-column conflict`);
     });
 }
 
-export function parseRecovery(value: unknown): RecoveryRecord {
+function snapshotArray(value: unknown): unknown[] {
     const record = requireRecord(value, 'record');
     if (record.version !== 1) invalidRecovery('version must be 1');
     if (!Array.isArray(record.snapshots)) invalidRecovery('snapshots must be an array');
-    const snapshots = record.snapshots.map(validateSnapshot);
-    if (!isJsonValue(record))
+    return record.snapshots;
+}
+
+function assertSnapshot(value: unknown, index: number, allowDraftNumbers: boolean) {
+    const snapshot = validateSnapshot(value, index);
+    if (!isJsonValue(snapshot, allowDraftNumbers))
+        invalidRecovery('record must contain only JSON values and cannot contain cycles');
+    return snapshot;
+}
+
+// IndexedDB structured clones preserve IEEE-754 values. JSON exports use escaped tokens
+// so blank numeric cells round-trip without changing ordinary user-entered strings.
+const NUMBER_TOKEN = '$recovery:number:';
+const draftNumbers = new Map([
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['-Infinity', Number.NEGATIVE_INFINITY],
+]);
+
+export function serializeRecovery(record: RecoveryRecord): string {
+    return JSON.stringify(
+        { ...record, encoding: 'draft-numbers' },
+        (_, value: unknown) => {
+            if (typeof value === 'number' && !Number.isFinite(value)) return NUMBER_TOKEN + value;
+            if (typeof value === 'string' && value.startsWith(NUMBER_TOKEN))
+                return NUMBER_TOKEN + value;
+            return value;
+        },
+        4,
+    );
+}
+
+function decodeDraftNumbers(value: unknown): unknown {
+    if (typeof value === 'string' && value.startsWith(NUMBER_TOKEN)) {
+        const token = value.slice(NUMBER_TOKEN.length);
+        if (token.startsWith(NUMBER_TOKEN)) return token;
+        if (draftNumbers.has(token)) return draftNumbers.get(token);
+        invalidRecovery('unrecognized draft number token');
+    }
+    if (Array.isArray(value)) return value.map(decodeDraftNumbers);
+    if (isRecord(value))
+        return Object.fromEntries(
+            Object.entries(value).map(([key, child]) => [key, decodeDraftNumbers(child)]),
+        );
+    return value;
+}
+
+export function parseRecovery(value: unknown): RecoveryRecord {
+    const snapshots = snapshotArray(value);
+    const encoded = (value as Record<string, unknown>).encoding === 'draft-numbers';
+    const raw = encoded ? undefined : snapshots.map(validateSnapshot);
+    if (!isJsonValue(value, false))
         invalidRecovery('record must contain only JSON values and cannot contain cycles');
     return {
         version: 1,
-        snapshots,
+        snapshots:
+            raw ??
+            snapshots.map((snapshot, index) =>
+                validateSnapshot(decodeDraftNumbers(snapshot), index),
+            ),
     };
 }
 
@@ -334,13 +422,16 @@ function pruneSnapshots(
     kept: ReadonlySet<string> = new Set(),
 ): RecoverySnapshot[] {
     const recent = snapshots.filter((candidate) => candidate.timestamp >= now - MAX_AGE_MS);
-    const allowed = new Set(
-        recent
-            .filter((candidate) => !kept.has(candidate.id))
-            .slice(-MAX_SNAPSHOTS)
-            .map((candidate) => candidate.id),
-    );
-    return recent.filter((candidate) => kept.has(candidate.id) || allowed.has(candidate.id));
+    const counts = new Map<string | undefined, number>();
+    return recent
+        .reverse()
+        .filter((candidate) => {
+            if (kept.has(candidate.id)) return true;
+            const count = counts.get(candidate.sessionId) ?? 0;
+            counts.set(candidate.sessionId, count + 1);
+            return count < MAX_SNAPSHOTS;
+        })
+        .reverse();
 }
 
 export function recoveryKey(source: DataSource): string {
@@ -398,23 +489,133 @@ async function runStoreRequest<T>(
 export async function readRecovery(key: string): Promise<RecoveryRecord | null> {
     const stored = await runStoreRequest<unknown>('readonly', (store) => store.get(key));
     if (stored === undefined) return null;
-    const record = parseRecovery(stored);
-    const snapshots = pruneSnapshots(record.snapshots, Date.now());
-    if (snapshots.length === record.snapshots.length) return record;
-    if (snapshots.length === 0) {
-        await deleteRecovery(key);
-        return null;
-    }
-    const prunedRecord = { version: 1 as const, snapshots };
-    await writeRecovery(key, prunedRecord);
-    return prunedRecord;
+    const snapshots = readStoredSnapshots(stored);
+    const now = Date.now();
+    const pruned = pruneSnapshots(snapshots, now);
+    if (snapshots.length === pruned.length) return { version: 1, snapshots };
+    const current = await updateRecovery(
+        key,
+        (record) => pruneSnapshots(record, now),
+        readStoredSnapshots,
+    );
+    return current.snapshots.length ? current : null;
 }
 
 export async function writeRecovery(key: string, record: RecoveryRecord): Promise<void> {
-    const validRecord = parseRecovery(record);
+    const validRecord = {
+        version: 1,
+        snapshots: snapshotArray(record).map((snapshot, index) =>
+            assertSnapshot(snapshot, index, true),
+        ),
+    };
     await runStoreRequest<IDBValidKey>('readwrite', (store) => store.put(validRecord, key));
 }
 
 export async function deleteRecovery(key: string): Promise<void> {
     await runStoreRequest<undefined>('readwrite', (store) => store.delete(key));
+}
+
+function readStoredSnapshots(value: unknown): RecoverySnapshot[] {
+    return snapshotArray(value).map((snapshot, index) => assertSnapshot(snapshot, index, true));
+}
+
+/** Reading and changing a scope in the same transaction serializes writes across tabs. */
+async function updateRecovery(
+    key: string,
+    update: (snapshots: RecoverySnapshot[]) => RecoverySnapshot[],
+    read: (value: unknown) => RecoverySnapshot[] = (value) =>
+        snapshotArray(value) as RecoverySnapshot[],
+): Promise<RecoveryRecord> {
+    const database = await openRecoveryDatabase();
+    try {
+        return await new Promise((resolve, reject) => {
+            const transaction = database.transaction(OBJECT_STORE_NAME, 'readwrite');
+            const store = transaction.objectStore(OBJECT_STORE_NAME);
+            const request = store.get(key);
+            let record: RecoveryRecord;
+            request.onsuccess = () => {
+                try {
+                    const snapshots = request.result === undefined ? [] : read(request.result);
+                    const next = update(snapshots);
+                    record = { version: 1, snapshots: next };
+                    if (next === snapshots) return;
+                    if (next.length) store.put(record, key);
+                    else store.delete(key);
+                } catch (error) {
+                    reject(error);
+                    transaction.abort();
+                }
+            };
+            transaction.oncomplete = () => resolve(record);
+            transaction.onerror = transaction.onabort = () =>
+                reject(transaction.error ?? new Error('Recovery storage transaction failed.'));
+        });
+    } finally {
+        database.close();
+    }
+}
+
+export async function persistSnapshot(
+    key: string,
+    snapshot: RecoverySnapshot,
+    sessionId: string,
+    now = Date.now(),
+): Promise<RecoveryRecord> {
+    const next = assertSnapshot({ ...snapshot, sessionId }, 0, true);
+    return updateRecovery(key, (snapshots) => {
+        const latest = [...snapshots].reverse().find((entry) => entry.sessionId === sessionId);
+        if (latest && latest.id !== next.id && sameStateContent(latest, next)) return snapshots;
+        const ids = new Set(
+            pruneSnapshots(
+                [
+                    ...snapshots.filter(
+                        (entry) => entry.sessionId === sessionId && entry.id !== next.id,
+                    ),
+                    next,
+                ],
+                now,
+            ).map((entry) => entry.id),
+        );
+        return [
+            ...snapshots.filter(
+                (entry) =>
+                    entry.sessionId !== sessionId || (entry.id !== next.id && ids.has(entry.id)),
+            ),
+            next,
+        ];
+    });
+}
+
+export function retireRecoverySession(key: string, sessionId: string): Promise<RecoveryRecord> {
+    return updateRecovery(key, (snapshots) =>
+        snapshots.filter((snapshot) => snapshot.sessionId !== sessionId),
+    );
+}
+
+/** An explicit discard removes only the snapshot IDs the author was shown. */
+export function discardRecoverySnapshots(
+    key: string,
+    ids: ReadonlySet<string>,
+    unreadable = false,
+    sessionId?: string,
+): Promise<RecoveryRecord> {
+    return updateRecovery(
+        key,
+        (snapshots) =>
+            snapshots.filter(
+                (snapshot) =>
+                    !ids.has(snapshot.id) &&
+                    (sessionId === undefined || snapshot.sessionId !== sessionId),
+            ),
+        (value) => {
+            try {
+                return unreadable
+                    ? readStoredSnapshots(value)
+                    : (snapshotArray(value) as RecoverySnapshot[]);
+            } catch (error) {
+                if (!unreadable) throw error;
+                return [];
+            }
+        },
+    );
 }

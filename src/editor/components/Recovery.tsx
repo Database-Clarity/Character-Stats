@@ -1,12 +1,14 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DataSource } from '../data';
 import {
-    deleteRecovery,
+    discardRecoverySnapshots,
     readRecovery,
     recoveryKey,
+    serializeRecovery,
     type RecoverySnapshot,
 } from '../state/recovery';
-import { useEditor } from '../state/store';
+import { useEditor, useEditorSelector } from '../state/store';
+import { restoreWithCheckpoint } from '../state/useRecovery';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Modal } from './Modal';
 import { plural } from './textFormat';
@@ -18,7 +20,7 @@ function detail(error: unknown) {
 
 function exportSnapshot(snapshot: RecoverySnapshot) {
     const url = URL.createObjectURL(
-        new Blob([JSON.stringify({ version: 1, snapshots: [snapshot] }, null, 4)], {
+        new Blob([serializeRecovery({ version: 1, snapshots: [snapshot] })], {
             type: 'application/json',
         }),
     );
@@ -40,10 +42,7 @@ function SnapshotList({
 }) {
     return (
         <>
-            <p>
-                Local snapshots keep up to 30 states for 7 days. Restoring replaces the current
-                working state. Export a snapshot first if you want to keep a separate backup.
-            </p>
+            <p>Local recovery keeps up to 30 states per editing session for 7 days.</p>
             {!snapshots.length && <p>No recoverable snapshots are available.</p>}
             <ul>
                 {[...snapshots].reverse().map((snapshot) => (
@@ -112,10 +111,77 @@ function DiscardRecovery({
 
 export function RecoveryDialog({ onClose }: { onClose(): void }) {
     const state = useEditor();
+    const { refreshSnapshots } = state.recovery;
+    const [restoring, setRestoring] = useState(false);
+    useEffect(refreshSnapshots, [refreshSnapshots]);
+    async function restore(snapshot: RecoverySnapshot) {
+        setRestoring(true);
+        try {
+            await restoreWithCheckpoint(snapshot, state.recovery.checkpoint, (target) => {
+                state.dispatch({ type: 'restore', snapshot: target });
+                state.recovery.restored(target);
+                onClose();
+            });
+        } finally {
+            setRestoring(false);
+        }
+    }
     return (
-        <Modal title="Local recovery" onClose={onClose}>
+        <Modal title="Local recovery" onClose={onClose} busy={restoring}>
             {state.recovery.error && (
                 <p role="alert" className="error">
+                    {state.recovery.error}
+                </p>
+            )}
+            {restoring && <p role="status">Saving a checkpoint…</p>}
+            <fieldset disabled={restoring}>
+                <p>Restoring saves a checkpoint of your current edits first.</p>
+                <SnapshotList
+                    snapshots={state.recovery.snapshots}
+                    head={state.head}
+                    restore={(snapshot) => void restore(snapshot)}
+                />
+                <DiscardRecovery
+                    count={state.recovery.snapshots.length}
+                    unreadable={state.recovery.unreadable}
+                    discard={() => void state.recovery.discard()}
+                />
+            </fieldset>
+        </Modal>
+    );
+}
+
+export function RecoveryGate({ children }: { children: ReactNode }) {
+    const ready = useEditorSelector((state) => state.recovery.ready);
+    const offered = useEditorSelector((state) => state.recovery.offered);
+    if (!ready)
+        return (
+            <main className="main">
+                <p>Checking local recovery…</p>
+            </main>
+        );
+    return offered ? <RecoveryPrompt /> : children;
+}
+
+function RecoveryPrompt() {
+    const state = useEditor();
+    const keep = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        keep.current?.focus();
+    }, []);
+    return (
+        <main className="login recovery-gate">
+            <div className="brand">
+                <img src={logo} alt="Clarity" /> Clarity <span>data editor</span>
+            </div>
+            <h1>Recover unsaved work</h1>
+            <p>
+                {state.recovery.error
+                    ? `Stored local work for ${state.source.label} could not be read.`
+                    : `Stored local work was found for ${state.source.label}.`}
+            </p>
+            {state.recovery.error && (
+                <p className="error" role="alert">
                     {state.recovery.error}
                 </p>
             )}
@@ -125,78 +191,29 @@ export function RecoveryDialog({ onClose }: { onClose(): void }) {
                 restore={(snapshot) => {
                     state.dispatch({ type: 'restore', snapshot });
                     state.recovery.restored(snapshot);
-                    onClose();
                 }}
             />
-            <DiscardRecovery
-                count={state.recovery.snapshots.length}
-                unreadable={!!state.recovery.error}
-                discard={() => void state.recovery.discard()}
-            />
-        </Modal>
-    );
-}
-
-export function RecoveryGate({ children }: { children: ReactNode }) {
-    const state = useEditor();
-    const offered = state.recovery.ready && state.recovery.offered;
-    const keep = useRef<HTMLButtonElement>(null);
-    useEffect(() => {
-        if (offered) keep.current?.focus();
-    }, [offered]);
-    if (!state.recovery.ready)
-        return (
-            <main className="main">
-                <p>Checking local recovery…</p>
-            </main>
-        );
-    if (offered)
-        return (
-            <main className="login recovery-gate">
-                <div className="brand">
-                    <img src={logo} alt="Clarity" /> Clarity <span>data editor</span>
-                </div>
-                <h1>Recover unsaved work</h1>
-                <p>
-                    {state.recovery.error
-                        ? `Stored local work for ${state.source.label} could not be read.`
-                        : `Stored local work was found for ${state.source.label}.`}
-                </p>
-                {state.recovery.error && (
-                    <p className="error" role="alert">
-                        {state.recovery.error}
-                    </p>
-                )}
-                <SnapshotList
-                    snapshots={state.recovery.snapshots}
-                    head={state.head}
-                    restore={(snapshot) => {
-                        state.dispatch({ type: 'restore', snapshot });
-                        state.recovery.restored(snapshot);
-                    }}
+            <div className="toolbar recovery-actions">
+                <button
+                    ref={keep}
+                    className="primary"
+                    onClick={state.recovery.continueWithoutRecovery}
+                >
+                    Continue without restoring
+                </button>
+                <DiscardRecovery
+                    count={state.recovery.snapshots.length}
+                    unreadable={state.recovery.unreadable}
+                    discard={() => void state.recovery.discard()}
                 />
-                <div className="toolbar recovery-actions">
-                    <button
-                        ref={keep}
-                        className="primary"
-                        onClick={state.recovery.continueWithoutRecovery}
-                    >
-                        Continue without restoring
-                    </button>
-                    <DiscardRecovery
-                        count={state.recovery.snapshots.length}
-                        unreadable={!!state.recovery.error}
-                        discard={() => void state.recovery.discard()}
-                    />
-                </div>
-                <p className="muted">
-                    {state.recovery.error
-                        ? 'Continuing turns local recovery off for this session.'
-                        : 'Continuing keeps these snapshots under Recovery in the repository menu until you restore or discard them, or they are 7 days old.'}
-                </p>
-            </main>
-        );
-    return children;
+            </div>
+            <p className="muted">
+                {state.recovery.error
+                    ? 'Continuing turns local recovery off for this session.'
+                    : 'Continuing keeps these snapshots under Recovery in the repository menu until you restore or discard them, or they are 7 days old.'}
+            </p>
+        </main>
+    );
 }
 
 function CrashRecovery({
@@ -240,7 +257,8 @@ function CrashRecovery({
                 disabled={loading}
                 className="danger"
                 onClick={() => {
-                    void deleteRecovery(recoveryKey(source))
+                    const ids = new Set(snapshots.map((snapshot) => snapshot.id));
+                    void discardRecoverySnapshots(recoveryKey(source), ids, !!storageError)
                         .then(() => recover())
                         .catch((failure: unknown) => setStorageError(detail(failure)));
                 }}

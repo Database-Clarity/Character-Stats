@@ -3,10 +3,16 @@ import { GitHubDataSource } from '../data';
 import { BranchExistsError, StaleHeadError } from '../github/client';
 import { branchNameProblem, defaultBranchName } from '../github/refNames';
 import { conflictLabel, summarizeValue } from '../state/locationLabels';
-import { alreadyOnRemote, editedSinceMerge, getAtPath, type Resolution } from '../state/merge';
+import {
+    alreadyOnRemote,
+    editedSinceMerge,
+    workingConflictValue,
+    type Resolution,
+} from '../state/merge';
 import { useEditor } from '../state/store';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { Modal } from './Modal';
+import { formatChangeValue, structuredDiff } from './structuredDiff';
 import { plural } from './textFormat';
 
 function errorMessage(error: unknown): string {
@@ -14,6 +20,91 @@ function errorMessage(error: unknown): string {
 }
 
 const baseName = (path: string) => path.split('/').pop() ?? path;
+
+function textChange(before: string, after: string) {
+    let start = 0;
+    let end = 0;
+    while (start < before.length && start < after.length && before[start] === after[start]) start++;
+    while (
+        end < before.length - start &&
+        end < after.length - start &&
+        before[before.length - 1 - end] === after[after.length - 1 - end]
+    )
+        end++;
+    return {
+        start,
+        before: before.slice(start, before.length - end),
+        after: after.slice(start, after.length - end),
+    };
+}
+
+function ConflictDiff({ label, base, value }: { label: string; base: unknown; value: unknown }) {
+    const diff = structuredDiff(base, value);
+    if (diff && (diff.changes.length || diff.formatChange)) {
+        return (
+            <section aria-label={label}>
+                <strong>{label}</strong>
+                {diff.formatChange && <p>{diff.formatChange}</p>}
+                <ul>
+                    {diff.changes.slice(0, 12).map((change) => (
+                        <li key={change.label}>
+                            {change.label} <del>{summarizeValue(change.before)}</del>
+                            {' → '}
+                            <ins>{summarizeValue(change.after)}</ins>
+                        </li>
+                    ))}
+                </ul>
+                {diff.changes.length > 12 && (
+                    <p>{plural(diff.changes.length - 12, 'more change')} in the full values.</p>
+                )}
+            </section>
+        );
+    }
+    if (typeof base !== 'string' || typeof value !== 'string' || base === value) return null;
+    const change = textChange(base, value);
+    return (
+        <p>
+            <strong>{label}</strong> · character {change.start + 1}{' '}
+            <del>{change.before ? summarizeValue(change.before) : '(empty)'}</del>
+            {' → '}
+            <ins>{change.after ? summarizeValue(change.after) : '(empty)'}</ins>
+        </p>
+    );
+}
+
+export function ConflictValues({
+    base,
+    working,
+    remote,
+}: {
+    base: unknown;
+    working: unknown;
+    remote: unknown;
+}) {
+    return (
+        <div className="structured-diff">
+            <ConflictDiff label="Base to Working" base={base} value={working} />
+            <ConflictDiff label="Base to Remote" base={base} value={remote} />
+            <details>
+                <summary>Show full Base, Working, and Remote values</summary>
+                {(
+                    [
+                        ['Base', base],
+                        ['Working', working],
+                        ['Remote', remote],
+                    ] as const
+                ).map(([label, value]) => (
+                    <div key={label}>
+                        <strong>{label}</strong>
+                        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                            {formatChangeValue(value, true)}
+                        </pre>
+                    </div>
+                ))}
+            </details>
+        </div>
+    );
+}
 
 export function SaveDialog({ onClose }: { onClose(): void }) {
     const state = useEditor();
@@ -37,6 +128,9 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
     const baseBranch = github?.client.repo.branch;
     const branchProblem = mode === 'pr' ? branchNameProblem(branch.trim()) : undefined;
     const unresolved = state.conflicts.length;
+    const chooseValue = state.conflicts.filter(
+        (conflict) => !editedSinceMerge(state.rawValues[conflict.file], conflict),
+    );
 
     // The default name needs the existing branches to stay unique; fetch them once in PR mode.
     useEffect(() => {
@@ -185,7 +279,7 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
     }
 
     function applyChoices() {
-        for (const conflict of state.conflicts) {
+        for (const conflict of chooseValue) {
             const choice = choices[conflict.id];
             if (choice) state.dispatch({ type: 'resolve-conflict', id: conflict.id, choice });
         }
@@ -250,60 +344,74 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
                                 Choose which value to keep for each; Save stays blocked until all
                                 are resolved.
                             </p>
-                            {state.conflicts.map((conflict) => (
-                                <fieldset key={conflict.id} disabled={busy}>
-                                    <legend>
-                                        {conflictLabel(
-                                            conflict,
-                                            state.sources,
-                                            state.values[conflict.file],
-                                        )}
-                                    </legend>
-                                    {(
-                                        [
-                                            [
-                                                'ours',
-                                                'Keep mine',
-                                                getAtPath(
-                                                    state.values[conflict.file],
-                                                    conflict.path,
-                                                ),
-                                            ],
-                                            ['theirs', 'Take theirs', conflict.theirs],
-                                        ] as const
-                                    ).map(([choice, label, value]) => (
-                                        <label key={choice} className="conflict-choice">
-                                            <input
-                                                type="radio"
-                                                name={`conflict-${conflict.id}`}
-                                                checked={choices[conflict.id] === choice}
-                                                onChange={() =>
-                                                    setChoices((current) => ({
-                                                        ...current,
-                                                        [conflict.id]: choice,
-                                                    }))
+                            {state.conflicts.map((conflict) => {
+                                const file = state.rawValues[conflict.file];
+                                const working = workingConflictValue(file, conflict);
+                                const newer = editedSinceMerge(file, conflict);
+                                return (
+                                    <fieldset key={conflict.id} disabled={busy}>
+                                        <legend>
+                                            {conflictLabel(
+                                                conflict,
+                                                state.sources,
+                                                state.values[conflict.file],
+                                            )}
+                                        </legend>
+                                        {newer ? (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    state.dispatch({
+                                                        type: 'resolve-conflict',
+                                                        id: conflict.id,
+                                                        choice: 'ours',
+                                                    })
                                                 }
-                                            />{' '}
-                                            {label}: <code>{summarizeValue(value)}</code>
-                                        </label>
-                                    ))}
-                                    {editedSinceMerge(state.values[conflict.file], conflict) && (
-                                        <p className="help">
-                                            You edited this after the reload; your newer edit is
-                                            kept either way.
-                                        </p>
-                                    )}
-                                </fieldset>
-                            ))}
-                            <button
-                                type="button"
-                                disabled={
-                                    busy || state.conflicts.some((c) => choices[c.id] === undefined)
-                                }
-                                onClick={applyChoices}
-                            >
-                                Apply choices
-                            </button>
+                                            >
+                                                Keep newer edit
+                                            </button>
+                                        ) : (
+                                            (
+                                                [
+                                                    ['ours', 'Keep mine', working],
+                                                    ['theirs', 'Take theirs', conflict.theirs],
+                                                ] as const
+                                            ).map(([choice, label, value]) => (
+                                                <label key={choice} className="conflict-choice">
+                                                    <input
+                                                        type="radio"
+                                                        name={`conflict-${conflict.id}`}
+                                                        checked={choices[conflict.id] === choice}
+                                                        onChange={() =>
+                                                            setChoices((current) => ({
+                                                                ...current,
+                                                                [conflict.id]: choice,
+                                                            }))
+                                                        }
+                                                    />{' '}
+                                                    {label}: <code>{summarizeValue(value)}</code>
+                                                </label>
+                                            ))
+                                        )}
+                                        <ConflictValues
+                                            base={conflict.base}
+                                            working={working}
+                                            remote={conflict.theirs}
+                                        />
+                                    </fieldset>
+                                );
+                            })}
+                            {!!chooseValue.length && (
+                                <button
+                                    type="button"
+                                    disabled={
+                                        busy || chooseValue.some((c) => choices[c.id] === undefined)
+                                    }
+                                    onClick={applyChoices}
+                                >
+                                    Apply choices
+                                </button>
+                            )}
                         </section>
                     )}
                     {branchChanged && (

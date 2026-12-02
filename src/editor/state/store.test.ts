@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import * as core from '../../core';
 import { statRegistry, validateSources, type LocaleData } from '../../core';
 import type { DataSource } from '../data';
 import {
@@ -28,6 +29,72 @@ const source: DataSource = {
 };
 const initial = () => createEditorState({ source, loaded: { files, head: 'original' } });
 describe('editor in-memory state', () => {
+    it('shares structural validation across locale edits, issue derivation, and serialization', () => {
+        const validate = vi.spyOn(core, 'validateSources');
+        try {
+            const state = initial();
+            deriveEditorState(state);
+            validate.mockClear();
+            const localeChanged = editorReducer(state, {
+                type: 'set',
+                file: 'locale/en.json',
+                value: { ...(state.values['locale/en.json'] as LocaleData), Note: 'changed' },
+            });
+            deriveEditorState(localeChanged);
+            expect(validate).not.toHaveBeenCalled();
+
+            const path = 'sources/movement.json';
+            const changedValue = { ...(state.values[path] as object), Notes: 'changed' };
+            const changed = editorReducer(localeChanged, {
+                type: 'set',
+                file: path,
+                value: changedValue,
+            });
+            const derived = deriveEditorState(changed);
+            expect(serializeFile(path, changedValue)).toBe(derived.serialized[path]);
+            expect(validate).toHaveBeenCalledTimes(1);
+        } finally {
+            validate.mockRestore();
+        }
+    });
+
+    it.each([undefined, null])(
+        'keeps malformed Fields %s visible as a validation error and a safe editor source',
+        (fields) => {
+            const path = Object.keys(files).find((key) => key.startsWith('sources/stats/'))!;
+            const malformed = JSON.parse(files[path]!) as Record<string, unknown>;
+            malformed.Fields = fields;
+            const state = createEditorState({
+                source,
+                loaded: {
+                    files: { ...files, [path]: JSON.stringify(malformed) },
+                    head: 'malformed',
+                },
+            });
+            const derived = deriveEditorState(state);
+            expect(derived.dirty).toEqual([]);
+            expect(derived.issues).toContainEqual(
+                expect.objectContaining({
+                    path: 'stats[0].Fields',
+                    severity: 'error',
+                }),
+            );
+            const editable = derived.sources.stats[0] as Record<string, unknown>;
+            expect(editable.Fields).toEqual({});
+            expect(deriveEditorState(state).sources.stats[0]).toBe(editable);
+        },
+    );
+
+    it('increments recovery retirement only when all edits are discarded', () => {
+        const state = initial();
+        const fileDiscard = editorReducer(state, {
+            type: 'discard',
+            file: 'sources/movement.json',
+        });
+        expect(fileDiscard.discardRevision).toBe(state.discardRevision);
+        expect(editorReducer(fileDiscard, { type: 'discard' }).discardRevision).toBe(1);
+    });
+
     it('restores generic values, raw and item drafts, and the original branch base', () => {
         const state = initial();
         const values = {

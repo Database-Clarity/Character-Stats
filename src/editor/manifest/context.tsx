@@ -1,15 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { loadManifestInWorker } from './client';
-import { createManifestSearchIndex, lookupManifestEntry, searchManifestEntries } from './search';
-import type { ManifestSearchOptions } from './search';
+import {
+    createManifestSearchIndex,
+    lookupManifestEntry,
+    searchManifestEntries,
+    searchManifestGroups,
+} from './search';
+import type { ManifestSearchOptions, ManifestGroupOptions } from './search';
 import type { ManifestEntry, ManifestSearchIndex, ManifestStatus, ManifestTable } from './types';
-import { Modal } from '../components/Modal';
 
 export interface ManifestContextValue {
     status: ManifestStatus;
     lookup(hash: number, table?: ManifestTable): ManifestEntry | undefined;
     search(query: string, options?: ManifestSearchOptions): ManifestEntry[];
+    searchGroups(query: string, options: ManifestGroupOptions): ManifestEntry[][];
     subclasses(): ManifestEntry[];
     refresh(): void;
 }
@@ -19,48 +24,71 @@ const disabledValue: ManifestContextValue = {
     status: { state: 'disabled', reason: 'Manifest is not available outside a provider.' },
     lookup: () => undefined,
     search: () => [],
+    searchGroups: (_, { groups }) => Array.from({ length: groups }, () => []),
     subclasses: () => [],
     refresh: () => undefined,
 };
 
 const ManifestContext = createContext<ManifestContextValue>(disabledValue);
+const disabledStatus = {
+    state: 'disabled',
+    reason: 'No API key (VITE_BUNGIE_API_KEY is not configured).',
+} satisfies ManifestStatus;
+const starting = { state: 'loading', step: 'Starting manifest worker' } satisfies ManifestStatus;
 
 export function ManifestProvider(props: { children: ReactNode }): React.JSX.Element {
     const apiKey = import.meta.env.VITE_BUNGIE_API_KEY?.trim() ?? '';
     const [reloadCount, setReloadCount] = useState(0);
-    const [index, setIndex] = useState<ManifestSearchIndex>(emptyIndex);
-    const [initialComplete, setInitialComplete] = useState(false);
-    const [status, setStatus] = useState<ManifestStatus>(() =>
-        apiKey
-            ? { state: 'loading', step: 'Starting manifest worker' }
-            : { state: 'disabled', reason: 'No API key (VITE_BUNGIE_API_KEY is not configured).' },
-    );
+    const [{ index, status }, setManifest] = useState<{
+        index: ManifestSearchIndex;
+        status: ManifestStatus;
+    }>({ index: emptyIndex, status: apiKey ? starting : disabledStatus });
 
     useEffect(() => {
-        if (!apiKey) {
-            setIndex(emptyIndex);
-            setStatus({
-                state: 'disabled',
-                reason: 'No API key (VITE_BUNGIE_API_KEY is not configured).',
-            });
-            return;
-        }
-
+        if (!apiKey) return;
         const controller = new AbortController();
-        setStatus({ state: 'loading', step: 'Starting manifest worker' });
-        void loadManifestInWorker(apiKey, reloadCount > 0, controller.signal, setStatus)
-            .then(({ version, index: loadedIndex }) => {
-                if (controller.signal.aborted) return;
-                setIndex(loadedIndex);
-                setStatus({ state: 'ready', version });
-                setInitialComplete(true);
+        const progress = (status: Extract<ManifestStatus, { state: 'loading' }>) => {
+            setManifest((current) => {
+                if (current.status.state !== 'ready') return { ...current, status };
+                if (current.status.refreshing) return current;
+                return {
+                    ...current,
+                    status: { state: 'ready', version: current.status.version, refreshing: true },
+                };
+            });
+        };
+        progress(starting);
+        void loadManifestInWorker(
+            apiKey,
+            reloadCount > 0,
+            controller.signal,
+            progress,
+            ({ version, index }) => {
+                setManifest((current) =>
+                    current.status.state === 'ready'
+                        ? current
+                        : { index, status: { state: 'ready', version, refreshing: true } },
+                );
+            },
+        )
+            .then(({ version, index }) => {
+                if (!controller.signal.aborted)
+                    setManifest({ index, status: { state: 'ready', version } });
             })
             .catch((error: unknown) => {
                 if (controller.signal.aborted) return;
-                setStatus({
-                    state: 'error',
-                    error: error instanceof Error ? error.message : 'Manifest loading failed',
-                });
+                const message = error instanceof Error ? error.message : 'Manifest loading failed';
+                setManifest((current) => ({
+                    ...current,
+                    status:
+                        current.status.state === 'ready'
+                            ? {
+                                  state: 'ready',
+                                  version: current.status.version,
+                                  refreshError: message,
+                              }
+                            : { state: 'error', error: message },
+                }));
             });
         return () => controller.abort();
     }, [apiKey, reloadCount]);
@@ -74,54 +102,19 @@ export function ManifestProvider(props: { children: ReactNode }): React.JSX.Elem
             searchManifestEntries(index, query, options),
         [index],
     );
+    const searchGroups = useCallback(
+        (query: string, options: ManifestGroupOptions) =>
+            searchManifestGroups(index, query, options),
+        [index],
+    );
     const subclasses = useCallback(() => index.subclassEntries, [index]);
     const refresh = useCallback(() => setReloadCount((count) => count + 1), []);
 
     const value = useMemo<ManifestContextValue>(
-        () => ({ status, lookup, search, subclasses, refresh }),
-        [status, lookup, search, subclasses, refresh],
+        () => ({ status, lookup, search, searchGroups, subclasses, refresh }),
+        [status, lookup, search, searchGroups, subclasses, refresh],
     );
-    return (
-        <ManifestContext.Provider value={value}>
-            {props.children}
-            {!initialComplete && status.state !== 'ready' && (
-                <Modal
-                    title={
-                        status.state === 'loading' ? 'Preparing manifest' : 'Manifest unavailable'
-                    }
-                    onClose={() => {}}
-                    busy
-                >
-                    {status.state === 'loading' ? (
-                        <>
-                            <p role="status">{status.step}</p>
-                            <progress aria-label={status.step} max={100} value={status.progress} />
-                            <p className="help">
-                                Check manifest and cache → download definitions → build index →
-                                cache names and icons.
-                            </p>
-                        </>
-                    ) : (
-                        <>
-                            <p role="alert" className="error">
-                                {status.state === 'error' ? status.error : status.reason}
-                            </p>
-                            <p>
-                                Names and icons are unavailable. You can continue with source names
-                                and manual hashes.
-                            </p>
-                            {status.state === 'error' && (
-                                <button onClick={refresh}>Retry manifest</button>
-                            )}{' '}
-                            <button onClick={() => setInitialComplete(true)}>
-                                Continue without manifest
-                            </button>
-                        </>
-                    )}
-                </Modal>
-            )}
-        </ManifestContext.Provider>
-    );
+    return <ManifestContext.Provider value={value}>{props.children}</ManifestContext.Provider>;
 }
 
 export function useManifest(): ManifestContextValue {
