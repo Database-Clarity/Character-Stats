@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import { validateEntity, type EntitySpec } from '../../core';
+import { identityKey } from '../state/editing';
 import { updateProperty } from '../state/store';
 import { FieldInput } from './FieldInput';
 import { Collapse, FieldName } from './EditorPrimitives';
@@ -51,6 +52,11 @@ export function EntityForm({
                                 value={value[field.key]}
                                 saved={saved[field.key]}
                                 siblings={value}
+                                manifestTable={
+                                    spec.role === 'movementClass' && field.key === identityKey(spec)
+                                        ? 'class'
+                                        : undefined
+                                }
                                 file={file}
                                 path={`${path}.${field.key}`}
                                 fieldPath={`${fieldPrefix}${field.key}`}
@@ -77,6 +83,7 @@ export function EntityForm({
                         saved={saved}
                         abilities={abilities}
                         fieldPrefix={fieldPrefix}
+                        scope={file + ':' + path + ':' + field.key}
                         onChange={onChange}
                     />
                 </Collapse>

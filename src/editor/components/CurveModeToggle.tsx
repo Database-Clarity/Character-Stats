@@ -5,6 +5,8 @@ export default function CurveModeToggle({
     segmented,
     round,
     compare,
+    hasSaved,
+    roundChanged,
     fieldLabel,
     onModeChange,
     onRoundChange,
@@ -13,6 +15,8 @@ export default function CurveModeToggle({
     segmented: boolean;
     round: string;
     compare: boolean;
+    hasSaved: boolean;
+    roundChanged: boolean;
     fieldLabel: string;
     onModeChange(mode: CurveMode): void;
     onRoundChange(round: number | undefined): void;
@@ -42,20 +46,25 @@ export default function CurveModeToggle({
                     <NumberInput
                         aria-label={`${fieldLabel} rounding digits`}
                         step={1}
-                        constraints={{ min: 0, max: 15 }}
+                        constraints={{ min: 0, max: 12 }}
+                        allowEmpty
+                        inputMode="numeric"
+                        data-changed={roundChanged || undefined}
                         value={round}
                         onChangeValue={(raw) => onRoundChange(raw === '' ? undefined : Number(raw))}
                     />
                 </label>
             )}
-            <label className="check">
-                <input
-                    type="checkbox"
-                    checked={compare}
-                    onChange={(event) => onCompareChange(event.target.checked)}
-                />
-                Compare with saved
-            </label>
+            {hasSaved && (
+                <label className="check">
+                    <input
+                        type="checkbox"
+                        checked={compare}
+                        onChange={(event) => onCompareChange(event.target.checked)}
+                    />
+                    Compare with saved
+                </label>
+            )}
         </div>
     );
 }

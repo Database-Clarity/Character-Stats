@@ -1,11 +1,13 @@
 import { useEditor } from '../state/store';
 import { useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
-import type { EditorChange } from '../state/editing';
+import { isRecord, movementSpec, statRegistry } from '../../core';
+import { entityRowKeys, identityKey, type ChangeTarget, type EditorChange } from '../state/editing';
 import { Collapse, FieldName } from './EditorPrimitives';
-import { fieldLabel, statRoot } from '../state/locationLabels';
+import { fieldLabel, fieldSpecAt, statRoot } from '../state/locationLabels';
+import { MOVEMENT_FILE } from '../state/paths';
 import { Modal } from './Modal';
-import { formatChangeValue, structuredDiff, type StructuredChange } from './structuredDiff';
+import { formatChangeValue, structuredDiff, type StructuredChange } from '../state/structuredDiff';
 import { collectionLabel, plural } from './textFormat';
 function lineDiff(before: string, after: string): { type: string; text: string }[] {
     const a = before.replace(/\r\n/g, '\n').split('\n'),
@@ -26,7 +28,35 @@ function lineDiff(before: string, after: string): { type: string; text: string }
         ...a.slice(a.length - end, a.length - end + 3).map((text) => ({ type: ' ', text })),
     ];
 }
-const preview = (value: unknown) => formatChangeValue(value);
+function FullChangeValues({ before, after }: { before: unknown; after: unknown }) {
+    return (
+        <details>
+            <summary>Show full old and new values</summary>
+            <div>
+                <strong>Old</strong>
+                <pre>{formatChangeValue(before, true)}</pre>
+            </div>
+            <div>
+                <strong>New</strong>
+                <pre>{formatChangeValue(after, true)}</pre>
+            </div>
+        </details>
+    );
+}
+function groupedItems(changes: EditorChange[]) {
+    const groups = new Map<string, EditorChange[]>();
+    for (const change of changes) {
+        const key = JSON.stringify([
+            change.file,
+            change.tab,
+            change.itemKey ?? change.item ?? null,
+        ]);
+        const group = groups.get(key);
+        if (group) group.push(change);
+        else groups.set(key, [change]);
+    }
+    return groups;
+}
 function DiffEntries({ changes }: { changes: StructuredChange[] }) {
     return (
         <ul>
@@ -42,7 +72,9 @@ function DiffEntries({ changes }: { changes: StructuredChange[] }) {
 function ChangeRows({
     changes,
     onGo,
+    itemLabel,
 }: {
+    itemLabel?: string;
     changes: EditorChange[];
     onGo(change: EditorChange): void;
 }) {
@@ -68,7 +100,11 @@ function ChangeRows({
                             <strong>{change.kind + ' item'}</strong>
                         )}
                         {(() => {
-                            const diff = structuredDiff(change.before, change.after);
+                            const diff = structuredDiff(
+                                change.before,
+                                change.after,
+                                fieldSpecAt(change)?.precision,
+                            );
                             return diff ? (
                                 <div className="structured-diff mono">
                                     {diff.formatChange && <p>{diff.formatChange}</p>}
@@ -88,32 +124,36 @@ function ChangeRows({
                                     ) : (
                                         !diff.formatChange && <p>No changed entries.</p>
                                     )}
-                                    <details>
-                                        <summary>Show full old and new values</summary>
-                                        <div>
-                                            <strong>Old</strong>
-                                            <pre>{formatChangeValue(change.before, true)}</pre>
-                                        </div>
-                                        <div>
-                                            <strong>New</strong>
-                                            <pre>{formatChangeValue(change.after, true)}</pre>
-                                        </div>
-                                    </details>
+                                    <FullChangeValues before={change.before} after={change.after} />
                                 </div>
                             ) : (
-                                <div className="change-values mono">
-                                    <span title={preview(change.before)}>
-                                        {preview(change.before)}
-                                    </span>
-                                    <span>{String.fromCharCode(0x2192)}</span>
-                                    <span title={preview(change.after)}>
-                                        {preview(change.after)}
-                                    </span>
-                                </div>
+                                <>
+                                    <div className="change-values mono">
+                                        <span>{formatChangeValue(change.before)}</span>
+                                        <span aria-hidden="true">→</span>
+                                        <span>{formatChangeValue(change.after)}</span>
+                                    </div>
+                                    <FullChangeValues before={change.before} after={change.after} />
+                                </>
                             );
                         })()}
                     </div>
-                    <button onClick={() => onGo(change)}>Go to</button>
+                    <button
+                        aria-label={
+                            'Go to ' +
+                            [
+                                itemLabel ?? change.item ?? change.stat,
+                                change.field
+                                    ? fieldLabel(change, statRoot(sources, change.stat))
+                                    : undefined,
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')
+                        }
+                        onClick={() => onGo(change)}
+                    >
+                        Go to
+                    </button>
                 </div>
             ))}
         </>
@@ -122,24 +162,59 @@ function ChangeRows({
 export function PendingChanges({
     onClose,
     onGo,
+    onGoDraft,
 }: {
     onClose(): void;
     onGo(change: EditorChange): void;
+    onGoDraft(target: ChangeTarget): void;
 }) {
-    const { dirty, originals, serialized, dispatch, changes } = useEditor();
+    const { dirty, originals, originalValues, values, serialized, dispatch, changes, itemDrafts } =
+        useEditor();
+    const drafts = Object.entries(itemDrafts).map(([key, item]) => {
+        const [file = '', tab = ''] = key.split(':');
+        const root = values[file];
+        const stat =
+            [movementSpec, ...statRegistry].find(
+                (spec) => isRecord(root) && root.Name === spec.name,
+            ) ?? (file === MOVEMENT_FILE ? movementSpec : undefined);
+        return { key, file, tab, stat: stat?.name, name: String(item.Name || 'New draft') };
+    });
+    function hashLabel(change: EditorChange) {
+        const { itemKey, stat, tab, file } = change;
+        const spec = [movementSpec, ...statRegistry].find((candidate) => candidate.name === stat);
+        const collection =
+            spec && Object.entries(spec.collections).find(([key]) => key === tab)?.[1];
+        if (!collection || !itemKey) return itemKey;
+        const key = identityKey(collection);
+        for (const root of [values[file], originalValues[file]]) {
+            const rows = isRecord(root) ? root[tab] : undefined;
+            if (!Array.isArray(rows)) continue;
+            const item = entityRowKeys(rows.filter(isRecord), key).get(itemKey);
+            if (item) return item[key] ?? itemKey;
+        }
+        return itemKey;
+    }
     const [confirmation, setConfirmation] = useState<{ file?: string } | null>(null);
     function discard(file?: string) {
         setConfirmation(file ? { file } : {});
     }
+    const draftsToDiscard = confirmation?.file
+        ? drafts.filter((draft) => draft.file === confirmation.file).length
+        : drafts.length;
     return (
         <Modal title={`Changes (${changes.length})`} onClose={onClose} className="changes-dialog">
             {confirmation && (
                 <ConfirmDialog
                     title="Discard changes"
                     message={
-                        confirmation.file
-                            ? `Discard all changes to ${confirmation.file}?`
-                            : 'Discard all pending changes?'
+                        (confirmation.file
+                            ? 'Discard all changes to ' + confirmation.file + '?'
+                            : 'Discard all pending changes?') +
+                        (draftsToDiscard
+                            ? ' This also discards ' +
+                              plural(draftsToDiscard, 'unadded draft') +
+                              '.'
+                            : '')
                     }
                     confirmLabel="Discard"
                     onClose={() => setConfirmation(null)}
@@ -155,9 +230,14 @@ export function PendingChanges({
             )}
             <div className="section-bar">
                 <p className="muted">
-                    {plural(changes.length, 'change')} · {plural(dirty.length, 'file')}
+                    {plural(changes.length, 'change')} · {plural(dirty.length, 'file')} ·{' '}
+                    {plural(drafts.length, 'unadded draft')}
                 </p>
-                <button className="danger" disabled={!dirty.length} onClick={() => discard()}>
+                <button
+                    className="danger"
+                    disabled={!dirty.length && !drafts.length}
+                    onClick={() => discard()}
+                >
                     Discard all
                 </button>
             </div>
@@ -185,7 +265,52 @@ export function PendingChanges({
                     </button>
                 </div>
             )}
-            {!changes.length && <p className="empty-state">No pending changes.</p>}
+            {!changes.length && !drafts.length && (
+                <p className="empty-state">No pending changes.</p>
+            )}
+            {drafts.length > 0 && (
+                <Collapse storageKey="changes:drafts" title="Unadded drafts">
+                    {drafts.map((draft) => (
+                        <div className="section-bar" key={draft.key}>
+                            <span>
+                                <strong>{draft.name}</strong> · {draft.stat ?? draft.file} ·{' '}
+                                {collectionLabel(draft.tab)}
+                            </span>
+                            <div className="toolbar">
+                                <button
+                                    disabled={!draft.stat}
+                                    aria-label={
+                                        'Go to draft ' +
+                                        draft.name +
+                                        ' in ' +
+                                        (draft.stat ?? draft.file) +
+                                        ' ' +
+                                        collectionLabel(draft.tab)
+                                    }
+                                    onClick={() => {
+                                        if (draft.stat)
+                                            onGoDraft({
+                                                stat: draft.stat,
+                                                tab: draft.tab,
+                                                itemKey: 'draft',
+                                                field: '',
+                                            });
+                                    }}
+                                >
+                                    Go to
+                                </button>
+                                <button
+                                    className="danger"
+                                    aria-label={'Discard draft ' + draft.name}
+                                    onClick={() => dispatch({ type: 'item-draft', key: draft.key })}
+                                >
+                                    Discard
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </Collapse>
+            )}
             {[...new Set(changes.map((c) => c.stat))].map((stat) => (
                 <Collapse
                     key={stat}
@@ -206,28 +331,43 @@ export function PendingChanges({
                                 storageKey={`changes:${stat}:${tab}`}
                                 title={collectionLabel(tab)}
                             >
-                                {[
-                                    ...new Set(
-                                        changes
-                                            .filter((c) => c.stat === stat && c.tab === tab)
-                                            .map((c) => c.item),
-                                    ),
-                                ].map((item) => {
-                                    const group = changes.filter(
-                                        (c) => c.stat === stat && c.tab === tab && c.item === item,
+                                {(() => {
+                                    const groups = groupedItems(
+                                        changes.filter(
+                                            (change) => change.stat === stat && change.tab === tab,
+                                        ),
                                     );
-                                    return item ? (
-                                        <Collapse
-                                            key={`item:${item}`}
-                                            storageKey={`changes:${stat}:${tab}:${item}`}
-                                            title={item}
-                                        >
-                                            <ChangeRows changes={group} onGo={onGo} />
-                                        </Collapse>
-                                    ) : (
-                                        <ChangeRows key="no-item" changes={group} onGo={onGo} />
-                                    );
-                                })}
+                                    const labels = new Map<string, number>();
+                                    for (const group of groups.values()) {
+                                        const label = group[0]?.item;
+                                        if (label) labels.set(label, (labels.get(label) ?? 0) + 1);
+                                    }
+                                    return [...groups].map(([key, group]) => {
+                                        const first = group[0]!;
+                                        const label =
+                                            first.item && (labels.get(first.item) ?? 0) > 1
+                                                ? first.item +
+                                                  ' (hash ' +
+                                                  String(hashLabel(first) ?? 'unknown') +
+                                                  ')'
+                                                : first.item;
+                                        return label ? (
+                                            <Collapse
+                                                key={key}
+                                                storageKey={'changes:item:' + key}
+                                                title={label}
+                                            >
+                                                <ChangeRows
+                                                    changes={group}
+                                                    onGo={onGo}
+                                                    itemLabel={label}
+                                                />
+                                            </Collapse>
+                                        ) : (
+                                            <ChangeRows key={key} changes={group} onGo={onGo} />
+                                        );
+                                    });
+                                })()}
                             </Collapse>
                         ),
                     )}

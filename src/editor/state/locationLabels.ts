@@ -1,6 +1,6 @@
 import { isRecord, movementSpec, statRegistry, type EntitySpec, type FieldSpec } from '../../core';
 import { collectionLabel, sentenceCase } from '../components/textFormat';
-import { identityKey, issueTarget, type ChangeTarget } from './editing';
+import { entityRowKey, identityKey, issueTarget, type ChangeTarget } from './editing';
 import { localeEntryLabel } from './localeText';
 import type { MergeConflict } from './merge';
 import { LOCALE_FILE, MOVEMENT_FILE } from './paths';
@@ -27,6 +27,19 @@ const specFor = (stat: string) =>
     stat === movementSpec.name ? movementSpec : statRegistry.find((spec) => spec.name === stat);
 const collectionsOf = (stat: string): Readonly<Record<string, EntitySpec>> =>
     specFor(stat)?.collections ?? {};
+
+export function fieldSpecAt(target: ChangeTarget): FieldSpec | undefined {
+    const spec = specFor(target.stat);
+    let fields =
+        target.tab === 'Fields' ? spec?.fields : collectionsOf(target.stat)[target.tab]?.fields;
+    let field: FieldSpec | undefined;
+    for (const key of target.field.split('.')) {
+        if (/^\d+$/.test(key)) continue;
+        field = fields?.find((candidate) => candidate.key === key);
+        fields = field?.entity?.fields;
+    }
+    return field;
+}
 
 /** Readable label for the field a change or issue points at, e.g. `Base cooldown (s)`. */
 export function fieldLabel(target: ChangeTarget, source?: Record<string, unknown>): string {
@@ -70,7 +83,7 @@ function targetLocationLabel(target: ChangeTarget, sources: Sources): string {
         const items = root[target.tab];
         if (target.itemKey !== undefined && entity && Array.isArray(items)) {
             const key = identityKey(entity);
-            const item = items.find((i) => isRecord(i) && String(i[key]) === target.itemKey);
+            const item = items.find((i) => isRecord(i) && entityRowKey(i, key) === target.itemKey);
             const name = isRecord(item) ? item.Name : undefined;
             parts.push(typeof name === 'string' && name.trim() ? name : target.itemKey);
         }

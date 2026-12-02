@@ -36,12 +36,17 @@ export function AssociatedEntryText({
     const ids = entryLocaleTextIds(locale, stat, collection, entitySpec, entry);
     const savedLocale = originalValues[LOCALE_FILE];
     if (!ids.length) return null;
-    if (!isRecord(savedLocale)) throw new Error('Original English locale must be an object');
+    const saved = isRecord(savedLocale) ? savedLocale : {};
 
     const ability = isPreviewAbility(entry) ? entry : undefined;
     const manifestName =
         status.state === 'ready' && ability ? lookup(ability.Hash, 'item')?.name : undefined;
-    const context = tooltipAbilityContext(source, ability, statValue, manifestName);
+    const context = tooltipAbilityContext(
+        source,
+        ability,
+        statValue,
+        manifestName ?? ability?.Name,
+    );
     return (
         <section className="entity-associated-text">
             <div className="section-bar">
@@ -51,8 +56,8 @@ export function AssociatedEntryText({
                 <StatControl label={`${stat} value`} value={statValue} onChange={setStatValue} />
             )}
             {ids.map((id) => {
-                const text = resolveLocale(locale, id) ?? '',
-                    old = resolveLocale(savedLocale, id) ?? '',
+                const text = resolveLocale(locale, id),
+                    old = resolveLocale(saved, id),
                     field = id.split('.').at(-1)!;
                 return (
                     <Modified
@@ -65,7 +70,7 @@ export function AssociatedEntryText({
                             dispatch({
                                 type: 'set',
                                 file: LOCALE_FILE,
-                                value: updateLocaleText(locale, id, old),
+                                value: updateLocaleText(locale, id, old, saved),
                             })
                         }
                     >

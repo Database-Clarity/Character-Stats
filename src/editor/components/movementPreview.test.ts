@@ -234,3 +234,17 @@ describe('exclusive WhileHeld source reconciliation', () => {
         expect(reconciled).toEqual({ 1458010786: selection, [always.Hash]: selection });
     });
 });
+
+describe('hold-jump range with mixed endpoint deltas', () => {
+    it.each([
+        [-0.02, 0.03, '-0.02 to +0.03 m'],
+        [0.03, -0.02, '+0.03 to -0.02 m'],
+    ] as const)('reports each endpoint independently', (first, last, text) => {
+        expect(formatMovementDelta(first, 'm', last)).toEqual({
+            direction: 'neutral',
+            arrow: '↕',
+            text,
+            accessibleLabel: 'Mixed change compared with no sources: ' + text,
+        });
+    });
+});

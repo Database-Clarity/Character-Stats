@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { expandCurve } from '../../core';
-import { convertCurve, valuesToSegments } from './curveValuesConversion';
+import {
+    convertCurve,
+    convertSegmentType,
+    insertLinearPoint,
+    splitCurveSegment,
+    uncoveredSegmentRange,
+    valuesToSegments,
+} from './curveValuesConversion';
 
 describe('valuesToSegments', () => {
     it('preserves values requiring more than three decimal places', () => {
@@ -60,5 +67,34 @@ describe('convertCurve', () => {
         const result = convertCurve(edited, 'segments', [0, 2], [segments]);
         expect('curve' in result && result.curve).not.toBe(segments);
         expect('curve' in result && expandCurve(result.curve, [0, 2])).toEqual([0, 0.7, 1]);
+    });
+});
+
+describe('segment editing defaults', () => {
+    const linear = {
+        Type: 'Linear' as const,
+        Points: [
+            [0, 0],
+            [4, 8],
+        ] as [number, number][],
+    };
+    const domain = [0, 4] as const;
+    it('splits into contiguous non-overlapping domains and inserts interpolated points', () => {
+        const parts = splitCurveSegment(linear)!;
+        expect(uncoveredSegmentRange(parts, domain)).toBeUndefined();
+        expect(expandCurve({ Domain: domain, Segments: parts }, domain)).toEqual([0, 2, 4, 6, 8]);
+        expect(insertLinearPoint(linear.Points)).toEqual([
+            [0, 0],
+            [2, 4],
+            [4, 8],
+        ]);
+        expect(uncoveredSegmentRange(parts.slice(0, 1), domain)).toEqual([3, 4]);
+    });
+
+    it('preserves representable samples and flags variable-to-constant conversion', () => {
+        expect(convertSegmentType(linear, 'Expression', 3)?.lossless).toBe(true);
+        expect(convertSegmentType(linear, 'Constant', 3)?.lossless).toBe(false);
+        const expression = { Type: 'Expression' as const, From: 0, To: 4, Expression: 'x*x' };
+        expect(convertSegmentType(expression, 'Linear', 3)?.lossless).toBe(true);
     });
 });

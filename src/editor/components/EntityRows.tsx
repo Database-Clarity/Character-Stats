@@ -1,4 +1,14 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
+import {
+    memo,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type RefObject,
+    type SyntheticEvent,
+} from 'react';
 import {
     labelParts,
     equal,
@@ -17,7 +27,7 @@ import { collectionLabel, plural } from './textFormat';
 const groupKey = (id: string) => `group:${id}`;
 const editKey = (id: string) => `edit:${id}`;
 
-export function EntityRows({
+export const EntityRows = memo(function EntityRows({
     collection,
     entityName,
     idKey,
@@ -25,7 +35,6 @@ export function EntityRows({
     draft,
     selected,
     search,
-    getManifestName,
     actions,
     onSearch,
     onSelect,
@@ -33,7 +42,7 @@ export function EntityRows({
     onEditGroup,
     onAdd,
     onAddFromManifest,
-    getManifestTable,
+    wheelKeys,
     groupBy,
     editingGroup,
     typing = false,
@@ -41,17 +50,16 @@ export function EntityRows({
     collection: string;
     entityName: string;
     idKey: string;
-    rows: EntityRow[];
+    rows: (EntityRow & { searchKey: string; table: ManifestTable | undefined })[];
     draft?: Record<string, unknown> | undefined;
     selected: string | null;
     search: string;
-    getManifestName(hash: number, item: Record<string, unknown>): string | undefined;
-    getManifestTable(item: Record<string, unknown>): ManifestTable | undefined;
+    wheelKeys: RefObject<string[]>;
     actions(item: Record<string, unknown>, isDeleted: boolean): ItemAction[];
     onSearch(value: string): void;
     onSelect(key: string | null): void;
     onNavigate(key: string | null): void;
-    onEditGroup?(memberIds: string[]): void;
+    onEditGroup?(memberIds: string[], triggerKey: string): void;
     onAdd(): void;
     onAddFromManifest(): void;
     /** Registry field (`groupBy`) whose shared values group the rows. */
@@ -76,21 +84,27 @@ export function EntityRows({
         idKey,
         groupBy?.key ?? '',
     );
-    const grouped = groupBy
-        ? groupRowsByValue(rows, (row) => {
-              const id = String(row.item[idKey]);
-              return snapshot.current?.values.has(id)
-                  ? snapshot.current.values.get(id)
-                  : row.item[groupBy.key];
-          })
-        : undefined;
+    const snapshotValues = snapshot.current?.values;
+    const rowKey = ({ key, item }: EntityRow) => key ?? String(item[idKey]);
+    const grouped = useMemo(
+        () =>
+            groupBy
+                ? groupRowsByValue(rows, (row) => {
+                      const id = rowKey(row);
+                      return snapshotValues?.has(id)
+                          ? snapshotValues.get(id)
+                          : row.item[groupBy.key];
+                  })
+                : undefined,
+        [rows, groupBy, snapshotValues, idKey],
+    );
     const group = groupBy ? labelParts(groupBy) : { name: '', unit: '' };
     const withUnit = (value: number) => (group.unit ? `${value} ${group.unit}` : String(value));
-    const matchesSearch = ({ item }: EntityRow) =>
-        `${item.Name} ${item[idKey]} ${getManifestName(Number(item[idKey]), item) ?? ''}`
-            .toLowerCase()
-            .includes(search.toLowerCase());
-    const rowKey = ({ item }: EntityRow) => String(item[idKey]);
+    const filteredRows = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        return new Set(rows.filter((row) => row.searchKey.includes(query)));
+    }, [rows, search]);
+    const matchesSearch = (row: EntityRow) => filteredRows.has(row as (typeof rows)[number]);
     const canEditGroup = (groupRows: EntityRow[]) =>
         !!onEditGroup && groupRows.filter((row) => !row.deleted).length > 1;
     // Roving order: group header, its Edit group button, then its rows (when open and non-empty).
@@ -112,6 +126,17 @@ export function EntityRows({
               ]
             : rows.filter(matchesSearch).map(rowKey)),
     ];
+    useEffect(() => {
+        wheelKeys.current = [
+            ...(draft ? ['draft'] : []),
+            ...(grouped
+                ? [...grouped.groups.flatMap((group) => group.rows), ...grouped.ungrouped]
+                : rows
+            )
+                .filter(matchesSearch)
+                .map(rowKey),
+        ];
+    }, [wheelKeys, draft, grouped, rows, filteredRows, idKey]);
     const tabStop =
         tabKey !== null && visibleKeys.includes(tabKey)
             ? tabKey
@@ -159,8 +184,10 @@ export function EntityRows({
         setTabKey(nextKey);
         rowButton(nextKey)?.focus();
     }
-    function renderRow({ item, deleted: isDeleted, old }: EntityRow) {
-        const id = String(item[idKey]),
+    const tables = useMemo(() => new Map(rows.map((row) => [row.item, row.table])), [rows]);
+    function renderRow(row: EntityRow) {
+        const { item, deleted: isDeleted, old } = row;
+        const id = rowKey(row),
             status = isDeleted ? 'deleted' : !old ? 'added' : !equal(item, old) ? 'modified' : '';
         return (
             <li
@@ -183,7 +210,7 @@ export function EntityRows({
                     <HashIdentity
                         hash={Number(item[idKey])}
                         name={String(item.Name)}
-                        table={getManifestTable(item)}
+                        table={tables.get(item)}
                     />
                     {status && (
                         <span className={`row-status ${status}`} title={status}>
@@ -277,7 +304,7 @@ export function EntityRows({
                                 const visible = groupRows.filter(matchesSearch);
                                 if (!visible.length) return null;
                                 const active = groupRows.filter((row) => !row.deleted),
-                                    ids = active.map((row) => String(row.item[idKey]));
+                                    ids = active.map(rowKey);
                                 const isEditing =
                                     editingGroup?.length === ids.length &&
                                     ids.every((id) => editingGroup.includes(id));
@@ -301,7 +328,9 @@ export function EntityRows({
                                                     aria-pressed={isEditing}
                                                     aria-label={`Edit shared fields for all ${active.length} entries with ${group.name.toLowerCase()} ${withUnit(cooldown)}`}
                                                     title={`Edit shared fields for all ${active.length} entries in this group`}
-                                                    onClick={() => onEditGroup(ids)}
+                                                    onClick={() =>
+                                                        onEditGroup(ids, editKey(String(cooldown)))
+                                                    }
                                                 >
                                                     Edit group ({active.length})
                                                 </button>
@@ -338,4 +367,4 @@ export function EntityRows({
             </div>
         </section>
     );
-}
+});

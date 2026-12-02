@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
     isRecord,
     validateEntity,
@@ -12,7 +12,8 @@ import {
     createItemDraft,
     sameValue,
     equal,
-    followEntityIdentity,
+    entityRowKey,
+    replaceEntityRow,
     groupByField,
     hasDraftIdentity,
     identityKey,
@@ -24,6 +25,7 @@ import { ManifestPicker, collectionFilter } from './ManifestUI';
 import { type ItemAction } from './ItemMenu';
 import { previewCollections } from './previewData';
 import { ConfirmDialog } from './ConfirmDialog';
+import { useDockedContext } from './EditorPrimitives';
 import { ContextPanel } from './ContextPanel';
 import { EntityRows } from './EntityRows';
 import { ItemEditorPane } from './ItemEditorPane';
@@ -47,7 +49,8 @@ interface PendingConfirm {
 /** Focus follows navigation: the editor heading, or its first field for a new draft. */
 interface PendingFocus {
     key: string | null;
-    target: 'heading' | 'field';
+    target: 'heading' | 'field' | 'list';
+    rowKey?: string;
     at: number;
 }
 
@@ -113,8 +116,15 @@ export function EntityList({
         [picker, setPicker] = useState(false),
         [contextOpen, setContextOpen] = useState(false),
         [typing, setTyping] = useState(false),
+        [deletion, setDeletion] = useState<{ item: Record<string, unknown>; index: number } | null>(
+            null,
+        ),
         [confirm, setConfirm] = useState<PendingConfirm | null>(null);
     const editingGroup = selectedGroupMembers ?? null;
+    const contextId = useId();
+    const contextDocked = useDockedContext();
+    const groupTriggerKey = useRef<string | undefined>(undefined);
+    const wheelKeys = useRef<string[]>([]);
     const pendingFocus = useRef<PendingFocus | null>(null);
     const layout = useRef<HTMLDivElement>(null),
         wheelNavigation = useRef<WheelNavigationState>({
@@ -142,8 +152,16 @@ export function EntityList({
     );
     const originalFile = originalValues[file];
     const oldFile = isRecord(originalFile) ? originalFile : {};
-    const saved = (Array.isArray(oldFile[collection]) ? oldFile[collection] : []).filter(isRecord);
-    const { currentById, savedById, rows: indexedRows } = indexEntityRows(items, saved, idKey);
+    const rawSaved = oldFile[collection];
+    const saved = useMemo(
+        () => (Array.isArray(rawSaved) ? rawSaved.filter(isRecord) : []),
+        [rawSaved],
+    );
+    const {
+        currentById,
+        savedById,
+        rows: indexedRows,
+    } = useMemo(() => indexEntityRows(items, saved, idKey), [items, saved, idKey]);
     const current = selected === 'draft' ? draft : selected ? currentById.get(selected) : undefined;
     const editingMembers =
         editingGroup?.map((id) => currentById.get(id)).filter((item) => item !== undefined) ?? [];
@@ -151,10 +169,7 @@ export function EntityList({
         editingGroup && editingMembers.length === editingGroup.length && editingMembers.length > 1
             ? editingMembers
             : undefined;
-    const original =
-        selected && selected !== 'draft'
-            ? savedById.get(formSession.baseline ?? selected)
-            : undefined;
+    const original = selected && selected !== 'draft' ? savedById.get(selected) : undefined;
     const deleted = !!original && !current;
     const editorValue = current ?? original;
     const identity = editorValue?.[idKey];
@@ -163,7 +178,7 @@ export function EntityList({
         ? lookup(hash, editorValue ? manifestTable(editorValue) : undefined)
         : undefined;
     const errors = draft ? validateEntity(spec, draft).filter((i) => i.severity === 'error') : [];
-    const duplicate = !!draft && currentById.has(String(draft[idKey]));
+    const duplicate = !!draft && existingHashes.has(Number(draft[idKey]));
     const draftReady = !!draft && hasDraftIdentity(spec, draft);
     useEffect(() => {
         setFormSession((session) => selectEntityFormSession(session, selected));
@@ -172,12 +187,23 @@ export function EntityList({
         const pending = pendingFocus.current;
         if (!pending || pending.key !== selected || Date.now() - pending.at > 2000) return;
         const root = layout.current?.querySelector<HTMLElement>('.item-editor');
-        const target =
+        let target =
             pending.target === 'field'
                 ? root?.querySelector<HTMLElement>(
                       '.editor-body input, .editor-body textarea, .editor-body select',
                   )
                 : root?.querySelector<HTMLElement>('.editor-title');
+        if (pending.target === 'list') {
+            const row =
+                pending.rowKey &&
+                layout.current?.querySelector<HTMLElement>(
+                    '[data-item-key="' + CSS.escape(pending.rowKey) + '"]',
+                );
+            target =
+                row && row.getClientRects().length
+                    ? row
+                    : layout.current?.querySelector<HTMLElement>('[data-collection-search]');
+        }
         // Hidden panes (the phone layout shows one at a time) can't take focus yet.
         if (!target || target.getClientRects().length === 0) return;
         pendingFocus.current = null;
@@ -190,14 +216,31 @@ export function EntityList({
         element.addEventListener('wheel', onWheel, { passive: false });
         return () => element.removeEventListener('wheel', onWheel);
     });
-    const abilities = previewCollections(source).abilities;
+    const abilities = useMemo(() => previewCollections(source).abilities, [source]);
     const hasContext = !!context || abilities.length > 0;
-    const rows = indexedRows.sort((a, b) =>
-        String(
-            lookup(Number(a.item[idKey]), manifestTable(a.item))?.name ?? a.item.Name,
-        ).localeCompare(
-            String(lookup(Number(b.item[idKey]), manifestTable(b.item))?.name ?? b.item.Name),
-        ),
+    const rows = useMemo(
+        () =>
+            indexedRows
+                .map((row) => {
+                    const { item } = row;
+                    const table = manifestTable(item);
+                    const identity = item[idKey];
+                    const manifestName = lookup(Number(identity), table)?.name;
+                    return {
+                        ...row,
+                        table,
+                        sortName: String(manifestName ?? item.Name),
+                        searchKey: (
+                            String(item.Name ?? '') +
+                            ' ' +
+                            String(identity ?? '') +
+                            ' ' +
+                            (manifestName ?? '')
+                        ).toLowerCase(),
+                    };
+                })
+                .sort((a, b) => a.sortName.localeCompare(b.sortName)),
+        [indexedRows, lookup, idKey, spec.role],
     );
     function selectItem(key: string | null) {
         setFormSession((session) => selectEntityFormSession(session, key));
@@ -209,48 +252,79 @@ export function EntityList({
     function navigateItem(key: string | null, mode: NavigationMode) {
         // Phones swap the list for the editor, which unmounts the clicked row.
         if (mode === 'click' && key !== null && window.matchMedia('(max-width: 600px)').matches)
-            focusAfter(key);
+            pendingFocus.current ??= { key, target: 'heading', at: Date.now() };
         setFormSession((session) => selectEntityFormSession(session, key));
         onNavigate(key, mode);
     }
     function openMember(targetCollection: string, key: string) {
-        if (targetCollection === collection) navigateItem(key, 'click');
-        else onOpenMember(targetCollection, key);
+        if (targetCollection === collection) {
+            focusAfter(key);
+            navigateItem(key, 'click');
+        } else onOpenMember(targetCollection, key);
     }
     function navigateCollectionOnWheel(event: WheelEvent) {
-        if (!event.altKey || !event.shiftKey || event.deltaY === 0) return;
-        const target = event.target;
-        if (target instanceof Element && target.closest('.context-slot, dialog, [role="dialog"]'))
+        if (
+            !event.altKey ||
+            !event.shiftKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.deltaY === 0
+        )
             return;
-
+        if (
+            event.getModifierState('AltGraph') ||
+            document.querySelector('dialog[open], [role="dialog"]:not([hidden]), .dialog-loading')
+        )
+            return;
+        const keys = wheelKeys.current;
+        if (!keys.length) return;
         event.preventDefault();
         const height = Math.max(layout.current?.clientHeight ?? 0, 1);
         const delta = normalizeWheelDeltaY(event.deltaY, event.deltaMode, height);
         const direction = consumeWheelNavigation(wheelNavigation.current, delta, Date.now());
         if (direction === undefined) return;
-
-        const buttons = Array.from(
-            layout.current?.querySelectorAll<HTMLButtonElement>(
-                '.item-rows > .draft-row, .item-rows .row-select',
-            ) ?? [],
-        ).filter((button) => !button.disabled && button.getClientRects().length > 0);
-        if (!buttons.length) return;
-        const visibleKeys = buttons.flatMap((button) =>
-            button.dataset.itemKey === undefined ? [] : [button.dataset.itemKey],
-        );
-        const selectedKey =
-            buttons.find((button) => button.getAttribute('aria-pressed') === 'true')?.dataset
-                .itemKey ?? null;
-        const key = nextCollectionSelection(visibleKeys, selectedKey, direction);
+        const key = nextCollectionSelection(keys, selected, direction);
         if (key !== undefined) navigateItem(key, 'scroll');
     }
-    function selectGroup(memberIds: string[]) {
+    function selectGroup(memberIds: string[], triggerKey: string) {
+        groupTriggerKey.current = triggerKey;
+        focusAfter(null);
         setFormSession((session) => selectEntityFormSession(session, null));
         onNavigateGroup([...memberIds].sort());
     }
-    function followIdentity(key: string) {
-        setFormSession((session) => followEntityIdentity(session, key));
-        onSelect(key);
+    function backToList() {
+        pendingFocus.current = {
+            key: null,
+            target: 'list',
+            at: Date.now(),
+            ...(selected || groupTriggerKey.current
+                ? { rowKey: (selected ?? groupTriggerKey.current)! }
+                : {}),
+        };
+        setContextOpen(false);
+        navigateItem(null, 'click');
+    }
+    function closeContext() {
+        setContextOpen(false);
+        requestAnimationFrame(() =>
+            layout.current?.querySelector<HTMLElement>('.context-toggle')?.focus(),
+        );
+    }
+    function restoreSaved(item: Record<string, unknown>) {
+        onChange([...items, replaceEntityRow(item, structuredClone(item))]);
+        if (deletion && entityRowKey(item, idKey) === entityRowKey(deletion.item, idKey))
+            setDeletion(null);
+    }
+    function undoDelete() {
+        if (!deletion) return;
+        const key = entityRowKey(deletion.item, idKey);
+        if (currentById.has(key)) return;
+        const next = [...items];
+        next.splice(deletion.index, 0, deletion.item);
+        onChange(next);
+        setDeletion(null);
+        focusAfter(key);
+        navigateItem(key, 'click');
     }
     // Value a draft started with, so Discard only confirms after the author changed something.
     const initialDrafts = useRef(new Map<string, Record<string, unknown>>());
@@ -267,7 +341,10 @@ export function EntityList({
     }
     function add(copy?: Record<string, unknown>) {
         if (draft) {
-            navigateItem('draft', 'click');
+            if (!copy) {
+                focusAfter('draft');
+                navigateItem('draft', 'click');
+            }
             return;
         }
         startDraft(createItemDraft(spec, items, copy));
@@ -276,20 +353,25 @@ export function EntityList({
         setSearch('');
     }
     function actions(item: Record<string, unknown>, isDeleted: boolean): ItemAction[] {
-        const id = String(item[idKey]),
+        const id = entityRowKey(item, idKey),
             old = savedById.get(id);
         return isDeleted
             ? [
                   {
                       label: 'Restore item',
                       onSelect: () => {
-                          onChange([...items, structuredClone(item)]);
+                          restoreSaved(item);
                           selectItem(id);
                       },
                   },
               ]
             : [
-                  { label: 'Duplicate', onSelect: () => add(item) },
+                  {
+                      label: draft ? 'Duplicate (draft in progress)' : 'Duplicate',
+                      disabled: !!draft,
+                      onSelect: () => add(item),
+                  },
+                  ...(draft ? [{ label: 'Resume draft', onSelect: () => add() }] : []),
                   {
                       label: 'Revert changes',
                       disabled: !!old && equal(old, item),
@@ -298,9 +380,11 @@ export function EntityList({
                               onChange(
                                   old
                                       ? items.map((i) =>
-                                            String(i[idKey]) === id ? structuredClone(old) : i,
+                                            i === item
+                                                ? replaceEntityRow(i, structuredClone(old))
+                                                : i,
                                         )
-                                      : items.filter((i) => String(i[idKey]) !== id),
+                                      : items.filter((i) => i !== item),
                               );
                               if (!old) selectItem(null);
                               focusAfter(old ? id : null);
@@ -322,7 +406,10 @@ export function EntityList({
                       label: 'Delete',
                       danger: true,
                       onSelect: () => {
-                          onChange(items.filter((i) => String(i[idKey]) !== id));
+                          setDeletion({ item, index: items.indexOf(item) });
+                          onChange(items.filter((i) => i !== item));
+                          if (old) focusAfter(id);
+                          else pendingFocus.current = { key: null, target: 'list', at: Date.now() };
                           selectItem(old ? id : null);
                       },
                   },
@@ -331,23 +418,39 @@ export function EntityList({
     function addDraftToList() {
         if (!draft || !draftReady || errors.length > 0 || duplicate) return;
         const next = [...items, draft].sort((a, b) => String(a.Name).localeCompare(String(b.Name)));
+        indexEntityRows(next, saved, idKey);
         onChange(next);
-        navigateItem(String(draft[idKey]), 'click');
+        navigateItem(entityRowKey(draft, idKey), 'click');
         setDraft();
     }
     function changeValue(next: Record<string, unknown>) {
         if (selected === 'draft') setDraft(next);
         else {
-            onChange(items.map((item) => (item === current ? next : item)));
-            if (String(next[idKey]) !== selected) followIdentity(String(next[idKey]));
+            onChange(items.map((item) => (item === current ? replaceEntityRow(item, next) : item)));
         }
     }
     function useManifestName() {
         if (!editorValue || !manifest) return;
         const next = { ...editorValue, Name: manifest.name };
         if (selected === 'draft') setDraft(next);
-        else onChange(items.map((item) => (item === current ? next : item)));
+        else
+            onChange(items.map((item) => (item === current ? replaceEntityRow(item, next) : item)));
     }
+    const handlers = useRef({ actions, selectItem, navigateItem, selectGroup, add });
+    handlers.current = { actions, selectItem, navigateItem, selectGroup, add };
+    const rowHandlers = useMemo(
+        () => ({
+            actions: (item: Record<string, unknown>, deleted: boolean) =>
+                handlers.current.actions(item, deleted),
+            onSelect: (key: string | null) => handlers.current.selectItem(key),
+            onNavigate: (key: string | null) => handlers.current.navigateItem(key, 'click'),
+            onEditGroup: (ids: string[], trigger: string) =>
+                handlers.current.selectGroup(ids, trigger),
+            onAdd: () => handlers.current.add(),
+            onAddFromManifest: () => setPicker(true),
+        }),
+        [],
+    );
     return (
         <div
             ref={layout}
@@ -366,15 +469,9 @@ export function EntityList({
                 typing={typing}
                 groupBy={groupByField(spec)}
                 editingGroup={editingGroup}
-                getManifestName={(itemHash, item) => lookup(itemHash, manifestTable(item))?.name}
-                getManifestTable={manifestTable}
-                actions={actions}
+                wheelKeys={wheelKeys}
                 onSearch={setSearch}
-                onSelect={selectItem}
-                onNavigate={(key) => navigateItem(key, 'click')}
-                onEditGroup={selectGroup}
-                onAdd={() => add()}
-                onAddFromManifest={() => setPicker(true)}
+                {...rowHandlers}
             />
             {editingGroup &&
             editingMembers.length === editingGroup.length &&
@@ -393,9 +490,10 @@ export function EntityList({
                     }
                     hasContext={hasContext}
                     contextOpen={contextOpen}
+                    contextId={contextId}
                     onToggleContext={() => setContextOpen(!contextOpen)}
-                    onBack={() => navigateItem(null, 'click')}
-                    onOpenMember={(member) => openMember(collection, String(member[idKey]))}
+                    onBack={backToList}
+                    onOpenMember={(member) => openMember(collection, entityRowKey(member, idKey))}
                     onChange={onChange}
                 />
             ) : (
@@ -418,6 +516,7 @@ export function EntityList({
                     formKey={formSession.token}
                     hasContext={hasContext}
                     contextOpen={contextOpen}
+                    contextId={contextId}
                     errors={errors.length}
                     duplicate={duplicate}
                     draftReady={draftReady}
@@ -425,7 +524,7 @@ export function EntityList({
                         editorValue && selected !== 'draft' ? actions(editorValue, deleted) : []
                     }
                     onToggleContext={() => setContextOpen(!contextOpen)}
-                    onBack={() => navigateItem(null, 'click')}
+                    onBack={backToList}
                     onAddDraft={addDraftToList}
                     onDiscardDraft={() => {
                         const discard = () => {
@@ -449,34 +548,60 @@ export function EntityList({
                         } else discard();
                     }}
                     onRestoreDeleted={() => {
-                        if (editorValue) onChange([...items, structuredClone(editorValue)]);
+                        if (editorValue) restoreSaved(editorValue);
                     }}
                     onUseManifestName={useManifestName}
                     onChange={changeValue}
                 />
             )}
+            {deletion && !currentById.has(entityRowKey(deletion.item, idKey)) && (
+                <div className="undo-delete" role="status">
+                    <span>Deleted {String(deletion.item.Name ?? 'item')}</span>
+                    <button onClick={undoDelete}>Undo delete</button>
+                    <button
+                        className="icon-button"
+                        aria-label="Dismiss undo"
+                        onClick={() => setDeletion(null)}
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
             {hasContext && (
                 <div
+                    id={contextId}
+                    onKeyDown={(event) => {
+                        if (contextOpen && event.key === 'Escape') closeContext();
+                    }}
                     className={`context-slot${contextGroupMembers !== undefined ? ' context-slot-with-group' : ''}`}
                 >
                     <button
                         className="context-close icon-button"
-                        aria-label="Close context"
-                        onClick={() => setContextOpen(false)}
+                        aria-label={context ? 'Close speed preview' : 'Close context'}
+                        onClick={closeContext}
                     >
                         ×
                     </button>
-                    {context ?? (
-                        <ContextPanel
-                            source={source}
-                            collection={collection}
-                            selected={current}
-                            groupMembers={contextGroupMembers}
-                            onOpenMember={(memberCollection, member) =>
-                                openMember(memberCollection, String(member.Hash))
-                            }
-                        />
-                    )}
+                    {(contextOpen || contextDocked) &&
+                        (context ?? (
+                            <ContextPanel
+                                source={source}
+                                collection={collection}
+                                selected={current}
+                                groupMembers={contextGroupMembers}
+                                onOpenMember={(memberCollection, member) =>
+                                    openMember(
+                                        memberCollection,
+                                        entityRowKey(
+                                            member,
+                                            identityKey(
+                                                statSpec.collections[memberCollection] ?? spec,
+                                            ),
+                                        ),
+                                    )
+                                }
+                            />
+                        ))}
                 </div>
             )}
             {confirm && (

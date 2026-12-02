@@ -99,3 +99,11 @@ describe('entry-associated locale text', () => {
         );
     });
 });
+
+it('restores absent keys and preserves explicitly empty locale values', () => {
+    const saved = { Grenade: { Nested: {}, Existing: '' } };
+    const working = { Grenade: { Nested: { Added: '' }, Existing: 'edited' } };
+    const restored = updateLocaleText(working, 'Grenade.Nested.Added', undefined, saved);
+    expect(restored).toEqual({ Grenade: { Nested: {}, Existing: 'edited' } });
+    expect(updateLocaleText(restored, 'Grenade.Existing', '', saved)).toEqual(saved);
+});

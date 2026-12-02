@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { EntitySpec } from '../../core';
 import {
     updateEntityGroupField,
     equal,
+    entityRowKey,
     groupByField,
     labelParts,
     sharedEntityFields,
@@ -21,6 +23,7 @@ export function AbilityGroupEditor({
     getManifestName,
     hasContext,
     contextOpen,
+    contextId,
     onToggleContext,
     onBack,
     onOpenMember,
@@ -37,11 +40,36 @@ export function AbilityGroupEditor({
     getManifestName(hash: number, member: Record<string, unknown>): string | undefined;
     hasContext: boolean;
     contextOpen: boolean;
+    contextId?: string;
     onToggleContext(): void;
     onBack(): void;
     onOpenMember(member: Record<string, unknown>): void;
     onChange(next: Record<string, unknown>[]): void;
 }) {
+    const [revert, setRevert] = useState<{
+        field: string;
+        label: string;
+        values: Map<string, { before: unknown; after: unknown }>;
+    }>();
+    const rowKey = (member: Record<string, unknown>) => entityRowKey(member, idKey);
+    function undoRevert() {
+        if (!revert) return;
+        const eligible = items.filter((item) => {
+            const change = revert.values.get(rowKey(item));
+            return !!change && equal(item[revert.field], change.after);
+        });
+        if (eligible.length)
+            onChange(
+                updateEntityGroupField(
+                    items,
+                    idKey,
+                    eligible.map(rowKey),
+                    revert.field,
+                    (item) => revert.values.get(rowKey(item))?.before,
+                ),
+            );
+        setRevert(undefined);
+    }
     const first = members[0]!;
     const fields = sharedEntityFields(spec, members, idKey);
     const groupField = groupByField(spec);
@@ -54,7 +82,9 @@ export function AbilityGroupEditor({
                     ← List
                 </button>
                 <div className="cooldown-group-title">
-                    <strong>{group.name} group</strong>
+                    <strong className="editor-title" tabIndex={-1}>
+                        {group.name} group
+                    </strong>
                     <span className="muted">
                         {members.length} entries · {value}
                         {group.unit && ` ${group.unit}`}
@@ -64,7 +94,8 @@ export function AbilityGroupEditor({
                     {hasContext && (
                         <button
                             className="context-toggle"
-                            aria-pressed={contextOpen}
+                            aria-expanded={contextOpen}
+                            aria-controls={contextId}
                             onClick={onToggleContext}
                         >
                             Context
@@ -78,20 +109,31 @@ export function AbilityGroupEditor({
                     Overrides remain unchanged.
                 </p>
                 {fields.map((field) => {
-                    const savedValues = members.map(
-                        (member) => savedById.get(String(member[idKey]))?.[field.key],
-                    );
-                    const modified = members.some(
-                        (member, index) => !equal(member[field.key], savedValues[index]),
-                    );
+                    const affected = members.flatMap((member) => {
+                        const id = rowKey(member);
+                        const saved = savedById.get(id);
+                        return saved && !equal(member[field.key], saved[field.key])
+                            ? [
+                                  [
+                                      id,
+                                      { before: member[field.key], after: saved[field.key] },
+                                  ] as const,
+                              ]
+                            : [];
+                    });
+                    const changes = new Map(affected);
                     return (
                         <FieldInput
                             key={field.key}
                             spec={field}
                             value={first[field.key]}
-                            saved={savedValues[0]}
-                            modified={modified}
-                            revertTitle="Restore this field to each entry's saved value"
+                            saved={savedById.get(rowKey(first))?.[field.key]}
+                            modified={changes.size > 0}
+                            revertTitle={
+                                'Restore saved values for ' +
+                                changes.size +
+                                (changes.size === 1 ? ' entry' : ' entries')
+                            }
                             siblings={first}
                             file={file}
                             path={`${collection}:group:${memberIds.join(',')}.${field.key}`}
@@ -107,21 +149,34 @@ export function AbilityGroupEditor({
                                     ),
                                 )
                             }
-                            onRevert={() =>
+                            onRevert={() => {
                                 onChange(
                                     updateEntityGroupField(
                                         items,
                                         idKey,
-                                        memberIds,
+                                        [...changes.keys()],
                                         field.key,
-                                        (member) =>
-                                            savedById.get(String(member[idKey]))?.[field.key],
+                                        (member) => changes.get(rowKey(member))?.after,
                                     ),
-                                )
-                            }
+                                );
+                                setRevert({
+                                    field: field.key,
+                                    label: field.label ?? field.key,
+                                    values: changes,
+                                });
+                            }}
                         />
                     );
                 })}
+                {revert && (
+                    <div className="section-bar">
+                        <span role="status">
+                            Reverted {revert.label} on {revert.values.size}{' '}
+                            {revert.values.size === 1 ? 'entry' : 'entries'}.
+                        </span>
+                        <button onClick={undoRevert}>Undo revert</button>
+                    </div>
+                )}
                 {!fields.length && (
                     <p className="empty-state">No fields other than identity are shared.</p>
                 )}
@@ -132,7 +187,7 @@ export function AbilityGroupEditor({
                             const hash = Number(member[idKey]);
                             return (
                                 <MemberDetailIcon
-                                    key={String(member[idKey])}
+                                    key={rowKey(member)}
                                     spec={spec}
                                     member={member}
                                     name={getManifestName(hash, member)}

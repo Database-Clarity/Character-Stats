@@ -337,6 +337,42 @@ export function reciprocalValue(value: number | undefined): number | undefined {
     return Number.isFinite(inverted) ? inverted : undefined;
 }
 
+export function plotPointRuns(
+    points: readonly PlotPoint[],
+    key: 'current' | 'saved',
+): { x: number; y: number }[][] {
+    const runs: { x: number; y: number }[][] = [];
+    let run: { x: number; y: number }[] | undefined;
+    for (const point of points) {
+        const y = point[key];
+        if (y === undefined || !Number.isFinite(y)) {
+            run = undefined;
+            continue;
+        }
+        if (!run) {
+            run = [];
+            runs.push(run);
+        }
+        run.push({ x: point.x, y });
+    }
+    return runs;
+}
+
+export function plotValueFraction(value: number, min: number, max: number): number {
+    const span = max - min;
+    if (span === 0) return 0.5;
+    return Number.isFinite(span)
+        ? (value - min) / span
+        : (value / 2 - min / 2) / (max / 2 - min / 2);
+}
+
+export function formatAxisTick(tick: number, decimals: number): string {
+    if (tick !== 0 && (Math.abs(tick) < 1e-8 || Math.abs(tick) >= 1e10)) {
+        return tick.toExponential(3).replace(/\.?0+e/, 'e');
+    }
+    return tick.toFixed(decimals);
+}
+
 export function transformPlotPoints(plot: readonly PlotPoint[], reciprocal: boolean): PlotPoint[] {
     if (!reciprocal) return [...plot];
     return plot.map((point) => ({
@@ -377,7 +413,10 @@ export function adaptiveTickCount(
 }
 
 export function yAxisMargin(ticks: readonly number[], decimals: number): number {
-    const longest = ticks.reduce((max, tick) => Math.max(max, tick.toFixed(decimals).length), 3);
+    const longest = ticks.reduce(
+        (max, tick) => Math.max(max, formatAxisTick(tick, decimals).length),
+        3,
+    );
     return Math.max(48, longest * 7 + 16);
 }
 
@@ -408,6 +447,7 @@ export function pixelToDomainX(
 export function segmentBoundaryXs(
     segments: readonly CurveSegment[] | undefined,
     xRange: readonly [number, number],
+    domainStart?: number,
 ): number[] {
     if (!segments || segments.length <= 1) return [];
     const [start, end] = xRange;
@@ -419,7 +459,13 @@ export function segmentBoundaryXs(
                 : 'From' in segment
                   ? segment.From
                   : undefined;
-        if (typeof edge === 'number' && Number.isFinite(edge) && edge > start && edge < end) {
+        if (
+            typeof edge === 'number' &&
+            Number.isFinite(edge) &&
+            (domainStart === undefined
+                ? edge > start && edge < end
+                : edge >= start && edge <= end && edge !== domainStart)
+        ) {
             boundaries.add(edge);
         }
     }
