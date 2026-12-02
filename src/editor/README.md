@@ -10,7 +10,7 @@ middleware or configuration changes are needed.
 
 - `App` mounts the manifest provider and one `EditorProvider`. The compact shell
   provides stat navigation (one roving Tab stop), validation, quick jump (Ctrl/Command+K), semantic change counts,
-  previous/next change (Alt+Up/Down), Save, Publish, and account disconnect.
+  previous/next change (Alt+Up/Down), Save, Publish, and sign-out.
   Validation issues offer **Go to**: `issueTarget` in `state/editing.ts` maps core issue paths
   to a stat/tab/item/field target, and navigation falls back to the closest rendered
   ancestor `data-field` when the path points inside a control.
@@ -254,11 +254,30 @@ complete interaction walkthrough.
 
 ## Authentication and limitations
 
-Use a repository-scoped fine-grained PAT with Contents R/W, Pull requests R/W,
-Actions R/W and Metadata R. Session storage is the default; Remember on this device opts into
-local storage. Tokens are sent only to `api.github.com`. Disconnect clears both
-credential stores, but leaves local recovery snapshots intact; use **Recovery** in the ☰
-repository menu to discard those snapshots. Browser storage is not encrypted: use a trusted device.
+The editor signs in with a GitHub App using PKCE S256. `github/oauth.ts` keeps the
+pending verifier, CSRF state, and **Remember on this device** choice in session
+storage during the redirect. The Worker signs the state to bind it to the editor
+origin and handles GitHub's callback at `/stats/auth/callback`. It relays the code
+to the origin's `/editor/` path. The editor checks the returned state and removes
+the callback parameters before exchanging the code with the Worker. Only the
+access token enters editor memory. The Worker stores the refresh token in a
+host-only HttpOnly cookie scoped to `/stats` and checks the numeric GitHub user
+ID on every exchange and refresh. The editor checks the returned ID as well.
+
+`GitHubClient` shares a token provider across branch changes. It asks for a current
+token before each request and retries once after a GitHub 401. The provider
+refreshes silently on startup or within a minute of expiry and combines concurrent
+refresh requests. Sign-out clears the local credentials and asks the Worker to
+expire the cookie. Use **Recovery** in the ☰ repository menu to discard any
+saved editor drafts.
+
+Pages sets `VITE_GITHUB_OAUTH_CLIENT_ID` from the repository variable
+`GITHUB_OAUTH_CLIENT_ID`. `VITE_OAUTH_WORKER_URL` uses the repository variable
+`OAUTH_WORKER_URL` if set, then falls back to the earlier variable
+`GITHUB_OAUTH_PROXY_URL`. Its default is `https://oauth.d2clarity.com/stats` in
+production and `http://localhost:8787/stats` in Vite dev.
+See the deployment guide for the GitHub App permissions, Worker secrets, numeric
+allowlist, and local OAuth setup. [OAuth Worker setup](../../workers/oauth/README.md)
 
 Edits and unadded item drafts remain in memory while editing and are also recorded
 by local recovery; closing/reloading still warns for dirty files or unadded item

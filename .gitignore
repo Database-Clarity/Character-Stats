@@ -5,3 +5,6 @@ dist/
 # Local secrets
 .env.local
 *.local
+workers/oauth/.dev.vars*
+workers/oauth/.env*
+workers/oauth/.wrangler/

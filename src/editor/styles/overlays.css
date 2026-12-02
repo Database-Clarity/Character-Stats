@@ -158,14 +158,18 @@ progress {
 .login h1 {
     font-size: 16px;
 }
-.login details {
-    color: var(--muted);
-    font-size: 12px;
-    margin: 12px 0;
+.login-account {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
 }
-.login details ul {
-    padding-left: 20px;
-    line-height: 20px;
+.login-account img {
+    border-radius: 50%;
+}
+.login-sign-out {
+    margin-left: auto;
+    text-decoration: underline;
 }
 .login label {
     font-size: 12px;

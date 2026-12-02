@@ -320,8 +320,10 @@ describe('recovery snapshots', () => {
     });
 
     it('scopes keys by repository, branch, and local development source without credentials', () => {
+        const getToken = async () => 'sensitive-token';
+        const tokens = { getToken, refreshToken: getToken };
         const source = (owner: string, name: string, branch: string) =>
-            new GitHubDataSource(new GitHubClient('sensitive-token', { owner, name, branch }));
+            new GitHubDataSource(new GitHubClient(tokens, { owner, name, branch }));
         const key = recoveryKey(source('owner', 'repo', 'main'));
         expect(key).toBe(recoveryKey(source('owner', 'repo', 'main')));
         expect(key).not.toBe(recoveryKey(source('owner', 'repo', 'feature')));
@@ -343,14 +345,16 @@ describe('recovery IndexedDB persistence', () => {
         const indexedDB = createIndexedDBMock();
         vi.stubGlobal('indexedDB', indexedDB.factory);
 
+        const getToken = async () => 'test-token';
+        const tokens = { getToken, refreshToken: getToken };
         const firstKey = recoveryKey(
             new GitHubDataSource(
-                new GitHubClient('token', { owner: 'a', name: 'b', branch: 'main' }),
+                new GitHubClient(tokens, { owner: 'a', name: 'b', branch: 'main' }),
             ),
         );
         const otherKey = recoveryKey(
             new GitHubDataSource(
-                new GitHubClient('token', { owner: 'a', name: 'b', branch: 'dev' }),
+                new GitHubClient(tokens, { owner: 'a', name: 'b', branch: 'dev' }),
             ),
         );
         const record = { version: 1 as const, snapshots: [snapshot('snapshot-1', Date.now())] };
