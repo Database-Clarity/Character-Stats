@@ -45,13 +45,19 @@ export function QuickJump({
                         tab,
                         field: '',
                         itemKey: key,
+                        aliases:
+                            entity.aliasesKey && Array.isArray(item[entity.aliasesKey])
+                                ? (item[entity.aliasesKey] as unknown[]).join(' ')
+                                : '',
                         label: `${spec.name} / ${collectionLabel(tab)} / ${item.Name} ${item[identityKey(entity)]}`,
                     })),
                 ]),
             ];
         })
         .filter((option) =>
-            `${option.label} ${option.tab}`.toLowerCase().includes(query.toLowerCase()),
+            `${option.label} ${option.tab} ${'aliases' in option ? option.aliases : ''}`
+                .toLowerCase()
+                .includes(query.toLowerCase()),
         )
         .slice(0, 80);
     return (

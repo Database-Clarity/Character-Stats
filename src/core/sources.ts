@@ -11,7 +11,7 @@ import type { Curve } from './curves';
 import { entityRegistry } from './entities';
 import { statRegistry } from './stats';
 import { movementSpec } from './movement';
-import { isRecord, type EntitySpec, type ValidationIssue } from './fields';
+import { isRecord, type EntitySpec, type FieldSpec, type ValidationIssue } from './fields';
 
 export type FieldValue = number | string | FieldValue[] | Curve | { [key: string]: FieldValue };
 
@@ -19,8 +19,7 @@ export interface StatSource {
     Hash: number;
     Name: string;
     Fields: Record<string, FieldValue>;
-    Abilities?: Ability[];
-    SuperAbilities?: SuperAbility[];
+    Abilities?: (Ability | SuperAbility)[];
     Overrides?: (Override | SuperOverride)[];
     Notes?: string;
 }
@@ -112,6 +111,7 @@ function canonical(
     value: unknown,
     collections?: Readonly<Record<string, EntitySpec>>,
     collection?: EntitySpec,
+    fields?: readonly FieldSpec[],
 ): unknown {
     if (Array.isArray(value)) {
         const list = [...value];
@@ -123,19 +123,41 @@ function canonical(
                 ),
             );
         }
-        return list.map((v) => canonical(v));
+        return list.map((v) => canonical(v, undefined, undefined, collection?.fields));
     }
     if (!isRecord(value)) {
         return value;
     }
+    const entryFields =
+        fields ??
+        Object.values(entityRegistry).find((entity) =>
+            entity.fields.some(
+                (field) => field.refTypeField && Object.hasOwn(value, field.refTypeField),
+            ),
+        )?.fields;
+    const fieldOrder = entryFields
+        ? [...new Set([...entryFields.map((field) => field.key), ...order])]
+        : order;
     return Object.fromEntries(
         Object.keys(value)
             .sort((a, b) => {
-                const ai = order.indexOf(a),
-                    bi = order.indexOf(b);
+                const ai = fieldOrder.indexOf(a),
+                    bi = fieldOrder.indexOf(b);
                 return (ai < 0 ? Infinity : ai) - (bi < 0 ? Infinity : bi) || compare(a, b);
             })
-            .map((k) => [k, canonical(value[k], undefined, collections?.[k])]),
+            .map((k) => {
+                const field = entryFields?.find((field) => field.key === k);
+                return [
+                    k,
+                    canonical(
+                        value[k],
+                        undefined,
+                        collections?.[k] ??
+                            (field?.kind === 'objectArray' ? field.entity : undefined),
+                        field?.kind === 'object' ? field.entity?.fields : undefined,
+                    ),
+                ];
+            }),
     );
 }
 

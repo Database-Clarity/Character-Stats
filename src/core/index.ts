@@ -2,6 +2,7 @@ export * from './fields';
 export * from './curves';
 export * from './entities';
 export * from './stats';
+export * from './subclasses';
 export * from './movement';
 export * from './config';
 export * from './sources';

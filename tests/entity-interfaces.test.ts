@@ -3,6 +3,8 @@ import {
     abilitySpec,
     superAbilitySpec,
     overrideSpec,
+    overrideRuleSpec,
+    superOverrideRuleSpec,
     superOverrideSpec,
     movementClassSpec,
     movementRulesSpec,
@@ -14,6 +16,9 @@ import {
     type Ability,
     type SuperAbility,
     type Override,
+    type OverrideRule,
+    type SuperOverrideRule,
+    type RuleMatch,
     type SuperOverride,
     type MovementClass,
 } from '../src/core';
@@ -23,9 +28,7 @@ const abilityKeys = {
     Hash: true,
     Name: true,
     BaseCooldown: true,
-    PVPBaseCooldown: true,
     ChunkEnergyScalar: true,
-    PVPChunkEnergyScalar: true,
     ChargeBasedScaling: true,
     Notes: true,
 } satisfies Record<keyof Ability, true>;
@@ -34,9 +37,7 @@ const superAbilityKeys = {
     Hash: true,
     Name: true,
     BaseCooldown: true,
-    PVPBaseCooldown: true,
     ActiveRegenScalar: true,
-    PVPActiveRegenScalar: true,
     BaseDuration: true,
     EnhancedDurationTooltip: true,
     Notes: true,
@@ -45,26 +46,16 @@ const superAbilityKeys = {
 const overrideKeys = {
     Hash: true,
     Name: true,
-    Requirements: true,
-    CooldownOverride: true,
-    PVPCooldownOverride: true,
-    Scalar: true,
-    PVPScalar: true,
-    ChunkEnergyOverride: true,
-    PVPChunkEnergyOverride: true,
+    Rules: true,
+    AlsoMatches: true,
     Notes: true,
 } satisfies Record<keyof Override, true>;
 
 const superOverrideKeys = {
     Hash: true,
     Name: true,
-    Requirements: true,
-    CooldownOverride: true,
-    PVPCooldownOverride: true,
-    Scalar: true,
-    PVPScalar: true,
-    ActiveRegenOverride: true,
-    PVPActiveRegenOverride: true,
+    Rules: true,
+    AlsoMatches: true,
     Notes: true,
 } satisfies Record<keyof SuperOverride, true>;
 
@@ -72,7 +63,6 @@ const movementClassKeys = {
     ClassHash: true,
     Name: true,
     BaseMobility: true,
-    BaseMobilityPVP: true,
     BaseSprintSpeed: true,
     Notes: true,
 } satisfies Record<keyof MovementClass, true>;
@@ -89,14 +79,18 @@ const movementRulesKeys = {
     CrouchSpeedCap: true,
     MaxMobility: true,
 } satisfies Record<keyof MovementRules, true>;
-const movementEffectKeys = { Type: true, Values: true, BoostedValues: true } satisfies Record<
-    keyof MovementEffect,
-    true
->;
+const movementEffectKeys = {
+    Type: true,
+    Values: true,
+    BoostedValues: true,
+    Posture: true,
+} satisfies Record<keyof MovementEffect, true>;
 const movementSourceKeys = {
     Hash: true,
     Name: true,
     RefType: true,
+    RequiredPieces: true,
+    PerkHash: true,
     Activation: true,
     Effects: true,
     AlsoMatches: true,
@@ -104,11 +98,34 @@ const movementSourceKeys = {
     Notes: true,
 } satisfies Record<keyof MovementSourceEntry, true>;
 
+const matchKeys = { Ability: true, Subclass: true, Super: true } satisfies Record<
+    keyof RuleMatch,
+    true
+>;
+const overrideRuleKeys = {
+    Match: true,
+    CooldownOverride: true,
+    Scalar: true,
+    ChunkEnergyOverride: true,
+} satisfies Record<keyof OverrideRule, true>;
+const superOverrideRuleKeys = {
+    Match: true,
+    CooldownOverride: true,
+    Scalar: true,
+    ActiveRegenOverride: true,
+} satisfies Record<keyof SuperOverrideRule, true>;
 describe('explicit entity interfaces', () => {
     it.each([
         { name: 'Ability', spec: abilitySpec, keys: abilityKeys },
         { name: 'SuperAbility', spec: superAbilitySpec, keys: superAbilityKeys },
         { name: 'Override', spec: overrideSpec, keys: overrideKeys },
+        {
+            name: 'RuleMatch',
+            spec: overrideRuleSpec.fields.find((field) => field.key === 'Match')!.entity!,
+            keys: matchKeys,
+        },
+        { name: 'OverrideRule', spec: overrideRuleSpec, keys: overrideRuleKeys },
+        { name: 'SuperOverrideRule', spec: superOverrideRuleSpec, keys: superOverrideRuleKeys },
         { name: 'SuperOverride', spec: superOverrideSpec, keys: superOverrideKeys },
         { name: 'MovementClass', spec: movementClassSpec, keys: movementClassKeys },
         { name: 'MovementRules', spec: movementRulesSpec, keys: movementRulesKeys },

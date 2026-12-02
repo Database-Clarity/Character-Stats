@@ -1,3 +1,4 @@
+import { calculateChunkEnergy } from '../core/calc';
 import { describe, expect, it } from 'vitest';
 import { effectiveCooldown, effectiveSuperDuration } from '../core/calc';
 import { formatChargeList } from '../core/locale';
@@ -5,7 +6,6 @@ import { abilityStats, movement, statNames, stats } from './data';
 import { activeOverrides, presets, selectedAbility } from './loadout';
 import {
     abilityResult,
-    chunkEnergy,
     fieldValue,
     metricsFor,
     movementResult,
@@ -72,21 +72,25 @@ describe('reference calculations', () => {
         const ability = {
             Name: 'Example',
             Hash: 12,
-            BaseCooldown: 10,
-            ChunkEnergyScalar: 1,
-            PVPChunkEnergyScalar: 0.9,
+            BaseCooldown: { pve: 10 },
+            ChunkEnergyScalar: { pve: 1, pvp: 0.9 },
         };
         const first = {
             Name: 'First',
             Hash: 1,
-            Requirements: [0, 12],
-            ChunkEnergyOverride: [0.8, 0.6],
-            PVPChunkEnergyOverride: [0.4, 0],
+            Rules: [
+                { Match: {}, ChunkEnergyOverride: { pve: 0.8, pvp: 0.4 } },
+                { Match: { Ability: 12 }, ChunkEnergyOverride: { pve: 0.6, pvp: 0 } },
+            ],
         };
-        const second = { Name: 'Second', Hash: 2, Requirements: [13], ChunkEnergyOverride: [0.2] };
-        expect(chunkEnergy(ability, [first, second], 'PVE')).toBe(0.6);
-        expect(chunkEnergy(ability, [first, second], 'PVP')).toBe(0);
-        expect(chunkEnergy(ability, [second], 'PVP')).toBe(ability.PVPChunkEnergyScalar);
+        const second = {
+            Name: 'Second',
+            Hash: 2,
+            Rules: [{ Match: { Ability: 13 }, ChunkEnergyOverride: { pve: 0.2 } }],
+        };
+        expect(calculateChunkEnergy(ability, [first, second], 'PVE')).toBe(0.6);
+        expect(calculateChunkEnergy(ability, [first, second], 'PVP')).toBe(0);
+        expect(calculateChunkEnergy(ability, [second], 'PVP')).toBe(ability.ChunkEnergyScalar.pvp);
     });
 
     it('tracks stacked and boosted Mobility deltas before capping and reports exact jump bounds', () => {

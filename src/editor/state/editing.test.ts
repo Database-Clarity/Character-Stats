@@ -15,9 +15,9 @@ import {
     collectChanges,
     groupSnapshot,
     createItemDraft,
-    editRequirement,
     followEntityIdentity,
     groupByField,
+    groupValue,
     groupRowsByValue,
     labelParts,
     hasDraftIdentity,
@@ -26,11 +26,9 @@ import {
     entityRowKey,
     issueTarget,
     nextGroupSnapshot,
-    revertRequirementTable,
     sameValue,
     selectEntityFormSession,
     sharedEntityFields,
-    toggleParallel,
     updateNestedField,
     updateEntityGroupField,
 } from './editing';
@@ -38,17 +36,20 @@ import {
 describe('cooldown ability groups', () => {
     it('keeps a row in its snapshot group while its BaseCooldown is edited', () => {
         const rows = [
-            { item: { Hash: 1, BaseCooldown: 30 }, deleted: false, old: undefined },
-            { item: { Hash: 2, BaseCooldown: 3 }, deleted: false, old: undefined },
+            { item: { Hash: 1, BaseCooldown: { pve: 30 } }, deleted: false, old: undefined },
+            { item: { Hash: 2, BaseCooldown: { pve: 3 } }, deleted: false, old: undefined },
         ];
         const snapshot = groupSnapshot(rows, 'Hash', 'BaseCooldown');
-        const edited = [rows[0]!, { ...rows[1]!, item: { Hash: 2, BaseCooldown: 3000 } }];
-        const stable = groupRowsByValue(edited, (row) => snapshot.get(String(row.item.Hash)));
+        const field = groupByField(abilitySpec)!;
+        const edited = [rows[0]!, { ...rows[1]!, item: { Hash: 2, BaseCooldown: { pve: 3000 } } }];
+        const stable = groupRowsByValue(edited, (row) =>
+            groupValue(field, snapshot.get(String(row.item.Hash))),
+        );
         expect(stable.groups.map((group) => group.value)).toEqual([3, 30]);
         expect(
-            groupRowsByValue(edited, (row) => row.item.BaseCooldown).groups.map(
-                (group) => group.value,
-            ),
+            groupRowsByValue(edited, (row) =>
+                groupValue(groupByField(abilitySpec)!, row.item.BaseCooldown),
+            ).groups.map((group) => group.value),
         ).toEqual([30, 3000]);
     });
 
@@ -74,12 +75,26 @@ describe('cooldown ability groups', () => {
 
     it('groups strictly by equal finite BaseCooldown values', () => {
         const rows = [
-            { item: { Hash: 1, BaseCooldown: 30, Scalar: 0.5 }, deleted: false, old: undefined },
-            { item: { Hash: 2, BaseCooldown: 30, Scalar: 0.8 }, deleted: false, old: undefined },
-            { item: { Hash: 3, BaseCooldown: 60, Scalar: 0.5 }, deleted: false, old: undefined },
+            {
+                item: { Hash: 1, BaseCooldown: { pve: 30 }, Scalar: 0.5 },
+                deleted: false,
+                old: undefined,
+            },
+            {
+                item: { Hash: 2, BaseCooldown: { pve: 30 }, Scalar: 0.8 },
+                deleted: false,
+                old: undefined,
+            },
+            {
+                item: { Hash: 3, BaseCooldown: { pve: 60 }, Scalar: 0.5 },
+                deleted: false,
+                old: undefined,
+            },
             { item: { Hash: 4, BaseCooldown: Number.NaN }, deleted: false, old: undefined },
         ];
-        const { groups, ungrouped } = groupRowsByValue(rows, (row) => row.item.BaseCooldown);
+        const { groups, ungrouped } = groupRowsByValue(rows, (row) =>
+            groupValue(groupByField(abilitySpec)!, row.item.BaseCooldown),
+        );
         expect(
             groups.map(({ value: cooldown, rows: group }) => [
                 cooldown,
@@ -97,40 +112,38 @@ describe('cooldown ability groups', () => {
             {
                 Hash: 1,
                 Name: 'Shared name',
-                BaseCooldown: 30,
-                PVPBaseCooldown: 35,
-                ChunkEnergyScalar: 0.5,
-                PVPChunkEnergyScalar: 0.4,
+                BaseCooldown: { pve: 30, pvp: 35 },
+                ChunkEnergyScalar: { pve: 0.5, pvp: 0.4 },
                 ChargeBasedScaling: [0.5],
                 Notes: 'One entry',
             },
             {
                 Hash: 2,
                 Name: 'Shared name',
-                BaseCooldown: 30,
-                PVPBaseCooldown: 40,
-                ChunkEnergyScalar: 0.8,
-                PVPChunkEnergyScalar: 0.6,
+                BaseCooldown: { pve: 30, pvp: 40 },
+                ChunkEnergyScalar: { pve: 0.8 },
+
                 ChargeBasedScaling: [0.8],
                 Notes: 'Another entry',
             },
         ];
         expect(sharedEntityFields(abilitySpec, members, 'Hash').map((field) => field.key)).toEqual([
             'Name',
-            'BaseCooldown',
         ]);
     });
 
     it('updates every group member, preserves identities, and supports per-member restores', () => {
         const items = [
-            { Hash: 1, Name: 'A', BaseCooldown: 30 },
-            { Hash: 2, Name: 'B', BaseCooldown: 30 },
-            { Hash: 3, Name: 'C', BaseCooldown: 60 },
+            { Hash: 1, Name: 'A', BaseCooldown: { pve: 30 } },
+            { Hash: 2, Name: 'B', BaseCooldown: { pve: 30 } },
+            { Hash: 3, Name: 'C', BaseCooldown: { pve: 60 } },
         ];
-        const edited = updateEntityGroupField(items, 'Hash', ['1', '2'], 'BaseCooldown', () => 45);
+        const edited = updateEntityGroupField(items, 'Hash', ['1', '2'], 'BaseCooldown', () => ({
+            pve: 45,
+        }));
         expect(edited).toEqual([
-            { Hash: 1, Name: 'A', BaseCooldown: 45 },
-            { Hash: 2, Name: 'B', BaseCooldown: 45 },
+            { Hash: 1, Name: 'A', BaseCooldown: { pve: 45 } },
+            { Hash: 2, Name: 'B', BaseCooldown: { pve: 45 } },
             items[2],
         ]);
         const restored = updateEntityGroupField(
@@ -138,11 +151,17 @@ describe('cooldown ability groups', () => {
             'Hash',
             ['1', '2'],
             'BaseCooldown',
-            (item) => (item.Hash === 1 ? 30 : 35),
+            (item) => ({ pve: item.Hash === 1 ? 30 : 35 }),
         );
-        expect(restored.map((item) => item.BaseCooldown)).toEqual([30, 35, 60]);
+        expect(restored.map((item) => item.BaseCooldown)).toEqual([
+            { pve: 30 },
+            { pve: 35 },
+            { pve: 60 },
+        ]);
         expect(() =>
-            updateEntityGroupField(items, 'Hash', ['1', 'missing'], 'BaseCooldown', () => 45),
+            updateEntityGroupField(items, 'Hash', ['1', 'missing'], 'BaseCooldown', () => ({
+                pve: 45,
+            })),
         ).toThrow('An ability group member no longer exists');
     });
 });
@@ -222,97 +241,6 @@ describe('nested semantic changes and reverts', () => {
         source.Effects.reverse();
         next.Sources.reverse();
         expect(changesFor(next)).toEqual([]);
-    });
-});
-
-describe('requirement and parallel-array editing', () => {
-    const value = {
-        Requirements: [11, 22],
-        Scalar: [0.5, 0.8],
-        ChunkEnergyOverride: [0.3, 0.4],
-        Notes: 'keep',
-    };
-    it('adds a row to every enabled parallel array without mutating the source', () => {
-        const next = editRequirement(value, overrideSpec.fields, 'Requirements', {
-            type: 'add',
-            hash: 0,
-        });
-        expect(next.Requirements).toEqual([11, 22, 0]);
-        expect(next.Scalar).toEqual([0.5, 0.8, 1]);
-        expect(next.ChunkEnergyOverride).toEqual([0.3, 0.4, 1]);
-        expect(value.Requirements).toEqual([11, 22]);
-    });
-    it('removes and reorders corresponding values atomically', () => {
-        const moved = editRequirement(value, overrideSpec.fields, 'Requirements', {
-            type: 'move',
-            index: 0,
-            to: 1,
-        });
-        expect(moved).toMatchObject({
-            Requirements: [22, 11],
-            Scalar: [0.8, 0.5],
-            ChunkEnergyOverride: [0.4, 0.3],
-        });
-        expect(
-            editRequirement(moved, overrideSpec.fields, 'Requirements', {
-                type: 'remove',
-                index: 0,
-            }),
-        ).toMatchObject({ Requirements: [11], Scalar: [0.5], ChunkEnergyOverride: [0.3] });
-    });
-    it('does not create disabled arrays when adding requirements', () => {
-        expect(
-            editRequirement({ Requirements: [1] }, overrideSpec.fields, 'Requirements', {
-                type: 'add',
-                hash: -123,
-            }),
-        ).toEqual({ Requirements: [1, -123] });
-    });
-    it('enables optional columns at the current requirement length and removes disabled keys', () => {
-        const field = overrideSpec.fields.find((f) => f.key === 'Scalar')!;
-        expect(toggleParallel({ Requirements: [1, 2, 3] }, field, true)).toEqual({
-            Requirements: [1, 2, 3],
-            Scalar: [1, 1, 1],
-        });
-        expect(toggleParallel(value, field, false)).not.toHaveProperty('Scalar');
-    });
-});
-describe('malformed requirement recovery', () => {
-    it('does not trust length-like objects when enabling a parallel array', () => {
-        const scalar = overrideSpec.fields.find((field) => field.key === 'Scalar')!;
-        expect(
-            toggleParallel({ Requirements: { length: 1000000000 } }, scalar, true).Scalar,
-        ).toEqual([]);
-    });
-});
-
-describe('atomic requirement table revert', () => {
-    it('restores Requirements and every parallel array together', () => {
-        const saved = {
-            Requirements: [11, 22],
-            Scalar: [0.5, 0.8],
-            ChunkEnergyOverride: [0.3, 0.4],
-        };
-        const changed = {
-            Requirements: [22, 11],
-            Scalar: [0.8, 0.5],
-            ChunkEnergyOverride: [0.4, 0.3],
-            Notes: 'keep this edit',
-        };
-        expect(revertRequirementTable(changed, overrideSpec.fields, 'Requirements', saved)).toEqual(
-            { ...saved, Notes: 'keep this edit' },
-        );
-    });
-
-    it('removes optional parallel arrays absent in the saved table', () => {
-        expect(
-            revertRequirementTable(
-                { Requirements: [22], Scalar: [0.5] },
-                overrideSpec.fields,
-                'Requirements',
-                { Requirements: [11] },
-            ),
-        ).toEqual({ Requirements: [11] });
     });
 });
 
@@ -407,28 +335,28 @@ describe('item draft creation', () => {
     });
 
     it('starts required item-reference arrays empty instead of with a guessed hash', () => {
-        expect(createItemDraft(overrideSpec, []).Requirements).toEqual([]);
+        expect(createItemDraft(overrideSpec, []).Rules).toEqual([{ Match: {} }]);
     });
 
     it('copies non-identity fields into isolated duplicates that still require identity', () => {
         const item = {
             Hash: 1,
             Name: 'Test',
-            BaseCooldown: 100,
-            ChunkEnergyScalar: 1,
+            BaseCooldown: { pve: 100 },
+            ChunkEnergyScalar: { pve: 1 },
             ChargeBasedScaling: [1, 2],
         };
         const draft = createItemDraft(abilitySpec, [item, { Hash: 2 }], item);
         expect(draft.Hash).toBe('');
         expect(draft.Name).toBe('');
-        expect(draft.BaseCooldown).toBe(100);
+        expect(draft.BaseCooldown).toEqual({ pve: 100 });
         expect(hasDraftIdentity(abilitySpec, draft)).toBe(false);
         (draft.ChargeBasedScaling as number[])[0] = 9;
         expect(item.ChargeBasedScaling[0]).toBe(1);
     });
     it('uses spec constraints for required numeric arrays while leaving identity blank', () => {
         const draft = createItemDraft(movementClassSpec, []);
-        expect(draft.BaseMobility).toBe(1);
+        expect(draft.BaseMobility).toEqual({ pve: 1 });
         expect(draft.BaseSprintSpeed).toBe(1);
         expect(draft.ClassHash).toBe('');
         expect(draft.Name).toBe('');
@@ -449,15 +377,18 @@ describe('semantic change navigation', () => {
         Name: 'Grenade',
         Fields: { CooldownScalars: { Values: [1] } },
         Abilities: [
-            { Hash: 11, Name: 'A', BaseCooldown: 100, ChunkEnergyScalar: 1 },
-            { Hash: 22, Name: 'B', BaseCooldown: 200, ChunkEnergyScalar: 1 },
+            { Hash: 11, Name: 'A', BaseCooldown: { pve: 100 }, ChunkEnergyScalar: { pve: 1 } },
+            { Hash: 22, Name: 'B', BaseCooldown: { pve: 200 }, ChunkEnergyScalar: { pve: 1 } },
         ],
         Overrides: [],
     };
     it('matches collection items by identity instead of their array index', () => {
         const after = {
             ...before,
-            Abilities: [before.Abilities[1], { ...before.Abilities[0], BaseCooldown: 150 }],
+            Abilities: [
+                before.Abilities[1],
+                { ...before.Abilities[0], BaseCooldown: { pve: 150 } },
+            ],
         };
         const changes = collectChanges({ [file]: JSON.stringify(before) }, { [file]: after });
         expect(changes).toHaveLength(1);
@@ -465,7 +396,7 @@ describe('semantic change navigation', () => {
             stat: 'Grenade',
             tab: 'Abilities',
             itemKey: '11',
-            field: 'BaseCooldown',
+            field: 'BaseCooldown.pve',
             before: 100,
             after: 150,
         });

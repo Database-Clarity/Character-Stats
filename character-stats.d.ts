@@ -76,21 +76,22 @@ export interface Ability {
      */
     Name: string;
     /**
-     * Base cooldown in seconds at a stat value of 0 in PvE (and in PvP when PVPBaseCooldown is
-     * omitted). Applicable CooldownOverride values replace this base first (last matching
-     * replacement wins in collection order), then all matching Scalar entries multiply it, then
-     * CooldownScalars[min(stat value, 100)] multiplies the result.
+     * Base cooldown in seconds at stat 0, before overrides and stat scaling. PvP uses the PvE value
+     * when omitted.
      */
-    BaseCooldown: number;
-    /** Base cooldown in seconds at a stat value of 0 in PvP when it differs from PvE. */
-    PVPBaseCooldown?: number;
-    /**
-     * Nonnegative scalar for chunk energy gains in PvE (and in PvP when PVPChunkEnergyScalar is
-     * omitted).
-     */
-    ChunkEnergyScalar: number;
-    /** Nonnegative scalar for chunk energy gains in PvP when it differs from PvE. */
-    PVPChunkEnergyScalar?: number;
+    BaseCooldown: {
+        /** Value used in PvE. */
+        pve: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    };
+    /** Nonnegative multiplier for chunk energy gains. PvP uses the PvE value when omitted. */
+    ChunkEnergyScalar: {
+        /** Value used in PvE. */
+        pve: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    };
     /**
      * Entry i is the charge-rate scalar while i charges are stored (starting at i = 0). Array
      * length is the maximum number of charges. AbilityName, ChargeCount and ChargeBasedScaling
@@ -114,24 +115,25 @@ export interface SuperAbility {
      */
     Name: string;
     /**
-     * Fixed Super cooldown in seconds in PvE (and in PvP when PVPBaseCooldown is omitted),
-     * independent of the Super stat. Applicable CooldownOverride values replace this base first
-     * (last matching replacement wins in collection order), then all matching Scalar entries
-     * multiply it.
+     * Fixed base Super cooldown in seconds, independent of the Super stat. PvP uses the PvE value
+     * when omitted.
      */
-    BaseCooldown: number;
-    /** Fixed Super cooldown in seconds in PvP when it differs from PvE. */
-    PVPBaseCooldown?: number;
+    BaseCooldown: {
+        /** Value used in PvE. */
+        pve: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    };
     /**
-     * Nonnegative active Super regeneration scalar in PvE (and in PvP when PVPActiveRegenScalar is
-     * omitted), multiplied by EnergyGainScalar.
+     * Nonnegative active Super regeneration multiplier before stat scaling. PvP uses the PvE value
+     * when omitted.
      */
-    ActiveRegenScalar: number;
-    /**
-     * Nonnegative active Super regeneration scalar in PvP when it differs from PvE, multiplied by
-     * PVPEnergyGainScalar.
-     */
-    PVPActiveRegenScalar?: number;
+    ActiveRegenScalar: {
+        /** Value used in PvE. */
+        pve: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    };
     /**
      * Base active duration in seconds. Set only for Supers with a measured duration benefit from
      * enhanced Super stat.
@@ -148,89 +150,138 @@ export interface Override {
     /** D2 Manifest inventoryItem hash */
     Hash: number;
     /**
-     * For organization purposes only. Does not necessarily match the inventoryItem entry name from
-     * the D2 Manifest.
+     * For organization/debugging purposes only. Does not necessarily match the inventoryItem entry
+     * name from the D2 Manifest.
      */
     Name: string;
-    /**
-     * Any matching requirement selects this override for abilities in the same stat: 0 is a
-     * wildcard, positive values are ability manifest hashes, and negative values are negated
-     * subclass hashes requiring consumer-side resolution. Each matching index selects the
-     * corresponding parallel-array entry.
-     */
-    Requirements: number[];
-    /**
-     * Replacement base cooldown in seconds for matching Requirements in PvE (and in PvP when
-     * PVPCooldownOverride is omitted; at a stat value of 0 for non-Super abilities). Applied before
-     * all Scalar multipliers and, for non-Super abilities, CooldownScalars[min(stat value, 100)].
-     * If multiple replacements match, the last in collection order wins.
-     */
-    CooldownOverride?: number;
-    /**
-     * Replacement base cooldown in seconds for matching Requirements in PvP when it differs from
-     * PvE.
-     */
-    PVPCooldownOverride?: number;
-    /**
-     * Multiplies the cooldown duration for matching Requirements in PvE (and in PvP when PVPScalar
-     * is omitted). After BaseCooldown or CooldownOverride is selected, each active Scalar
-     * multiplies the result, then non-Super abilities also multiply it by CooldownScalars[min(stat
-     * value, 100)]. A Scalar of 0.8 makes the cooldown 20% shorter; 1.25 makes it 25% longer.
-     */
-    Scalar?: number[];
-    /** Multiplies the cooldown duration for matching Requirements in PvP when it differs from PvE. */
-    PVPScalar?: number[];
-    /** Chunk energy scalars for corresponding Requirements, applied in place of ChunkEnergyScalar. */
-    ChunkEnergyOverride?: number[];
-    /** Chunk energy scalars for corresponding Requirements in PvP when they differ from PvE. */
-    PVPChunkEnergyOverride?: number[];
+    /** Alternate inventory item hashes that activate this override once. */
+    AlsoMatches?: number[];
+    /** Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply. */
+    Rules: OverrideRule[];
 }
 
 export interface SuperOverride {
     /** D2 Manifest inventoryItem hash */
     Hash: number;
     /**
-     * For organization purposes only. Does not necessarily match the inventoryItem entry name from
-     * the D2 Manifest.
+     * For organization/debugging purposes only. Does not necessarily match the inventoryItem entry
+     * name from the D2 Manifest.
      */
     Name: string;
-    /**
-     * Any matching requirement selects this override for Supers: 0 is a wildcard, positive values
-     * are Super manifest hashes, and negative values are negated subclass hashes requiring
-     * consumer-side resolution. Each matching index selects the corresponding parallel-array entry.
-     */
-    Requirements: number[];
-    /**
-     * Replacement base cooldown in seconds for matching Requirements in PvE (and in PvP when
-     * PVPCooldownOverride is omitted).
-     */
-    CooldownOverride?: number;
-    /**
-     * Replacement base cooldown in seconds for matching Requirements in PvP when it differs from
-     * PvE.
-     */
-    PVPCooldownOverride?: number;
-    /**
-     * Multiplies the Super cooldown duration for matching Requirements in PvE (and in PvP when
-     * PVPScalar is omitted).
-     */
-    Scalar?: number[];
-    /**
-     * Multiplies the Super cooldown duration for matching Requirements in PvP when it differs from
-     * PvE.
-     */
-    PVPScalar?: number[];
-    /**
-     * Replacement active Super regeneration scalars for corresponding Requirements in PvE, applied
-     * in place of the Super's ActiveRegenScalar.
-     */
-    ActiveRegenOverride?: number[];
-    /**
-     * Replacement active Super regeneration scalars for corresponding Requirements in PvP when they
-     * differ from PvE.
-     */
-    PVPActiveRegenOverride?: number[];
+    /** Alternate inventory item hashes that activate this override once. */
+    AlsoMatches?: number[];
+    /** Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply. */
+    Rules: SuperOverrideRule[];
 }
+
+export interface RuleMatch {
+    /** Ability hash in this stat. */
+    Ability?: number;
+    /** Equipped subclass item hash. */
+    Subclass?: number;
+    /** Equipped Super ability hash. */
+    Super?: number;
+}
+
+export type OverrideRule = {
+    /** Conjunction of the supplied selectors. An empty object matches all. */
+    Match: RuleMatch;
+    /**
+     * Replacement base cooldown in seconds. The last matching replacement wins. PvP uses the PvE
+     * value when omitted. When PvE is omitted, the rule has no effect in PvE.
+     */
+    CooldownOverride?: {
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    } & ({ pve: number } | { pvp: number });
+    /**
+     * Cooldown multiplier. Multiply all matching scalars after selecting the base cooldown. PvP
+     * uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE.
+     */
+    Scalar?: {
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    } & ({ pve: number } | { pvp: number });
+    /**
+     * Replacement chunk energy scalar. The last matching replacement wins. PvP uses the PvE value
+     * when omitted. When PvE is omitted, the rule has no effect in PvE.
+     */
+    ChunkEnergyOverride?: {
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    } & ({ pve: number } | { pvp: number });
+} & ({ CooldownOverride: {
+    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+    pve?: number;
+    /** PvP uses the PvE value when omitted. */
+    pvp?: number;
+} & ({ pve: number } | { pvp: number }) } | { Scalar: {
+    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+    pve?: number;
+    /** PvP uses the PvE value when omitted. */
+    pvp?: number;
+} & ({ pve: number } | { pvp: number }) } | { ChunkEnergyOverride: {
+    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+    pve?: number;
+    /** PvP uses the PvE value when omitted. */
+    pvp?: number;
+} & ({ pve: number } | { pvp: number }) });
+
+export type SuperOverrideRule = {
+    /** Conjunction of the supplied selectors. An empty object matches all. */
+    Match: RuleMatch;
+    /**
+     * Replacement base cooldown in seconds. The last matching replacement wins. PvP uses the PvE
+     * value when omitted. When PvE is omitted, the rule has no effect in PvE.
+     */
+    CooldownOverride?: {
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    } & ({ pve: number } | { pvp: number });
+    /**
+     * Cooldown multiplier. Multiply all matching scalars after selecting the base cooldown. PvP
+     * uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE.
+     */
+    Scalar?: {
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    } & ({ pve: number } | { pvp: number });
+    /**
+     * Replacement active regeneration scalar. The last matching replacement wins. PvP uses the PvE
+     * value when omitted. When PvE is omitted, the rule has no effect in PvE.
+     */
+    ActiveRegenOverride?: {
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    } & ({ pve: number } | { pvp: number });
+} & ({ CooldownOverride: {
+    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+    pve?: number;
+    /** PvP uses the PvE value when omitted. */
+    pvp?: number;
+} & ({ pve: number } | { pvp: number }) } | { Scalar: {
+    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+    pve?: number;
+    /** PvP uses the PvE value when omitted. */
+    pvp?: number;
+} & ({ pve: number } | { pvp: number }) } | { ActiveRegenOverride: {
+    /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+    pve?: number;
+    /** PvP uses the PvE value when omitted. */
+    pvp?: number;
+} & ({ pve: number } | { pvp: number }) });
 
 export interface MovementClass {
     /** D2 Manifest class hash. */
@@ -240,10 +291,13 @@ export interface MovementClass {
      * name from the D2 Manifest.
      */
     Name: string;
-    /** Base hidden Mobility stat in PvE, and in PvP when no PvP value is specified. */
-    BaseMobility: number;
-    /** Base hidden Mobility stat in PvP when it differs from PvE. */
-    BaseMobilityPVP?: number;
+    /** Baseline hidden Mobility before equipped bonuses. PvP uses the PvE value when omitted. */
+    BaseMobility: {
+        /** Value used in PvE. */
+        pve: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    };
     /** Base sprint speed in m/s, independent of Mobility. */
     BaseSprintSpeed: number;
 }
@@ -287,7 +341,9 @@ export interface MovementRules {
 
 export interface MovementEffect {
     /** Movement effect to apply. */
-    Type: "Mobility" | "SprintBoost" | "ForwardMultiplier" | "SprintMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "StrafeAdditive" | "CrouchAdditive" | "GroundedMultiplier" | "JumpHeightMultiplier";
+    Type: "Mobility" | "SprintBoost" | "ForwardMultiplier" | "LongitudinalMultiplier" | "SidewaysMultiplier" | "SprintMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "StrafeAdditive" | "CrouchAdditive" | "GroundedMultiplier" | "JumpHeightMultiplier";
+    /** Optional posture restriction for speed effects. */
+    Posture?: "Standing" | "Crouched";
     /**
      * Entry i is the effect value with i + 1 stacks; length 1 for nonstacking effects. Unknown
      * Mobility/additive values use 0; unknown multipliers use 1.
@@ -298,10 +354,7 @@ export interface MovementEffect {
 }
 
 export interface MovementSource {
-    /**
-     * Manifest inventory item, plug, mod or perk hash, or item-category hash according to RefType;
-     * 0 warns that verification is needed.
-     */
+    /** Manifest hash in the definition table selected by RefType. */
     Hash: number;
     /**
      * For organization/debugging purposes only. Does not necessarily match the inventoryItem entry
@@ -309,29 +362,20 @@ export interface MovementSource {
      */
     Name: string;
     /** Manifest definition table used by Hash. */
-    RefType: "item" | "itemCategory";
+    RefType: "item" | "itemCategory" | "equipableItemSet";
     /**
      * Other inventory-item or plug hashes that activate this same source. Hash remains the primary
      * identity; apply the source only once.
      */
     AlsoMatches?: number[];
+    /** Minimum number of equipped set pieces needed to activate the set perk. */
+    RequiredPieces?: number;
+    /** DestinySandboxPerkDefinition hash granted at the required piece count. */
+    PerkHash?: number;
     /** When this source applies; callers select active sources. */
     Activation: "Always" | "WhileHeld";
     /** Effects from this source, with at most one entry for each effect type. */
-    Effects: Array<{
-        /** Movement effect to apply. */
-        Type: "Mobility" | "SprintBoost" | "ForwardMultiplier" | "SprintMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "StrafeAdditive" | "CrouchAdditive" | "GroundedMultiplier" | "JumpHeightMultiplier";
-        /**
-         * Entry i is the effect value with i + 1 stacks; length 1 for nonstacking effects. Unknown
-         * Mobility/additive values use 0; unknown multipliers use 1.
-         */
-        Values: number[];
-        /**
-         * Replacement values when every BoostRequiresAll hash is equipped; length must match
-         * Values.
-         */
-        BoostedValues?: number[];
-    }>;
+    Effects: MovementEffect[];
     /** All listed inventory-item hashes must be equipped before BoostedValues apply. */
     BoostRequiresAll?: number[];
 }
@@ -599,12 +643,12 @@ export interface Super {
      */
     PVPSuperDamageIncrease: number[];
     /**
-     * Percentage duration increase for SuperAbilities that define BaseDuration. Supers without
+     * Percentage duration increase for Abilities that define BaseDuration. Supers without
      * BaseDuration do not receive a duration change through this field. Stat values 100-200: index
      * = stat value - 100.
      */
     SuperDurationIncrease: number[];
-    SuperAbilities: SuperAbility[];
+    Abilities: SuperAbility[];
     Overrides: SuperOverride[];
 }
 
@@ -754,42 +798,7 @@ export interface Weapons {
 
 export interface Movement {
     /** Shared movement curves, state multipliers, and caps. */
-    Rules: {
-        /**
-         * Forward walk speed in m/s by hidden Mobility stat (0–100). Stat values 0-100: index =
-         * stat value.
-         */
-        WalkSpeed: number[];
-        /**
-         * Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility
-         * stat (0–100). Stat values 0-100: index = stat value.
-         */
-        TapJumpHeight: number[];
-        /**
-         * Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden
-         * Mobility stat (0–100). Where you land within the hold-jump range depends on your frame
-         * rate. Stat values 0-100: index = stat value.
-         */
-        HoldJumpHeightMin: number[];
-        /**
-         * Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by
-         * hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your
-         * frame rate. Stat values 0-100: index = stat value.
-         */
-        HoldJumpHeightMax: number[];
-        /** Multiplier for left, right, and backward walking. */
-        StrafeMultiplier: number;
-        /** Multiplier for crouched walking. */
-        CrouchMultiplier: number;
-        /** Maximum forward movement speed, including sprint, in m/s. */
-        ForwardSpeedCap: number;
-        /** Maximum strafe speed in m/s. */
-        StrafeSpeedCap: number;
-        /** Maximum crouched movement speed in m/s. */
-        CrouchSpeedCap: number;
-        /** Highest effective hidden Mobility stat; capped at the WalkSpeed curve domain. */
-        MaxMobility: number;
-    };
+    Rules: MovementRules;
     Classes: MovementClass[];
     Sources: MovementSource[];
     /** Locale ID for Movement.Overview */

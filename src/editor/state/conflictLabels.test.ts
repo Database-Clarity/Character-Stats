@@ -83,8 +83,8 @@ describe('summarizeValue', () => {
     });
 
     it('compacts objects to one line of JSON', () => {
-        expect(summarizeValue({ Name: 'Flux Grenade', BaseCooldown: 105.4 })).toBe(
-            '{"Name":"Flux Grenade","BaseCooldown":105.4}',
+        expect(summarizeValue({ Name: 'Flux Grenade', BaseCooldown: { pve: 105.4 } })).toBe(
+            '{"Name":"Flux Grenade","BaseCooldown":{"pve":105.4}}',
         );
     });
 

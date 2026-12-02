@@ -33,20 +33,25 @@ export function fixture(): SourceSet {
                     ]),
                 ),
             };
-            if ('Abilities' in spec.collections) {
+            if (Object.values(spec.collections).some((entry) => entry.role === 'ability')) {
                 source.Abilities = [
                     {
                         Hash: 1,
                         Name: 'Test ability',
-                        BaseCooldown: 100,
-                        ChunkEnergyScalar: 0.5,
+                        BaseCooldown: { pve: 100 },
+                        ChunkEnergyScalar: { pve: 0.5 },
                         Notes: 'Private note',
                     },
                 ];
             }
-            if ('SuperAbilities' in spec.collections) {
-                source.SuperAbilities = [
-                    { Hash: 2, Name: 'Test super', BaseCooldown: 200, ActiveRegenScalar: 1 },
+            if (Object.values(spec.collections).some((entry) => entry.role === 'superAbility')) {
+                source.Abilities = [
+                    {
+                        Hash: 2,
+                        Name: 'Test super',
+                        BaseCooldown: { pve: 200 },
+                        ActiveRegenScalar: { pve: 1 },
+                    },
                 ];
             }
             if ('Overrides' in spec.collections) {
@@ -77,7 +82,7 @@ export function fixture(): SourceSet {
                 {
                     ClassHash: 3655393761,
                     Name: 'Titan',
-                    BaseMobility: 0,
+                    BaseMobility: { pve: 0 },
                     BaseSprintSpeed: 8,
                     Notes: 'Do not export',
                 },
@@ -91,7 +96,9 @@ export function fixtureLocale(): LocaleData {
         ChargeBasedScaling: '{{AbilityName}} {{ChargeBasedScaling}} {{ChargeCount}}',
     };
     for (const spec of statRegistry) {
-        const entries = localeFields('Abilities' in spec.collections)
+        const entries = localeFields(
+            Object.values(spec.collections).some((entry) => entry.role === 'ability'),
+        )
             .filter((f) => f.key !== 'ChargeBasedScalingTooltip')
             .map((f) => [f.key, 'Text {{' + spec.fields[0]!.key + '}}{{Percent}}']);
         locale[spec.name] = Object.fromEntries(entries);

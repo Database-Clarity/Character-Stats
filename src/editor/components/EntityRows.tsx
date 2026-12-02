@@ -13,6 +13,7 @@ import {
     labelParts,
     equal,
     groupRowsByValue,
+    groupValue,
     nextGroupSnapshot,
     type GroupSnapshot,
     type EntityRow,
@@ -91,9 +92,10 @@ export const EntityRows = memo(function EntityRows({
             groupBy
                 ? groupRowsByValue(rows, (row) => {
                       const id = rowKey(row);
-                      return snapshotValues?.has(id)
+                      const value = snapshotValues?.has(id)
                           ? snapshotValues.get(id)
                           : row.item[groupBy.key];
+                      return groupValue(groupBy, value);
                   })
                 : undefined,
         [rows, groupBy, snapshotValues, idKey],
@@ -334,8 +336,10 @@ export const EntityRows = memo(function EntityRows({
                                                             .filter(
                                                                 (row) =>
                                                                     !row.deleted &&
-                                                                    row.item[groupBy.key] ===
-                                                                        cooldown,
+                                                                    groupValue(
+                                                                        groupBy,
+                                                                        row.item[groupBy.key],
+                                                                    ) === cooldown,
                                                             )
                                                             .map(rowKey);
                                                         if (currentIds.length > 1)

@@ -33,8 +33,8 @@ describe('malformed stat fields', () => {
                             {
                                 Hash: 1,
                                 Name: 'Source ability',
-                                BaseCooldown: 30,
-                                ChunkEnergyScalar: 1,
+                                BaseCooldown: { pve: 30 },
+                                ChunkEnergyScalar: { pve: 1 },
                             },
                         ],
                     }),

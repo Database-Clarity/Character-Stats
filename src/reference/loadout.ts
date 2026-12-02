@@ -1,4 +1,5 @@
-import type { ActivityMode, MovementJumpHeightInput } from '../core/calc';
+import { subclassHashes } from '../core/subclasses';
+import { matchesRule, type ActivityMode, type MovementJumpHeightInput } from '../core/calc';
 import type { Ability, SuperAbility } from '../core/entities';
 import { abilities, abilityStats, movement, stats, type AbilityStat, type Stat } from './data';
 
@@ -31,6 +32,13 @@ const grenades = {
         Warlock: 'Coldsnap Grenade|Healing Grenade|Storm Grenade|Threadling Grenade|Vortex Grenade',
     },
 };
+
+export function ruleContext(loadout: Loadout) {
+    return {
+        subclassHash: subclassHashes[loadout.guardian][loadout.element],
+        superHash: selectedAbility(loadout, 'Super').Hash,
+    };
+}
 
 // Each pair contains the powered melees and Supers for that element, in default selection order.
 const subclassAbilities: Record<Guardian, Record<Element, [string, string]>> = {
@@ -113,10 +121,10 @@ export function selectedAbility(loadout: Loadout, stat: AbilityStat): Ability | 
 
 export function eligibleOverrides(loadout: Loadout, stat: AbilityStat) {
     const { guardian, element } = loadout;
-    const hash = selectedAbility(loadout, stat).Hash;
+    const ability = selectedAbility(loadout, stat);
+    const context = ruleContext(loadout);
     return (stats[stat].source.Overrides ?? []).filter((override) => {
-        if (!override.Requirements.some((requirement) => requirement === 0 || requirement === hash))
-            return false;
+        if (!override.Rules.some(({ Match }) => matchesRule(Match, ability, context))) return false;
         switch (override.Name) {
             case 'Warlock':
                 return guardian === 'Warlock';
@@ -126,12 +134,6 @@ export function eligibleOverrides(loadout: Loadout, stat: AbilityStat) {
                 return guardian === 'Titan' && element === 'Void';
             case 'Bleak Watcher - Stasis Aspect':
                 return guardian === 'Warlock' && element === 'Stasis';
-            case 'Icefall Mantle - Exotic Arms':
-                return selectedAbility(loadout, 'Super').Name.startsWith('Glacial Quake');
-            case 'Mask of Bakris - Exotic Helmet':
-                return ['Gathering Storm', 'Arc Staff', "Storm's Edge", 'Silence and Squall'].some(
-                    (name) => selectedAbility(loadout, 'Super').Name.startsWith(name),
-                );
             default:
                 return true;
         }
@@ -139,7 +141,11 @@ export function eligibleOverrides(loadout: Loadout, stat: AbilityStat) {
 }
 
 export function activeOverrides(loadout: Loadout, stat: AbilityStat) {
-    return eligibleOverrides(loadout, stat).filter(({ Hash }) => loadout.overrides.includes(Hash));
+    return eligibleOverrides(loadout, stat).filter(
+        ({ Hash, AlsoMatches }) =>
+            loadout.overrides.includes(Hash) ||
+            AlsoMatches?.some((hash) => loadout.overrides.includes(hash)),
+    );
 }
 
 const movementOwners: Record<string, Guardian> = {
@@ -165,7 +171,11 @@ export function selectMovement(active: Equipped[], hash: number, enabled: boolea
         if (movementOwners[source.Name]) return 'armor';
         return source.Activation === 'WhileHeld' ? 'weapon' : source.Hash;
     };
-    return [...active.filter((source) => slot(source.hash) !== slot(hash)), { hash }];
+    const required = movement.Sources.find(({ Hash }) => Hash === hash)?.RequiredPieces;
+    return [
+        ...active.filter((source) => slot(source.hash) !== slot(hash)),
+        { hash, ...(required === undefined ? {} : { equippedPieces: required }) },
+    ];
 }
 
 export function configureLoadout(loadout: Loadout, guardian: Guardian, element: Element): Loadout {
@@ -201,8 +211,9 @@ export function reconcileOverrides(next: Loadout, previous?: Loadout): Loadout {
     const overrides = abilityStats
         .flatMap((stat) => eligibleOverrides(next, stat))
         .filter(
-            ({ Hash, Name }) =>
+            ({ Hash, Name, AlsoMatches }) =>
                 next.overrides.includes(Hash) ||
+                AlsoMatches?.some((hash) => next.overrides.includes(hash)) ||
                 (!prior.some((entry) => entry.Hash === Hash) &&
                     (Name === 'Warlock' || Name.endsWith(' - Subclass'))),
         )

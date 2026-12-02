@@ -30,19 +30,22 @@ describe('enhanced duration for support Supers', () => {
             const exported = project.data[String(superSpec.hash)] as {
                 SuperDurationIncrease: number[];
                 SuperDamageIncrease: number[];
-                SuperAbilities: SuperAbility[];
+                Abilities: SuperAbility[];
             };
             const exportedIncrease = exported.SuperDurationIncrease[statValue - 100];
             expect(exportedIncrease).toBe(increase);
             expect(exported.SuperDamageIncrease[statValue - 100]).toBe(damage);
 
             for (const abilityName of ['Ward of Dawn', 'Well of Radiance']) {
-                const ability = source.SuperAbilities?.find((entry) => entry.Name === abilityName);
+                const ability = source.Abilities?.find(
+                    (entry): entry is SuperAbility =>
+                        'ActiveRegenScalar' in entry && entry.Name === abilityName,
+                );
                 if (!ability) throw new Error(`Missing ${abilityName}`);
                 expect(ability.BaseDuration).toBe(30);
                 expect(effectiveSuperDuration(source, ability, statValue)).toBe(duration);
 
-                const exportedAbility = exported.SuperAbilities.find(
+                const exportedAbility = exported.Abilities.find(
                     (entry) => entry.Hash === ability.Hash,
                 );
                 expect(exportedAbility).toMatchObject({
@@ -82,7 +85,10 @@ describe('enhanced duration for support Supers', () => {
             if (!project.sources || !project.data) throw new Error('Project did not validate');
             const source = project.sources.stats.find((entry) => entry.Name === 'Super');
             if (!source) throw new Error('Missing Super source');
-            const ability = source.SuperAbilities?.find((entry) => entry.Name === 'Arc Staff');
+            const ability = source.Abilities?.find(
+                (entry): entry is SuperAbility =>
+                    'ActiveRegenScalar' in entry && entry.Name === 'Arc Staff',
+            );
             if (!ability) throw new Error('Missing Arc Staff');
 
             expect(ability.BaseDuration).toBeUndefined();
@@ -92,11 +98,9 @@ describe('enhanced duration for support Supers', () => {
                 'SuperDuration',
             );
             const exported = project.data[String(superSpec.hash)] as {
-                SuperAbilities: SuperAbility[];
+                Abilities: SuperAbility[];
             };
-            const exportedAbility = exported.SuperAbilities.find(
-                (entry) => entry.Hash === ability.Hash,
-            );
+            const exportedAbility = exported.Abilities.find((entry) => entry.Hash === ability.Hash);
             expect(exportedAbility).not.toHaveProperty('BaseDuration');
             expect(exportedAbility).not.toHaveProperty('EnhancedDurationTooltip');
         },

@@ -34,7 +34,7 @@ middleware or configuration changes are needed.
   and `statFilePath`, which finds a stat's file; use them instead of path literals.
 - `state/editing.ts` contains tested pure helpers: identity-based change targets,
   cyclic change navigation (including shared locale consumers), spec-based draft defaults, atomic requirement /
-  `lengthOf` parallel-array row edits and table reverts. Collection order alone is not a field change.
+  dependent numeric-array resizing and ordered rule edits. Order changes appear for collections with precedence.
 - `StatView` renders registered fields and collection tabs without per-stat form
   wiring. `FieldInput` handles all field kinds; numeric arrays have individual
   controls, not JSON textareas. `EntityForm` groups fields from their spec.
@@ -57,11 +57,11 @@ middleware or configuration changes are needed.
   one field changed or the item is unsaved. Quick jump and phone selection focus the item
   heading; **+** focuses the new draft's first field. **Undo delete** restores the entry
   with its last working values and selects it.
-- `RequirementEditor` handles reference arrays with subclass/parallel-column
-  semantics; `ReferenceArrayInput` handles ordinary `intArray` + `itemRef` fields.
-  Reference chips, grouped pickers, and enabled parallel columns use `lengthOf`, not field
-  name switches. Reverting Requirements restores the whole requirement/parallel-array
-  table atomically. `ChargeBasedScaling` and Movement arrays use `indexLabel` hints. On coarse pointers the Add requirement `Modal` passes `focusInput={false}`, so the search box is not autofocused. `duplicateNameNotes` (`manifestHelpers.ts`) gives every repeated subclass name a muted note (`HashIdentity` `note`): the class when all entries sharing the name have distinct ones, otherwise the hash.
+- `FieldInput` renders ordered rule rows through the generic object-array editor
+  and activity values through the compact numeric controls. Selector pickers use
+  `itemRef` and registered ability collections. `ReferenceArrayInput` shows identity
+  chips for item arrays. Pending Changes isolates activity leaves, and the Save
+  dialog uses the rule identity and nested field labels to describe conflicts.
 - `CurveEditor` uses core expansion/validation; converting Values to Segments
   preserves every expanded value exactly and verifies equality before applying.
   `convertCurve` reuses the previous or saved curve, with its rounding, when it expands to the
@@ -84,7 +84,7 @@ middleware or configuration changes are needed.
   looks up the cooldown curve's errors in the shared structural validation cache.
   The PvE/PvP activity selector controls both the selected ability's cooldown and the
   before/after results. Each comparison passes the individual override to core, including
-  unadded drafts, and filters on `appliedOverrides`. Subclass filters remain explicitly unresolved.
+  unadded drafts, and filters on `appliedOverrides`. Selector controls pass the subclass and equipped Super context to core.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
   numeric sliders, and IntersectionObserver-based outlines with Collapse/Expand
   all. Go-to navigation expands target ancestors, focuses and highlights fields.
@@ -98,10 +98,10 @@ middleware or configuration changes are needed.
   `Rules` object's fields directly with an outline, using the same `FieldsPage` as stat
   Fields tabs. `MovementContext`
   reads cached structural validation before calling core `movementSpeed` and `movementJumpHeight`, keeping Mobility,
-  Sprint, Walk, Strafe, Crouch, Tap jump, and Hold jump (range + frame-rate note) visible together. Class and activity
+  Sprint, all standing and crouched directions, Tap jump, and the Hold jump range visible together. Class and activity
   are global settings; every row shows its signed delta (under a **Δ vs no sources** heading) against the same settings
   with no active optional sources. `Capped:` labels appear only on rows a cap limits, and source rows show readable activation labels; caps and calculation errors remain visible.
-  Active sources retain their stack and boosted controls;
+  Active sources retain their stack and boosted controls. Set sources expose an equipped piece count;
   selecting a WhileHeld source replaces the previous one, and unchecking it clears
   that selection without removing Always sources. The summary and
   source selector stay together in one panel; below 1280px that panel is a toggled
@@ -181,7 +181,7 @@ middleware or configuration changes are needed.
   Escape or an outside click. It shows the spec's editor-only `help`, falling back to
   `description`, and is safe inside `<summary>` headings.
 - `textFormat.ts` holds count pluralization (`1 error`, `2 files`) and the display
-  name for collection keys (`SuperAbilities` shows as **Super abilities**; Quick jump
+  name for collection keys (all ability lists show as **Abilities**; Quick jump
   still matches the raw key).
 - `HashInput` is the digits-only text input for `hash` fields (no stepping, at most 10 digits); `NumberInput` sets
   `inputMode` (decimal by default, numeric for integers). `draftValidation.ts` is a context that
@@ -202,8 +202,7 @@ middleware or configuration changes are needed.
   Every manifest icon surface gets the same small corner marker.
 - Any `intArray` with `itemRef` uses removable identity chips and a manifest picker.
   Resolved hash chips show the manifest name followed by the hash in muted monospace text.
-  Plain reference arrays have no wildcard or negative-subclass semantics; requirement
-  tables retain those spec-declared semantics and their atomic parallel columns.
+  Override selectors use positive hashes and an empty match selects all loadouts.
 - The outline grows to fit its labels up to `min(30vw, 480px)` and wraps beyond that.
   It can collapse; below 1100px it becomes a closed floating
   disclosure, and up to 1365px it also starts closed with six or fewer entries (`outlineDefaultOpen` in `components/outlineDefault.ts`); a manual open or close survives crossing 1365px and page changes (a module-level map keyed by the `LongPage` label, read through `initialOutlineOpen`) but not 1100px. Labels wrap at word boundaries rather than truncating. The scroll observer watches the nearest scrolling ancestor (`scrollingAncestor` in `EditorPrimitives.tsx`), because at 600px and below the Text tab scrolls `.text-editor` instead of `.long-content`.
@@ -233,14 +232,11 @@ CSS inverts their black fill for the dark UI. The owner-provided
 
 ## Specs and styles
 
-This movement editor step adds no core helpers or behavior. Earlier editor
-domain-core additions are optional presentation hints on `FieldSpec`:
-`itemRef`, `refSubclassFilters`, `indexLabel`, `groupBy` (the field whose shared values group
-collection rows, e.g. `BaseCooldown` for abilities and Supers; found with `groupByField`), and
-`reciprocalLabel` (enables the plot's `1/y` reciprocal view on cooldown-scalar curves). Requirements, charge scaling,
-and Movement speed arrays opt into them in `core/entities/index.ts`. Existing
-validation/export APIs are unchanged. Schema generation deliberately selects its
-own keys, so hints do not leak into `schema.json` (verified byte-for-byte).
+`FieldSpec` drives field rendering, including `activityValue` and selector `itemRef` hints.
+`groupByValue` groups abilities and Supers by the PvE leaf of their base cooldown.
+`refTypeField` selects which Manifest table resolves an identity. The Manifest worker
+indexes armor sets and sandbox perks alongside inventory items. The
+`reciprocalLabel` hint enables a `1/y` reciprocal plot for cooldown scalars.
 
 Plain CSS is split into base/shell, forms, collections, overlays, and a small
 responsive entry stylesheet. It uses neutral graphite surfaces, 13px base text, 4px spacing units,
@@ -291,8 +287,7 @@ survives a crash before its IndexedDB transaction completes. There is no
 undo/redo stack or non-English editing. Concurrent source changes during editing
 offer reload with a per-path merge (conflicts are resolved in the Save dialog), or cancel. A workflow run may
 not be listed immediately after dispatch; use Refresh runs or the Actions link.
-Subclass-filter overrides remain unresolved as reported by core. Tooltip charge
-preview uses the first stored charge scaling entry; cooldown preview uses the
+Tooltip charge preview uses the first stored charge scaling entry; cooldown preview uses the
 selected ability and current overrides.
 
 Validation: `npm run format`, `npm run typecheck`, `npm test`, `npm run build`,

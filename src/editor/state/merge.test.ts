@@ -15,99 +15,68 @@ import {
     type PathSegment,
 } from './merge';
 
-describe('parallel requirement columns', () => {
-    const file = 'sources/stats/grenade.json';
-    const table = {
-        Requirements: [101, 202],
-        Scalar: [1, 1],
-        PVPScalar: [1.1, 1.2],
-        ChunkEnergyOverride: [0.8, 0.9],
-        PVPChunkEnergyOverride: [0.6, 0.7],
-    };
-    const doc = (values: object, notes?: string) => ({
-        Name: 'Grenade',
-        Overrides: [{ Hash: 99, Name: 'Example', ...values, ...(notes ? { Notes: notes } : {}) }],
-    });
-    const reordered = {
-        Requirements: [202, 101],
-        Scalar: [1, 1],
-        PVPScalar: [1.2, 1.1],
-        ChunkEnergyOverride: [0.9, 0.8],
-        PVPChunkEnergyOverride: [0.7, 0.6],
-    };
+describe('ordered override rules', () => {
+    const file = 'sources/stats/class.json';
+    const match = (Ability: number) => ({ Ability });
+    const row = (Ability: number, pve: number) => ({ Match: match(Ability), Scalar: { pve } });
+    const doc = (...Rules: unknown[]) => ({ Name: 'Class', Overrides: [{ Hash: 99, Rules }] });
+    const [a, b, c] = [row(101, 1), row(202, 2), row(303, 3)] as const;
 
-    it.each(['Scalar', 'PVPScalar', 'ChunkEnergyOverride', 'PVPChunkEnergyOverride'] as const)(
-        'follows the requirement hash when a remote reorder coincides with a local %s edit',
-        (column) => {
-            const result = mergeFile(
-                file,
-                doc(table),
-                doc({ ...table, [column]: [0.5, table[column][1]] }),
-                doc(reordered),
-            );
-            expect(result.conflicts).toEqual([]);
-            expect(result.value).toEqual(doc({ ...reordered, [column]: [table[column][1], 0.5] }));
-        },
-    );
-
-    it('merges independent row additions and cell edits, keeping every column aligned', () => {
-        const small = { Requirements: [101, 202], Scalar: [1, 2] };
-        const ours = { Requirements: [101, 303, 202], Scalar: [0.5, 3, 2] };
-        const remote = { Requirements: [101, 202, 404], Scalar: [1, 2.5, 4] };
-        expect(mergeFile(file, doc(small), doc(ours), doc(remote))).toEqual({
-            value: doc({ Requirements: [101, 303, 202, 404], Scalar: [0.5, 3, 2.5, 4] }),
+    it('merges leaf edits into the correct rule after a reorder', () => {
+        const updated = { ...a, Scalar: { pve: 1, pvp: 0.5 } };
+        expect(mergeFile(file, doc(a, b), doc(b, a), doc(updated, b))).toEqual({
+            value: doc(b, updated),
             conflicts: [],
         });
     });
 
-    it.each([
-        {
-            label: 'a duplicate hash',
-            local: { ...table, Requirements: [101, 101] },
-            remote: reordered,
-        },
-        {
-            label: 'deleting an edited row',
-            local: { ...table, Scalar: [0.5, 1] },
-            remote: { Requirements: [202], Scalar: [1] },
-        },
-        {
-            label: 'conflicting cell edits',
-            local: { ...table, Scalar: [0.5, 1] },
-            remote: { ...table, Scalar: [0.7, 1] },
-        },
-    ])(
-        'resolves $label as one table without overwriting other entity fields',
-        ({ local, remote }) => {
-            const result = mergeFile(file, doc(table), doc(local, 'local note'), doc(remote));
-            const conflict = only(result.conflicts);
-            expect(conflict.columns).toEqual(Object.keys(table));
-            expect(conflict.path).toEqual(['Overrides', seg(99), 'Requirements']);
-            expect(workingConflictValue(result.value, conflict)).toEqual(local);
-            expect(resolveConflict(result.value, conflict, 'theirs')).toEqual(
-                doc(remote, 'local note'),
-            );
-            const newer = doc({ ...local, Scalar: [0.3, 1] }, 'local note');
-            expect(editedSinceMerge(newer, conflict)).toBe(true);
-            expect(resolveConflict(newer, conflict, 'theirs')).toBe(newer);
-        },
-    );
-
-    it('does not silently choose an order when concurrent row moves are incompatible', () => {
-        const base = doc({ Requirements: [101, 202, 303], Scalar: [1, 2, 3] });
-        const ours = doc({ Requirements: [202, 101, 303], Scalar: [2, 1, 3] });
-        const remote = doc({ Requirements: [101, 303, 202], Scalar: [1, 3, 2] });
-        const result = mergeFile(file, base, ours, remote);
-        expect(only(result.conflicts).columns).toContain('Scalar');
-        expect(result.value).toEqual(ours);
+    it('combines compatible insertions and deletes', () => {
+        const added = row(404, 4);
+        expect(mergeFile(file, doc(a, b, c), doc(a, b, added, c), doc(b, c))).toEqual({
+            value: doc(b, added, c),
+            conflicts: [],
+        });
     });
 
-    it('conflicts when both sides replace the same requirement with different hashes', () => {
-        const base = doc({ Requirements: [101, 202], Scalar: [1, 2] });
-        const ours = doc({ Requirements: [303, 202], Scalar: [1, 2] });
-        const remote = doc({ Requirements: [404, 202], Scalar: [1, 2] });
-        const result = mergeFile(file, base, ours, remote);
-        expect(resolveConflict(result.value, only(result.conflicts), 'theirs')).toEqual(remote);
+    it('reports competing insertions at the same precedence', () => {
+        const { conflicts } = mergeFile(file, doc(a), doc(a, b), doc(a, c));
+        expect(conflicts[0]?.path).toEqual(['Overrides', { key: 'Hash', id: '99' }, 'Rules']);
+    });
+
+    it('requires a choice when independent row removals would leave no rules', () => {
+        const { value, conflicts } = mergeFile(file, doc(a, b), doc(a), doc(b));
+        expect(value).toEqual(doc(a));
+        expect(conflicts[0]?.path).toEqual(['Overrides', { key: 'Hash', id: '99' }, 'Rules']);
+    });
+
+    it('reports contradictory order at the array instead of silently reordering', () => {
+        const ours = doc(b, a, c);
+        const remote = doc(a, c, b);
+        const { value, conflicts } = mergeFile(file, doc(a, b, c), ours, remote);
+        expect(value).toEqual(ours);
+        expect(conflicts[0]?.path).toEqual(['Overrides', { key: 'Hash', id: '99' }, 'Rules']);
+        expect(resolveConflict(value, conflicts[0]!, 'theirs')).toEqual(remote);
+    });
+
+    it('merges disjoint PvE and PvP changes and targets conflicts at the activity leaf', () => {
+        const local = { ...a, Scalar: { pve: 2 } };
+        const remote = { ...a, Scalar: { pve: 1, pvp: 3 } };
+        expect(mergeFile(file, doc(a), doc(local), doc(remote))).toEqual({
+            value: doc({ ...a, Scalar: { pve: 2, pvp: 3 } }),
+            conflicts: [],
+        });
+        const conflict = mergeFile(file, doc(a), doc(local), doc(row(101, 4)));
+        expect(conflict.conflicts[0]?.path).toEqual([
+            'Overrides',
+            { key: 'Hash', id: '99' },
+            'Rules',
+            { key: 'Match', id: '{"Ability":101}' },
+            'Scalar',
+            'pve',
+        ]);
+        expect(resolveConflict(conflict.value, conflict.conflicts[0]!, 'theirs')).toEqual(
+            doc(row(101, 4)),
+        );
     });
 });
 
@@ -129,7 +98,7 @@ interface Doc {
 interface Ability {
     Hash: number;
     Name: string;
-    BaseCooldown: number;
+    BaseCooldown: { pve: number; pvp?: number };
 }
 
 interface StatFile {
@@ -699,27 +668,28 @@ describe('mergeFile with the stat registry', () => {
 
     it('applies changes to different abilities in the same stat file', () => {
         const ours = structuredClone(grenade);
-        byHash(ours.Abilities, ARCBOLT).BaseCooldown = 100;
+        byHash(ours.Abilities, ARCBOLT).BaseCooldown.pve = 100;
         const theirs = structuredClone(grenade);
-        byHash(theirs.Abilities, COLDSNAP).BaseCooldown = 200;
+        byHash(theirs.Abilities, COLDSNAP).BaseCooldown.pve = 200;
         const result = mergeFile(grenadePath, grenade, ours, theirs);
         expect(result.conflicts).toEqual([]);
         const merged = result.value as StatFile;
-        expect(byHash(merged.Abilities, ARCBOLT).BaseCooldown).toBe(100);
-        expect(byHash(merged.Abilities, COLDSNAP).BaseCooldown).toBe(200);
+        expect(byHash(merged.Abilities, ARCBOLT).BaseCooldown.pve).toBe(100);
+        expect(byHash(merged.Abilities, COLDSNAP).BaseCooldown.pve).toBe(200);
     });
 
     it('conflicts when the same ability changes differently', () => {
         const ours = structuredClone(grenade);
-        byHash(ours.Abilities, ARCBOLT).BaseCooldown = 100;
+        byHash(ours.Abilities, ARCBOLT).BaseCooldown.pve = 100;
         const theirs = structuredClone(grenade);
-        byHash(theirs.Abilities, ARCBOLT).BaseCooldown = 200;
+        byHash(theirs.Abilities, ARCBOLT).BaseCooldown.pve = 200;
         const result = mergeFile(grenadePath, grenade, ours, theirs);
         const conflict = only(result.conflicts);
         expect(conflict.path).toEqual([
             'Abilities',
             { id: String(ARCBOLT), key: 'Hash' },
             'BaseCooldown',
+            'pve',
         ]);
         expect(conflict).toMatchObject({ ours: 100, theirs: 200 });
     });

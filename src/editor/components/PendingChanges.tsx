@@ -101,10 +101,12 @@ function ChangeRows({
                             <strong>{change.kind + ' item'}</strong>
                         )}
                         {(() => {
+                            const spec = fieldSpecAt(change);
                             const diff = structuredDiff(
                                 change.before,
                                 change.after,
-                                fieldSpecAt(change)?.precision,
+                                spec?.precision,
+                                spec,
                             );
                             return diff ? (
                                 <div className="structured-diff mono">

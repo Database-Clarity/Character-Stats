@@ -1,9 +1,7 @@
 import { isAbilityRole, movementSpec, statRegistry, type EntitySpec } from '../../core';
 import { abilityKindOf, type ManifestEntry, type ManifestStatus } from '../manifest';
 
-export function identityLabel(hash: number, name?: string, requirement = false): string {
-    if (requirement && hash === 0) return 'All abilities (wildcard)';
-    if (requirement && hash < 0) return `Subclass: ${name ?? Math.abs(hash)}`;
+export function identityLabel(hash: number, name?: string): string {
     if (hash === 0) return 'Unset (0)';
     if (hash < 0 || !Number.isFinite(hash)) return 'Unknown hash';
     return name || 'Unknown hash';
@@ -51,11 +49,6 @@ export function pickedEntry(
     return next;
 }
 
-export interface PickerGroup {
-    title: string;
-    items: { hash: number; name: string; note?: string }[];
-}
-
 const CLASS_NAMES = ['Titan', 'Hunter', 'Warlock'];
 
 /**
@@ -79,18 +72,4 @@ export function duplicateNameNotes(
         );
     }
     return notes;
-}
-
-/** Filters picker groups by name or hash, dropping groups left empty while a query is typed. */
-export function filterPickerGroups(groups: readonly PickerGroup[], query: string): PickerGroup[] {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return [...groups];
-    return groups
-        .map((group) => ({
-            ...group,
-            items: group.items.filter((item) =>
-                `${item.name} ${item.hash}`.toLowerCase().includes(needle),
-            ),
-        }))
-        .filter((group) => group.items.length);
 }

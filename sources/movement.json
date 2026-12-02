@@ -86,23 +86,29 @@
     },
     "Classes": [
         {
-            "Name": "Hunter",
             "ClassHash": 671679327,
-            "Notes": "Update 9.1.5 set Hunter baseline Mobility to 70 PvE / 40 PvP (rescaled with 30 as 0) and default sprint speed to 8.6 m/s.",
-            "BaseMobility": 70,
-            "BaseMobilityPVP": 40,
-            "BaseSprintSpeed": 8.6
+            "Name": "Hunter",
+            "BaseMobility": {
+                "pve": 70,
+                "pvp": 40
+            },
+            "BaseSprintSpeed": 8.6,
+            "Notes": "Update 9.1.5 set Hunter baseline Mobility to 70 PvE / 40 PvP (rescaled with 30 as 0) and default sprint speed to 8.6 m/s."
         },
         {
-            "Name": "Titan",
             "ClassHash": 3655393761,
-            "BaseMobility": 0,
+            "Name": "Titan",
+            "BaseMobility": {
+                "pve": 0
+            },
             "BaseSprintSpeed": 8
         },
         {
-            "Name": "Warlock",
             "ClassHash": 2271682572,
-            "BaseMobility": 0,
+            "Name": "Warlock",
+            "BaseMobility": {
+                "pve": 0
+            },
             "BaseSprintSpeed": 8
         }
     ],
@@ -110,12 +116,12 @@
         {
             "Hash": 1657056865,
             "Name": "Ahamkara's Eye (One Thousand Voices)",
-            "Notes": "Exotic Fusion Rifle intrinsic (weapon hash 2069224589): while readied, multiplies sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and initial ground jump velocity by 0.875x (~0.79x ground jump apex height); forward walk and sprint are unaffected.",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
                 {
                     "Type": "StrafeMultiplier",
+                    "Posture": "Standing",
                     "Values": [
                         0.8333333
                     ]
@@ -126,17 +132,18 @@
                         0.79
                     ]
                 }
-            ]
+            ],
+            "Notes": "Exotic Fusion Rifle intrinsic (weapon hash 2069224589): while readied, multiplies standing sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and initial ground jump velocity by 0.875x (~0.79x ground jump apex height); crouched movement, forward walk and sprint are unaffected."
         },
         {
             "Hash": 3884127242,
             "Name": "Dornröschen (Sleeper Simulant)",
-            "Notes": "Exotic Linear Fusion Rifle intrinsic (weapon hash 4036115577): while readied, multiplies sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and initial ground jump velocity by ~0.8696x (~0.78x ground jump apex height); forward walk and sprint are unaffected.",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
                 {
                     "Type": "StrafeMultiplier",
+                    "Posture": "Standing",
                     "Values": [
                         0.8333333
                     ]
@@ -147,12 +154,12 @@
                         0.78
                     ]
                 }
-            ]
+            ],
+            "Notes": "Exotic Linear Fusion Rifle intrinsic (weapon hash 4036115577): while readied, multiplies standing sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and initial ground jump velocity by ~0.8696x (~0.78x ground jump apex height); crouched movement, forward walk and sprint are unaffected."
         },
         {
             "Hash": 2272984656,
             "Name": "Echo of Dilation",
-            "Notes": "Void Fragment: passively doubles crouch movement speed (x2.0), always reaching the 4 m/s crouch speed cap.",
             "RefType": "item",
             "Activation": "Always",
             "Effects": [
@@ -162,7 +169,8 @@
                         2
                     ]
                 }
-            ]
+            ],
+            "Notes": "Void Fragment: passively doubles crouch movement speed (x2.0), always reaching the 4 m/s crouch speed cap."
         },
         {
             "Hash": 1133590731,
@@ -183,7 +191,6 @@
         {
             "Hash": 1694242450,
             "Name": "Hydraulic Boosters (St0mp-EE5)",
-            "Notes": "Exotic Hunter leg intrinsic (item 193869520): grants the non-stacking 8.5 m/s sprint boost, extended slide, and class jump enhancement (sprint boost is redundant with Hunter's 8.6 m/s base sprint speed).",
             "RefType": "item",
             "Activation": "Always",
             "Effects": [
@@ -193,12 +200,12 @@
                         8.5
                     ]
                 }
-            ]
+            ],
+            "Notes": "Exotic Hunter leg intrinsic (item 193869520): grants the non-stacking 8.5 m/s sprint boost, extended slide, and class jump enhancement (sprint boost is redundant with Hunter's 8.6 m/s base sprint speed)."
         },
         {
             "Hash": 1694242448,
             "Name": "Illegally Modded Holster (Lucky Pants)",
-            "Notes": "Exotic Hunter leg intrinsic (item 193869522): grants the non-stacking 8.5 m/s sprint boost and extended slide while a Hand Cannon is readied (redundant with Hunter's 8.6 m/s base sprint speed).",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
@@ -208,12 +215,12 @@
                         8.5
                     ]
                 }
-            ]
+            ],
+            "Notes": "Exotic Hunter leg intrinsic (item 193869522): grants the non-stacking 8.5 m/s sprint boost and extended slide while a Hand Cannon is readied (redundant with Hunter's 8.6 m/s base sprint speed)."
         },
         {
             "Hash": 1458010786,
             "Name": "Lightweight Frame",
-            "Notes": "Verified Lightweight Frame intrinsics, Enhanced GL Micro-Missile Frame plugs (540070330, 745725302, 1278053348, 4024789138), Heat Lightweight frames (2167115920, 4108848057), and 7 Exotic Intrinsics granting the Lightweight movement bonus (Fighting Lion, Chaperone, Le Monarque, Manticore, Verglas Curve, Alethonym, Third Iteration). Excludes 2753228730 (Ergo Sum sword-frame plug sets sword heavy-attack type only and does not grant Lightweight movement speed). The Bungie Manifest links Lightweight Frame alias 3377988521 to nine craftable weapons, including Submission, Swordbreaker, and Chattering Bone.",
             "RefType": "item",
             "AlsoMatches": [
                 118439741,
@@ -262,17 +269,17 @@
                     ]
                 },
                 {
-                    "Type": "ForwardMultiplier",
+                    "Type": "LongitudinalMultiplier",
                     "Values": [
                         1.0625
                     ]
                 }
-            ]
+            ],
+            "Notes": "Verified Lightweight Frame intrinsics, Enhanced GL Micro-Missile Frame plugs (540070330, 745725302, 1278053348, 4024789138), Heat Lightweight frames (2167115920, 4108848057), and 7 Exotic Intrinsics granting the Lightweight movement bonus (Fighting Lion, Chaperone, Le Monarque, Manticore, Verglas Curve, Alethonym, Third Iteration). Excludes 2753228730 (Ergo Sum sword-frame plug sets sword heavy-attack type only and does not grant Lightweight movement speed). The Bungie Manifest links Lightweight Frame alias 3377988521 to nine craftable weapons, including Submission, Swordbreaker, and Chattering Bone."
         },
         {
             "Hash": 3241194942,
             "Name": "Linear Actuators (Dunemarchers)",
-            "Notes": "Exotic Titan leg intrinsic (item 1160559849): grants the non-stacking 8.5 m/s sprint boost and extended slide.",
             "RefType": "item",
             "Activation": "Always",
             "Effects": [
@@ -282,12 +289,12 @@
                         8.5
                     ]
                 }
-            ]
+            ],
+            "Notes": "Exotic Titan leg intrinsic (item 1160559849): grants the non-stacking 8.5 m/s sprint boost and extended slide."
         },
         {
             "Hash": 377257911,
             "Name": "MIDA Multi-Tool",
-            "Notes": "Verified Intrinsic plug for MIDA Multi-Tool (weapon hash 1331482397): +20 Mobility and x1.1102 forward/backward movement speed.",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
@@ -298,17 +305,17 @@
                     ]
                 },
                 {
-                    "Type": "ForwardMultiplier",
+                    "Type": "LongitudinalMultiplier",
                     "Values": [
                         1.1102
                     ]
                 }
-            ]
+            ],
+            "Notes": "Verified Intrinsic plug for MIDA Multi-Tool (weapon hash 1331482397): +20 Mobility and x1.1102 forward/backward movement speed."
         },
         {
             "Hash": 2213377102,
             "Name": "MIDA Synergy",
-            "Notes": "Base Lightweight (+20 Mobility, x1.0625) stacks with the MIDA Mini-Tool synergy bonus (x1.0449) when MIDA Multi-Tool is equipped -> 1.0625 * 1.0449 = 1.1102. Do not also apply Lightweight Frame for this weapon. Legacy MIDA Synergy trait 2179934441 is unlinked in the Bungie Manifest and grants no base Lightweight bonus.",
             "RefType": "item",
             "AlsoMatches": [
                 1057935015,
@@ -325,7 +332,7 @@
                     ]
                 },
                 {
-                    "Type": "ForwardMultiplier",
+                    "Type": "LongitudinalMultiplier",
                     "Values": [
                         1.0625
                     ],
@@ -336,12 +343,12 @@
             ],
             "BoostRequiresAll": [
                 1331482397
-            ]
+            ],
+            "Notes": "Base Lightweight (+20 Mobility, x1.0625) stacks with the MIDA Mini-Tool synergy bonus (x1.0449) when MIDA Multi-Tool is equipped -> 1.0625 * 1.0449 = 1.1102. Do not also apply Lightweight Frame for this weapon. Legacy MIDA Synergy trait 2179934441 is unlinked in the Bungie Manifest and grants no base Lightweight bonus."
         },
         {
             "Hash": 1888623310,
             "Name": "MIDA Synergy (Macro-Tool)",
-            "Notes": "Grants no base movement bonus; while MIDA Multi-Tool is equipped, grants +20 Mobility and x1.1102 forward/backward movement speed.",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
@@ -355,7 +362,7 @@
                     ]
                 },
                 {
-                    "Type": "ForwardMultiplier",
+                    "Type": "LongitudinalMultiplier",
                     "Values": [
                         1
                     ],
@@ -366,12 +373,12 @@
             ],
             "BoostRequiresAll": [
                 1331482397
-            ]
+            ],
+            "Notes": "Grants no base movement bonus; while MIDA Multi-Tool is equipped, grants +20 Mobility and x1.1102 forward/backward movement speed."
         },
         {
             "Hash": 3241194941,
             "Name": "Mecha Holster (Peacekeepers)",
-            "Notes": "Exotic Titan leg intrinsic (item 53126580): while a Submachine Gun is readied, grants +30 Mobility, non-stacking 8.5 m/s sprint boost, and extended slide.",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
@@ -387,12 +394,12 @@
                         8.5
                     ]
                 }
-            ]
+            ],
+            "Notes": "Exotic Titan leg intrinsic (item 53126580): while a Submachine Gun is readied, grants +30 Mobility, non-stacking 8.5 m/s sprint boost, and extended slide."
         },
         {
             "Hash": 3347978673,
             "Name": "Strange Protractor (Transversive Steps)",
-            "Notes": "Exotic Warlock leg intrinsic (item 138282166): grants the non-stacking 8.5 m/s sprint boost, extended slide, and +5 m/s crouched speed (always reaching the 4 m/s crouch speed cap).",
             "RefType": "item",
             "Activation": "Always",
             "Effects": [
@@ -408,12 +415,35 @@
                         5
                     ]
                 }
-            ]
+            ],
+            "Notes": "Exotic Warlock leg intrinsic (item 138282166): grants the non-stacking 8.5 m/s sprint boost, extended slide, and +5 m/s crouched speed (always reaching the 4 m/s crouch speed cap)."
+        },
+        {
+            "Hash": 2618364783,
+            "Name": "Sublime Transit (Per Audacia 4-Piece)",
+            "RefType": "equipableItemSet",
+            "RequiredPieces": 4,
+            "PerkHash": 3091068917,
+            "Activation": "Always",
+            "Effects": [
+                {
+                    "Type": "Mobility",
+                    "Values": [
+                        15
+                    ]
+                },
+                {
+                    "Type": "SprintBoost",
+                    "Values": [
+                        8.5
+                    ]
+                }
+            ],
+            "Notes": "Activates with at least four equipped Per Audacia armor pieces. The two-piece Primary Chain perk requires weapon kills and falls outside passive movement scope."
         },
         {
             "Hash": 117669763,
             "Name": "The Dance (Radiant Dance Machines)",
-            "Notes": "Exotic Hunter leg intrinsic (item 1702288800): passively active while a Primary weapon is readied and not aiming down sights. Grants +30 Mobility, x1.045 forward/backward walk and sprint speed (and crouched forward/backward), x1.1 sideways strafe speed (standing and crouched), and x1.2 run/crouch acceleration.",
             "RefType": "item",
             "Activation": "WhileHeld",
             "Effects": [
@@ -424,18 +454,19 @@
                     ]
                 },
                 {
-                    "Type": "ForwardMultiplier",
+                    "Type": "LongitudinalMultiplier",
                     "Values": [
                         1.045
                     ]
                 },
                 {
-                    "Type": "StrafeMultiplier",
+                    "Type": "SidewaysMultiplier",
                     "Values": [
                         1.1
                     ]
                 }
-            ]
+            ],
+            "Notes": "Exotic Hunter leg intrinsic (item 1702288800): passively active while a Primary weapon is readied and not aiming down sights. Grants +30 Mobility, x1.045 forward/backward walk and sprint speed (and crouched forward/backward), x1.1 sideways strafe speed (standing and crouched), and x1.2 run/crouch acceleration."
         }
     ]
 }

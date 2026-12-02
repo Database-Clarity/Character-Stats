@@ -232,39 +232,67 @@ function MovementControls({
                                         compact
                                     />
                                 </label>
-                                <small className="muted">{sentenceCase(entry.Activation)}</small>
+                                <small className="muted">
+                                    {entry.RequiredPieces === undefined
+                                        ? sentenceCase(entry.Activation)
+                                        : `${entry.RequiredPieces} pieces required`}
+                                </small>
                                 {state && (
                                     <div className="movement-source-controls">
-                                        <div className="movement-stack-control">
-                                            <span>Stacks</span>
-                                            <div
-                                                className="movement-stack-options"
-                                                role="group"
-                                                aria-label={`${entry.Name} stacks`}
-                                            >
-                                                {Array.from(
-                                                    {
-                                                        length: movementStackCount(
-                                                            entry,
-                                                            state.boosted,
-                                                        ),
-                                                    },
-                                                    (_, index) => index + 1,
-                                                ).map((stacks) => (
-                                                    <button
-                                                        key={stacks}
-                                                        type="button"
-                                                        aria-label={`${entry.Name}, ${stacks} stack${stacks === 1 ? '' : 's'}`}
-                                                        aria-pressed={state.stacks === stacks}
-                                                        onClick={() =>
-                                                            update(entry.Hash, { stacks })
-                                                        }
-                                                    >
-                                                        {stacks}
-                                                    </button>
-                                                ))}
+                                        {entry.RequiredPieces !== undefined && (
+                                            <label className="inline">
+                                                Equipped pieces
+                                                <input
+                                                    type="number"
+                                                    min={0}
+                                                    step={1}
+                                                    value={state.equippedPieces ?? 0}
+                                                    onChange={(event) => {
+                                                        const pieces =
+                                                            event.currentTarget.valueAsNumber;
+                                                        if (
+                                                            Number.isSafeInteger(pieces) &&
+                                                            pieces >= 0
+                                                        )
+                                                            update(entry.Hash, {
+                                                                equippedPieces: pieces,
+                                                            });
+                                                    }}
+                                                />
+                                            </label>
+                                        )}
+                                        {movementStackCount(entry, state.boosted) > 1 && (
+                                            <div className="movement-stack-control">
+                                                <span>Stacks</span>
+                                                <div
+                                                    className="movement-stack-options"
+                                                    role="group"
+                                                    aria-label={`${entry.Name} stacks`}
+                                                >
+                                                    {Array.from(
+                                                        {
+                                                            length: movementStackCount(
+                                                                entry,
+                                                                state.boosted,
+                                                            ),
+                                                        },
+                                                        (_, index) => index + 1,
+                                                    ).map((stacks) => (
+                                                        <button
+                                                            key={stacks}
+                                                            type="button"
+                                                            aria-label={`${entry.Name}, ${stacks} stack${stacks === 1 ? '' : 's'}`}
+                                                            aria-pressed={state.stacks === stacks}
+                                                            onClick={() =>
+                                                                update(entry.Hash, { stacks })
+                                                            }
+                                                        >
+                                                            {stacks}
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
                                         {!!entry.BoostRequiresAll?.length && (
                                             <label
                                                 className="check"

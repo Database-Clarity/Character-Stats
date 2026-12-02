@@ -1,4 +1,6 @@
 import {
+    activityValue,
+    calculateChunkEnergy,
     effectiveSuperDuration,
     loadoutActiveRegen,
     loadoutCooldown,
@@ -8,10 +10,9 @@ import {
     type MovementSpeedInput,
 } from '../core/calc';
 import { evaluateCurve, type Curve } from '../core/curves';
-import type { Ability, Override } from '../core/entities';
 import { formatChargeList, renderTooltip, resolveLocale } from '../core/locale';
 import { locale, movement, stats, type AbilityStat, type Stat } from './data';
-import { activeOverrides, selectedAbility, type Loadout } from './loadout';
+import { activeOverrides, ruleContext, selectedAbility, type Loadout } from './loadout';
 
 export function fieldValue(stat: Stat, key: string, value: number): number {
     const { source, spec } = stats[stat];
@@ -27,39 +28,18 @@ export function fieldValue(stat: Stat, key: string, value: number): number {
     );
 }
 
-export function chunkEnergy(
-    ability: Ability,
-    overrides: readonly Override[],
-    activity: ActivityMode,
-): number {
-    let scalar =
-        activity === 'PVP'
-            ? (ability.PVPChunkEnergyScalar ?? ability.ChunkEnergyScalar)
-            : ability.ChunkEnergyScalar;
-    for (const override of overrides) {
-        const values =
-            activity === 'PVP'
-                ? (override.PVPChunkEnergyOverride ?? override.ChunkEnergyOverride)
-                : override.ChunkEnergyOverride;
-        override.Requirements.forEach((requirement, index) => {
-            if (requirement === 0 || requirement === ability.Hash)
-                scalar = values?.[index] ?? scalar;
-        });
-    }
-    return scalar;
-}
-
 export function abilityResult(loadout: Loadout, stat: AbilityStat, value = loadout.points[stat]) {
     const ability = selectedAbility(loadout, stat);
     const { source } = stats[stat];
     const { activity } = loadout;
     const overrides = activeOverrides(loadout, stat);
-    const options = { activity, activeOverrides: overrides.map(({ Hash }) => Hash) };
+    const options = {
+        activity,
+        activeOverrides: overrides.map(({ Hash }) => Hash),
+        ...ruleContext(loadout),
+    };
     const result = loadoutCooldown(source, ability, value, options);
-    const base =
-        activity === 'PVP'
-            ? (ability.PVPBaseCooldown ?? ability.BaseCooldown)
-            : ability.BaseCooldown;
+    const base = activityValue(ability.BaseCooldown, activity);
     const applied = overrides.filter(({ Hash }) => result.appliedOverrides.includes(Hash));
     if ('ActiveRegenScalar' in ability) {
         return {
@@ -78,7 +58,7 @@ export function abilityResult(loadout: Loadout, stat: AbilityStat, value = loado
         base,
         ...result,
         applied,
-        chunk: chunkEnergy(ability, overrides, activity),
+        chunk: calculateChunkEnergy(ability, overrides, activity, options),
         charges: ability.ChargeBasedScaling?.map((rate, stored) => ({
             stored,
             rate,
@@ -122,9 +102,12 @@ export function tooltipEntries(loadout: Loadout, stat: Stat, enhanced: boolean) 
 
 const speedLanes = [
     { label: 'Sprint', direction: 'Forward', posture: 'Standing', sprint: true },
-    { label: 'Walk', direction: 'Forward', posture: 'Standing' },
-    { label: 'Strafe', direction: 'Strafe', posture: 'Standing' },
-    { label: 'Crouch', direction: 'Forward', posture: 'Crouched' },
+    { label: 'Standing forward', direction: 'Forward', posture: 'Standing' },
+    { label: 'Crouched forward', direction: 'Forward', posture: 'Crouched' },
+    { label: 'Standing backward', direction: 'Backward', posture: 'Standing' },
+    { label: 'Crouched backward', direction: 'Backward', posture: 'Crouched' },
+    { label: 'Standing sideways', direction: 'Sideways', posture: 'Standing' },
+    { label: 'Crouched sideways', direction: 'Sideways', posture: 'Crouched' },
 ] as const satisfies readonly ({ label: string } & Omit<
     MovementSpeedInput,
     'classHash' | 'activity' | 'sources'
@@ -143,6 +126,11 @@ export function movementResult(loadout: Loadout) {
     const referenceHoldMax = evaluateCurve(movement.Rules.HoldJumpHeightMax, max, [0, 100]);
     const deltas = loadout.movement.flatMap((active) => {
         const source = movement.Sources.find(({ Hash }) => Hash === active.hash)!;
+        if (
+            source.RequiredPieces !== undefined &&
+            (active.equippedPieces ?? 0) < source.RequiredPieces
+        )
+            return [];
         const effect = source.Effects.find(({ Type }) => Type === 'Mobility');
         if (!effect) return [];
         const values = active.boosted ? (effect.BoostedValues ?? effect.Values) : effect.Values;
@@ -158,6 +146,7 @@ export function movementResult(loadout: Loadout) {
         jumpScale: Math.max(jump.holdMax, referenceHoldMax),
         speeds: speedLanes.map(({ label, ...lane }) => ({
             label,
+            sprint: 'sprint' in lane,
             ...movementSpeed({ ...input, ...lane }, movement),
         })),
     };

@@ -83,3 +83,59 @@ export function objectArrayField(
 ): FieldSpec {
     return field(key, 'objectArray', { ...options, entity });
 }
+
+type ActivityNumberOptions = FieldOptions & { integer?: boolean; allowPvpOnly?: boolean };
+
+export function activityNumberField(key: string, options: ActivityNumberOptions): FieldSpec {
+    const {
+        integer,
+        allowPvpOnly,
+        min,
+        max,
+        exclusiveMin,
+        exclusiveMax,
+        round,
+        precision,
+        ...outer
+    } = options;
+    const constraints = {
+        ...(min === undefined ? {} : { min }),
+        ...(max === undefined ? {} : { max }),
+        ...(exclusiveMin === undefined ? {} : { exclusiveMin }),
+        ...(exclusiveMax === undefined ? {} : { exclusiveMax }),
+        ...(round === undefined ? {} : { round }),
+        ...(precision === undefined ? {} : { precision }),
+    };
+    const number = integer ? integerField : numberField;
+    const pvp = 'PvP uses the PvE value when omitted.';
+    const pve = allowPvpOnly ? ' When PvE is omitted, the rule has no effect in PvE.' : '';
+    return objectField(
+        key,
+        {
+            name: 'Activity value',
+            fields: [
+                number('pve', {
+                    ...constraints,
+                    required: !allowPvpOnly,
+                    label: 'PvE',
+                    help: 'Value used in PvE.' + pve,
+                    description: 'Value used in PvE.' + pve,
+                }),
+                number('pvp', {
+                    ...constraints,
+                    required: false,
+                    label: 'PvP',
+                    help: pvp,
+                    description: pvp,
+                }),
+            ],
+            ...(allowPvpOnly ? { anyOf: [['pve'], ['pvp']] } : {}),
+        },
+        {
+            ...outer,
+            description: outer.description + ' ' + pvp + pve,
+            activityValue: true,
+            ...(outer.groupBy ? { groupByValue: 'pve' } : {}),
+        },
+    );
+}

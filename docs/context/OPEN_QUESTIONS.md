@@ -74,7 +74,7 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 ## OQ-7: Schema versioning before publishing v2 to consumers
 
 - `defaultConfig.schemaVersion` in `src/core/config.ts` is currently `2.0.0`.
-- When publishing `AdditionalBaseRegenRate` and the Exotic intrinsic plug hash migration to `versions/2/`, confirm whether `2.0.0` is still pre-release (keep `2.0.0`) or if partners already consume `2.0.0` (bump minor/major appropriately).
+- The approved rules, activity values, and intrinsic identities are in the pre-release v2 contract. Confirm the published baseline before versioning subsequent changes.
 
 ## OQ-8: Scatter Grenade perk energy
 
@@ -87,7 +87,7 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 
 ## OQ-10: Global Crucible passive cooldown penalties
 
-- Candidate passive regen multipliers in Crucible are `0.8×` for Grenade, Melee, and Class with a further `0.85×` on Prismatic, and `0.75×` for Super with a further `0.95×` on Prismatic. Per-ability `PVPBaseCooldown` currently excludes these mode-wide penalties.
+- Candidate passive regen multipliers in Crucible are `0.8×` for Grenade, Melee, and Class with a further `0.85×` on Prismatic, and `0.75×` for Super with a further `0.95×` on Prismatic. Per-ability `BaseCooldown.pvp` currently excludes these mode-wide penalties.
 - Compare equivalent builds in PvE and a private Crucible match, holding stats and equipment fixed. Test both a standalone subclass and Prismatic.
 
 ## OQ-11: Bastion PvP cooldown and Rally chunk override
@@ -95,10 +95,9 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 - The model gives `142.7 s` Towering and `108 s` Rally base cooldowns in PvP before mode-wide scaling. Destiny Data Compendium lists `100 s` and `80 s`, respectively.
 - Time both Barricades with Bastion in a private Crucible match and account for the mode's passive regen. Verify the provisional `0.5×` Rally chunk override with a fixed energy source.
 
-## OQ-12: Movement candidates and lane coverage
+## OQ-12: Movement follow-up
 
-- **Per Audacia:** four pieces activate *Sublime Transit* (armor set `2618364783`, sandbox perk `3091068917`). Verify the reported `+15` Mobility and `8.5 m/s` sprint floor. Modeling it requires a set-perk reference that activates at four pieces, so a single piece cannot trigger it.
-- **Movement lanes:** measure backward versus sideways movement separately. Check whether One Thousand Voices and Sleeper Simulant penalties affect only standing movement by comparing standing and crouched lanes.
+- **Per Audacia:** independently verify the modeled `+15` Mobility and `8.5 m/s` sprint floor with four equipped pieces.
 - **Hunter sprint:** the model uses `8.6 m/s`. Recheck the unmodified Hunter sprint baseline in-game before revisiting the value.
 - **Hip-fire mobility:** reconcile Lion Rampant and Lunafaction Boots measurements with Destiny Data Compendium, measuring grounded hip-fire and ADS under matched weapon and Mobility conditions.
 

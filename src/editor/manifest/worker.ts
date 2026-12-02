@@ -103,9 +103,17 @@ async function load(request: ManifestWorkerRequest): Promise<void> {
         worldPaths.DestinyClassDefinition,
         worldPaths.DestinyStatDefinition,
         worldPaths.DestinyItemCategoryDefinition,
+        worldPaths.DestinyEquipableItemSetDefinition,
+        worldPaths.DestinySandboxPerkDefinition,
     ].map(bungieUrl);
-    const [itemDefinitions, classDefinitions, statDefinitions, itemCategoryDefinitions] =
-        await Promise.all(paths.map((url) => fetchJson(url)));
+    const [
+        itemDefinitions,
+        classDefinitions,
+        statDefinitions,
+        itemCategoryDefinitions,
+        itemSetDefinitions,
+        sandboxPerkDefinitions,
+    ] = await Promise.all(paths.map((url) => fetchJson(url)));
 
     sendStatus('Building compact index', 0);
     const entries = buildManifestEntries(
@@ -117,6 +125,8 @@ async function load(request: ManifestWorkerRequest): Promise<void> {
                 sendStatus('Building compact index', Math.round((processed / total) * 100));
         },
         itemCategoryDefinitions,
+        itemSetDefinitions,
+        sandboxPerkDefinitions,
     );
     sendReady(version, entries);
     try {

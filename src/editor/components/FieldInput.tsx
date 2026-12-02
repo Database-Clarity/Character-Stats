@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
-import { isRecord, validateField, type FieldSpec } from '../../core';
+import { isRecord, isSubclassHash, validateField, type FieldSpec } from '../../core';
 import { CurveEditor } from './CurveEditor';
-import type { ManifestEntry, ManifestTable } from '../manifest';
+import { type ManifestEntry, type ManifestTable } from '../manifest';
+import { manifestTableFor } from '../manifest/types';
 import { HashIdentity, ManifestPicker } from './ManifestUI';
 import { Modified, Collapse, FieldHelp, FieldName, fieldHelpText } from './EditorPrimitives';
 import {
@@ -144,10 +145,13 @@ export function FieldInput({
     modified,
     revertTitle,
     onRevert,
+    revertTogether = false,
     onChange,
     onPickEntry,
     onResize,
     manifestTable,
+    abilities = [],
+    supers = [],
 }: {
     spec: FieldSpec;
     value: unknown;
@@ -159,11 +163,14 @@ export function FieldInput({
     modified?: boolean | undefined;
     revertTitle?: string | undefined;
     onRevert?(): void;
+    revertTogether?: boolean;
     onChange(value: unknown): void;
     /** Replaces the default pick behaviour (setting only this hash). */
     onPickEntry?(entry: ManifestEntry): void;
     onResize?: ((next: number[], removedIndex?: number) => void) | undefined;
     manifestTable?: ManifestTable | undefined;
+    abilities?: readonly Record<string, unknown>[];
+    supers?: readonly Record<string, unknown>[];
 }) {
     const id = useId();
     const [picker, setPicker] = useState(false);
@@ -175,11 +182,26 @@ export function FieldInput({
     const rowName = singular(label);
     const table =
         manifestTable ??
-        (siblings.RefType === 'itemCategory'
-            ? 'itemCategory'
-            : siblings.RefType === 'item'
-              ? 'item'
-              : undefined);
+        manifestTableFor(spec.refTypeField ? siblings[spec.refTypeField] : spec.itemRef);
+    const registered =
+        spec.itemRef === 'ability' ? abilities : spec.itemRef === 'super' ? supers : undefined;
+    const known =
+        registered?.filter(
+            (item) => typeof item.Hash === 'number' && typeof item.Name === 'string',
+        ) ?? [];
+    const selected = known.find((item) => item.Hash === value);
+    const referenceName =
+        table === 'equipableItemSet'
+            ? 'armor set'
+            : table === 'sandboxPerk'
+              ? 'sandbox perk'
+              : table === 'itemCategory'
+                ? 'category'
+                : table === 'class'
+                  ? 'class'
+                  : spec.itemRef === 'subclass'
+                    ? 'subclass'
+                    : 'item';
     const nested = spec.entity;
     const rows: unknown[] = Array.isArray(value) ? value : [];
     return (
@@ -192,7 +214,45 @@ export function FieldInput({
             revertTitle={revertTitle}
             onRevert={onRevert ?? (() => onChange(structuredClone(saved)))}
         >
-            {(spec.kind === 'object' || spec.kind === 'objectArray') && nested ? (
+            {spec.activityValue && nested ? (
+                <fieldset className="activity-value">
+                    <legend>
+                        <FieldName spec={spec} markOptional />
+                        <FieldHelp label={label} text={fieldHelpText(spec)} />
+                    </legend>
+                    {nested.fields.map((field) => {
+                        const current = isRecord(value) ? value : {};
+                        const previous = isRecord(saved) ? saved : {};
+                        return (
+                            <FieldInput
+                                key={field.key}
+                                spec={field}
+                                value={current[field.key]}
+                                saved={revertTogether ? current[field.key] : previous[field.key]}
+                                siblings={current}
+                                file={file}
+                                path={path + '.' + field.key}
+                                fieldPath={fieldPath + '.' + field.key}
+                                onChange={(next) => {
+                                    const result = updateNestedField(current, field.key, next);
+                                    onChange(
+                                        !spec.required && !Object.keys(result).length
+                                            ? undefined
+                                            : result,
+                                    );
+                                }}
+                            />
+                        );
+                    })}
+                    {issues
+                        .filter((issue) => issue.path === spec.key)
+                        .map((issue, index) => (
+                            <p key={index} className={issue.severity}>
+                                {issue.message}
+                            </p>
+                        ))}
+                </fieldset>
+            ) : (spec.kind === 'object' || spec.kind === 'objectArray') && nested ? (
                 <Collapse
                     storageKey={`${file}:${path}`}
                     title={
@@ -224,7 +284,8 @@ export function FieldInput({
                             file={file}
                             path={path}
                             fieldPrefix={`${fieldPath}.`}
-                            abilities={[]}
+                            abilities={abilities}
+                            supers={supers}
                             onChange={onChange}
                         />
                     )}
@@ -325,6 +386,8 @@ export function FieldInput({
                                                     value={row[field.key]}
                                                     saved={originalRow?.[field.key]}
                                                     siblings={row}
+                                                    abilities={abilities}
+                                                    supers={supers}
                                                     file={file}
                                                     path={path + '.' + index + '.' + field.key}
                                                     fieldPath={
@@ -339,6 +402,9 @@ export function FieldInput({
                                                         nested.uniqueKey && !originalRow
                                                             ? 'Restore the saved array'
                                                             : undefined
+                                                    }
+                                                    revertTogether={
+                                                        !!nested.uniqueKey && !originalRow
                                                     }
                                                     onRevert={() =>
                                                         originalRow || !nested.uniqueKey
@@ -469,19 +535,16 @@ export function FieldInput({
                                 }
                                 invalid={issues.some((issue) => issue.severity === 'error')}
                                 integerValues={
-                                    siblings.Type === 'Mobility' &&
-                                    (spec.key === 'Values' || spec.key === 'BoostedValues')
+                                    !!spec.integerWhen &&
+                                    siblings[spec.integerWhen.key] === spec.integerWhen.value
                                 }
-                                stackCounts={
-                                    typeof siblings.Type === 'string' &&
-                                    (spec.key === 'Values' || spec.key === 'BoostedValues')
-                                }
+                                stackCounts={!!spec.stackCounts}
                             />
                         ) : spec.kind === 'string' || spec.kind === 'localeRef' ? (
                             spec.multiline ? (
                                 <AutoResizeTextarea
                                     id={id}
-                                    aria-required={!!spec.required}
+                                    aria-required={!!(spec.required || spec.onlyWhen)}
                                     aria-invalid={issues.length > 0}
                                     rows={2}
                                     value={String(value ?? '')}
@@ -497,7 +560,7 @@ export function FieldInput({
                             ) : (
                                 <input
                                     id={id}
-                                    aria-required={!!spec.required}
+                                    aria-required={!!(spec.required || spec.onlyWhen)}
                                     aria-invalid={issues.length > 0}
                                     aria-describedby={describedBy}
                                     value={String(value ?? '')}
@@ -516,7 +579,7 @@ export function FieldInput({
                                     <HashInput
                                         id={id}
                                         aria-label={label}
-                                        aria-required={!!spec.required}
+                                        aria-required={!!(spec.required || spec.onlyWhen)}
                                         aria-invalid={issues.length > 0}
                                         value={
                                             typeof value === 'number' && Number.isFinite(value)
@@ -532,10 +595,10 @@ export function FieldInput({
                                     <NumberInput
                                         id={id}
                                         aria-label={label}
-                                        aria-required={!!spec.required}
+                                        aria-required={!!(spec.required || spec.onlyWhen)}
                                         aria-invalid={issues.length > 0}
                                         inputMode={spec.kind === 'number' ? 'decimal' : 'numeric'}
-                                        allowEmpty={!spec.required}
+                                        allowEmpty={!spec.required && !spec.onlyWhen}
                                         step={numberStep(value, spec, spec.kind !== 'number')}
                                         constraints={spec}
                                         value={
@@ -551,19 +614,45 @@ export function FieldInput({
                                 )}
                                 {spec.kind === 'hash' && typeof value === 'number' && (
                                     <div className="hash-resolution">
-                                        <HashIdentity hash={value} table={table} />
+                                        <HashIdentity
+                                            hash={value}
+                                            table={table}
+                                            name={
+                                                typeof selected?.Name === 'string'
+                                                    ? selected.Name
+                                                    : undefined
+                                            }
+                                        />
                                     </div>
                                 )}
-                                {spec.kind === 'hash' && (
-                                    <button onClick={() => setPicker(true)}>
-                                        Pick{' '}
-                                        {table === 'class'
-                                            ? 'class'
-                                            : table === 'itemCategory'
-                                              ? 'category'
-                                              : 'item'}
-                                    </button>
-                                )}
+                                {spec.kind === 'hash' &&
+                                    (registered ? (
+                                        <select
+                                            aria-label={`Choose ${label}`}
+                                            value={selected ? String(value) : ''}
+                                            onChange={(event) =>
+                                                onChange(
+                                                    event.target.value
+                                                        ? Number(event.target.value)
+                                                        : undefined,
+                                                )
+                                            }
+                                        >
+                                            <option value="">Choose {label.toLowerCase()}</option>
+                                            {known.map((item) => (
+                                                <option
+                                                    key={String(item.Hash)}
+                                                    value={String(item.Hash)}
+                                                >
+                                                    {String(item.Name)} ({String(item.Hash)})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    ) : (
+                                        <button onClick={() => setPicker(true)}>
+                                            Pick {referenceName}
+                                        </button>
+                                    ))}
                             </>
                         )}
                         <span className="sr-only" id={`${id}-help`}>
@@ -581,6 +670,12 @@ export function FieldInput({
                 <ManifestPicker
                     title={`Choose ${spec.label ?? spec.key}`}
                     table={table}
+                    filter={
+                        spec.itemRef === 'subclass'
+                            ? (entry) => !!entry.isSubclass && isSubclassHash(entry.hash)
+                            : undefined
+                    }
+                    onlyMatching={spec.itemRef === 'subclass'}
                     onClose={() => setPicker(false)}
                     onPick={(entry) => {
                         if (onPickEntry) onPickEntry(entry);

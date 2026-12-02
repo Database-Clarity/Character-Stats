@@ -1,4 +1,8 @@
-export type StructuredChangeKind = 'index' | 'segment';
+import { identityValue, type FieldSpec } from '../../core';
+import { sameValue } from '../state/editing';
+import { singular } from './textFormat';
+
+export type StructuredChangeKind = 'index' | 'segment' | 'row';
 
 export interface StructuredChange {
     label: string;
@@ -64,7 +68,61 @@ function segmentChanges(index: number, before: unknown, after: unknown): Structu
     return changes;
 }
 
-export function structuredDiff(before: unknown, after: unknown): StructuredDiff | undefined {
+function orderedRows(before: unknown, after: unknown, spec: FieldSpec): StructuredDiff | undefined {
+    const key = spec.entity?.uniqueKey;
+    if (!key || !spec.entity?.orderSensitive || !Array.isArray(before) || !Array.isArray(after))
+        return undefined;
+    function positions(list: unknown[]) {
+        const rows = new Map<string, { value: unknown; position: number }>();
+        for (const [index, value] of list.entries()) {
+            if (!isRecord(value) || value[key!] === undefined) return undefined;
+            const id = identityValue(value[key!]);
+            if (rows.has(id)) return undefined;
+            rows.set(id, { value, position: index + 1 });
+        }
+        return rows;
+    }
+    const previous = positions(before);
+    const current = positions(after);
+    if (!previous || !current) return undefined;
+    const label = singular(spec.label ?? spec.key);
+    const changes: StructuredChange[] = [];
+    for (const id of new Set([...previous.keys(), ...current.keys()])) {
+        const old = previous.get(id);
+        const next = current.get(id);
+        if (old && next) {
+            if (old.position !== next.position) {
+                changes.push({
+                    label: `${label} ${old.position} position`,
+                    before: old.position,
+                    after: next.position,
+                });
+            }
+            if (!sameValue(old.value, next.value)) {
+                changes.push({
+                    label: `${label} ${next.position} values`,
+                    before: old.value,
+                    after: next.value,
+                });
+            }
+        } else {
+            changes.push({
+                label: `${old ? 'Removed' : 'Added'} ${label.toLowerCase()} ${old?.position ?? next?.position}`,
+                before: old?.value,
+                after: next?.value,
+            });
+        }
+    }
+    return { kind: 'row', changes };
+}
+
+export function structuredDiff(
+    before: unknown,
+    after: unknown,
+    spec?: FieldSpec,
+): StructuredDiff | undefined {
+    const rows = spec && orderedRows(before, after, spec);
+    if (rows) return rows;
     const previous = collection(before);
     const next = collection(after);
     if (!previous && !next) return undefined;

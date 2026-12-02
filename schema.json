@@ -44,24 +44,46 @@
                     "description": "For organization/debugging purposes only. Does not necessarily match the inventoryItem entry name from the D2 Manifest."
                 },
                 "BaseCooldown": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Base cooldown in seconds at a stat value of 0 in PvE (and in PvP when PVPBaseCooldown is omitted). Applicable CooldownOverride values replace this base first (last matching replacement wins in collection order), then all matching Scalar entries multiply it, then CooldownScalars[min(stat value, 100)] multiplies the result."
-                },
-                "PVPBaseCooldown": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Base cooldown in seconds at a stat value of 0 in PvP when it differs from PvE."
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [
+                        "pve"
+                    ],
+                    "description": "Base cooldown in seconds at stat 0, before overrides and stat scaling. PvP uses the PvE value when omitted."
                 },
                 "ChunkEnergyScalar": {
-                    "type": "number",
-                    "minimum": 0,
-                    "description": "Nonnegative scalar for chunk energy gains in PvE (and in PvP when PVPChunkEnergyScalar is omitted)."
-                },
-                "PVPChunkEnergyScalar": {
-                    "type": "number",
-                    "minimum": 0,
-                    "description": "Nonnegative scalar for chunk energy gains in PvP when it differs from PvE."
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "Value used in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [
+                        "pve"
+                    ],
+                    "description": "Nonnegative multiplier for chunk energy gains. PvP uses the PvE value when omitted."
                 },
                 "ChargeBasedScaling": {
                     "type": "array",
@@ -101,24 +123,46 @@
                     "description": "For organization/debugging purposes only. Does not necessarily match the inventoryItem entry name from the D2 Manifest."
                 },
                 "BaseCooldown": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Fixed Super cooldown in seconds in PvE (and in PvP when PVPBaseCooldown is omitted), independent of the Super stat. Applicable CooldownOverride values replace this base first (last matching replacement wins in collection order), then all matching Scalar entries multiply it."
-                },
-                "PVPBaseCooldown": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Fixed Super cooldown in seconds in PvP when it differs from PvE."
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [
+                        "pve"
+                    ],
+                    "description": "Fixed base Super cooldown in seconds, independent of the Super stat. PvP uses the PvE value when omitted."
                 },
                 "ActiveRegenScalar": {
-                    "type": "number",
-                    "minimum": 0,
-                    "description": "Nonnegative active Super regeneration scalar in PvE (and in PvP when PVPActiveRegenScalar is omitted), multiplied by EnergyGainScalar."
-                },
-                "PVPActiveRegenScalar": {
-                    "type": "number",
-                    "minimum": 0,
-                    "description": "Nonnegative active Super regeneration scalar in PvP when it differs from PvE, multiplied by PVPEnergyGainScalar."
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "Value used in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [
+                        "pve"
+                    ],
+                    "description": "Nonnegative active Super regeneration multiplier before stat scaling. PvP uses the PvE value when omitted."
                 },
                 "BaseDuration": {
                     "type": "number",
@@ -156,102 +200,33 @@
                 "Name": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "For organization purposes only. Does not necessarily match the inventoryItem entry name from the D2 Manifest."
+                    "description": "For organization/debugging purposes only. Does not necessarily match the inventoryItem entry name from the D2 Manifest."
                 },
-                "Requirements": {
+                "AlsoMatches": {
                     "type": "array",
                     "items": {
                         "type": "integer",
-                        "minimum": -4294967295,
+                        "minimum": 1,
                         "maximum": 4294967295
                     },
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "Any matching requirement selects this override for abilities in the same stat: 0 is a wildcard, positive values are ability manifest hashes, and negative values are negated subclass hashes requiring consumer-side resolution. Each matching index selects the corresponding parallel-array entry."
+                    "description": "Alternate inventory item hashes that activate this override once."
                 },
-                "CooldownOverride": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Replacement base cooldown in seconds for matching Requirements in PvE (and in PvP when PVPCooldownOverride is omitted; at a stat value of 0 for non-Super abilities). Applied before all Scalar multipliers and, for non-Super abilities, CooldownScalars[min(stat value, 100)]. If multiple replacements match, the last in collection order wins."
-                },
-                "PVPCooldownOverride": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Replacement base cooldown in seconds for matching Requirements in PvP when it differs from PvE."
-                },
-                "Scalar": {
+                "Rules": {
                     "type": "array",
                     "items": {
-                        "type": "number",
-                        "exclusiveMinimum": 0
+                        "$ref": "#/definitions/OverrideRule"
                     },
+                    "uniqueItems": true,
                     "minItems": 1,
-                    "description": "Multiplies the cooldown duration for matching Requirements in PvE (and in PvP when PVPScalar is omitted). After BaseCooldown or CooldownOverride is selected, each active Scalar multiplies the result, then non-Super abilities also multiply it by CooldownScalars[min(stat value, 100)]. A Scalar of 0.8 makes the cooldown 20% shorter; 1.25 makes it 25% longer."
-                },
-                "PVPScalar": {
-                    "type": "array",
-                    "items": {
-                        "type": "number",
-                        "exclusiveMinimum": 0
-                    },
-                    "minItems": 1,
-                    "description": "Multiplies the cooldown duration for matching Requirements in PvP when it differs from PvE."
-                },
-                "ChunkEnergyOverride": {
-                    "type": "array",
-                    "items": {
-                        "type": "number",
-                        "minimum": 0
-                    },
-                    "minItems": 1,
-                    "description": "Chunk energy scalars for corresponding Requirements, applied in place of ChunkEnergyScalar."
-                },
-                "PVPChunkEnergyOverride": {
-                    "type": "array",
-                    "items": {
-                        "type": "number",
-                        "minimum": 0
-                    },
-                    "minItems": 1,
-                    "description": "Chunk energy scalars for corresponding Requirements in PvP when they differ from PvE."
+                    "description": "Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply."
                 }
             },
             "required": [
                 "Hash",
                 "Name",
-                "Requirements"
-            ],
-            "anyOf": [
-                {
-                    "required": [
-                        "CooldownOverride"
-                    ]
-                },
-                {
-                    "required": [
-                        "PVPCooldownOverride"
-                    ]
-                },
-                {
-                    "required": [
-                        "Scalar"
-                    ]
-                },
-                {
-                    "required": [
-                        "PVPScalar"
-                    ]
-                },
-                {
-                    "required": [
-                        "ChunkEnergyOverride"
-                    ]
-                },
-                {
-                    "required": [
-                        "PVPChunkEnergyOverride"
-                    ]
-                }
+                "Rules"
             ]
         },
         "SuperOverride": {
@@ -268,70 +243,166 @@
                 "Name": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "For organization purposes only. Does not necessarily match the inventoryItem entry name from the D2 Manifest."
+                    "description": "For organization/debugging purposes only. Does not necessarily match the inventoryItem entry name from the D2 Manifest."
                 },
-                "Requirements": {
+                "AlsoMatches": {
                     "type": "array",
                     "items": {
                         "type": "integer",
-                        "minimum": -4294967295,
+                        "minimum": 1,
                         "maximum": 4294967295
                     },
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "Any matching requirement selects this override for Supers: 0 is a wildcard, positive values are Super manifest hashes, and negative values are negated subclass hashes requiring consumer-side resolution. Each matching index selects the corresponding parallel-array entry."
+                    "description": "Alternate inventory item hashes that activate this override once."
                 },
-                "CooldownOverride": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Replacement base cooldown in seconds for matching Requirements in PvE (and in PvP when PVPCooldownOverride is omitted)."
-                },
-                "PVPCooldownOverride": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Replacement base cooldown in seconds for matching Requirements in PvP when it differs from PvE."
-                },
-                "Scalar": {
+                "Rules": {
                     "type": "array",
                     "items": {
-                        "type": "number",
-                        "exclusiveMinimum": 0
+                        "$ref": "#/definitions/SuperOverrideRule"
                     },
+                    "uniqueItems": true,
                     "minItems": 1,
-                    "description": "Multiplies the Super cooldown duration for matching Requirements in PvE (and in PvP when PVPScalar is omitted)."
-                },
-                "PVPScalar": {
-                    "type": "array",
-                    "items": {
-                        "type": "number",
-                        "exclusiveMinimum": 0
-                    },
-                    "minItems": 1,
-                    "description": "Multiplies the Super cooldown duration for matching Requirements in PvP when it differs from PvE."
-                },
-                "ActiveRegenOverride": {
-                    "type": "array",
-                    "items": {
-                        "type": "number",
-                        "minimum": 0
-                    },
-                    "minItems": 1,
-                    "description": "Replacement active Super regeneration scalars for corresponding Requirements in PvE, applied in place of the Super's ActiveRegenScalar."
-                },
-                "PVPActiveRegenOverride": {
-                    "type": "array",
-                    "items": {
-                        "type": "number",
-                        "minimum": 0
-                    },
-                    "minItems": 1,
-                    "description": "Replacement active Super regeneration scalars for corresponding Requirements in PvP when they differ from PvE."
+                    "description": "Ordered rules. The last matching replacement wins and all matching cooldown scalars multiply."
                 }
             },
             "required": [
                 "Hash",
                 "Name",
-                "Requirements"
+                "Rules"
+            ]
+        },
+        "RuleMatch": {
+            "title": "RuleMatch",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "Ability": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295,
+                    "description": "Ability hash in this stat."
+                },
+                "Subclass": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295,
+                    "description": "Equipped subclass item hash."
+                },
+                "Super": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295,
+                    "description": "Equipped Super ability hash."
+                }
+            },
+            "required": []
+        },
+        "OverrideRule": {
+            "title": "OverrideRule",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "Match": {
+                    "$ref": "#/definitions/RuleMatch",
+                    "description": "Conjunction of the supplied selectors. An empty object matches all."
+                },
+                "CooldownOverride": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Replacement base cooldown in seconds. The last matching replacement wins. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                },
+                "Scalar": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Cooldown multiplier. Multiply all matching scalars after selecting the base cooldown. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                },
+                "ChunkEnergyOverride": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Replacement chunk energy scalar. The last matching replacement wins. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                }
+            },
+            "required": [
+                "Match"
             ],
             "anyOf": [
                 {
@@ -341,7 +412,126 @@
                 },
                 {
                     "required": [
-                        "PVPCooldownOverride"
+                        "Scalar"
+                    ]
+                },
+                {
+                    "required": [
+                        "ChunkEnergyOverride"
+                    ]
+                }
+            ]
+        },
+        "SuperOverrideRule": {
+            "title": "SuperOverrideRule",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "Match": {
+                    "$ref": "#/definitions/RuleMatch",
+                    "description": "Conjunction of the supplied selectors. An empty object matches all."
+                },
+                "CooldownOverride": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Replacement base cooldown in seconds. The last matching replacement wins. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                },
+                "Scalar": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Cooldown multiplier. Multiply all matching scalars after selecting the base cooldown. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                },
+                "ActiveRegenOverride": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "minimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Replacement active regeneration scalar. The last matching replacement wins. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                }
+            },
+            "required": [
+                "Match"
+            ],
+            "anyOf": [
+                {
+                    "required": [
+                        "CooldownOverride"
                     ]
                 },
                 {
@@ -351,17 +541,7 @@
                 },
                 {
                     "required": [
-                        "PVPScalar"
-                    ]
-                },
-                {
-                    "required": [
                         "ActiveRegenOverride"
-                    ]
-                },
-                {
-                    "required": [
-                        "PVPActiveRegenOverride"
                     ]
                 }
             ]
@@ -383,14 +563,25 @@
                     "description": "For organization/debugging purposes only. Does not necessarily match the inventoryItem entry name from the D2 Manifest."
                 },
                 "BaseMobility": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "Base hidden Mobility stat in PvE, and in PvP when no PvP value is specified."
-                },
-                "BaseMobilityPVP": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "Base hidden Mobility stat in PvP when it differs from PvE."
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Value used in PvE."
+                        },
+                        "pvp": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [
+                        "pve"
+                    ],
+                    "description": "Baseline hidden Mobility before equipped bonuses. PvP uses the PvE value when omitted."
                 },
                 "BaseSprintSpeed": {
                     "type": "number",
@@ -506,6 +697,8 @@
                         "Mobility",
                         "SprintBoost",
                         "ForwardMultiplier",
+                        "LongitudinalMultiplier",
+                        "SidewaysMultiplier",
                         "SprintMultiplier",
                         "StrafeMultiplier",
                         "CrouchMultiplier",
@@ -526,6 +719,14 @@
                         {
                             "const": "ForwardMultiplier",
                             "description": "Multiply forward walking, standing or crouched, and sprint before the speed cap; never affects strafing."
+                        },
+                        {
+                            "const": "LongitudinalMultiplier",
+                            "description": "Multiplies forward and backward speed, including forward sprint."
+                        },
+                        {
+                            "const": "SidewaysMultiplier",
+                            "description": "Multiplies sideways speed."
                         },
                         {
                             "const": "SprintMultiplier",
@@ -558,6 +759,24 @@
                     ],
                     "description": "Movement effect to apply."
                 },
+                "Posture": {
+                    "type": "string",
+                    "enum": [
+                        "Standing",
+                        "Crouched"
+                    ],
+                    "oneOf": [
+                        {
+                            "const": "Standing",
+                            "description": "Applies while standing."
+                        },
+                        {
+                            "const": "Crouched",
+                            "description": "Applies while crouched."
+                        }
+                    ],
+                    "description": "Optional posture restriction for speed effects."
+                },
                 "Values": {
                     "type": "array",
                     "items": {
@@ -589,7 +808,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 4294967295,
-                    "description": "Manifest inventory item, plug, mod or perk hash, or item-category hash according to RefType; 0 warns that verification is needed."
+                    "description": "Manifest hash in the definition table selected by RefType."
                 },
                 "Name": {
                     "type": "string",
@@ -600,7 +819,8 @@
                     "type": "string",
                     "enum": [
                         "item",
-                        "itemCategory"
+                        "itemCategory",
+                        "equipableItemSet"
                     ],
                     "oneOf": [
                         {
@@ -610,6 +830,10 @@
                         {
                             "const": "itemCategory",
                             "description": "DestinyItemCategoryDefinition hash."
+                        },
+                        {
+                            "const": "equipableItemSet",
+                            "description": "DestinyEquipableItemSetDefinition hash."
                         }
                     ],
                     "description": "Manifest definition table used by Hash."
@@ -624,6 +848,17 @@
                     "minItems": 1,
                     "uniqueItems": true,
                     "description": "Other inventory-item or plug hashes that activate this same source. Hash remains the primary identity; apply the source only once."
+                },
+                "RequiredPieces": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Minimum number of equipped set pieces needed to activate the set perk."
+                },
+                "PerkHash": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295,
+                    "description": "DestinySandboxPerkDefinition hash granted at the required piece count."
                 },
                 "Activation": {
                     "type": "string",
@@ -646,89 +881,7 @@
                 "Effects": {
                     "type": "array",
                     "items": {
-                        "title": "MovementEffect",
-                        "type": "object",
-                        "additionalProperties": false,
-                        "properties": {
-                            "Type": {
-                                "type": "string",
-                                "enum": [
-                                    "Mobility",
-                                    "SprintBoost",
-                                    "ForwardMultiplier",
-                                    "SprintMultiplier",
-                                    "StrafeMultiplier",
-                                    "CrouchMultiplier",
-                                    "StrafeAdditive",
-                                    "CrouchAdditive",
-                                    "GroundedMultiplier",
-                                    "JumpHeightMultiplier"
-                                ],
-                                "oneOf": [
-                                    {
-                                        "const": "Mobility",
-                                        "description": "Add hidden Mobility stat points before clamping to [0, MaxMobility]."
-                                    },
-                                    {
-                                        "const": "SprintBoost",
-                                        "description": "Non-stacking sprint speed floor in m/s (for example 8.5 m/s from movement exotics): raises base sprint speed to max(BaseSprintSpeed, value) before forward/sprint multipliers."
-                                    },
-                                    {
-                                        "const": "ForwardMultiplier",
-                                        "description": "Multiply forward walking, standing or crouched, and sprint before the speed cap; never affects strafing."
-                                    },
-                                    {
-                                        "const": "SprintMultiplier",
-                                        "description": "Multiply sprint speed only."
-                                    },
-                                    {
-                                        "const": "StrafeMultiplier",
-                                        "description": "Multiply strafing speed before the speed cap."
-                                    },
-                                    {
-                                        "const": "CrouchMultiplier",
-                                        "description": "Multiply crouched movement speed before the speed cap."
-                                    },
-                                    {
-                                        "const": "StrafeAdditive",
-                                        "description": "Add flat m/s to strafe speed before multipliers and the speed cap."
-                                    },
-                                    {
-                                        "const": "CrouchAdditive",
-                                        "description": "Add flat m/s to crouched movement speed before multipliers and the speed cap."
-                                    },
-                                    {
-                                        "const": "GroundedMultiplier",
-                                        "description": "Multiply all grounded movement, including sprint; does not affect jump height."
-                                    },
-                                    {
-                                        "const": "JumpHeightMultiplier",
-                                        "description": "Approximate multiplier on initial ground jump apex height (derived from jump velocity modifiers; does not affect class jumps)."
-                                    }
-                                ],
-                                "description": "Movement effect to apply."
-                            },
-                            "Values": {
-                                "type": "array",
-                                "items": {
-                                    "type": "number"
-                                },
-                                "minItems": 1,
-                                "description": "Entry i is the effect value with i + 1 stacks; length 1 for nonstacking effects. Unknown Mobility/additive values use 0; unknown multipliers use 1."
-                            },
-                            "BoostedValues": {
-                                "type": "array",
-                                "items": {
-                                    "type": "number"
-                                },
-                                "minItems": 1,
-                                "description": "Replacement values when every BoostRequiresAll hash is equipped; length must match Values."
-                            }
-                        },
-                        "required": [
-                            "Type",
-                            "Values"
-                        ]
+                        "$ref": "#/definitions/MovementEffect"
                     },
                     "minItems": 1,
                     "description": "Effects from this source, with at most one entry for each effect type."
@@ -750,6 +903,80 @@
                 "RefType",
                 "Activation",
                 "Effects"
+            ],
+            "allOf": [
+                {
+                    "oneOf": [
+                        {
+                            "required": [
+                                "RefType",
+                                "RequiredPieces"
+                            ],
+                            "properties": {
+                                "RefType": {
+                                    "const": "equipableItemSet"
+                                }
+                            }
+                        },
+                        {
+                            "not": {
+                                "anyOf": [
+                                    {
+                                        "required": [
+                                            "RefType"
+                                        ],
+                                        "properties": {
+                                            "RefType": {
+                                                "const": "equipableItemSet"
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "required": [
+                                            "RequiredPieces"
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "oneOf": [
+                        {
+                            "required": [
+                                "RefType",
+                                "PerkHash"
+                            ],
+                            "properties": {
+                                "RefType": {
+                                    "const": "equipableItemSet"
+                                }
+                            }
+                        },
+                        {
+                            "not": {
+                                "anyOf": [
+                                    {
+                                        "required": [
+                                            "RefType"
+                                        ],
+                                        "properties": {
+                                            "RefType": {
+                                                "const": "equipableItemSet"
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "required": [
+                                            "PerkHash"
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
             ]
         },
         "Health": {
@@ -1136,9 +1363,9 @@
                     },
                     "minItems": 101,
                     "maxItems": 101,
-                    "description": "Percentage duration increase for SuperAbilities that define BaseDuration. Supers without BaseDuration do not receive a duration change through this field. Stat values 100-200: index = stat value - 100."
+                    "description": "Percentage duration increase for Abilities that define BaseDuration. Supers without BaseDuration do not receive a duration change through this field. Stat values 100-200: index = stat value - 100."
                 },
-                "SuperAbilities": {
+                "Abilities": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/SuperAbility"
@@ -1160,7 +1387,7 @@
                 "SuperDamageIncrease",
                 "PVPSuperDamageIncrease",
                 "SuperDurationIncrease",
-                "SuperAbilities",
+                "Abilities",
                 "Overrides"
             ]
         },
@@ -1402,94 +1629,7 @@
             "additionalProperties": false,
             "properties": {
                 "Rules": {
-                    "title": "MovementRules",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                        "WalkSpeed": {
-                            "type": "array",
-                            "items": {
-                                "type": "number",
-                                "minimum": 0
-                            },
-                            "minItems": 101,
-                            "maxItems": 101,
-                            "description": "Forward walk speed in m/s by hidden Mobility stat (0–100). Stat values 0-100: index = stat value."
-                        },
-                        "TapJumpHeight": {
-                            "type": "array",
-                            "items": {
-                                "type": "number",
-                                "minimum": 0
-                            },
-                            "minItems": 101,
-                            "maxItems": 101,
-                            "description": "Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100). Stat values 0-100: index = stat value."
-                        },
-                        "HoldJumpHeightMin": {
-                            "type": "array",
-                            "items": {
-                                "type": "number",
-                                "minimum": 0
-                            },
-                            "minItems": 101,
-                            "maxItems": 101,
-                            "description": "Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate. Stat values 0-100: index = stat value."
-                        },
-                        "HoldJumpHeightMax": {
-                            "type": "array",
-                            "items": {
-                                "type": "number",
-                                "minimum": 0
-                            },
-                            "minItems": 101,
-                            "maxItems": 101,
-                            "description": "Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate. Stat values 0-100: index = stat value."
-                        },
-                        "StrafeMultiplier": {
-                            "type": "number",
-                            "exclusiveMinimum": 0,
-                            "description": "Multiplier for left, right, and backward walking."
-                        },
-                        "CrouchMultiplier": {
-                            "type": "number",
-                            "exclusiveMinimum": 0,
-                            "description": "Multiplier for crouched walking."
-                        },
-                        "ForwardSpeedCap": {
-                            "type": "number",
-                            "exclusiveMinimum": 0,
-                            "description": "Maximum forward movement speed, including sprint, in m/s."
-                        },
-                        "StrafeSpeedCap": {
-                            "type": "number",
-                            "exclusiveMinimum": 0,
-                            "description": "Maximum strafe speed in m/s."
-                        },
-                        "CrouchSpeedCap": {
-                            "type": "number",
-                            "exclusiveMinimum": 0,
-                            "description": "Maximum crouched movement speed in m/s."
-                        },
-                        "MaxMobility": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 100,
-                            "description": "Highest effective hidden Mobility stat; capped at the WalkSpeed curve domain."
-                        }
-                    },
-                    "required": [
-                        "WalkSpeed",
-                        "TapJumpHeight",
-                        "HoldJumpHeightMin",
-                        "HoldJumpHeightMax",
-                        "StrafeMultiplier",
-                        "CrouchMultiplier",
-                        "ForwardSpeedCap",
-                        "StrafeSpeedCap",
-                        "CrouchSpeedCap",
-                        "MaxMobility"
-                    ],
+                    "$ref": "#/definitions/MovementRules",
                     "description": "Shared movement curves, state multipliers, and caps."
                 },
                 "Classes": {

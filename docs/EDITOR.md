@@ -185,7 +185,7 @@ workspace. A new draft shows no field errors until a field is left or **Add to l
 the *n validation errors* count beside the button is always visible. **Add to list** with errors
 reveals them all and focuses the first. It is disabled while the identity hash is a duplicate.
 Adding sorts and selects the item; **Discard** asks first only when the draft differs from the
-value it started with, then drops the draft. Override drafts start with no Requirements. There is one draft per collection; finish/discard it before adding from
+value it started with, then drops the draft. Override drafts start with a single empty match selector. Set an effect before adding the draft. There is one draft per collection; finish/discard it before adding from
 the manifest. Closing the page warns for drafts as well as unsaved edits.
 
 The **Add from manifest** (diamond-plus icon) button opens a searchable
@@ -199,28 +199,21 @@ the manifest is disabled or in error, choose **Create blank draft** to enter an
 item manually. Choosing a result prefills the draft's Hash and Name; other required
 properties still use the spec defaults and validation.
 
-### Requirements and numeric arrays
+### Override rules and activity values
 
-Override requirements are named/icon references. **0** means **All abilities
-(wildcard)**; negative hashes display **Subclass: name** (a repeated name gets a muted suffix on every row that shares it: the class when each has a distinct one, otherwise the hash). **Add requirement** searches
-three groups: abilities in this stat, subclass filters, and the wildcard. A manual
-hash input works even when the manifest is unavailable. The dialog stays open so you can add
-several references (added rows are marked and disabled); close it with **Done** or Esc. On touch screens the search box is not focused when the dialog opens, so the on-screen keyboard stays closed until you tap it. ArrowDown
-in the search box moves into the results, and empty groups are hidden while searching. Row ↑ / ↓ / ×
-controls reorder/remove references.
+Each override contains ordered **Rules**. Use **Match** to choose an ability from this stat,
+a subclass from the Manifest, or a Super from the Super stat. Pick more than one selector
+to require them together. Leave all selectors blank to match every loadout. Use ↑ and ↓
+to change precedence and × to remove a rule. The last matching replacement wins.
 
-Every field whose spec declares `lengthOf` for that reference array is a numeric
-column in the same table. Its checkbox enables/disables the optional field.
-Adding, removing, or reordering requirements changes every enabled parallel array
-atomically. **Revert requirements table** restores Requirements and all of its
-`lengthOf` parallel arrays together; columns cannot be reverted independently.
-Plain numeric arrays use individual inputs, with Add/Remove controls and meaningful
-zero-based labels (for example **Charges stored: 0**).
-Every other integer array with an `itemRef` hint (including **BoostRequiresAll**
-and **AlsoMatches**) uses removable identity chips and a manifest picker. These
-chips show the resolved name followed by the hash in muted monospace text. Plain
-hash references do not treat zero as a wildcard or negative values as subclasses.
-Manual hashes remain available without a manifest.
+Ability baselines, rule effects and base Mobility have compact **PvE** and **PvP** inputs.
+An empty PvP input uses the PvE value. For a PvP-only effect, enter a PvP value and
+leave PvE blank. Enter 0 explicitly when an effect sets a value to zero.
+
+**Also matches** and **Boost requires all** use removable hash chips and a Manifest
+picker. Manual hash entry works without the Manifest. Quick jump finds override aliases
+as well as primary hashes. Numeric arrays show an input for each value, such as a recharge
+multiplier at **Charges stored: 0**.
 
 ### Cooldown context
 
@@ -245,26 +238,23 @@ Scaled results are always labeled **Cooldown at &lt;value&gt; &lt;Stat name&gt;*
 default 100.
 Stats without cooldown scaling, including Super, show **Base cooldown** and
 their fixed cooldown without a cooldown-stat slider.
-Negative subclass filters are explicitly **unresolved: subclass filter**, never
-silently applied. Large tables scroll below their sticky header.
+Use the **Subclass hash** or **Equipped Super** preview controls when an override has a loadout selector. Large tables scroll below their sticky header.
 
 ### Movement
 
 Movement has **Rules**, **Classes**, **Sources**, and **Text** tabs. Rules edits
 the shared curves (`WalkSpeed`, `TapJumpHeight`, `HoldJumpHeightMin`,
 `HoldJumpHeightMax`), multipliers, and caps. Classes and Sources use the normal list, isolated
-draft, editor, and context layout. Source **RefType** chooses items or item
-categories for hash resolution and the field picker. **AlsoMatches** appears
+draft, editor, and context layout. Source **RefType** chooses items, item categories, or armor sets for hash lookup and picking. **AlsoMatches** appears
 immediately after **Hash** and **RefType** in the source form. **Add from manifest**
-offers an Items / Item categories selector and sets RefType to match the result.
+offers a definition table selector and sets RefType to match the result. For an armor set, fill in **Required pieces** and **Set perk hash**.
 Source Effects are spec-driven rows. **Values** and optional **BoostedValues**
 are small numeric inputs labelled by stack count starting at 1; core checks their
 lengths and effect-type uniqueness.
 
 The speed preview uses the current validated Movement data and core
-`movementSpeed` / `movementJumpHeight`. Pick a class and PvE/PvP to compare Mobility, Sprint, Walk, Strafe, Crouch, Tap jump, and Hold jump (with its frame-rate-dependent range note) together.
-Activate sources explicitly (rows are labelled Always or While held), set stack counts, and use **Boosted** to assert all
-of that source's prerequisite equipment is present. Loadout
+`movementSpeed` / `movementJumpHeight`. Pick a class and PvE/PvP to compare Mobility, Sprint, all three directions in both postures, Tap jump, and the frame-rate-dependent Hold jump range.
+Activate sources explicitly and set their stack counts. For armor sets, use **Equipped pieces** to preview whether the bonus activates. **Boosted** marks the source's prerequisite equipment as equipped. Loadout
 compatibility is not inferred: select only applicable sources, not both
 Lightweight Frame and MIDA Synergy for the same weapon.
 
