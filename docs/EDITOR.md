@@ -153,8 +153,9 @@ Wide screens show **item list | editor | context**. Filter lists by source name,
 manifest name, or hash. Select an item to edit it. Editing its **Hash** keeps the
 item selected and focused; selection follows the item through identity changes.
 Right-click a row or use its three-dot menu (faintly visible, fully opaque on hover, focus or selection); the editor
-header has the same menu. **Duplicate** opens an isolated draft; **Delete** marks
-saved items as deleted with a strikethrough and a **Restore item** action.
+header has the same menu. **Duplicate** opens an isolated draft. **Delete** marks
+saved items as deleted with a strikethrough and a **Restore item** action. Use
+**Undo delete** to bring back the last deleted item with the values it had when deleted.
 **Revert changes** restores one item (or removes an added item); it asks first when more than
 one field changed or the item is unsaved. No global
 Duplicate/Delete toolbar is used.
@@ -223,10 +224,11 @@ Manual hashes remain available without a manifest.
 
 ### Cooldown context
 
-The stat slider (labelled with the stat, for example *Grenade value*) and adjacent numeric
-input remain pinned above the scrolling
-context content. An ability selection shows only that ability's base cooldown
-and one before-to-after / delta row for each applicable override. An override
+The **Activity** selector switches cooldowns and override comparisons between PvE and PvP.
+PvP uses activity-specific values where available. The stat slider (labelled with the stat,
+for example *Grenade value*) and adjacent numeric input stay pinned above the scrolling
+content. An ability selection shows its cooldown at the selected stat and one before-to-after
+row with the difference for each applicable override. An override
 selection still shows the abilities it affects, each with its icon (hover or click for
 details) and source name; long names wrap. For a cooldown group,
 **Applicable overrides** shows each override's individual effect and affected
@@ -270,8 +272,11 @@ The pinned controls/results show effective Mobility and speed
 to two decimal places. The **Δ vs no sources** heading gives each speed's signed change against the
 same class and activity with no active optional sources. A stat row shows **Capped: Forward** (or
 Strafe or Crouch) only when a cap actually limits that speed.
-Invalid source data blocks the preview until fixed; calculator errors are shown
-instead of a stale result. Active-source controls scroll independently below it.
+The open preview and its class, activity, and source selections follow you between **Rules**,
+**Classes**, and **Sources**. Validation errors pause the preview and keep those selections.
+On taller screens the active-source controls scroll below the summary. On short screens
+the whole preview scrolls and the close button stays visible. Closing the preview returns
+focus to **Speed preview**.
 
 ### English text
 

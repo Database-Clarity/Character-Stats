@@ -7,7 +7,7 @@ import {
     type StatSource,
     type StatSpec,
 } from '../../core';
-import { updateProperty, useEditor } from '../state/store';
+import { updateProperty, useEditorFile, useEditorSelector } from '../state/store';
 import { changeAffectsStat, type ChangeTarget } from '../state/editing';
 import { EntityList } from './EntityList';
 import { FieldInput } from './FieldInput';
@@ -38,13 +38,19 @@ export function StatView({
     selection: EditorNavigationSelection;
     onNavigate(selection: EditorNavigationSelection, mode: NavigationMode): void;
 }) {
-    const { values, originalValues, dispatch, changes, issues } = useEditor(),
+    const dispatch = useEditorSelector((state) => state.dispatch),
+        changes = useEditorSelector(
+            (state) => state.changes.filter((change) => changeAffectsStat(change, spec.name)),
+            (previous, next) =>
+                previous.length === next.length &&
+                previous.every((change, i) => change === next[i]),
+        ),
         tab = selection.tab,
         selected = selection.itemKey,
         root = useRef<HTMLElement>(null);
-    const working = values[file],
+    const working = useEditorFile(file),
         value = isRecord(working) ? working : emptyFields,
-        original = originalValues[file],
+        original = useEditorSelector((state) => state.originalValues[file]),
         saved: Record<string, unknown> = isRecord(original) ? original : emptyFields;
     const fields = movement ? value : editableStatFields(value),
         originalFields = movement ? saved : editableStatFields(saved);
@@ -55,15 +61,9 @@ export function StatView({
         [rawItems],
     );
     const movementScenario = useMovementScenario();
-    const movementInvalid =
-        movement &&
-        issues.some(
-            (issue) =>
-                issue.severity === 'error' &&
-                (issue.path === 'movement' || issue.path.startsWith('movement.')),
-        );
+    const [movementPreviewOpen, setMovementPreviewOpen] = useState(false);
     const movementContext = movement ? (
-        <MovementContext value={working} invalid={movementInvalid} scenario={movementScenario} />
+        <MovementContext value={working} scenario={movementScenario} />
     ) : null;
     function setValue(next: unknown) {
         dispatch({ type: 'set', file, value: next });
@@ -78,10 +78,9 @@ export function StatView({
                           spec.fields.map((field) => [field.key, value[field.key]]),
                       ),
                   } as StatSource)
-                : ({
-                      ...value,
-                      Fields: fields,
-                  } as unknown as StatSource),
+                : ((value.Fields === fields
+                      ? value
+                      : { ...value, Fields: fields }) as unknown as StatSource),
         [movement, spec, value, fields],
     );
     useEffect(() => {
@@ -188,9 +187,7 @@ export function StatView({
                 }}
             >
                 {['Fields', ...Object.keys(spec.collections), 'Text'].map((name) => {
-                    const count = changes.filter(
-                        (c) => changeAffectsStat(c, spec.name) && c.tab === name,
-                    ).length;
+                    const count = changes.filter((change) => change.tab === name).length;
                     return (
                         <button
                             role="tab"
@@ -223,6 +220,8 @@ export function StatView({
                             file={file}
                             onChange={setValue}
                             context={movementContext}
+                            contextOpen={movementPreviewOpen}
+                            setContextOpen={setMovementPreviewOpen}
                         />
                     ) : (
                         <FieldsPage
@@ -245,7 +244,13 @@ export function StatView({
                         statSpec={spec}
                         source={source}
                         entrySource={value}
-                        {...(movement ? { context: movementContext } : {})}
+                        {...(movement
+                            ? {
+                                  context: movementContext,
+                                  previewOpen: movementPreviewOpen,
+                                  onPreviewOpenChange: setMovementPreviewOpen,
+                              }
+                            : {})}
                         selected={selected}
                         groupMembers={selection.groupMembers}
                         onSelect={(key) =>
@@ -341,16 +346,20 @@ function MovementRules({
     saved,
     file,
     context,
+    contextOpen,
+    setContextOpen,
     onChange,
 }: {
     value: Record<string, unknown>;
     saved: Record<string, unknown>;
     file: string;
     context: ReactNode;
+    contextOpen: boolean;
+    setContextOpen(open: boolean): void;
     onChange(value: unknown): void;
 }) {
-    const [contextOpen, setContextOpen] = useState(false);
     const toggle = useRef<HTMLButtonElement>(null);
+    const close = useRef<HTMLButtonElement>(null);
     const contextDocked = useDockedContext();
     function closeContext() {
         setContextOpen(false);
@@ -368,7 +377,13 @@ function MovementRules({
                         ref={toggle}
                         aria-expanded={contextOpen}
                         aria-controls="movement-rules-preview"
-                        onClick={() => setContextOpen(!contextOpen)}
+                        onClick={() => {
+                            if (contextOpen) closeContext();
+                            else {
+                                setContextOpen(true);
+                                requestAnimationFrame(() => close.current?.focus());
+                            }
+                        }}
                     >
                         Speed preview
                     </button>
@@ -387,11 +402,12 @@ function MovementRules({
                 className="context-slot"
                 id="movement-rules-preview"
                 onKeyDown={(event) => {
-                    if (contextOpen && event.key === 'Escape') closeContext();
+                    if (!contextDocked && contextOpen && event.key === 'Escape') closeContext();
                 }}
             >
                 <button
                     className="context-close icon-button"
+                    ref={close}
                     aria-label="Close speed preview"
                     onClick={closeContext}
                 >

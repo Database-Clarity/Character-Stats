@@ -35,7 +35,12 @@ export default function App() {
                         className="wiring-link"
                         href="#partner-spec"
                         onClick={() => {
-                            if (specDrawer.current) specDrawer.current.open = true;
+                            const drawer = specDrawer.current;
+                            if (!drawer) return;
+                            drawer.open = true;
+                            requestAnimationFrame(() =>
+                                drawer.querySelector('summary')?.focus({ preventScroll: true }),
+                            );
                         }}
                     >
                         Integration <span aria-hidden="true">↘</span>

@@ -1,4 +1,4 @@
-import { useEditor } from '../state/store';
+import { useEditorSelector } from '../state/store';
 import { useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
 import { isRecord, movementSpec, statRegistry } from '../../core';
@@ -73,12 +73,13 @@ function ChangeRows({
     changes,
     onGo,
     itemLabel,
+    source,
 }: {
     itemLabel?: string;
     changes: EditorChange[];
     onGo(change: EditorChange): void;
+    source: Record<string, unknown>;
 }) {
-    const { sources } = useEditor();
     return (
         <>
             {changes.map((change) => (
@@ -92,7 +93,7 @@ function ChangeRows({
                                 <FieldName
                                     spec={{
                                         key: change.field,
-                                        label: fieldLabel(change, statRoot(sources, change.stat)),
+                                        label: fieldLabel(change, source),
                                     }}
                                 />
                             </strong>
@@ -143,9 +144,7 @@ function ChangeRows({
                             'Go to ' +
                             [
                                 itemLabel ?? change.item ?? change.stat,
-                                change.field
-                                    ? fieldLabel(change, statRoot(sources, change.stat))
-                                    : undefined,
+                                change.field ? fieldLabel(change, source) : undefined,
                             ]
                                 .filter(Boolean)
                                 .join(' · ')
@@ -168,8 +167,15 @@ export function PendingChanges({
     onGo(change: EditorChange): void;
     onGoDraft(target: ChangeTarget): void;
 }) {
-    const { dirty, originals, originalValues, values, serialized, dispatch, changes, itemDrafts } =
-        useEditor();
+    const sources = useEditorSelector((state) => state.sources);
+    const dirty = useEditorSelector((state) => state.dirty);
+    const originals = useEditorSelector((state) => state.originals);
+    const originalValues = useEditorSelector((state) => state.originalValues);
+    const values = useEditorSelector((state) => state.values);
+    const serialized = useEditorSelector((state) => state.serialized);
+    const dispatch = useEditorSelector((state) => state.dispatch);
+    const changes = useEditorSelector((state) => state.changes);
+    const itemDrafts = useEditorSelector((state) => state.itemDrafts);
     const drafts = Object.entries(itemDrafts).map(([key, item]) => {
         const [file = '', tab = ''] = key.split(':');
         const root = values[file];
@@ -337,6 +343,7 @@ export function PendingChanges({
                                             (change) => change.stat === stat && change.tab === tab,
                                         ),
                                     );
+                                    const source = statRoot(sources, stat);
                                     const labels = new Map<string, number>();
                                     for (const group of groups.values()) {
                                         const label = group[0]?.item;
@@ -361,10 +368,16 @@ export function PendingChanges({
                                                     changes={group}
                                                     onGo={onGo}
                                                     itemLabel={label}
+                                                    source={source}
                                                 />
                                             </Collapse>
                                         ) : (
-                                            <ChangeRows key={key} changes={group} onGo={onGo} />
+                                            <ChangeRows
+                                                key={key}
+                                                changes={group}
+                                                onGo={onGo}
+                                                source={source}
+                                            />
                                         );
                                     });
                                 })()}

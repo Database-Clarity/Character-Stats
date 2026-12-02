@@ -37,7 +37,10 @@ export function Collapse({
 }) {
     const [open, setOpen] = useState(() => {
         try {
-            const saved = localStorage.getItem(`clarity:collapse:${storageKey}`);
+            const saved =
+                typeof window !== 'undefined'
+                    ? window.localStorage.getItem(`clarity:collapse:${storageKey}`)
+                    : null;
             return saved === null ? initiallyOpen : saved === 'true';
         } catch {
             return initiallyOpen;
@@ -51,7 +54,7 @@ export function Collapse({
                 const next = e.currentTarget.open;
                 setOpen(next);
                 try {
-                    localStorage.setItem(`clarity:collapse:${storageKey}`, String(next));
+                    window.localStorage.setItem(`clarity:collapse:${storageKey}`, String(next));
                 } catch {
                     /* Private browsing may disable storage. */
                 }

@@ -1,7 +1,7 @@
 import {
-    effectiveActiveRegen,
-    effectiveCooldown,
     effectiveSuperDuration,
+    loadoutActiveRegen,
+    loadoutCooldown,
     movementJumpHeight,
     movementSpeed,
     type ActivityMode,
@@ -54,7 +54,8 @@ export function abilityResult(loadout: Loadout, stat: AbilityStat, value = loado
     const { source } = stats[stat];
     const { activity } = loadout;
     const overrides = activeOverrides(loadout, stat);
-    const result = effectiveCooldown(source, ability, value, overrides, activity);
+    const options = { activity, activeOverrides: overrides.map(({ Hash }) => Hash) };
+    const result = loadoutCooldown(source, ability, value, options);
     const base =
         activity === 'PVP'
             ? (ability.PVPBaseCooldown ?? ability.BaseCooldown)
@@ -67,7 +68,7 @@ export function abilityResult(loadout: Loadout, stat: AbilityStat, value = loado
             base,
             ...result,
             applied,
-            regen: effectiveActiveRegen(source, ability, value, overrides, activity),
+            regen: loadoutActiveRegen(source, ability, value, options),
             duration: effectiveSuperDuration(source, ability, value),
         };
     }

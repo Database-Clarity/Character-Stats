@@ -420,6 +420,7 @@
         gap: 2px;
     }
     .toolbar-manifest .manifest-status {
+        max-width: 96px;
         padding-right: 2px;
         padding-left: 2px;
         font-size: var(--text-caption);
@@ -613,14 +614,10 @@ span[role='img']::after {
         min-width: 0;
         justify-content: flex-end;
     }
-    .context-slot:has(.movement-context) {
+    .movement-context {
         overflow: auto;
         overscroll-behavior: contain;
         scrollbar-color: var(--scroll-thumb) transparent;
-    }
-    .movement-context {
-        height: auto;
-        min-height: 100%;
     }
     .movement-source-selection,
     .movement-source-list {

@@ -1,12 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+    collectionItems,
+    isAbilityRole,
     isRecord,
     validateEntity,
     type EntitySpec,
     type StatSource,
     type StatSpec,
 } from '../../core';
-import { useEditor } from '../state/store';
+import { useEditorSelector } from '../state/store';
 import {
     type EntityFormSession,
     createItemDraft,
@@ -23,7 +25,6 @@ import {
 import { useManifest } from '../manifest';
 import { ManifestPicker, collectionFilter } from './ManifestUI';
 import { type ItemAction } from './ItemMenu';
-import { previewCollections } from './previewData';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useDockedContext } from './EditorPrimitives';
 import { ContextPanel } from './ContextPanel';
@@ -88,6 +89,8 @@ export function EntityList({
     onNavigateGroup,
     onChange,
     context,
+    previewOpen,
+    onPreviewOpenChange,
     onOpenMember,
 }: {
     spec: EntitySpec;
@@ -105,6 +108,8 @@ export function EntityList({
     onNavigateGroup(memberIds: string[]): void;
     onChange(next: Record<string, unknown>[]): void;
     context?: ReactNode;
+    previewOpen?: boolean;
+    onPreviewOpenChange?(open: boolean): void;
     onOpenMember(collection: string, key: string): void;
 }) {
     const [formSession, setFormSession] = useState<EntityFormSession>(() => ({
@@ -114,7 +119,7 @@ export function EntityList({
     }));
     const [search, setSearch] = useState(''),
         [picker, setPicker] = useState(false),
-        [contextOpen, setContextOpen] = useState(false),
+        [localContextOpen, setLocalContextOpen] = useState(false),
         [typing, setTyping] = useState(false),
         [deletion, setDeletion] = useState<{ item: Record<string, unknown>; index: number } | null>(
             null,
@@ -122,8 +127,12 @@ export function EntityList({
         [confirm, setConfirm] = useState<PendingConfirm | null>(null);
     const editingGroup = selectedGroupMembers ?? null;
     const contextId = useId();
+    const contextOpen = previewOpen ?? localContextOpen;
+    const setContextOpen = onPreviewOpenChange ?? setLocalContextOpen;
     const contextDocked = useDockedContext();
+    const contextClose = useRef<HTMLButtonElement>(null);
     const groupTriggerKey = useRef<string | undefined>(undefined);
+    const listPointer = useRef<number | null>(null);
     const wheelKeys = useRef<string[]>([]);
     const pendingFocus = useRef<PendingFocus | null>(null);
     const layout = useRef<HTMLDivElement>(null),
@@ -132,7 +141,8 @@ export function EntityList({
             direction: null,
             lastNavigation: 0,
         });
-    const { originalValues, itemDrafts, dispatch } = useEditor();
+    const originalFile = useEditorSelector((state) => state.originalValues[file]);
+    const dispatch = useEditorSelector((state) => state.dispatch);
     const { lookup } = useManifest();
     function manifestTable(item: Record<string, unknown>) {
         return item.RefType === 'itemCategory'
@@ -145,12 +155,11 @@ export function EntityList({
     }
     const idKey = identityKey(spec),
         draftKey = `${file}:${collection}`,
-        draft = itemDrafts[draftKey];
+        draft = useEditorSelector((state) => state.itemDrafts[draftKey]);
     const existingHashes = useMemo(
         () => new Set(items.map((item) => Number(item[idKey])).filter(Number.isFinite)),
         [items, idKey],
     );
-    const originalFile = originalValues[file];
     const oldFile = isRecord(originalFile) ? originalFile : {};
     const rawSaved = oldFile[collection];
     const saved = useMemo(
@@ -177,7 +186,10 @@ export function EntityList({
     const manifest = Number.isFinite(hash)
         ? lookup(hash, editorValue ? manifestTable(editorValue) : undefined)
         : undefined;
-    const errors = draft ? validateEntity(spec, draft).filter((i) => i.severity === 'error') : [];
+    const errors = useMemo(
+        () => (draft ? validateEntity(spec, draft).filter((i) => i.severity === 'error') : []),
+        [draft, spec],
+    );
     const duplicate = !!draft && existingHashes.has(Number(draft[idKey]));
     const draftReady = !!draft && hasDraftIdentity(spec, draft);
     useEffect(() => {
@@ -213,10 +225,32 @@ export function EntityList({
         const element = layout.current;
         if (!element) return;
         const onWheel = (event: WheelEvent) => navigateCollectionOnWheel(event);
+        let regroupFrame: number | undefined;
+        const finishListPointer = (event: PointerEvent) => {
+            if (listPointer.current !== event.pointerId) return;
+            // The click still needs its original target after the editor input loses focus.
+            regroupFrame = requestAnimationFrame(() => {
+                listPointer.current = null;
+                setTyping(isTextEntry(document.activeElement));
+            });
+        };
         element.addEventListener('wheel', onWheel, { passive: false });
-        return () => element.removeEventListener('wheel', onWheel);
+        window.addEventListener('pointerup', finishListPointer, true);
+        window.addEventListener('pointercancel', finishListPointer, true);
+        return () => {
+            element.removeEventListener('wheel', onWheel);
+            window.removeEventListener('pointerup', finishListPointer, true);
+            window.removeEventListener('pointercancel', finishListPointer, true);
+            if (regroupFrame !== undefined) cancelAnimationFrame(regroupFrame);
+        };
     });
-    const abilities = useMemo(() => previewCollections(source).abilities, [source]);
+    const abilities = useMemo(
+        () =>
+            collectionItems(entrySource, statSpec.collections, (entity) =>
+                isAbilityRole(entity.role),
+            ),
+        [entrySource, statSpec],
+    );
     const hasContext = !!context || abilities.length > 0;
     const rows = useMemo(
         () =>
@@ -301,7 +335,7 @@ export function EntityList({
                 ? { rowKey: (selected ?? groupTriggerKey.current)! }
                 : {}),
         };
-        setContextOpen(false);
+        if (!context) setContextOpen(false);
         navigateItem(null, 'click');
     }
     function closeContext() {
@@ -309,6 +343,13 @@ export function EntityList({
         requestAnimationFrame(() =>
             layout.current?.querySelector<HTMLElement>('.context-toggle')?.focus(),
         );
+    }
+    function toggleContext() {
+        if (contextOpen) closeContext();
+        else {
+            setContextOpen(true);
+            requestAnimationFrame(() => contextClose.current?.focus());
+        }
     }
     function restoreSaved(item: Record<string, unknown>) {
         onChange([...items, replaceEntityRow(item, structuredClone(item))]);
@@ -454,8 +495,21 @@ export function EntityList({
     return (
         <div
             ref={layout}
-            onFocus={(event) => setTyping(isTextEntry(event.target))}
-            onBlur={(event) => setTyping(isTextEntry(event.relatedTarget))}
+            onPointerDownCapture={(event) => {
+                if (
+                    typing &&
+                    event.target instanceof Element &&
+                    event.target.closest('.entity-list :is(button, summary)')
+                ) {
+                    listPointer.current = event.pointerId;
+                }
+            }}
+            onFocus={(event) => {
+                if (listPointer.current === null) setTyping(isTextEntry(event.target));
+            }}
+            onBlur={(event) => {
+                if (listPointer.current === null) setTyping(isTextEntry(event.relatedTarget));
+            }}
             className={`entity-layout ${stat === 'Movement' ? 'movement-preview-layout ' : ''}${contextOpen ? 'context-open ' : ''}${selected !== null || editingGroup ? 'detail-open ' : ''}${hasContext ? '' : 'without-context'}`}
         >
             <EntityRows
@@ -491,7 +545,7 @@ export function EntityList({
                     hasContext={hasContext}
                     contextOpen={contextOpen}
                     contextId={contextId}
-                    onToggleContext={() => setContextOpen(!contextOpen)}
+                    onToggleContext={toggleContext}
                     onBack={backToList}
                     onOpenMember={(member) => openMember(collection, entityRowKey(member, idKey))}
                     onChange={onChange}
@@ -523,7 +577,7 @@ export function EntityList({
                     actions={
                         editorValue && selected !== 'draft' ? actions(editorValue, deleted) : []
                     }
-                    onToggleContext={() => setContextOpen(!contextOpen)}
+                    onToggleContext={toggleContext}
                     onBack={backToList}
                     onAddDraft={addDraftToList}
                     onDiscardDraft={() => {
@@ -571,12 +625,13 @@ export function EntityList({
                 <div
                     id={contextId}
                     onKeyDown={(event) => {
-                        if (contextOpen && event.key === 'Escape') closeContext();
+                        if (!contextDocked && contextOpen && event.key === 'Escape') closeContext();
                     }}
                     className={`context-slot${contextGroupMembers !== undefined ? ' context-slot-with-group' : ''}`}
                 >
                     <button
                         className="context-close icon-button"
+                        ref={contextClose}
                         aria-label={context ? 'Close speed preview' : 'Close context'}
                         onClick={closeContext}
                     >

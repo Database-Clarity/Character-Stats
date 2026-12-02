@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-    isRecord,
-    validateSources,
-    type MovementSource,
-    type MovementSpeedInput,
-} from '../../core';
+import { isRecord, type MovementSource, type MovementSpeedInput } from '../../core';
+import { MOVEMENT_FILE } from '../state/paths';
+import { structuralFileIssues } from '../state/structuralValidation';
 import { HashIdentity } from './ManifestUI';
 import { formatMovementSpeed } from './previewData';
 import { sentenceCase } from './textFormat';
@@ -29,23 +26,14 @@ type MovementScenario = ReturnType<typeof useMovementScenario>;
 
 export function MovementContext({
     value,
-    invalid,
     scenario,
 }: {
     value: unknown;
-    invalid?: boolean;
     scenario?: MovementScenario;
 }) {
     const localScenario = useMovementScenario();
-    const hasErrors = useMemo(
-        () =>
-            invalid ??
-            validateSources({ stats: [], movement: value }).some(
-                (issue) =>
-                    issue.severity === 'error' &&
-                    (issue.path === 'movement' || issue.path.startsWith('movement.')),
-            ),
-        [invalid, value],
+    const hasErrors = structuralFileIssues(MOVEMENT_FILE, value).some(
+        (issue) => issue.severity === 'error',
     );
     if (
         hasErrors ||

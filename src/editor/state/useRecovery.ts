@@ -99,6 +99,7 @@ export function useRecovery(
     const [error, setError] = useState('');
     const [unreadable, setUnreadable] = useState(false);
     const [notice, setNotice] = useState('');
+    const dismissNotice = useCallback(() => setNotice(''), []);
     const [queue] = useState(createRecoveryWriteQueue);
     const revisions = useRef({ key, save: state.saveRevision, discard: state.discardRevision });
     const blocked = useRef(true);
@@ -267,7 +268,7 @@ export function useRecovery(
         error,
         unreadable,
         notice,
-        dismissNotice: () => setNotice(''),
+        dismissNotice,
         discard,
         refreshSnapshots,
         checkpoint,

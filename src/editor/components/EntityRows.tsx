@@ -328,9 +328,22 @@ export const EntityRows = memo(function EntityRows({
                                                     aria-pressed={isEditing}
                                                     aria-label={`Edit shared fields for all ${active.length} entries with ${group.name.toLowerCase()} ${withUnit(cooldown)}`}
                                                     title={`Edit shared fields for all ${active.length} entries in this group`}
-                                                    onClick={() =>
-                                                        onEditGroup(ids, editKey(String(cooldown)))
-                                                    }
+                                                    onClick={() => {
+                                                        if (!groupBy) return;
+                                                        const currentIds = rows
+                                                            .filter(
+                                                                (row) =>
+                                                                    !row.deleted &&
+                                                                    row.item[groupBy.key] ===
+                                                                        cooldown,
+                                                            )
+                                                            .map(rowKey);
+                                                        if (currentIds.length > 1)
+                                                            onEditGroup(
+                                                                currentIds,
+                                                                editKey(String(cooldown)),
+                                                            );
+                                                    }}
                                                 >
                                                     Edit group ({active.length})
                                                 </button>

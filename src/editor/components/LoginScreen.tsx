@@ -22,7 +22,8 @@ export function LoginScreen({
 }) {
     const [user, setUser] = useState<GitHubUser | null>();
     const [remember, setRemember] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const [pending, setPending] = useState<'sign-in' | 'branch' | 'local' | null>(null);
+    const busy = pending !== null;
     const [error, setError] = useState('');
     const [branch, setBranch] = useState(repo.branch);
     const [branches, setBranches] = useState<string[] | null>(null);
@@ -66,20 +67,20 @@ export function LoginScreen({
 
     async function signIn(event: FormEvent) {
         event.preventDefault();
-        setBusy(true);
+        setPending('sign-in');
         setError('');
         try {
             await session.signIn(remember);
         } catch (reason) {
             setError((reason as Error).message);
         } finally {
-            setBusy(false);
+            setPending(null);
         }
     }
 
     async function connect(local = false) {
         if (!local && (!user || !branches?.includes(branch))) return;
-        setBusy(true);
+        setPending(local ? 'local' : 'branch');
         setError('');
         try {
             const source = local
@@ -97,11 +98,12 @@ export function LoginScreen({
         } catch (reason) {
             setError((reason as Error).message);
         } finally {
-            setBusy(false);
+            setPending(null);
         }
     }
 
-    const screenError = signOutError || error || session.configurationError;
+    const screenError =
+        signOutError || error || (import.meta.env.DEV ? '' : session.configurationError);
     return (
         <main className="login">
             <div className="brand">
@@ -112,7 +114,9 @@ export function LoginScreen({
                 {repo.owner}/{repo.name}
             </p>
             {signingOut || user === undefined ? (
-                <p role="status">{signingOut ? 'Signing out…' : 'Checking GitHub session…'}</p>
+                <p className="muted" role="status">
+                    {signingOut ? 'Signing out…' : 'Checking GitHub session…'}
+                </p>
             ) : user ? (
                 <>
                     <div className="login-account">
@@ -168,7 +172,7 @@ export function LoginScreen({
                                 </>
                             )}
                             <button className="primary" disabled={!branches?.includes(branch)}>
-                                {busy ? 'Loading data…' : 'Open branch'}
+                                {pending === 'branch' ? 'Loading data…' : 'Open branch'}
                             </button>
                         </fieldset>
                     </form>
@@ -187,7 +191,7 @@ export function LoginScreen({
                             Remember on this device
                         </label>
                         <button className="primary">
-                            {busy ? 'Opening GitHub…' : 'Sign in with GitHub'}
+                            {pending === 'sign-in' ? 'Opening GitHub…' : 'Sign in with GitHub'}
                         </button>
                     </fieldset>
                 </form>
@@ -195,11 +199,15 @@ export function LoginScreen({
             {import.meta.env.DEV && (
                 <button
                     className="local-button"
+                    aria-busy={pending === 'local'}
                     disabled={busy || signingOut}
                     onClick={() => void connect(true)}
                 >
-                    Use local dev data
+                    {pending === 'local' ? 'Loading local data…' : 'Use local dev data'}
                 </button>
+            )}
+            {import.meta.env.DEV && session.configurationError && !screenError && (
+                <p className="muted">{session.configurationError}</p>
             )}
             {screenError && (
                 <p className="error" role="alert">

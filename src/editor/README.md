@@ -55,7 +55,8 @@ middleware or configuration changes are needed.
   shows its editor, and **← List** (or browser Back) returns to the list. Draft **Discard**
   confirms only when the draft differs from its initial value; item **Revert changes** confirms when more than
   one field changed or the item is unsaved. Quick jump and phone selection focus the item
-  heading; **+** focuses the new draft's first field.
+  heading; **+** focuses the new draft's first field. **Undo delete** restores the entry
+  with its last working values and selects it.
 - `RequirementEditor` handles reference arrays with subclass/parallel-column
   semantics; `ReferenceArrayInput` handles ordinary `intArray` + `itemRef` fields.
   Reference chips, grouped pickers, and enabled parallel columns use `lengthOf`, not field
@@ -80,8 +81,10 @@ middleware or configuration changes are needed.
 - `TextEditor` uses core locale rendering/placeholder validation and previews
   the base ability without applying overrides. Its preview controls are outside the
   scrolling content (at 600px and below they scroll with the fields); the context slider follows the same structure. `ContextPanel`
-  asks core for each single-override result and filters on `appliedOverrides`;
-  subclass filters remain explicitly unresolved.
+  looks up the cooldown curve's errors in the shared structural validation cache.
+  The PvE/PvP activity selector controls both the selected ability's cooldown and the
+  before/after results. Each comparison passes the individual override to core, including
+  unadded drafts, and filters on `appliedOverrides`. Subclass filters remain explicitly unresolved.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
   numeric sliders, and IntersectionObserver-based outlines with Collapse/Expand
   all. Go-to navigation expands target ancestors, focuses and highlights fields.
@@ -94,7 +97,7 @@ middleware or configuration changes are needed.
 - Movement shows Rules plus Classes/Sources collections. The Rules tab lists the
   `Rules` object's fields directly with an outline, using the same `FieldsPage` as stat
   Fields tabs. `MovementContext`
-  validates working data before calling core `movementSpeed` and `movementJumpHeight`, keeping Mobility,
+  reads cached structural validation before calling core `movementSpeed` and `movementJumpHeight`, keeping Mobility,
   Sprint, Walk, Strafe, Crouch, Tap jump, and Hold jump (range + frame-rate note) visible together. Class and activity
   are global settings; every row shows its signed delta (under a **Δ vs no sources** heading) against the same settings
   with no active optional sources. `Capped:` labels appear only on rows a cap limits, and source rows show readable activation labels; caps and calculation errors remain visible.
@@ -103,7 +106,9 @@ middleware or configuration changes are needed.
   that selection without removing Always sources. The summary and
   source selector stay together in one panel; below 1280px that panel is a toggled
   panel opened with **Speed preview**, like Context on other stats.
-  Invalid data shows errors, not fallback speeds.
+  Rules, Classes, and Sources share the panel's open state and scenario. An invalid edit
+  pauses the results while keeping the scenario available for when the data is fixed.
+  On short screens the preview scrolls as one pane and its close button stays in reach.
   Source RefType scopes lookups/icons/hash pickers to items or item categories;
   collection manifest drafts infer RefType from the picked definition table.
   Movement Sources place AlsoMatches immediately after Hash and RefType.

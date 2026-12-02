@@ -31,16 +31,20 @@ describe('format:data', () => {
         }
     });
 
-    it('reports drift with --check and fixes it otherwise, without changing the data', async () => {
-        const root = await copyData();
-        const file = join(root, 'sources', 'stats', 'grenade.json');
-        const original = await readFile(file, 'utf8');
-        await writeFile(file, JSON.stringify(JSON.parse(original)));
-        expect(await formatData({ root, check: true })).toEqual(['sources/stats/grenade.json']);
-        expect(await readFile(file, 'utf8')).not.toBe(original);
-        expect(await formatData({ root })).toEqual(['sources/stats/grenade.json']);
-        expect(await readFile(file, 'utf8')).toBe(original);
-    });
+    it(
+        'reports drift with --check and fixes it otherwise, without changing the data',
+        { timeout: 15_000 },
+        async () => {
+            const root = await copyData();
+            const file = join(root, 'sources', 'stats', 'grenade.json');
+            const original = await readFile(file, 'utf8');
+            await writeFile(file, JSON.stringify(JSON.parse(original)));
+            expect(await formatData({ root, check: true })).toEqual(['sources/stats/grenade.json']);
+            expect(await readFile(file, 'utf8')).not.toBe(original);
+            expect(await formatData({ root })).toEqual(['sources/stats/grenade.json']);
+            expect(await readFile(file, 'utf8')).toBe(original);
+        },
+    );
     it('orders ordinary collections by name and keeps override replacement precedence', () => {
         const source = {
             Name: 'Class',

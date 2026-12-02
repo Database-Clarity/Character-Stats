@@ -17,7 +17,6 @@ import {
     serializeSource,
     resolveLocale,
     validatePlaceholders,
-    validateSources,
     type LocaleData,
     type StatSpec,
     type ValidationIssue,
@@ -28,6 +27,7 @@ import { mergeFile, resolveConflict, type MergeConflict, type Resolution } from 
 import { LOCALE_FILE, MOVEMENT_FILE, isStatFile } from './paths';
 import { decodeConflicts, type RecoverySnapshot } from './recovery';
 import { useRecovery } from './useRecovery';
+import { structuralFileIssues } from './structuralValidation';
 export interface Draft {
     text: string;
     error: string;
@@ -59,34 +59,6 @@ type Action =
     | { type: 'rebase'; files: Record<string, string>; head: string; preserve: string[] }
     | { type: 'resolve-conflict'; id: string; choice: Resolution }
     | { type: 'saved'; files: Record<string, string>; head: string; source: DataSource };
-
-const structuralCache = new WeakMap<object, Map<string, ValidationIssue[]>>();
-
-/** Source validation for immutable file values, shared by serialization and previews. */
-export function structuralFileIssues(path: string, value: unknown): readonly ValidationIssue[] {
-    const movement = path === MOVEMENT_FILE;
-    if (!movement && !isStatFile(path)) return [];
-    const run = () =>
-        movement
-            ? validateSources({ stats: [], movement: value }).filter(
-                  (issue) => issue.path === 'movement' || issue.path.startsWith('movement.'),
-              )
-            : validateSources({ stats: [value], movement: {} }).filter((issue) =>
-                  issue.path.startsWith('stats[0]'),
-              );
-    if (typeof value !== 'object' || value === null) return run();
-    let byPath = structuralCache.get(value);
-    if (!byPath) {
-        byPath = new Map();
-        structuralCache.set(value, byPath);
-    }
-    let issues = byPath.get(path);
-    if (!issues) {
-        issues = run();
-        byPath.set(path, issues);
-    }
-    return issues;
-}
 
 function jsonText(value: unknown): string {
     const text = JSON.stringify(value, null, 4);

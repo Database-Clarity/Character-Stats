@@ -3,8 +3,6 @@ import {
     effectiveCooldown,
     isRecord,
     isAbilityRole,
-    statRegistry,
-    validateField,
     type ActivityMode,
     type Ability,
     type SuperAbility,
@@ -12,6 +10,8 @@ import {
     type EntitySpec,
     type StatSource,
 } from '../../core';
+import { structuralStatIssues } from '../state/structuralValidation';
+import { entityRowKey, entityRowKeys } from '../state/editing';
 import { Collapse, StatControl } from './EditorPrimitives';
 import { HashIdentity } from './ManifestUI';
 import { MemberDetailIcon } from './MemberDetailIcon';
@@ -48,17 +48,12 @@ export function ContextPanel({
         isAbilityRole(spec.role),
     );
     const fields = isRecord(source.Fields) ? source.Fields : {};
-    const cooldownField = statRegistry
-        .find((spec) => spec.name === source.Name)
-        ?.fields.find((field) => field.key === 'CooldownScalars');
+    const previewSource = fields === source.Fields ? source : { ...source, Fields: fields };
     const scaled = fields.CooldownScalars !== undefined;
-    const curveIssue = useMemo(
-        () =>
-            cooldownField &&
-            validateField(cooldownField, fields.CooldownScalars, fields).find(
-                (issue) => issue.severity === 'error',
-            ),
-        [cooldownField, fields],
+    const curvePath = 'stats[0].Fields.CooldownScalars';
+    const curveIssue = structuralStatIssues(source).find(
+        ({ path, severity }) =>
+            severity === 'error' && (path === curvePath || path.startsWith(curvePath + '[')),
     );
     const failures = new Set<string>();
     const selectedGroup = groupMembers?.filter(isPreviewAbility) ?? [];
@@ -76,7 +71,7 @@ export function ContextPanel({
         if (curveIssue && !('ActiveRegenScalar' in ability)) return undefined;
         try {
             const calculated = effectiveCooldown(
-                { ...source, Fields: fields },
+                previewSource,
                 ability,
                 statValue,
                 applied,
@@ -136,13 +131,13 @@ export function ContextPanel({
                 aria-label={label}
                 data-min-columns={Math.min(members.length, 3)}
             >
-                {members.map((member) => {
+                {Array.from(entityRowKeys(members, 'Hash'), ([key, member]) => {
                     const memberCollection = memberSpecFor(member);
                     if (!memberCollection) return null;
                     const [memberCollectionKey, spec] = memberCollection;
                     return (
                         <MemberDetailIcon
-                            key={String(member.Hash ?? member.Name)}
+                            key={key}
                             spec={spec}
                             member={member}
                             {...(onOpenMember
@@ -154,6 +149,8 @@ export function ContextPanel({
             </div>
         );
     }
+    entityRowKeys(overrides, 'Hash');
+    entityRowKeys(abilities, 'Hash');
     const selectedBase = selectedAbility ? result(selectedAbility, []) : undefined;
     const groupOverrideEffects = selectedGroup.flatMap((ability) => {
         const base = result(ability, []);
@@ -167,7 +164,11 @@ export function ContextPanel({
     const groupedOverrideEffects = Array.from(
         groupOverrideEffects.reduce(
             (groups, row) => {
-                const key = JSON.stringify([row.override.Hash, row.before ?? null, row.after]);
+                const key = JSON.stringify([
+                    entityRowKey(row.override, 'Hash'),
+                    row.before ?? null,
+                    row.after,
+                ]);
                 const group = groups.get(key) ?? { ...row, members: [] };
                 group.members.push(row.ability);
                 groups.set(key, group);
@@ -188,6 +189,7 @@ export function ContextPanel({
               return applied?.appliedOverrides.includes(override.Hash)
                   ? [
                         {
+                            key: entityRowKey(override, 'Hash'),
                             hash: override.Hash,
                             name: override.Name,
                             member: undefined,
@@ -204,6 +206,7 @@ export function ContextPanel({
                 return applied?.appliedOverrides.includes(selectedOverride.Hash)
                     ? [
                           {
+                              key: entityRowKey(ability, 'Hash'),
                               hash: ability.Hash,
                               name: ability.Name,
                               member: ability,
@@ -313,7 +316,7 @@ export function ContextPanel({
                                                 {groupedOverrideEffects.map((row) => (
                                                     <tr
                                                         key={JSON.stringify([
-                                                            row.override.Hash,
+                                                            entityRowKey(row.override, 'Hash'),
                                                             row.before ?? null,
                                                             row.after,
                                                         ])}
@@ -391,7 +394,7 @@ export function ContextPanel({
                                         </thead>
                                         <tbody>
                                             {rows.map((row) => (
-                                                <tr key={row.hash}>
+                                                <tr key={row.key}>
                                                     <th>
                                                         {row.member ? (
                                                             <span className="context-ability">
@@ -439,7 +442,7 @@ export function ContextPanel({
                                 title="Unresolved subclass filters"
                             >
                                 {unresolved.map((o) => (
-                                    <p key={o.Hash} className="warning">
+                                    <p key={entityRowKey(o, 'Hash')} className="warning">
                                         <HashIdentity hash={o.Hash} name={o.Name} compact />{' '}
                                         unresolved: subclass filter
                                     </p>
