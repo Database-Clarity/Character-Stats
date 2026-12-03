@@ -185,7 +185,7 @@
             ]
         }
     },
-    "Notes": "CooldownScalars (1 -> 1/2.4, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEOvershieldHP (0 -> 40), PVPOvershieldHP (0 -> 10), PVEOvershieldDamageResistance (25% vs combatants), PVEClassAbilityDamageIncrease (0 -> 65%), and PVPClassAbilityDamageIncrease (0 -> 10%) verified from live game data. PVPOvershieldDamageResistance (50% vs players, 20 eHP at 200 Class) matches Compendium in-game PvP testing (per-section override rows and the overshield damage-commit path are not yet decoded in static dumps). Class Overshield lasts 5s on Dodge/Thruster/Phoenix Dive and 10s on Rift/Barricade. Prismatic abilities include the 0.8x PvP chunk energy scalar.",
+    "Notes": "CooldownScalars (1 -> 1/2.4, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEOvershieldHP (0 -> 40), PVPOvershieldHP (0 -> 10), PVEOvershieldDamageResistance (25% vs combatants), PVEClassAbilityDamageIncrease (0 -> 65%), and PVPClassAbilityDamageIncrease (0 -> 10%) verified from live game data. PVPOvershieldDamageResistance (50% vs players, 20 eHP at 200 Class) is based on Destiny Data Compendium testing and pending independent in-game verification. Class Overshield lasts 5s on Dodge/Thruster/Phoenix Dive and 10s on Rift/Barricade. Prismatic abilities include the 0.8x PvP chunk energy scalar.",
     "Abilities": [
         {
             "Hash": 3636300852,
@@ -455,7 +455,7 @@
         {
             "Hash": 90009855,
             "Name": "Arbor Warden - Exotic Chest",
-            "Notes": "Reduces Towering Barricade cooldown from 101.3s to 70s and Rally Barricade cooldown from 55.1s to 38s (~1.45x passive regen). Non-Barricade class abilities default to Towering Barricade behavior when active.",
+            "Notes": "Models Towering Barricade at 70s and Rally Barricade at 38s through cooldown multipliers. Rally and PvP behavior are provisional pending in-game tests of the slot replacement, Thruster, and Bastion interactions.",
             "Requirements": [
                 489583096,
                 2868073561,
@@ -488,7 +488,7 @@
         {
             "Hash": 1602994569,
             "Name": "Bastion - Void Aspect",
-            "Notes": "Cooldown penalty is PvP-only (1/0.71 = 1.4085x on Towering Barricade -> 142.7s base, 1.9601x on Rally Barricade -> 108.0s base before Crucible mode scaling); PvE base cooldown is unchanged. ChunkEnergyOverride is 0.5x.",
+            "Notes": "The model applies a PvP-only cooldown penalty of 1.4085x for Towering Barricade (142.7s) and 1.9601x for Rally Barricade (108.0s) before Crucible mode scaling. The PvP cooldowns and Rally's 0.5x chunk override are provisional pending in-game verification.",
             "Requirements": [
                 2722641741,
                 2722641740
@@ -528,6 +528,10 @@
             "ChunkEnergyOverride": [
                 1,
                 1
+            ],
+            "PVPChunkEnergyOverride": [
+                1,
+                0.8
             ]
         },
         {
@@ -546,6 +550,12 @@
                 0.5,
                 0.5,
                 0.5
+            ],
+            "PVPChunkEnergyOverride": [
+                0.5,
+                0.4,
+                0.5,
+                0.4
             ]
         },
         {
@@ -562,6 +572,11 @@
                 1,
                 1,
                 1
+            ],
+            "PVPChunkEnergyOverride": [
+                1,
+                1,
+                0.8
             ]
         },
         {
@@ -574,6 +589,9 @@
             "CooldownOverride": 101.3,
             "ChunkEnergyOverride": [
                 1
+            ],
+            "PVPChunkEnergyOverride": [
+                0.8
             ]
         },
         {
@@ -592,12 +610,10 @@
             "Hash": 2835214897,
             "Name": "Threaded Specter - Prismatic",
             "Requirements": [
-                2711519343,
                 2711519340,
                 2711519341
             ],
             "Scalar": [
-                1.6666666667,
                 1.6666666667,
                 1.6666666667
             ]

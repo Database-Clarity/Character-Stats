@@ -10,6 +10,17 @@ import { evaluateCurve, roundValue, type Curve } from './curves';
 
 export type ActivityMode = 'PVE' | 'PVP';
 
+export interface LoadoutOptions {
+    /** Hashes of the overrides equipped in this loadout. Defaults to an empty list. */
+    activeOverrides?: readonly number[];
+    activity?: ActivityMode;
+}
+
+function loadoutOverrides(source: StatSource, activeOverrides: readonly number[] = []) {
+    const active = new Set(activeOverrides);
+    return (source.Overrides ?? []).filter((override) => active.has(override.Hash));
+}
+
 export interface CooldownResult {
     cooldown: number;
     effectiveBase: number;
@@ -98,6 +109,22 @@ export function effectiveCooldown(
     );
 }
 
+/** Calculates cooldown using only the loadout's active hashes, in source order. */
+export function loadoutCooldown(
+    source: StatSource,
+    ability: Ability | SuperAbility,
+    statValue: number,
+    { activeOverrides, activity }: LoadoutOptions = {},
+): CooldownResult {
+    return effectiveCooldown(
+        source,
+        ability,
+        statValue,
+        loadoutOverrides(source, activeOverrides),
+        activity,
+    );
+}
+
 export function calculateActiveRegen(
     ability: SuperAbility,
     curve: Curve,
@@ -147,6 +174,22 @@ export function effectiveActiveRegen(
         throw new Error('Super energy gain curve is required for active regen');
     }
     return calculateActiveRegen(ability, curve, statValue, overrides, activity);
+}
+
+/** Calculates active Super regeneration using only the loadout's active hashes, in source order. */
+export function loadoutActiveRegen(
+    source: StatSource,
+    ability: SuperAbility,
+    statValue: number,
+    { activeOverrides, activity }: LoadoutOptions = {},
+): number {
+    return effectiveActiveRegen(
+        source,
+        ability,
+        statValue,
+        loadoutOverrides(source, activeOverrides),
+        activity,
+    );
 }
 
 export function calculateSuperDuration(
@@ -307,7 +350,7 @@ export function movementSpeed(
         // Additive bonuses apply to the base lane before multiplicative modifiers.
         if (input.direction === 'Strafe') baseWalk += strafeAdditive;
         if (input.posture === 'Crouched') baseWalk += crouchAdditive;
-        speed = baseWalk;
+        speed = Math.max(0, baseWalk);
         if (input.direction === 'Forward') speed *= multipliers.ForwardMultiplier;
         if (input.direction === 'Strafe') speed *= multipliers.StrafeMultiplier;
         if (input.posture === 'Crouched') speed *= multipliers.CrouchMultiplier;

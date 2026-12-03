@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { ConfirmDialog } from './ConfirmDialog';
+import { convertSegmentType, insertLinearPoint, segmentBounds } from './curveValuesConversion';
 import type { CurveSegment, Domain, NumericConstraints } from '../../core';
 import { Collapse } from './EditorPrimitives';
 import { numberStep } from './numberStep';
@@ -17,6 +20,7 @@ export default function SegmentRow({
     itemConstraints,
     onChange,
     onMoveUp,
+    onSplit,
     onMoveDown,
     onRemove,
 }: {
@@ -32,9 +36,13 @@ export default function SegmentRow({
     itemConstraints: NumericConstraints;
     onChange(segment: CurveSegment): void;
     onMoveUp(): void;
+    onSplit?: (() => void) | undefined;
     onMoveDown(): void;
     onRemove(): void;
 }) {
+    const [conversion, setConversion] = useState<CurveSegment>();
+    const inserted = segment.Type === 'Linear' ? insertLinearPoint(segment.Points) : undefined;
+    const bounds = segmentBounds(segment);
     const changed = changedSegmentKeys(saved, segment);
     return (
         <Collapse
@@ -53,42 +61,24 @@ export default function SegmentRow({
                     <select
                         aria-label={`${fieldLabel} segment ${index + 1} type`}
                         value={segment.Type}
+                        disabled={!bounds || bounds[0] < domain[0] || bounds[1] > domain[1]}
+                        data-changed={changed.has('Type') || undefined}
                         onChange={(event) => {
-                            const from =
-                                    segment.Type === 'Linear'
-                                        ? (segment.Points[0]?.[0] ?? domain[0])
-                                        : segment.From,
-                                to =
-                                    segment.Type === 'Linear'
-                                        ? (segment.Points.at(-1)?.[0] ?? domain[1])
-                                        : segment.To;
-                            onChange(
-                                event.target.value === 'Linear'
-                                    ? {
-                                          Type: 'Linear',
-                                          Points: [
-                                              [from, 1],
-                                              [to, 1],
-                                          ],
-                                      }
-                                    : event.target.value === 'Expression'
-                                      ? {
-                                            Type: 'Expression',
-                                            From: from,
-                                            To: to,
-                                            Expression: '1',
-                                        }
-                                      : {
-                                            Type: 'Constant',
-                                            From: from,
-                                            To: to,
-                                            Value: 1,
-                                        },
+                            const result = convertSegmentType(
+                                segment,
+                                event.target.value as CurveSegment['Type'],
+                                precision,
+                                domain,
                             );
+                            if (!result) return;
+                            if (result.lossless) onChange(result.segment);
+                            else setConversion(result.segment);
                         }}
                     >
                         <option>Constant</option>
-                        <option>Linear</option>
+                        <option disabled={bounds?.[0] === bounds?.[1] && segment.Type !== 'Linear'}>
+                            Linear
+                        </option>
                         <option>Expression</option>
                     </select>
                 </label>
@@ -107,7 +97,7 @@ export default function SegmentRow({
                                     onChangeValue={(raw) =>
                                         onChange({
                                             ...segment,
-                                            [key]: raw === '' ? NaN : Number(raw),
+                                            [key]: Number(raw),
                                         })
                                     }
                                 />
@@ -125,7 +115,7 @@ export default function SegmentRow({
                                     onChangeValue={(raw) =>
                                         onChange({
                                             ...segment,
-                                            Value: raw === '' ? NaN : Number(raw),
+                                            Value: Number(raw),
                                         })
                                     }
                                 />
@@ -136,7 +126,11 @@ export default function SegmentRow({
                                 <input
                                     data-changed={changed.has('Expression') || undefined}
                                     aria-label={`${fieldLabel} segment ${index + 1} Expression`}
-                                    value={segment.Expression}
+                                    value={
+                                        typeof segment.Expression === 'string'
+                                            ? segment.Expression
+                                            : ''
+                                    }
                                     onChange={(event) =>
                                         onChange({
                                             ...segment,
@@ -149,6 +143,9 @@ export default function SegmentRow({
                     </>
                 )}
                 <div className="toolbar segment-actions">
+                    <button disabled={!onSplit} onClick={onSplit}>
+                        Split segment
+                    </button>
                     <button
                         className="icon-button"
                         aria-label={`Move segment ${index + 1} up`}
@@ -193,7 +190,7 @@ export default function SegmentRow({
                                         constraints={
                                             axis === 0
                                                 ? { min: domain[0], max: domain[1] }
-                                                : undefined
+                                                : itemConstraints
                                         }
                                         value={Number.isFinite(point[axis]) ? point[axis] : ''}
                                         onChangeValue={(raw) =>
@@ -213,6 +210,7 @@ export default function SegmentRow({
                             ))}
                             <button
                                 className="icon-button danger"
+                                disabled={segment.Points.length <= 2}
                                 aria-label={`Remove point ${pointIndex}`}
                                 onClick={() =>
                                     onChange({
@@ -226,16 +224,27 @@ export default function SegmentRow({
                         </div>
                     ))}
                     <button
-                        onClick={() =>
-                            onChange({
-                                ...segment,
-                                Points: [...segment.Points, [domain[1], 1]],
-                            })
-                        }
+                        disabled={!inserted}
+                        title={inserted ? undefined : 'No integer stat fits between these points.'}
+                        onClick={() => {
+                            if (inserted) onChange({ ...segment, Points: inserted });
+                        }}
                     >
-                        + Add point
+                        + Insert point
                     </button>
                 </div>
+            )}
+            {conversion && (
+                <ConfirmDialog
+                    title="Change segment type"
+                    message="This conversion changes one or more samples, or replaces an invalid segment."
+                    confirmLabel="Change type"
+                    onClose={() => setConversion(undefined)}
+                    onConfirm={() => {
+                        onChange(conversion);
+                        setConversion(undefined);
+                    }}
+                />
             )}
         </Collapse>
     );

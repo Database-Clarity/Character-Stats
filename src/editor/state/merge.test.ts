@@ -9,10 +9,107 @@ import {
     mergeFile,
     mergeJson,
     resolveConflict,
+    workingConflictValue,
     type IdentityAt,
     type MergeConflict,
     type PathSegment,
 } from './merge';
+
+describe('parallel requirement columns', () => {
+    const file = 'sources/stats/grenade.json';
+    const table = {
+        Requirements: [101, 202],
+        Scalar: [1, 1],
+        PVPScalar: [1.1, 1.2],
+        ChunkEnergyOverride: [0.8, 0.9],
+        PVPChunkEnergyOverride: [0.6, 0.7],
+    };
+    const doc = (values: object, notes?: string) => ({
+        Name: 'Grenade',
+        Overrides: [{ Hash: 99, Name: 'Example', ...values, ...(notes ? { Notes: notes } : {}) }],
+    });
+    const reordered = {
+        Requirements: [202, 101],
+        Scalar: [1, 1],
+        PVPScalar: [1.2, 1.1],
+        ChunkEnergyOverride: [0.9, 0.8],
+        PVPChunkEnergyOverride: [0.7, 0.6],
+    };
+
+    it.each(['Scalar', 'PVPScalar', 'ChunkEnergyOverride', 'PVPChunkEnergyOverride'] as const)(
+        'follows the requirement hash when a remote reorder coincides with a local %s edit',
+        (column) => {
+            const result = mergeFile(
+                file,
+                doc(table),
+                doc({ ...table, [column]: [0.5, table[column][1]] }),
+                doc(reordered),
+            );
+            expect(result.conflicts).toEqual([]);
+            expect(result.value).toEqual(doc({ ...reordered, [column]: [table[column][1], 0.5] }));
+        },
+    );
+
+    it('merges independent row additions and cell edits, keeping every column aligned', () => {
+        const small = { Requirements: [101, 202], Scalar: [1, 2] };
+        const ours = { Requirements: [101, 303, 202], Scalar: [0.5, 3, 2] };
+        const remote = { Requirements: [101, 202, 404], Scalar: [1, 2.5, 4] };
+        expect(mergeFile(file, doc(small), doc(ours), doc(remote))).toEqual({
+            value: doc({ Requirements: [101, 303, 202, 404], Scalar: [0.5, 3, 2.5, 4] }),
+            conflicts: [],
+        });
+    });
+
+    it.each([
+        {
+            label: 'a duplicate hash',
+            local: { ...table, Requirements: [101, 101] },
+            remote: reordered,
+        },
+        {
+            label: 'deleting an edited row',
+            local: { ...table, Scalar: [0.5, 1] },
+            remote: { Requirements: [202], Scalar: [1] },
+        },
+        {
+            label: 'conflicting cell edits',
+            local: { ...table, Scalar: [0.5, 1] },
+            remote: { ...table, Scalar: [0.7, 1] },
+        },
+    ])(
+        'resolves $label as one table without overwriting other entity fields',
+        ({ local, remote }) => {
+            const result = mergeFile(file, doc(table), doc(local, 'local note'), doc(remote));
+            const conflict = only(result.conflicts);
+            expect(conflict.columns).toEqual(Object.keys(table));
+            expect(conflict.path).toEqual(['Overrides', seg(99), 'Requirements']);
+            expect(workingConflictValue(result.value, conflict)).toEqual(local);
+            expect(resolveConflict(result.value, conflict, 'theirs')).toEqual(
+                doc(remote, 'local note'),
+            );
+            const newer = doc({ ...local, Scalar: [0.3, 1] }, 'local note');
+            expect(editedSinceMerge(newer, conflict)).toBe(true);
+            expect(resolveConflict(newer, conflict, 'theirs')).toBe(newer);
+        },
+    );
+
+    it('does not silently choose an order when concurrent row moves are incompatible', () => {
+        const base = doc({ Requirements: [101, 202, 303], Scalar: [1, 2, 3] });
+        const ours = doc({ Requirements: [202, 101, 303], Scalar: [2, 1, 3] });
+        const remote = doc({ Requirements: [101, 303, 202], Scalar: [1, 3, 2] });
+        const result = mergeFile(file, base, ours, remote);
+        expect(only(result.conflicts).columns).toContain('Scalar');
+        expect(result.value).toEqual(ours);
+    });
+
+    it('conflicts when both sides replace the same requirement with different hashes', () => {
+        const base = doc({ Requirements: [101, 202], Scalar: [1, 2] });
+        const ours = doc({ Requirements: [303, 202], Scalar: [1, 2] });
+        const remote = doc({ Requirements: [404, 202], Scalar: [1, 2] });
+        const result = mergeFile(file, base, ours, remote);
+        expect(resolveConflict(result.value, only(result.conflicts), 'theirs')).toEqual(remote);
+    });
+});
 
 interface Item {
     Hash: number;

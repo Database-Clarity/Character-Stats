@@ -3,7 +3,7 @@ import type { CurveSegment } from '../../core';
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Which inputs of a segment differ from its saved form, as `From`, `To`, `Value`, `Expression`,
+ * Which inputs of a segment differ from its saved form, as Type, `From`, `To`, `Value`, `Expression`,
  * `Points.<i>.x` or `Points.<i>.y`. A new or retyped segment marks every input.
  */
 export function changedSegmentKeys(saved: unknown, segment: CurveSegment): Set<string> {
@@ -11,6 +11,7 @@ export function changedSegmentKeys(saved: unknown, segment: CurveSegment): Set<s
     const old =
         typeof saved === 'object' && saved !== null ? (saved as Record<string, unknown>) : {};
     const same = old.Type === segment.Type;
+    if (!same) keys.add('Type');
     if (segment.Type === 'Linear') {
         const before = same && Array.isArray(old.Points) ? (old.Points as unknown[]) : [];
         segment.Points.forEach((point, i) => {

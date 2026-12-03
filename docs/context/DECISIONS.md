@@ -52,3 +52,8 @@ Record of deliberate decisions made during v2 development so future sessions sta
 ## 8. Public repository hygiene
 
 - All files under this repository, commit messages, and PR descriptions must stay strictly public-safe: describe provenance neutrally (`live game data`, `Bungie Manifest`, `Destiny Data Compendium`, `Clarity`, `community testing`, `in-game testing`) without referencing private external repositories or internal engine/binary identifiers.
+
+## 9. Editor authentication
+
+- The editor uses GitHub App user authorization with PKCE. The OAuth Worker checks immutable numeric GitHub user IDs on exchange and refresh. The default allowlist contains `117818418` (StardustD2).
+- The Worker handles the `oauth.d2clarity.com/stats/*` route and keeps the rotating refresh token in a host-only HttpOnly cookie with `Path=/stats`. The editor keeps the access token in memory and uses it for GitHub API calls. See [OAuth Worker setup](../../workers/oauth/README.md) for deployment and allowlist changes.

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
     renderTooltip,
     resolveLocale,
@@ -26,6 +27,7 @@ export function LocaleTextField({
     statValue: number;
     context: Record<string, string | number>;
 }) {
+    const errorId = useId();
     const { locale, dispatch } = useEditor();
     const text = resolveLocale(locale, id) ?? '';
     const issues = validatePlaceholders(
@@ -43,6 +45,7 @@ export function LocaleTextField({
                         rows={4}
                         value={text}
                         aria-invalid={issues.length > 0}
+                        aria-describedby={issues.length ? errorId : undefined}
                         onChange={(event) =>
                             dispatch({
                                 type: 'set',
@@ -59,11 +62,15 @@ export function LocaleTextField({
                     </div>
                 </div>
             </div>
-            {issues.map((issue, index) => (
-                <p className="error" key={index}>
-                    {issue.message}
-                </p>
-            ))}
+            {issues.length > 0 && (
+                <div id={errorId}>
+                    {issues.map((issue, index) => (
+                        <p className="error" key={index}>
+                            {issue.message}
+                        </p>
+                    ))}
+                </div>
+            )}
         </>
     );
 }

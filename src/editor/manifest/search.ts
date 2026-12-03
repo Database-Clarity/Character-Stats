@@ -5,13 +5,10 @@ export interface ManifestSearchOptions {
     limit?: number;
 }
 
-function duplicateKey(entry: ManifestEntry): string {
-    return [
-        entry.table === 'itemCategory' ? entry.table : '',
-        entry.name.toLowerCase(),
-        entry.icon ?? '',
-        entry.typeName?.toLowerCase() ?? '',
-    ].join('\u0000');
+export interface ManifestGroupOptions {
+    groups: number;
+    groupFor(entry: ManifestEntry): number | undefined;
+    limit?: number;
 }
 
 export function createManifestSearchIndex(entries: ManifestEntry[]): ManifestSearchIndex {
@@ -51,44 +48,59 @@ export function searchManifestEntries(
     query: string,
     options: ManifestSearchOptions = {},
 ): ManifestEntry[] {
+    return (
+        searchManifestGroups(index, query, {
+            groups: 1,
+            groupFor: (entry) => (!options.filter || options.filter(entry) ? 0 : undefined),
+            limit: options.limit ?? 50,
+        })[0] ?? []
+    );
+}
+
+/** Rank and route each match once, keeping the limit independent for each group. */
+export function searchManifestGroups(
+    index: ManifestSearchIndex,
+    query: string,
+    options: ManifestGroupOptions,
+): ManifestEntry[][] {
+    const groups = Array.from({ length: options.groups }, (): ManifestEntry[][] => [
+        [],
+        [],
+        [],
+        [],
+    ]);
     const limit = options.limit ?? 50;
-    if (!Number.isFinite(limit) || limit <= 0) return [];
+    if (!Number.isFinite(limit) || limit < 1) return groups.map(() => []);
     const maxResults = Math.floor(limit);
-    if (maxResults === 0) return [];
 
     const normalizedQuery = query.trim().toLowerCase();
-    const buckets: [ManifestEntry[], ManifestEntry[], ManifestEntry[]] = [[], [], []];
-    const seen = new Set<string>();
+    const hashQuery = /^\d+$/.test(normalizedQuery) ? Number(normalizedQuery) : undefined;
 
     for (let indexInList = 0; indexInList < index.entries.length; indexInList += 1) {
         const entry = index.entries[indexInList];
         if (!entry) continue;
 
         let rank: number;
-        if (!normalizedQuery || String(entry.hash) === normalizedQuery) {
+        if (!normalizedQuery || entry.hash === hashQuery) {
             rank = 0;
         } else {
             const lowerName = index.lowerNames[indexInList] ?? '';
-            if (lowerName.startsWith(normalizedQuery)) rank = 0;
+            if (lowerName.startsWith(normalizedQuery)) rank = 1;
             else if (
                 (index.words[indexInList] ?? []).some((word) => word.startsWith(normalizedQuery))
             ) {
-                rank = 1;
-            } else if (lowerName.includes(normalizedQuery)) rank = 2;
+                rank = 2;
+            } else if (lowerName.includes(normalizedQuery)) rank = 3;
             else continue;
         }
 
-        const bucket = buckets[rank];
-        if (!bucket || bucket.length >= maxResults || (options.filter && !options.filter(entry))) {
-            continue;
-        }
-        const key = duplicateKey(entry);
-        if (seen.has(key)) continue;
-        seen.add(key);
+        const group = options.groupFor(entry);
+        if (group === undefined) continue;
+        const bucket = groups[group]?.[rank];
+        if (!bucket || bucket.length >= maxResults) continue;
         bucket.push(entry);
-
-        if ((buckets[0]?.length ?? 0) >= maxResults) break;
+        if (!normalizedQuery && groups.every(([first]) => first!.length >= maxResults)) break;
     }
 
-    return [...buckets[0], ...buckets[1], ...buckets[2]].slice(0, maxResults);
+    return groups.map((buckets) => buckets.flat().slice(0, maxResults));
 }

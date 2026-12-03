@@ -10,7 +10,7 @@
     max-width: min(30vw, 480px);
     min-width: 0;
     min-height: 0;
-    background: #15171b;
+    background: var(--surface-inset);
     border-right: 1px solid var(--border);
     overflow: auto;
 }
@@ -23,14 +23,14 @@
     white-space: nowrap;
 }
 .outline {
-    background: #15171b;
+    background: var(--surface-inset);
     padding: 0 8px 12px;
     overflow: auto;
     scrollbar-width: thin;
 }
 .outline-heading {
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--text-caption);
     letter-spacing: 0.06em;
     padding: 0 8px 8px;
 }
@@ -42,9 +42,9 @@
     border: 0;
     border-left: 1px solid var(--border);
     border-radius: 0;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     padding: 4px 8px;
-    min-height: 26px;
+    min-height: var(--control);
     white-space: normal;
     overflow-wrap: anywhere;
 }
@@ -61,7 +61,7 @@
     margin: 16px 8px 0;
 }
 .outline-actions button {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     background: transparent;
     padding: 0;
     border: 0;
@@ -85,7 +85,7 @@
     border-radius: 3px;
     min-width: 0;
     margin: 0 0 8px;
-    background: #181b20;
+    background: var(--panel);
 }
 .collapse > summary {
     cursor: pointer;
@@ -94,7 +94,7 @@
     background: #1e2127;
     user-select: none;
     line-height: 18px;
-    font-size: 12px;
+    font-size: var(--text-label);
 }
 .collapse > summary > span,
 .collapse > summary > strong {
@@ -121,7 +121,7 @@
     position: absolute;
     right: 4px;
     top: 4px;
-    z-index: 2;
+    z-index: var(--layer-control);
     border: 0;
     padding: 0 4px;
     min-height: 22px;
@@ -261,7 +261,7 @@
     gap: 12px;
 }
 .curve-toolbar .check {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .curve-description {
     color: var(--muted);
@@ -282,7 +282,7 @@
     border: 1px solid var(--border);
     border-radius: 3px;
     background: #14171b;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .plot-slider {
     display: inline-flex;
@@ -316,7 +316,7 @@
     width: 54px;
     min-height: 22px;
     padding: 1px 4px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     line-height: 16px;
 }
 .plot-mini-button {
@@ -324,7 +324,7 @@
     min-height: 22px;
     height: 22px;
     padding: 0 4px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     line-height: 16px;
 }
 .plot-toggles {
@@ -337,12 +337,12 @@
 .plot-toggles .check {
     margin: 0;
     gap: 5px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .plot-reset-button {
     min-height: 22px;
     padding: 1px 8px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     line-height: 16px;
 }
 .plot-stage {
@@ -350,7 +350,7 @@
     overflow: hidden;
 }
 .plot-stage.is-squished {
-    background: #12151a;
+    background: var(--surface-plot);
     border: 1px solid #262a31;
     border-radius: 3px;
     padding: 2px 0;
@@ -371,7 +371,7 @@
         11px Consolas,
         monospace;
     color: #f0f3f8;
-    z-index: 2;
+    z-index: var(--layer-control);
 }
 .plot svg {
     width: 100%;
@@ -389,7 +389,7 @@
 }
 .plot svg text {
     fill: var(--muted);
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     font-family: Consolas, monospace;
 }
 .plot svg .plot-value {
@@ -400,7 +400,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 12px;
-    font-size: 10px;
+    font-size: var(--text-caption);
     padding: 4px 2px 0;
 }
 .plot-legend-actions {
@@ -412,13 +412,13 @@
 .plot-action-button {
     min-height: 20px;
     padding: 0 6px;
-    font-size: 10px;
+    font-size: var(--text-caption);
     line-height: 18px;
 }
 .rounding {
     max-width: 300px;
     margin: 8px 0 12px;
-    font-size: 12px;
+    font-size: var(--text-label);
 }
 .segment {
     margin-bottom: 4px;
@@ -426,9 +426,9 @@
 }
 .segment > summary {
     background: #1a1d22;
-    min-height: 26px;
+    min-height: var(--control);
     padding: 3px 8px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .segment .collapse-body {
     padding: 4px 8px 8px;
@@ -445,7 +445,7 @@
     align-items: center;
     gap: 8px;
     margin: 4px 0 0;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     flex: 1 1 120px;
 }
 .segment-row > label:first-child {
@@ -503,7 +503,7 @@
 }
 .view-json {
     margin-top: 8px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     color: var(--muted);
 }
 .view-json summary,
@@ -513,7 +513,7 @@
 .view-json pre {
     max-height: 200px;
     overflow: auto;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .text-editor {
     display: flex;
@@ -533,7 +533,7 @@
 }
 .text-controls .inline {
     grid-template-columns: auto minmax(100px, 220px);
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     gap: 12px;
     margin: 0;
 }
@@ -555,13 +555,13 @@
     align-items: start;
     grid-template-rows: auto auto;
     margin: 0;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     gap: 4px;
 }
 .text-source textarea {
     min-height: 96px;
     font-family: Consolas, monospace;
-    font-size: 12px;
+    font-size: var(--text-label);
 }
 .preview-column {
     min-width: 0;
@@ -569,18 +569,18 @@
 }
 .preview-column h4 {
     font-weight: 400;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     color: var(--muted);
     margin-bottom: 4px;
 }
 .tooltip-preview {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font-size: 12px;
+    font-size: var(--text-label);
     line-height: 1.6;
     padding: 8px 12px;
     min-height: 96px;
-    background: #12151a;
+    background: var(--surface-plot);
     border-left: 1px solid var(--accent);
 }
 .text-entry + .error {
@@ -614,7 +614,7 @@
     grid-template-columns: auto 56px;
     gap: 12px;
     margin: 0;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     white-space: nowrap;
 }
 .reference-chips {
@@ -656,7 +656,7 @@
 .field-key {
     color: #8b94a1;
     font-family: 'Cascadia Code', Consolas, ui-monospace, monospace;
-    font-size: 10px;
+    font-size: var(--text-caption);
     font-weight: 400;
     overflow-wrap: break-word;
     min-width: 0;
@@ -664,7 +664,7 @@
 }
 .field-optional {
     color: #8b94a1;
-    font-size: 10px;
+    font-size: var(--text-caption);
     font-weight: 400;
     font-style: italic;
 }
@@ -694,7 +694,7 @@
     position: absolute;
     top: calc(100% + 4px);
     left: 0;
-    z-index: 30;
+    z-index: var(--layer-popup);
     width: max-content;
     max-width: min(360px, calc(100vw - 32px));
     padding: 8px 10px;
@@ -702,7 +702,7 @@
     border-radius: 3px;
     background: #20242b;
     color: #d5d9e0;
-    font-size: 12px;
+    font-size: var(--text-label);
     font-weight: 400;
     font-style: normal;
     line-height: 17px;

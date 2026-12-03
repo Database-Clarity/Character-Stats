@@ -12,7 +12,7 @@ Compact technical reference for formulas, stat curves, override precedence, Exot
 - **`EnergyGainScalar` (`0–100`, clamped above `100`, `Round: 4`):**
   - **Grenade, Melee, Class (PvE & PvP):** `0.4000` at 0 → `0.6492` at 50 → `0.7967` at 70 → `0.9000` at 100 (`2.25×` span).
 - **Enhanced stat (`100–200`, export index `0` = stat `100`):**
-  - Does **not** alter cooldowns; grants damage increase (Grenade: `0–65%` PvE / `0–20%` PvP; Melee: `0–30%` PvE / `0–20%` PvP; Class: `0–65%` PvE / `0–10%` PvP plus Class Overshield `0–40` HP PvE / `0–10` HP PvP with `25%` PvE / `50%` PvP DR).
+  - Grants increased damage at the same cooldown. Grenade gives `0–65%` PvE / `0–20%` PvP. Against bosses, Grapple melee uses up to `32.5%` at 200 Grenade, added to the Melee stat bonus. Melee gives `0–30%` PvE / `0–20%` PvP across powered, unpowered, and glaive melees. Class gives `0–65%` PvE / `0–10%` PvP for eligible damage and `0–40` PvE / `0–10` PvP raw overshield HP. Class overshield has `25%` damage resistance against combatants in PvE and `50%` against Guardians in PvP, the latter from Destiny Data Compendium pending independent verification.
 
 ### Cooldown composition order (`src/core/calc.ts`)
 
@@ -20,20 +20,21 @@ Compact technical reference for formulas, stat curves, override precedence, Exot
 2. Match overrides whose `Requirements` contains `0` (wildcard) or `ability.Hash`. Negative entries are negated subclass hashes (reported as `unresolved` by core/editor; resolved by consumer apps).
 3. Apply `PVPCooldownOverride ?? CooldownOverride` (PvP) or `CooldownOverride` (PvE) — **last matching replacement wins** in collection order.
 4. Multiply by every matching `PVPScalar ?? Scalar` (PvP) or `Scalar` (PvE) at each matching requirement index → produces `effectiveBase`.
-5. Sum matching `PVPAdditionalBaseRegenRate ?? AdditionalBaseRegenRate` (PvP) or `AdditionalBaseRegenRate` (PvE) into `additionalBaseRegen`.
-6. Apply stat scaling at `clampedStat = clamp(trunc(statValue), 0, 100)`:
-   - When `additionalBaseRegen === 0`:
-     `cooldown = roundValue(effectiveBase * CooldownScalars[clampedStat], 3)`
-   - When `additionalBaseRegen !== 0` **(currently implemented; see [OPEN_QUESTIONS.md OQ-1](OPEN_QUESTIONS.md#oq-1-blocking-does-additionalbaseregenrate-scale-with-energygainscalar) for scaled vs. unscaled verification)**:
-     `rate = 1 / CooldownScalars[clampedStat] + additionalBaseRegen * EnergyGainScalar[clampedStat]`
-     `cooldown = roundValue(effectiveBase / rate, 3)`
-   - Notice that `effectiveBase` already contains all multiplicative scalars `M` (`effectiveBase = base / M`), so `effectiveBase / (m + A) = base / ((m + A) * M)`.
+5. Apply stat scaling at `clampedStat = clamp(trunc(statValue), 0, 100)` and return `roundValue(effectiveBase * CooldownScalars[clampedStat], 3)`.
+
+Override source and export collections preserve author order. For an explicit loadout, use `loadoutCooldown` or `loadoutActiveRegen` with the equipped override hashes.
+
+Mode-wide Crucible passive regen penalties are unmodeled in `PVPBaseCooldown`. See the [Crucible verification question](OPEN_QUESTIONS.md#oq-10-global-crucible-passive-cooldown-penalties) for candidate factors.
+
+The paused `data/passive-regen-overrides` branch proposes summing matching `AdditionalBaseRegenRate` values (or `PVPAdditionalBaseRegenRate` in PvP). The proposed rate is `1 / CooldownScalars[clampedStat] + additionalBaseRegen * EnergyGainScalar[clampedStat]`, with `roundValue(effectiveBase / rate, 3)` as the cooldown. The [additive regen verification question](OPEN_QUESTIONS.md#oq-1-blocking-does-additionalbaseregenrate-scale-with-energygainscalar) tracks this formula.
 
 ### Class & Subclass intrinsic cooldown modifiers
 
 - **Warlock Grenades (`2271682572`):** `1.1×` passive grenade regen speed → `Scalar: [0.9090909091]` (`1 / 1.1`), `Requirements: [0]`.
-- **Prismatic PvP chunk penalty:** `0.8×` `PVPChunkEnergyScalar` on Prismatic Grenades, Melees, and Class abilities.
+- **Prismatic PvP chunk penalty** applies `0.8×` to Prismatic Grenades, Melees, and Class abilities. The Class replacements from Hoarfrost-Z, Spirit of Hoarfrost, Icefall Mantle, and Mask of Bakris preserve the penalty in `PVPChunkEnergyOverride`.
+- **Threaded Specter** applies the equip-time cooldown penalty to Marksman's and Gambler's Dodge. Acrobat's Dodge is exempt. [Bungie Update 8.0.5.4](https://www.bungie.net/7/en/News/article/destiny_2_update_8_0_5_4)
 - **Prismatic Strand Melees:** Frenzied Blade (`1980796564`) and Arcane Needle (`3644045871`) have `0.7×` passive regen speed on Prismatic → `Scalar: [1.4285714286]` (`1 / 0.7`).
+- **Provisional values** remain in the current data for [Unbreakable](OPEN_QUESTIONS.md#oq-4-unbreakable-cooldown-and-prismatic-grenade-chunk-scalars), [Scatter Grenade](OPEN_QUESTIONS.md#oq-8-scatter-grenade-perk-energy), [Bleak Watcher](OPEN_QUESTIONS.md#oq-9-bleak-watcher-cooldown-coverage), [Bastion](OPEN_QUESTIONS.md#oq-11-bastion-pvp-cooldown-and-rally-chunk-override), and [Arbor Warden](OPEN_QUESTIONS.md#oq-6-arbor-warden-2445247031-stacking-behavior).
 
 ## 2. Super Stat
 
@@ -45,9 +46,9 @@ Compact technical reference for formulas, stat curves, override precedence, Exot
 
 ## 3. Passive Regeneration-Boosting Item Census
 
-Exhaustive audit across live game data, Destiny Data Compendium, and Clarity:
+### Modeled and proposed equipment bonuses
 
-### Included (always-on / passive while equipped)
+Eye of Another World, Starfire Protocol, and Chaos Accelerant are proposals on the paused `data/passive-regen-overrides` branch. Arbor Warden and Warlock are modeled on `master`. The Arbor Warden table row gives the candidate intrinsic plug hash.
 
 | Item / Aspect | Hash | Stat file(s) | Mechanism | Value | Scope |
 | --- | --- | --- | --- | --- | --- |
@@ -65,7 +66,7 @@ Exhaustive audit across live game data, Destiny Data Compendium, and Clarity:
 
 ## 4. Exotic Intrinsic Plug Hash Reference
 
-All Exotic armor overrides migrated to intrinsic plug hashes (verified against live Bungie Manifest; every Armor 1.0 / 2.0 / 3.0 copy sockets the exact same intrinsic plug):
+The Bungie Manifest links these Exotic armor variants to shared intrinsic plugs. The proposed migration of existing override hashes is on `data/passive-regen-overrides`.
 
 | Exotic Armor | Intrinsic Plug Name | Intrinsic Plug Hash | Armor 3.0 Item Hash | Legacy Armor 2.0 Item Hash | Stat file(s) |
 | --- | --- | --- | --- | --- | --- |
@@ -85,13 +86,14 @@ All Exotic armor overrides migrated to intrinsic plug hashes (verified against l
   - Titan (`3655393761`) & Warlock (`2271682572`): `0` base Mobility, `8.0 m/s` base sprint speed.
 - **Rules (`0–100` hidden Mobility):**
   - `WalkSpeed`: `5.6 + 0.02*x` across `0–100` (`5.6 m/s` at 0 → `7.6 m/s` at 100).
-  - `TapJumpHeight`: `1.385 m` (0) → `2.323 m` (100), slope break at Mobility 10.
+  - `TapJumpHeight` estimates `1.385 m` (0) → `2.323 m` (100), with a slope break at Mobility 10. Update order introduces about `2–3 cm` of uncertainty at 30 FPS.
   - `HoldJumpHeightMin` (30 FPS): `1.870 m` (0) → `2.981 m` (100).
   - `HoldJumpHeightMax` (high/uncapped FPS): `2.066 m` (0) → `3.230 m` (100).
   - Multipliers & caps: `StrafeMultiplier: 0.85`, `CrouchMultiplier: 0.55`, `ForwardSpeedCap: 9`, `StrafeSpeedCap: 6`, `CrouchSpeedCap: 4`, `MaxMobility: 100`.
 - **Order of operations (`src/core/calc.ts`):**
   - Sum `Mobility` → clamp `[0, MaxMobility]`.
   - Sprint: `max(BaseSprintSpeed, SprintBoost) * SprintMultiplier * ForwardMultiplier * GroundedMultiplier`, capped at `ForwardSpeedCap`.
-  - Walk/Strafe/Crouch: `WalkSpeed(mob) * laneMultipliers + laneAdditive`, then `* direction/posture multipliers * GroundedMultiplier`, capped at lowest applicable speed cap.
+  - Walk/Strafe/Crouch uses `max(0, WalkSpeed(mob) * laneMultipliers + laneAdditive)`, then applies direction/posture multipliers and `GroundedMultiplier`, capped at the lowest applicable speed cap.
   - Jump height: `Tap/HoldMin/HoldMax(mob) * JumpHeightMultiplier`.
-- **14 verified passive sources** (`Always` / `WhileHeld`): Ahamkara's Eye (1KV), Dornröschen (Sleeper Simulant), Echo of Dilation, Enhanced Athletics, Hydraulic Boosters (St0mp-EE5), Illegally Modded Holster (Lucky Pants), Lightweight Frame (36 aliases), Linear Actuators (Dunemarchers), MIDA Multi-Tool, MIDA Synergy, MIDA Synergy (Macro-Tool), Mecha Holster (Peacekeepers), Strange Protractor (Transversive Steps), The Dance (Radiant Dance Machines).
+- **14 modeled passive sources** (`Always` / `WhileHeld`) include Lightweight Frame (36 aliases, including `3377988521` linked to craftable weapons in the Bungie Manifest) and separate MIDA Synergy sources for SMGs and Macro-Tool. The unlinked legacy MIDA Synergy trait lacks the base Lightweight bonus.
+- The [movement backlog](OPEN_QUESTIONS.md#oq-12-movement-candidates-and-lane-coverage) tracks Per Audacia's set perk, the backward/sideways split, Heavy Fusion Rifle penalties while standing, and uncertain hip-fire mobility effects. The [passive equipment backlog](OPEN_QUESTIONS.md#oq-13-other-passive-candidates) tracks extra charges, Super durations, and Weapons effects.

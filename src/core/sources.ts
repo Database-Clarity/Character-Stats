@@ -11,7 +11,7 @@ import type { Curve } from './curves';
 import { entityRegistry } from './entities';
 import { statRegistry } from './stats';
 import { movementSpec } from './movement';
-import { isRecord, type ValidationIssue } from './fields';
+import { isRecord, type EntitySpec, type ValidationIssue } from './fields';
 
 export type FieldValue = number | string | FieldValue[] | Curve | { [key: string]: FieldValue };
 
@@ -78,9 +78,9 @@ function compare(a: string, b: string): number {
     return 0;
 }
 
-const entityCollectionKeys = new Set([
-    ...statRegistry.flatMap((stat) => Object.keys(stat.collections)),
-    ...Object.keys(movementSpec.collections),
+const entityCollections: Readonly<Record<string, EntitySpec>> = Object.fromEntries([
+    ...statRegistry.flatMap((stat) => Object.entries(stat.collections)),
+    ...Object.entries(movementSpec.collections),
 ]);
 
 const order = [
@@ -108,10 +108,14 @@ const order = [
     ]),
 ];
 
-function canonical(value: unknown, key = ''): unknown {
+function canonical(
+    value: unknown,
+    collections?: Readonly<Record<string, EntitySpec>>,
+    collection?: EntitySpec,
+): unknown {
     if (Array.isArray(value)) {
         const list = [...value];
-        if (entityCollectionKeys.has(key)) {
+        if (collection && !collection.orderSensitive) {
             list.sort((a: unknown, b: unknown) =>
                 compare(
                     isRecord(a) ? String(a.Name ?? '') : '',
@@ -131,13 +135,17 @@ function canonical(value: unknown, key = ''): unknown {
                     bi = order.indexOf(b);
                 return (ai < 0 ? Infinity : ai) - (bi < 0 ? Infinity : bi) || compare(a, b);
             })
-            .map((k) => [k, canonical(value[k], k)]),
+            .map((k) => [k, canonical(value[k], undefined, collections?.[k])]),
     );
 }
 
-/** Stable four-space JSON with LF endings, sorted entity names and no input mutation. */
-export const serializeSource = (value: unknown): string =>
-    JSON.stringify(canonical(value), null, 4) + '\n';
+/** Stable four-space JSON with LF endings. Only unordered collections sort by entity name. */
+export function serializeSource(value: unknown): string {
+    const stat = isRecord(value)
+        ? statRegistry.find((spec) => spec.name === value.Name)
+        : undefined;
+    return JSON.stringify(canonical(value, stat?.collections ?? entityCollections), null, 4) + '\n';
+}
 
 export const serializeStatSource = serializeSource;
 

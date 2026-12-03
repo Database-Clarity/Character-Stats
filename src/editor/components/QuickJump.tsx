@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { isRecord, statRegistry } from '../../core';
+import { isRecord, movementSpec, statRegistry } from '../../core';
 import { useEditor } from '../state/store';
-import { identityKey, type ChangeTarget } from '../state/editing';
+import { entityRowKeys, identityKey, type ChangeTarget } from '../state/editing';
 import { statFilePath } from '../state/paths';
-import { movementViewSpec } from './StatView';
 import { Modal } from './Modal';
 import { collectionLabel } from './textFormat';
 export function QuickJump({
@@ -15,7 +14,7 @@ export function QuickJump({
 }) {
     const { values } = useEditor(),
         [query, setQuery] = useState('');
-    const options = [...statRegistry, movementViewSpec]
+    const options = [...statRegistry, movementSpec]
         .flatMap((spec) => {
             const filePath = statFilePath(values, spec.name),
                 file = filePath && values[filePath];
@@ -34,14 +33,18 @@ export function QuickJump({
                         field: '',
                         label: `${spec.name} / ${collectionLabel(tab)}`,
                     },
-                    ...(isRecord(file) && Array.isArray(file[tab])
-                        ? file[tab].filter(isRecord)
-                        : []
-                    ).map((item) => ({
+                    ...Array.from(
+                        entityRowKeys(
+                            isRecord(file) && Array.isArray(file[tab])
+                                ? file[tab].filter(isRecord)
+                                : [],
+                            identityKey(entity),
+                        ),
+                    ).map(([key, item]) => ({
                         stat: spec.name,
                         tab,
                         field: '',
-                        itemKey: String(item[identityKey(entity)]),
+                        itemKey: key,
                         label: `${spec.name} / ${collectionLabel(tab)} / ${item.Name} ${item[identityKey(entity)]}`,
                     })),
                 ]),
@@ -95,6 +98,11 @@ export function QuickJump({
                     </button>
                 ))}
             </div>
+            {options.length === 0 && (
+                <p className="empty-state" role="status">
+                    No matching items.
+                </p>
+            )}
             <p className="help">
                 Ctrl+K to jump · / to filter collection · Alt+↑ / Alt+↓ to review changes
             </p>

@@ -1,18 +1,26 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
     effectiveCooldown,
     isRecord,
     isAbilityRole,
+    type ActivityMode,
     type Ability,
     type SuperAbility,
     type Override,
     type EntitySpec,
     type StatSource,
 } from '../../core';
+import { structuralStatIssues } from '../state/structuralValidation';
+import { entityRowKey, entityRowKeys } from '../state/editing';
 import { Collapse, StatControl } from './EditorPrimitives';
 import { HashIdentity } from './ManifestUI';
 import { MemberDetailIcon } from './MemberDetailIcon';
-import { isPreviewAbility, isPreviewOverride, previewCollections } from './previewData';
+import {
+    isPreviewAbility,
+    isPreviewOverride,
+    previewCollections,
+    previewEntityIssue,
+} from './previewData';
 
 export function ContextPanel({
     source,
@@ -28,15 +36,29 @@ export function ContextPanel({
     onOpenMember?(collection: string, member: Record<string, unknown>): void;
 }) {
     const [statValue, setStatValue] = useState(100);
-    const { abilities: allAbilities, overrides, collections } = previewCollections(source);
-    const abilities = allAbilities.filter(isPreviewAbility);
+    const [activity, setActivity] = useState<ActivityMode>('PVE');
+    const {
+        abilities: allAbilities,
+        overrides,
+        invalidOverrides,
+        collections,
+    } = useMemo(() => previewCollections(source), [source]);
+    const abilities = useMemo(() => allAbilities.filter(isPreviewAbility), [allAbilities]);
     const abilityCollectionSpecs = Object.entries(collections).filter(([, spec]) =>
         isAbilityRole(spec.role),
     );
-    const scaled = isRecord(source.Fields) && source.Fields.CooldownScalars !== undefined;
+    const fields = isRecord(source.Fields) ? source.Fields : {};
+    const previewSource = fields === source.Fields ? source : { ...source, Fields: fields };
+    const scaled = fields.CooldownScalars !== undefined;
+    const curvePath = 'stats[0].Fields.CooldownScalars';
+    const curveIssue = structuralStatIssues(source).find(
+        ({ path, severity }) =>
+            severity === 'error' && (path === curvePath || path.startsWith(curvePath + '[')),
+    );
+    const failures = new Set<string>();
     const selectedGroup = groupMembers?.filter(isPreviewAbility) ?? [];
     const invalidGroupMembers = (groupMembers?.length ?? 0) - selectedGroup.length;
-    if (!abilities.length && groupMembers === undefined)
+    if (!allAbilities.length && !selected && groupMembers === undefined)
         return (
             <aside className="context">
                 <div className="pane-header">
@@ -46,18 +68,32 @@ export function ContextPanel({
             </aside>
         );
     function result(ability: Ability | SuperAbility, applied: Override[]) {
+        if (curveIssue && !('ActiveRegenScalar' in ability)) return undefined;
         try {
-            const calculated = effectiveCooldown(source, ability, statValue, applied);
-            return Number.isFinite(calculated.cooldown) ? calculated : undefined;
-        } catch {
-            return undefined;
+            const calculated = effectiveCooldown(
+                previewSource,
+                ability,
+                statValue,
+                applied,
+                activity,
+            );
+            if (Number.isFinite(calculated.cooldown)) return calculated;
+            failures.add('The calculated cooldown is not finite.');
+        } catch (error) {
+            failures.add(
+                error instanceof Error ? error.message : 'The cooldown could not be calculated.',
+            );
         }
+        return undefined;
     }
     const role = collections[collection]?.role;
     const selectedAbility =
         isAbilityRole(role) && isPreviewAbility(selected) ? selected : undefined;
+    const collectionSpec = collections[collection];
+    const selectedIssue =
+        selected && collectionSpec ? previewEntityIssue(collectionSpec, selected) : undefined;
     const selectedOverride =
-        role === 'override' && isPreviewOverride(selected) ? selected : undefined;
+        role === 'override' && !selectedIssue && isPreviewOverride(selected) ? selected : undefined;
     function memberSpecFor(member: Record<string, unknown>): [string, EntitySpec] | undefined {
         const byIdentity = abilityCollectionSpecs.find(([key]) => {
             const items = isRecord(source) ? source[key] : undefined;
@@ -95,13 +131,13 @@ export function ContextPanel({
                 aria-label={label}
                 data-min-columns={Math.min(members.length, 3)}
             >
-                {members.map((member) => {
+                {Array.from(entityRowKeys(members, 'Hash'), ([key, member]) => {
                     const memberCollection = memberSpecFor(member);
                     if (!memberCollection) return null;
                     const [memberCollectionKey, spec] = memberCollection;
                     return (
                         <MemberDetailIcon
-                            key={String(member.Hash ?? member.Name)}
+                            key={key}
                             spec={spec}
                             member={member}
                             {...(onOpenMember
@@ -113,6 +149,8 @@ export function ContextPanel({
             </div>
         );
     }
+    entityRowKeys(overrides, 'Hash');
+    entityRowKeys(abilities, 'Hash');
     const selectedBase = selectedAbility ? result(selectedAbility, []) : undefined;
     const groupOverrideEffects = selectedGroup.flatMap((ability) => {
         const base = result(ability, []);
@@ -126,7 +164,11 @@ export function ContextPanel({
     const groupedOverrideEffects = Array.from(
         groupOverrideEffects.reduce(
             (groups, row) => {
-                const key = JSON.stringify([row.override.Hash, row.before ?? null, row.after]);
+                const key = JSON.stringify([
+                    entityRowKey(row.override, 'Hash'),
+                    row.before ?? null,
+                    row.after,
+                ]);
                 const group = groups.get(key) ?? { ...row, members: [] };
                 group.members.push(row.ability);
                 groups.set(key, group);
@@ -147,6 +189,7 @@ export function ContextPanel({
               return applied?.appliedOverrides.includes(override.Hash)
                   ? [
                         {
+                            key: entityRowKey(override, 'Hash'),
                             hash: override.Hash,
                             name: override.Name,
                             member: undefined,
@@ -163,6 +206,7 @@ export function ContextPanel({
                 return applied?.appliedOverrides.includes(selectedOverride.Hash)
                     ? [
                           {
+                              key: entityRowKey(ability, 'Hash'),
                               hash: ability.Hash,
                               name: ability.Name,
                               member: ability,
@@ -186,16 +230,28 @@ export function ContextPanel({
                 <h2>Cooldown context</h2>
                 <span className="muted">seconds</span>
             </div>
-            {scaled && (
-                <div className="pinned-controls">
-                    <StatControl
-                        label={`${source.Name} value`}
-                        value={statValue}
-                        onChange={setStatValue}
-                    />
-                    <p className="help">Stat above 100 counts as 100.</p>
-                </div>
-            )}
+            <div className="pinned-controls">
+                <label className="inline">
+                    Activity
+                    <select
+                        value={activity}
+                        onChange={(e) => setActivity(e.target.value === 'PVP' ? 'PVP' : 'PVE')}
+                    >
+                        <option value="PVE">PvE</option>
+                        <option value="PVP">PvP</option>
+                    </select>
+                </label>
+                {scaled && (
+                    <>
+                        <StatControl
+                            label={`${source.Name} value`}
+                            value={statValue}
+                            onChange={setStatValue}
+                        />
+                        <p className="help">Stat above 100 counts as 100.</p>
+                    </>
+                )}
+            </div>
             <div
                 className={`scroll-pane context-body${groupMembers !== undefined ? ' context-body-with-group' : ''}`}
             >
@@ -205,9 +261,24 @@ export function ContextPanel({
                     </p>
                 ) : (
                     <>
+                        {curveIssue && (
+                            <p className="warning">Cooldown scalars: {curveIssue.message}</p>
+                        )}
+                        {[...failures].map((message) => (
+                            <p className="warning" key={message}>
+                                {message}
+                            </p>
+                        ))}
+                        {(selectedAbility || groupMembers !== undefined) &&
+                            invalidOverrides.map((override, index) => (
+                                <p className="warning" key={index}>
+                                    {override.name} has an invalid override field. {override.reason}
+                                </p>
+                            ))}
                         {!selectedAbility && !selectedOverride && groupMembers === undefined && (
                             <p className="warning">
-                                Invalid item data; fix validation errors to preview cooldowns.
+                                {role === 'override' ? 'Invalid override' : 'Invalid ability'}.{' '}
+                                {selectedIssue ?? 'Fix its validation errors to preview cooldowns.'}
                             </p>
                         )}
                         {invalidGroupMembers > 0 && (
@@ -245,7 +316,7 @@ export function ContextPanel({
                                                 {groupedOverrideEffects.map((row) => (
                                                     <tr
                                                         key={JSON.stringify([
-                                                            row.override.Hash,
+                                                            entityRowKey(row.override, 'Hash'),
                                                             row.before ?? null,
                                                             row.after,
                                                         ])}
@@ -275,9 +346,14 @@ export function ContextPanel({
                                                 ))}
                                             </tbody>
                                         </table>
-                                        {!groupedOverrideEffects.length && (
-                                            <p className="help">No resolved applicable effects.</p>
-                                        )}
+                                        {!groupedOverrideEffects.length &&
+                                            !curveIssue &&
+                                            !failures.size &&
+                                            !invalidOverrides.length && (
+                                                <p className="help">
+                                                    No resolved applicable effects.
+                                                </p>
+                                            )}
                                     </div>
                                 </Collapse>
                             </>
@@ -318,7 +394,7 @@ export function ContextPanel({
                                         </thead>
                                         <tbody>
                                             {rows.map((row) => (
-                                                <tr key={row.hash}>
+                                                <tr key={row.key}>
                                                     <th>
                                                         {row.member ? (
                                                             <span className="context-ability">
@@ -351,9 +427,12 @@ export function ContextPanel({
                                             ))}
                                         </tbody>
                                     </table>
-                                    {!rows.length && (
-                                        <p className="help">No resolved applicable effects.</p>
-                                    )}
+                                    {!rows.length &&
+                                        !curveIssue &&
+                                        !failures.size &&
+                                        !(selectedAbility && invalidOverrides.length) && (
+                                            <p className="help">No resolved applicable effects.</p>
+                                        )}
                                 </div>
                             </Collapse>
                         )}
@@ -363,7 +442,7 @@ export function ContextPanel({
                                 title="Unresolved subclass filters"
                             >
                                 {unresolved.map((o) => (
-                                    <p key={o.Hash} className="warning">
+                                    <p key={entityRowKey(o, 'Hash')} className="warning">
                                         <HashIdentity hash={o.Hash} name={o.Name} compact />{' '}
                                         unresolved: subclass filter
                                     </p>

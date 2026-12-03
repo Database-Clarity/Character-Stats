@@ -8,7 +8,10 @@ import {
     describeFailure,
 } from './client';
 const repo = { owner: 'example', name: 'stats', branch: 'feature/data' };
-const client = new GitHubClient('test-token', repo);
+const client = new GitHubClient(
+    { getToken: async () => 'test-token', refreshToken: async () => 'refreshed-token' },
+    repo,
+);
 function mockResponses(responses: unknown[]) {
     return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
         const body = responses.shift();
@@ -82,6 +85,53 @@ const commitReplies = (): Reply[] => [
     { status: 201, body: { sha: 'commit' } },
 ];
 describe('GitHub editor REST client', () => {
+    it('retries an unauthorized request with the refreshed token and retains it across branches', async () => {
+        const getToken = vi.fn().mockResolvedValue('old-access');
+        const refreshToken = vi.fn(async () => {
+            getToken.mockResolvedValue('new-access');
+            return 'new-access';
+        });
+        const original = new GitHubClient({ getToken, refreshToken }, repo);
+        const fetch = mockReplies([{ status: 401 }, ref('saved-head'), ref('other-head')]);
+        await expect(original.branchHead()).resolves.toBe('saved-head');
+        await expect(original.forBranch('other').branchHead()).resolves.toBe('other-head');
+        expect(refreshToken).toHaveBeenCalledExactlyOnceWith('old-access');
+        expect(
+            fetch.mock.calls.map(([, options]) =>
+                new Headers(options?.headers).get('Authorization'),
+            ),
+        ).toEqual(['Bearer old-access', 'Bearer new-access', 'Bearer new-access']);
+        expect(fetch.mock.calls[0]?.[0]).toBe(fetch.mock.calls[1]?.[0]);
+        expect(fetch.mock.calls[2]?.[0]).toContain('/git/ref/heads/other');
+    });
+
+    it('stops after the second 401 and tells the user to sign in again', async () => {
+        const getToken = vi.fn().mockResolvedValue('old-access');
+        const refreshToken = vi.fn().mockResolvedValue('new-access');
+        const fetch = mockReplies([{ status: 401 }, { status: 401 }]);
+        const sessionClient = new GitHubClient({ getToken, refreshToken }, repo);
+        await expect(sessionClient.branchHead()).rejects.toThrow('Sign in again with GitHub');
+        expect(refreshToken).toHaveBeenCalledTimes(1);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('replays a rejected write with the same method and body after refreshing', async () => {
+        const getToken = vi.fn().mockResolvedValue('old-access');
+        const refreshToken = vi.fn().mockResolvedValue('new-access');
+        const fetch = mockReplies([{ status: 401 }, { status: 204 }]);
+        const sessionClient = new GitHubClient({ getToken, refreshToken }, repo);
+        await expect(sessionClient.dispatchWorkflow('Release notes')).resolves.toBeUndefined();
+        const [first, second] = fetch.mock.calls;
+        expect(first?.[1]).toMatchObject({ method: 'POST' });
+        expect(first?.[1]?.body).toContain('Release notes');
+        expect(second?.[0]).toBe(first?.[0]);
+        expect(second?.[1]).toMatchObject({
+            method: 'POST',
+            body: first?.[1]?.body,
+            headers: { Authorization: 'Bearer new-access' },
+        });
+    });
+
     it('decodes UTF-8 file contents and encodes branch names', async () => {
         const text = 'English → 日本語';
         const fetch = mockResponses([
@@ -366,12 +416,12 @@ describe('describeFailure', () => {
             /^GitHub 401: .*invalid or has expired/,
         );
     });
-    it('explains a fine-grained token without permission', () => {
+    it('explains missing GitHub App permissions', () => {
         const text = describeFailure({
             status: 403,
-            message: 'Resource not accessible by personal access token',
+            message: 'Resource not accessible by integration',
         });
-        expect(text).toMatch(/^GitHub 403: Resource not accessible by personal access token/);
+        expect(text).toMatch(/^GitHub 403: Check that the GitHub App is installed/);
         expect(text).toMatch(/Contents.*Pull requests.*Actions/);
     });
     it('uses retry-after seconds for secondary rate limits', () => {

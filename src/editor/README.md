@@ -10,7 +10,7 @@ middleware or configuration changes are needed.
 
 - `App` mounts the manifest provider and one `EditorProvider`. The compact shell
   provides stat navigation (one roving Tab stop), validation, quick jump (Ctrl/Command+K), semantic change counts,
-  previous/next change (Alt+Up/Down), Save, Publish, and account disconnect.
+  previous/next change (Alt+Up/Down), Save, Publish, and sign-out.
   Validation issues offer **Go to**: `issueTarget` in `state/editing.ts` maps core issue paths
   to a stat/tab/item/field target, and navigation falls back to the closest rendered
   ancestor `data-field` when the path points inside a control.
@@ -55,7 +55,8 @@ middleware or configuration changes are needed.
   shows its editor, and **← List** (or browser Back) returns to the list. Draft **Discard**
   confirms only when the draft differs from its initial value; item **Revert changes** confirms when more than
   one field changed or the item is unsaved. Quick jump and phone selection focus the item
-  heading; **+** focuses the new draft's first field.
+  heading; **+** focuses the new draft's first field. **Undo delete** restores the entry
+  with its last working values and selects it.
 - `RequirementEditor` handles reference arrays with subclass/parallel-column
   semantics; `ReferenceArrayInput` handles ordinary `intArray` + `itemRef` fields.
   Reference chips, grouped pickers, and enabled parallel columns use `lengthOf`, not field
@@ -80,8 +81,10 @@ middleware or configuration changes are needed.
 - `TextEditor` uses core locale rendering/placeholder validation and previews
   the base ability without applying overrides. Its preview controls are outside the
   scrolling content (at 600px and below they scroll with the fields); the context slider follows the same structure. `ContextPanel`
-  asks core for each single-override result and filters on `appliedOverrides`;
-  subclass filters remain explicitly unresolved.
+  looks up the cooldown curve's errors in the shared structural validation cache.
+  The PvE/PvP activity selector controls both the selected ability's cooldown and the
+  before/after results. Each comparison passes the individual override to core, including
+  unadded drafts, and filters on `appliedOverrides`. Subclass filters remain explicitly unresolved.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
   numeric sliders, and IntersectionObserver-based outlines with Collapse/Expand
   all. Go-to navigation expands target ancestors, focuses and highlights fields.
@@ -94,7 +97,7 @@ middleware or configuration changes are needed.
 - Movement shows Rules plus Classes/Sources collections. The Rules tab lists the
   `Rules` object's fields directly with an outline, using the same `FieldsPage` as stat
   Fields tabs. `MovementContext`
-  validates working data before calling core `movementSpeed` and `movementJumpHeight`, keeping Mobility,
+  reads cached structural validation before calling core `movementSpeed` and `movementJumpHeight`, keeping Mobility,
   Sprint, Walk, Strafe, Crouch, Tap jump, and Hold jump (range + frame-rate note) visible together. Class and activity
   are global settings; every row shows its signed delta (under a **Δ vs no sources** heading) against the same settings
   with no active optional sources. `Capped:` labels appear only on rows a cap limits, and source rows show readable activation labels; caps and calculation errors remain visible.
@@ -103,7 +106,9 @@ middleware or configuration changes are needed.
   that selection without removing Always sources. The summary and
   source selector stay together in one panel; below 1280px that panel is a toggled
   panel opened with **Speed preview**, like Context on other stats.
-  Invalid data shows errors, not fallback speeds.
+  Rules, Classes, and Sources share the panel's open state and scenario. An invalid edit
+  pauses the results while keeping the scenario available for when the data is fixed.
+  On short screens the preview scrolls as one pane and its close button stays in reach.
   Source RefType scopes lookups/icons/hash pickers to items or item categories;
   collection manifest drafts infer RefType from the picked definition table.
   Movement Sources place AlsoMatches immediately after Hash and RefType.
@@ -254,11 +259,30 @@ complete interaction walkthrough.
 
 ## Authentication and limitations
 
-Use a repository-scoped fine-grained PAT with Contents R/W, Pull requests R/W,
-Actions R/W and Metadata R. Session storage is the default; Remember on this device opts into
-local storage. Tokens are sent only to `api.github.com`. Disconnect clears both
-credential stores, but leaves local recovery snapshots intact; use **Recovery** in the ☰
-repository menu to discard those snapshots. Browser storage is not encrypted: use a trusted device.
+The editor signs in with a GitHub App using PKCE S256. `github/oauth.ts` keeps the
+pending verifier, CSRF state, and **Remember on this device** choice in session
+storage during the redirect. The Worker signs the state to bind it to the editor
+origin and handles GitHub's callback at `/stats/auth/callback`. It relays the code
+to the origin's `/editor/` path. The editor checks the returned state and removes
+the callback parameters before exchanging the code with the Worker. Only the
+access token enters editor memory. The Worker stores the refresh token in a
+host-only HttpOnly cookie scoped to `/stats` and checks the numeric GitHub user
+ID on every exchange and refresh. The editor checks the returned ID as well.
+
+`GitHubClient` shares a token provider across branch changes. It asks for a current
+token before each request and retries once after a GitHub 401. The provider
+refreshes silently on startup or within a minute of expiry and combines concurrent
+refresh requests. Sign-out clears the local credentials and asks the Worker to
+expire the cookie. Use **Recovery** in the ☰ repository menu to discard any
+saved editor drafts.
+
+Pages sets `VITE_GITHUB_OAUTH_CLIENT_ID` from the repository variable
+`GITHUB_OAUTH_CLIENT_ID`. `VITE_OAUTH_WORKER_URL` uses the repository variable
+`OAUTH_WORKER_URL` if set, then falls back to the earlier variable
+`GITHUB_OAUTH_PROXY_URL`. Its default is `https://oauth.d2clarity.com/stats` in
+production and `http://localhost:8787/stats` in Vite dev.
+See the deployment guide for the GitHub App permissions, Worker secrets, numeric
+allowlist, and local OAuth setup. [OAuth Worker setup](../../workers/oauth/README.md)
 
 Edits and unadded item drafts remain in memory while editing and are also recorded
 by local recovery; closing/reloading still warns for dirty files or unadded item

@@ -11,14 +11,16 @@ export function RepositoryMenu({
     sourceLabel,
     actions = [],
     onRecovery,
-    onSignOut,
+    exitLabel,
+    onExit,
 }: {
     accountLabel: string;
     sourceLabel: string;
     /** Extra toolbar actions that do not fit the toolbar on narrow screens. */
     actions?: readonly RepositoryMenuAction[];
     onRecovery(): void;
-    onSignOut(): void;
+    exitLabel: string;
+    onExit(): void;
 }) {
     const [open, setOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -176,12 +178,11 @@ export function RepositoryMenu({
                             tabIndex={-1}
                             type="button"
                             className="account-button"
-                            title="Sign out of this repository"
                             onClick={() => {
                                 setOpen(false);
                                 // The menu item unmounts; give the dialog a live opener to return focus to.
                                 triggerRef.current?.focus();
-                                onSignOut();
+                                onExit();
                             }}
                         >
                             <svg
@@ -195,7 +196,7 @@ export function RepositoryMenu({
                             >
                                 <path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5" />
                             </svg>
-                            Sign out
+                            {exitLabel}
                         </button>
                     </div>
                 </div>

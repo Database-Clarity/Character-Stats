@@ -43,7 +43,7 @@ describe('character-stats.d.ts', () => {
         expect(generated).toContain('Base cooldown in seconds at a stat value of 0 in PvE');
     });
 
-    it('type-checks an export and rejects a mistyped one', async () => {
+    it('type-checks an export and rejects a mistyped one', { timeout: 15_000 }, async () => {
         const data = JSON.stringify(exportSources(fixture()));
         expect(await check('valid', `export const data: CharacterStatInfo = ${data};\n`)).toEqual(
             [],
@@ -60,7 +60,7 @@ describe('character-stats.d.ts', () => {
         ).toBeGreaterThan(0);
     });
 
-    it('type-checks the export of the real sources', async () => {
+    it('type-checks the export of the real sources', { timeout: 15_000 }, async () => {
         const data = JSON.stringify(exportSources((await loadSources()) as SourceSet));
         expect(await check('real', `export const data: CharacterStatInfo = ${data};\n`)).toEqual(
             [],

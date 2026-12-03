@@ -1,5 +1,5 @@
 import { evaluateCurve, type Curve } from './curves';
-import { isRecord, type ValidationIssue } from './fields';
+import { isRecord, type FieldSpec, type ValidationIssue } from './fields';
 import type { StatSpec } from './stats';
 import type { StatSource } from './sources';
 
@@ -52,38 +52,72 @@ export function resolveLocale(locale: LocaleData, id: string): string | undefine
     return typeof node === 'string' ? node : undefined;
 }
 
+type Placeholder = {
+    raw: string;
+    start: number;
+    expression: string;
+    key: string;
+    formatter: string | undefined;
+    extra: string[];
+};
+
+function parsePlaceholders(text: string): Placeholder[] {
+    return Array.from(text.matchAll(/\{\{+[^{}]*\}*|\}\}+/g), (match) => {
+        const [raw] = match;
+        const expression = /^\{\{([^{}]*)\}\}$/.exec(raw)?.[1]?.trim() ?? '';
+        const [key = '', formatter, ...extra] = expression.split('|').map((part) => part.trim());
+        return { raw, start: match.index, expression, key, formatter, extra };
+    });
+}
+
 export function extractPlaceholders(text: string): string[] {
-    return [...new Set(Array.from(text.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g), (m) => m[1]!))];
+    return [
+        ...new Set(
+            parsePlaceholders(text)
+                .map(({ expression }) => expression)
+                .filter(Boolean),
+        ),
+    ];
+}
+
+function placeholderError(
+    { expression, key, formatter, extra }: Placeholder,
+    field: FieldSpec | string | undefined,
+    hasContext = false,
+): string | undefined {
+    if (!expression || !key) return 'Malformed placeholder delimiters or missing name';
+    const unknown = 'Unknown placeholder {{' + key + '}}';
+    if (formatter === undefined) {
+        return field || hasContext || Object.hasOwn(FORMATTING_TOKENS, key) ? undefined : unknown;
+    }
+    if (extra.length === 0) {
+        if (formatter === 'ChargeList' && isChargeListToken(key)) return;
+        if (formatter === 'ScalarPercent') {
+            if (!field) return unknown;
+            // String-only callers can validate names but have no registry type information.
+            if (typeof field === 'string') {
+                if (!Object.hasOwn(FORMATTING_TOKENS, key)) return;
+            } else if (['int', 'number', 'curve'].includes(field.kind)) {
+                return;
+            }
+            return 'ScalarPercent requires a numeric field in {{' + expression + '}}';
+        }
+    }
+    return 'Unknown placeholder formatter in {{' + expression + '}}';
 }
 
 export function validatePlaceholders(
     text: string,
-    fieldKeys: readonly string[],
+    fields: readonly (FieldSpec | string)[],
     path = '',
 ): ValidationIssue[] {
-    return extractPlaceholders(text).flatMap((placeholder) => {
-        const [key = '', formatter, ...extra] = placeholder.split('|').map((part) => part.trim());
-        if (formatter === undefined) {
-            return fieldKeys.includes(key) || Object.hasOwn(FORMATTING_TOKENS, key)
-                ? []
-                : [{ path, message: 'Unknown placeholder {{' + key + '}}', severity: 'error' }];
-        }
-        if (formatter === 'ChargeList' && extra.length === 0 && isChargeListToken(key)) {
-            return [];
-        }
-        if (formatter !== 'ScalarPercent' || extra.length > 0 || !key) {
-            return [
-                {
-                    path,
-                    message: 'Unknown placeholder formatter in {{' + placeholder + '}}',
-                    severity: 'error',
-                },
-            ];
-        }
-        return fieldKeys.includes(key)
-            ? []
-            : [{ path, message: 'Unknown placeholder {{' + key + '}}', severity: 'error' }];
-    });
+    const messages = new Set<string>();
+    for (const token of parsePlaceholders(text)) {
+        const field = fields.find((f) => (typeof f === 'string' ? f : f.key) === token.key);
+        const message = placeholderError(token, field);
+        if (message) messages.add(message);
+    }
+    return Array.from(messages, (message) => ({ path, message, severity: 'error' }));
 }
 
 export const localeId = (stat: string, key: string): string =>
@@ -96,21 +130,15 @@ export function renderTooltip(
     statValue: number,
     context: Record<string, string | number> = {},
 ): string {
-    return text.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (match: string, key: string) => {
-        const [fieldKey = '', formatter, ...extra] = key.split('|').map((part) => part.trim());
-        if (
-            (formatter === undefined ||
-                (formatter === 'ChargeList' &&
-                    extra.length === 0 &&
-                    isChargeListToken(fieldKey))) &&
-            Object.hasOwn(context, fieldKey)
-        ) {
+    function render(token: Placeholder): string {
+        const { raw: match, key: fieldKey, formatter } = token;
+        const field = spec.fields.find((f) => f.key === fieldKey);
+        const hasContext = Object.hasOwn(context, fieldKey);
+        if (placeholderError(token, field, hasContext)) return match;
+        if ((formatter === undefined || formatter === 'ChargeList') && hasContext) {
             return String(context[fieldKey]);
         }
-        if (formatter !== undefined && (formatter !== 'ScalarPercent' || extra.length > 0)) {
-            return match;
-        }
-        const field = spec.fields.find((f) => f.key === fieldKey);
+        if (formatter === 'ChargeList') return match;
         const value = source.Fields[fieldKey];
         const renderNumber = (number: number): string => {
             if (formatter === undefined) return String(number);
@@ -136,5 +164,13 @@ export function renderTooltip(
         return formatter === undefined && Object.hasOwn(FORMATTING_TOKENS, fieldKey)
             ? FORMATTING_TOKENS[fieldKey as keyof typeof FORMATTING_TOKENS]
             : match;
-    });
+    }
+
+    let result = '';
+    let end = 0;
+    for (const token of parsePlaceholders(text)) {
+        result += text.slice(end, token.start) + render(token);
+        end = token.start + token.raw.length;
+    }
+    return result + text.slice(end);
 }

@@ -6,6 +6,7 @@ import { HashIdentity } from './ManifestUI';
 import { ItemMenu, type ItemAction } from './ItemMenu';
 import type { ManifestTable } from '../manifest';
 import { plural } from './textFormat';
+import { focusDraftError } from '../state/draftValidation';
 import { DraftValidationContext } from './draftValidation';
 
 export function ItemEditorPane({
@@ -27,6 +28,7 @@ export function ItemEditorPane({
     formKey,
     hasContext,
     contextOpen,
+    contextId,
     errors,
     duplicate,
     draftReady,
@@ -57,6 +59,7 @@ export function ItemEditorPane({
     formKey: number;
     hasContext: boolean;
     contextOpen: boolean;
+    contextId: string;
     errors: number;
     duplicate: boolean;
     draftReady: boolean;
@@ -72,6 +75,7 @@ export function ItemEditorPane({
 }) {
     const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
     const [attempts, setAttempts] = useState(0);
+    const errorSummary = useRef<HTMLSpanElement>(null);
     const body = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (!isDraft) {
@@ -80,7 +84,8 @@ export function ItemEditorPane({
         }
     }, [isDraft]);
     useEffect(() => {
-        if (attempts) body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+        if (!attempts || !body.current) return;
+        if (!focusDraftError(body.current)) errorSummary.current?.focus();
     }, [attempts]);
     const validation = useMemo(
         () => (isDraft ? { attempted: attempts > 0, touched } : null),
@@ -118,7 +123,8 @@ export function ItemEditorPane({
                     {hasContext && (
                         <button
                             className="context-toggle"
-                            aria-pressed={contextOpen}
+                            aria-expanded={contextOpen}
+                            aria-controls={contextId}
                             onClick={onToggleContext}
                         >
                             {stat === 'Movement' ? 'Speed preview' : 'Context'}
@@ -134,17 +140,28 @@ export function ItemEditorPane({
                     <span className="badge">DRAFT</span>
                     <button
                         className="primary"
-                        disabled={duplicate}
-                        onClick={() =>
-                            errors > 0 || !draftReady ? setAttempts(attempts + 1) : onAddDraft()
-                        }
+                        onClick={() => {
+                            if (
+                                errors > 0 ||
+                                duplicate ||
+                                !draftReady ||
+                                body.current?.querySelector('[data-numeric-draft-invalid]')
+                            ) {
+                                setAttempts(attempts + 1);
+                            } else onAddDraft();
+                        }}
                     >
                         Add to list
                     </button>
                     <button onClick={onDiscardDraft}>Discard</button>
-                    {duplicate && <span className="error">Hash already in list</span>}
-                    {errors > 0 && (
-                        <span className="error">{plural(errors, 'validation error')}</span>
+                    {(duplicate || errors > 0 || attempts > 0) && (
+                        <span className="error" role="status" tabIndex={-1} ref={errorSummary}>
+                            {duplicate
+                                ? 'Hash already in list'
+                                : errors > 0
+                                  ? plural(errors, 'validation error')
+                                  : 'Check the highlighted fields.'}
+                        </span>
                     )}
                 </div>
             )}

@@ -27,6 +27,7 @@ import {
     plotValueAxis,
     reciprocalValue,
     savePlotDefault,
+    plotPointRuns,
     segmentBoundaryXs,
     subscribePlotDefault,
     transformPlotPoints,
@@ -117,6 +118,7 @@ describe('curvePlotView', () => {
         ];
         expect(segmentBoundaryXs(segments, [0, 100])).toEqual([28, 83]);
         expect(segmentBoundaryXs(segments, [28, 83])).toEqual([]);
+        expect(segmentBoundaryXs(segments, [28, 83], 0)).toEqual([28, 83]);
         expect(segmentBoundaryXs(segments, [20, 50])).toEqual([28]);
         expect(segmentBoundaryXs([segments[0]!], [0, 100])).toEqual([]);
     });
@@ -231,4 +233,21 @@ describe('curvePlotView', () => {
             xWidthPercent: 25,
         });
     });
+});
+
+it('splits reciprocal traces at undefined samples', () => {
+    const data = transformPlotPoints(
+        [
+            { x: 0, current: 1, saved: 1 },
+            { x: 1, current: 0, saved: 2 },
+            { x: 2, current: 2, saved: 0 },
+            { x: 3, current: 4, saved: 4 },
+        ],
+        true,
+    );
+    expect(plotPointRuns(data, 'current').map((run) => run.map(({ x }) => x))).toEqual([
+        [0],
+        [2, 3],
+    ]);
+    expect(plotPointRuns(data, 'saved').map((run) => run.map(({ x }) => x))).toEqual([[0, 1], [3]]);
 });

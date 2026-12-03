@@ -22,6 +22,8 @@ import {
     labelParts,
     hasDraftIdentity,
     indexEntityRows,
+    replaceEntityRow,
+    entityRowKey,
     issueTarget,
     nextGroupSnapshot,
     revertRequirementTable,
@@ -328,6 +330,42 @@ describe('entity form selection sessions', () => {
 });
 
 describe('entity row indexing', () => {
+    it('keeps edited and pre-existing duplicate hashes independently addressable', () => {
+        const originals = [{ Hash: 1 }, { Hash: 2 }];
+        indexEntityRows(originals, originals, 'Hash');
+        const changed = replaceEntityRow(originals[0]!, { Hash: 2, Name: 'Edited' });
+        const { currentById, savedById } = indexEntityRows(
+            [changed, originals[1]!],
+            originals,
+            'Hash',
+        );
+        expect(currentById.get('1')).toBe(changed);
+        expect(currentById.get('2')).toBe(originals[1]);
+        expect(savedById.get('1')).toBe(originals[0]);
+        const duplicate = { Hash: 2, Name: 'Duplicate' };
+        const index = indexEntityRows([changed, originals[1]!, duplicate], originals, 'Hash');
+        expect(index.currentById.size).toBe(3);
+        expect(index.currentById.get(entityRowKey(duplicate, 'Hash'))).toBe(duplicate);
+    });
+
+    it('matches newly saved hashes after two rows swap values without changing their working keys', () => {
+        const originals = [
+            { Hash: 1, Name: 'First' },
+            { Hash: 2, Name: 'Second' },
+        ];
+        indexEntityRows(originals, originals, 'Hash');
+        const working = [
+            replaceEntityRow(originals[0]!, { Hash: 2, Name: 'First' }),
+            replaceEntityRow(originals[1]!, { Hash: 1, Name: 'Second' }),
+        ];
+        expect(indexEntityRows(working, originals, 'Hash').savedById.get('1')).toBe(originals[0]);
+        const saved = working.map((item) => ({ ...item })).reverse();
+        const index = indexEntityRows(working, saved, 'Hash');
+        expect(index.currentById.get('1')).toBe(working[0]);
+        expect(index.savedById.get('1')).toBe(saved[1]);
+        expect(index.savedById.get('2')).toBe(saved[0]);
+    });
+
     it('indexes current and saved items once and emits added, changed, and deleted rows', () => {
         const current = [
             { Hash: 1, Name: 'Changed' },
@@ -341,9 +379,9 @@ describe('entity row indexing', () => {
         expect(index.currentById.get('1')).toBe(current[0]);
         expect(index.savedById.get('1')).toBe(saved[0]);
         expect(index.rows).toEqual([
-            { item: current[0], deleted: false, old: saved[0] },
-            { item: current[1], deleted: false, old: undefined },
-            { item: saved[1], deleted: true, old: saved[1] },
+            { key: '1', item: current[0], deleted: false, old: saved[0] },
+            { key: '3', item: current[1], deleted: false, old: undefined },
+            { key: '2', item: saved[1], deleted: true, old: saved[1] },
         ]);
     });
 });

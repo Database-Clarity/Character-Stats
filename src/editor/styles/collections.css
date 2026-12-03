@@ -16,7 +16,7 @@
 }
 .entity-list {
     border-right: 1px solid var(--border);
-    background: #15171b;
+    background: var(--surface-inset);
 }
 .pane-header {
     min-height: 48px;
@@ -26,18 +26,18 @@
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
-    background: #1b1e23;
+    background: var(--surface-header);
 }
 .pane-header > .toolbar {
     margin-left: auto;
 }
 .pane-header > .muted {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .pane-header strong,
 .pane-header h2 {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--text-label);
     font-weight: 700;
 }
 .editor-title {
@@ -63,7 +63,7 @@
 .list-controls > input {
     margin: 0 8px 8px;
     width: calc(100% - 16px);
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .item-rows {
     flex: 1;
@@ -84,7 +84,7 @@
     min-height: 36px;
     padding: 4px 8px;
     cursor: pointer;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .cooldown-group > details > summary > * {
     white-space: nowrap;
@@ -96,9 +96,9 @@
 .cooldown-group-edit {
     display: block;
     margin: 0 8px 6px auto;
-    min-height: 28px;
+    min-height: var(--control-lg);
     padding: 0 10px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     background: transparent;
     border-color: transparent;
     color: var(--accent);
@@ -124,7 +124,7 @@
     padding-top: 10px;
     border-top: 1px solid var(--border);
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .member-detail-icon-grid {
     display: grid;
@@ -147,7 +147,7 @@
     height: 32px;
     user-select: none;
     padding: 2px;
-    background: #191c21;
+    background: var(--surface-subtle);
     border-color: var(--border);
 }
 .member-detail-icon-card {
@@ -171,7 +171,7 @@
 }
 .member-detail-card-hash {
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--text-caption);
     overflow-wrap: anywhere;
 }
 .member-detail-icon:focus-visible {
@@ -180,7 +180,7 @@
 }
 .group-member-tooltip {
     position: fixed;
-    z-index: 100;
+    z-index: var(--layer-floating);
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     overflow: auto;
@@ -192,7 +192,7 @@
     border-radius: 4px;
     box-shadow: 0 8px 24px #0009;
     color: #e2e5eb;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     overflow-wrap: anywhere;
 }
 .group-member-tooltip[hidden] {
@@ -210,7 +210,7 @@
     min-height: 20px;
     line-height: 16px;
     padding: 0 8px;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .group-member-tooltip dl {
     display: grid;
@@ -288,18 +288,18 @@
 .row-status {
     margin-left: auto;
     font-family: Consolas, monospace;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .row-status.added,
 .item-row.added .row-status {
-    color: var(--accent);
+    color: var(--status-added);
     background: transparent;
 }
 .row-status.modified {
-    color: var(--info);
+    color: var(--status-modified);
 }
 .row-status.deleted {
-    color: var(--error);
+    color: var(--status-deleted);
 }
 .item-row.deleted .identity-text {
     text-decoration: line-through;
@@ -310,7 +310,7 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--text-label);
     text-align: left;
     max-width: 100%;
     overflow: hidden;
@@ -358,13 +358,13 @@
     text-overflow: ellipsis;
 }
 .identity-text small {
-    font-size: 10px;
+    font-size: var(--text-caption);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .hash-identity.compact {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     gap: 6px;
 }
 .hash-identity.compact .identity-text {
@@ -398,7 +398,7 @@
     padding: 0 8px;
 }
 .name-warning {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     line-height: 20px;
     margin-bottom: 8px;
     border-left: 2px solid var(--warning);
@@ -407,7 +407,7 @@
 }
 .name-warning button {
     display: inline;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     min-height: 22px;
     padding: 0 4px;
     margin-left: 8px;
@@ -427,13 +427,13 @@
     border-radius: 0;
     position: sticky;
     top: 0;
-    z-index: 3;
+    z-index: var(--layer-list);
 }
 .draft-row small {
     grid-column: 2;
 }
 .badge {
-    font-size: 9px;
+    font-size: var(--text-caption-xs);
     font-family: Consolas, monospace;
     color: var(--accent);
     border: 1px solid #4d6653;
@@ -450,11 +450,11 @@
     background: #1d2224;
 }
 .draft-toolbar .error {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .empty-state {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-label);
     padding: 24px 16px;
     line-height: 24px;
 }
@@ -468,7 +468,7 @@
 }
 .menu-popup {
     position: absolute;
-    z-index: 30;
+    z-index: var(--layer-popup);
     top: 28px;
     right: 0;
     width: 164px;
@@ -500,7 +500,7 @@
     max-width: 100%;
 }
 .context {
-    background: #15171b;
+    background: var(--surface-inset);
 }
 .context-body {
     padding: 12px 8px;
@@ -547,7 +547,7 @@
 }
 .context-ability-name {
     min-width: 0;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     font-weight: 400;
     line-height: 14px;
     overflow-wrap: break-word;
@@ -561,13 +561,13 @@
     flex-shrink: 0;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
-    background: #191c21;
+    background: var(--surface-subtle);
 }
 .pinned-controls .help {
     margin: 4px 0 0;
 }
 .stat-control > label {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     color: #c3c8d2;
     margin: 0 0 4px;
 }
@@ -609,7 +609,7 @@
 table {
     border-collapse: collapse;
     width: 100%;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 th,
 td {
@@ -628,11 +628,11 @@ th {
     position: sticky;
     top: 0;
     background: #1e2229;
-    z-index: 1;
+    z-index: var(--layer-sticky);
 }
 .context-table td {
     white-space: nowrap;
-    font-size: 10px;
+    font-size: var(--text-caption);
 }
 .context-table .member-detail-icon-grid {
     grid-template-columns: repeat(auto-fill, minmax(28px, 32px));
@@ -708,7 +708,7 @@ th {
     -webkit-line-clamp: 2;
 }
 .context .warning {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 .context-toggle,
 .context-close {
@@ -722,7 +722,7 @@ th {
     padding: 4px 0;
 }
 .section-bar strong {
-    font-size: 12px;
+    font-size: var(--text-label);
 }
 .requirements-editor {
     padding: 8px 4px;
@@ -733,7 +733,7 @@ th {
 .requirement-table th {
     vertical-align: top;
     position: relative;
-    font-size: 11px;
+    font-size: var(--text-label-sm);
 }
 /* Narrow editors scroll the table sideways rather than splitting header words. */
 .requirement-table {
@@ -742,7 +742,7 @@ th {
 .requirement-table th .check {
     align-items: start;
     overflow-wrap: break-word;
-    font-size: 10px;
+    font-size: var(--text-caption);
     gap: 6px;
 }
 .requirement-table th .check input {
@@ -782,7 +782,7 @@ th {
     margin-left: auto;
 }
 .chip-actions button {
-    font-size: 12px;
+    font-size: var(--text-label);
     min-width: 18px;
     width: 18px;
     background: transparent;
@@ -791,11 +791,11 @@ th {
 .revert-inline {
     min-height: 20px;
     padding: 0 4px;
-    font-size: 10px;
+    font-size: var(--text-caption);
     color: var(--info);
 }
 .number-array .check {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     margin: 0 0 8px;
 }
 .array-elements {
@@ -810,7 +810,7 @@ th {
     align-items: end;
 }
 .array-element > label {
-    font-size: 10px;
+    font-size: var(--text-caption);
     flex: 1;
     margin: 0;
     gap: 4px;

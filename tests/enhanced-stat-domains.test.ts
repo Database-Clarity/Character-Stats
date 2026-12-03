@@ -140,13 +140,13 @@ describe('enhanced stat curve domains', () => {
             ),
         ).toEqual([
             expect.stringContaining(
-                '0 HP raw Overshield HP in PvE (25% damage resistance) and 0 HP raw Overshield HP in PvP (50% damage resistance)',
+                '0 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 0 HP raw Overshield HP in PvP (50% damage resistance against Guardians)',
             ),
             expect.stringContaining(
-                '20 HP raw Overshield HP in PvE (25% damage resistance) and 5 HP raw Overshield HP in PvP (50% damage resistance)',
+                '20 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 5 HP raw Overshield HP in PvP (50% damage resistance against Guardians)',
             ),
             expect.stringContaining(
-                '40 HP raw Overshield HP in PvE (25% damage resistance) and 10 HP raw Overshield HP in PvP (50% damage resistance)',
+                '40 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 10 HP raw Overshield HP in PvP (50% damage resistance against Guardians)',
             ),
         ]);
         expect(tooltip).toContain('{{PVEOvershieldDamageResistance}}{{Percent}}');
@@ -246,12 +246,23 @@ describe('enhanced stat curve domains', () => {
                     renderTooltip(tooltip, source, spec, statValue, { Cooldown: 1 }),
                 ),
             ).toEqual(
-                checkpoints.map((statValue) =>
-                    expect.stringContaining(
-                        `deals ${((statValue - 100) * maximums[pveKey as keyof typeof maximums]) / 100}% increased damage in PvE and ${((statValue - 100) * maximums[pvpKey as keyof typeof maximums]) / 100}% increased damage in PvP`,
-                    ),
-                ),
+                checkpoints.map((statValue) => {
+                    const pve =
+                        ((statValue - 100) * maximums[pveKey as keyof typeof maximums]) / 100;
+                    const pvp =
+                        ((statValue - 100) * maximums[pvpKey as keyof typeof maximums]) / 100;
+                    return expect.stringContaining(
+                        name === 'Melee'
+                            ? `Your melee damage increases by ${pve}% in PvE and ${pvp}% in PvP`
+                            : `deals ${pve}% increased damage in PvE and ${pvp}% increased damage in PvP`,
+                    );
+                }),
             );
+            if (name === 'Grenade') {
+                expect(tooltip).toContain(
+                    'Grapple melee caps at +32.5% at 200 Grenade and adds to the Melee stat bonus',
+                );
+            }
         }
     });
 
