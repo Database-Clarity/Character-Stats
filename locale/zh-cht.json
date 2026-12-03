@@ -44,7 +44,6 @@
         "StrafeSpeed": "",
         "CrouchSpeed": "",
         "SprintSpeed": "",
-        "ADSSpeed": "",
         "Classes": {
             "671679327": {
                 "Description": ""
@@ -57,14 +56,13 @@
             }
         },
         "Sources": {
-            "12": {
-                "Description": ""
+            "1": {
+                "Description": "",
+                "Condition": ""
             },
-            "13": {
-                "Description": ""
-            },
-            "14": {
-                "Description": ""
+            "2": {
+                "Description": "",
+                "Condition": ""
             },
             "54": {
                 "Description": "",
@@ -74,13 +72,34 @@
                 "Description": "",
                 "Condition": ""
             },
+            "117669763": {
+                "Description": "",
+                "Condition": ""
+            },
+            "354401740": {
+                "Description": "",
+                "Condition": ""
+            },
             "377257911": {
                 "Description": ""
+            },
+            "897181301": {
+                "Description": "",
+                "Condition": ""
             },
             "1133590731": {
                 "Description": ""
             },
             "1458010786": {
+                "Description": ""
+            },
+            "1657056865": {
+                "Description": ""
+            },
+            "1694242448": {
+                "Description": ""
+            },
+            "1694242450": {
                 "Description": ""
             },
             "1888623310": {
@@ -90,9 +109,41 @@
             "2213377102": {
                 "Description": ""
             },
+            "2272984656": {
+                "Description": "",
+                "Condition": ""
+            },
+            "2272984657": {
+                "Description": "",
+                "Condition": ""
+            },
+            "2341747657": {
+                "Description": "",
+                "Condition": ""
+            },
+            "2450788523": {
+                "Description": "",
+                "Condition": ""
+            },
             "3072857252": {
                 "Description": "",
                 "Condition": ""
+            },
+            "3241194941": {
+                "Description": ""
+            },
+            "3241194942": {
+                "Description": ""
+            },
+            "3347978673": {
+                "Description": ""
+            },
+            "3469412970": {
+                "Description": "",
+                "Condition": ""
+            },
+            "3884127242": {
+                "Description": ""
             }
         }
     }
