@@ -1,24 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 
-export interface RepositoryMenuAction {
-    label: string;
-    disabled?: boolean;
-    run(): void;
-}
-
+/**
+ * The ☰ menu at the right of the desktop top bar: the data source (first line, so it is never
+ * hover-only), Recovery, Keyboard shortcuts and sign-out. Phones use the bottom bar's More sheet.
+ */
 export function RepositoryMenu({
     accountLabel,
     sourceLabel,
-    actions = [],
+    readOnly,
     onRecovery,
+    onShortcuts,
     exitLabel,
     onExit,
 }: {
     accountLabel: string;
     sourceLabel: string;
-    /** Extra toolbar actions that do not fit the toolbar on narrow screens. */
-    actions?: readonly RepositoryMenuAction[];
+    readOnly: boolean;
     onRecovery(): void;
+    onShortcuts(): void;
     exitLabel: string;
     onExit(): void;
 }) {
@@ -105,7 +104,6 @@ export function RepositoryMenu({
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-controls={open ? 'repository-options-menu' : undefined}
-                title={`Repository options · ${accountLabel}`}
                 onClick={() => {
                     if (open) setOpen(false);
                     else openMenu();
@@ -137,29 +135,15 @@ export function RepositoryMenu({
                         role="group"
                         aria-label="Repository identity"
                     >
-                        <span>Repository</span>
-                        <strong className="account-repo" title={sourceLabel}>
-                            {accountLabel}
+                        <span>{readOnly ? 'Source' : 'Repository'}</span>
+                        <strong className="account-repo">
+                            {readOnly ? 'Local dev data (read-only)' : accountLabel}
                         </strong>
+                        {!readOnly && sourceLabel !== accountLabel && (
+                            <span className="account-source mono">{sourceLabel}</span>
+                        )}
                     </div>
                     <div className="more-menu-actions" role="group" aria-label="Actions">
-                        {actions.map((action) => (
-                            <button
-                                key={action.label}
-                                role="menuitem"
-                                tabIndex={-1}
-                                type="button"
-                                disabled={action.disabled ?? false}
-                                onClick={() => {
-                                    setOpen(false);
-                                    // The menu item unmounts; give the dialog a live opener to return focus to.
-                                    triggerRef.current?.focus();
-                                    action.run();
-                                }}
-                            >
-                                {action.label}
-                            </button>
-                        ))}
                         <button
                             role="menuitem"
                             tabIndex={-1}
@@ -172,6 +156,18 @@ export function RepositoryMenu({
                             }}
                         >
                             Recovery
+                        </button>
+                        <button
+                            role="menuitem"
+                            tabIndex={-1}
+                            type="button"
+                            onClick={() => {
+                                setOpen(false);
+                                triggerRef.current?.focus();
+                                onShortcuts();
+                            }}
+                        >
+                            Keyboard shortcuts <kbd aria-hidden="true">?</kbd>
                         </button>
                         <button
                             role="menuitem"

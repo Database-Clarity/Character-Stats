@@ -29,8 +29,8 @@ import { statFilePath } from '../state/paths';
 import { ManifestPicker, collectionFilter } from './ManifestUI';
 import { type ItemAction } from './ItemMenu';
 import { ConfirmDialog } from './ConfirmDialog';
-import { useDockedContext } from './EditorPrimitives';
-import { ContextPanel } from './ContextPanel';
+import { scrollingAncestor, useDockedContext } from './EditorPrimitives';
+import { ContextPanel, CooldownContextSummary, useCooldownContextState } from './ContextPanel';
 import { EntityRows } from './EntityRows';
 import { ItemEditorPane } from './ItemEditorPane';
 import { AbilityGroupEditor } from './AbilityGroupEditor';
@@ -64,18 +64,6 @@ function changedFieldCount(old: Record<string, unknown>, item: Record<string, un
     ).length;
 }
 
-const TEXT_INPUTS = new Set(['text', 'number', 'search', 'tel', 'url', 'email', '']);
-
-/** A text-like field inside the item editor, where typing must not reshuffle the list. */
-function isTextEntry(target: EventTarget | null): boolean {
-    return (
-        target instanceof Element &&
-        !!target.closest('.editor-body') &&
-        (target instanceof HTMLTextAreaElement ||
-            (target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type)))
-    );
-}
-
 export function EntityList({
     spec,
     items,
@@ -92,6 +80,7 @@ export function EntityList({
     onNavigateGroup,
     onChange,
     context,
+    contextSummary,
     previewOpen,
     onPreviewOpenChange,
     onOpenMember,
@@ -111,6 +100,8 @@ export function EntityList({
     onNavigateGroup(memberIds: string[]): void;
     onChange(next: Record<string, unknown>[]): void;
     context?: ReactNode;
+    /** One-line result of `context` for the editor header where the context is a sheet. */
+    contextSummary?: ReactNode;
     previewOpen?: boolean;
     onPreviewOpenChange?(open: boolean): void;
     onOpenMember(collection: string, key: string): void;
@@ -123,7 +114,6 @@ export function EntityList({
     const [search, setSearch] = useState(''),
         [picker, setPicker] = useState(false),
         [localContextOpen, setLocalContextOpen] = useState(false),
-        [typing, setTyping] = useState(false),
         [deletion, setDeletion] = useState<{ item: Record<string, unknown>; index: number } | null>(
             null,
         ),
@@ -133,9 +123,9 @@ export function EntityList({
     const contextOpen = previewOpen ?? localContextOpen;
     const setContextOpen = onPreviewOpenChange ?? setLocalContextOpen;
     const contextDocked = useDockedContext();
+    const contextState = useCooldownContextState();
     const contextClose = useRef<HTMLButtonElement>(null);
     const groupTriggerKey = useRef<string | undefined>(undefined);
-    const listPointer = useRef<number | null>(null);
     const wheelKeys = useRef<string[]>([]);
     const pendingFocus = useRef<PendingFocus | null>(null);
     const layout = useRef<HTMLDivElement>(null),
@@ -243,24 +233,8 @@ export function EntityList({
         const element = layout.current;
         if (!element) return;
         const onWheel = (event: WheelEvent) => navigateCollectionOnWheel(event);
-        let regroupFrame: number | undefined;
-        const finishListPointer = (event: PointerEvent) => {
-            if (listPointer.current !== event.pointerId) return;
-            // The click still needs its original target after the editor input loses focus.
-            regroupFrame = requestAnimationFrame(() => {
-                listPointer.current = null;
-                setTyping(isTextEntry(document.activeElement));
-            });
-        };
         element.addEventListener('wheel', onWheel, { passive: false });
-        window.addEventListener('pointerup', finishListPointer, true);
-        window.addEventListener('pointercancel', finishListPointer, true);
-        return () => {
-            element.removeEventListener('wheel', onWheel);
-            window.removeEventListener('pointerup', finishListPointer, true);
-            window.removeEventListener('pointercancel', finishListPointer, true);
-            if (regroupFrame !== undefined) cancelAnimationFrame(regroupFrame);
-        };
+        return () => element.removeEventListener('wheel', onWheel);
     });
     const abilities = useMemo(
         () =>
@@ -270,6 +244,17 @@ export function EntityList({
         [entrySource, statSpec],
     );
     const hasContext = !!context || abilities.length > 0;
+    const summary = hasContext
+        ? (contextSummary ?? (
+              <CooldownContextSummary
+                  source={source}
+                  collection={collection}
+                  selected={current}
+                  groupMembers={contextGroupMembers}
+                  state={contextState}
+              />
+          ))
+        : undefined;
     const rows = useMemo(
         () =>
             indexedRows
@@ -308,6 +293,58 @@ export function EntityList({
         setFormSession((session) => selectEntityFormSession(session, key));
         onNavigate(key, mode);
     }
+    /** The neighbouring item in list order (the draft row is not part of stepping). */
+    function neighbour(direction: 1 | -1): string | undefined {
+        if (selected === null || selected === 'draft') return undefined;
+        const keys = wheelKeys.current.filter((key) => key !== 'draft');
+        const index = keys.indexOf(selected);
+        return index < 0 ? undefined : keys[index + direction];
+    }
+    /**
+     * Steps to the previous or next item without moving focus (the buttons cancel mousedown). A
+     * field that had focus is focused again in the new item at the same viewport offset (N2).
+     */
+    function stepItem(direction: 1 | -1) {
+        const key = neighbour(direction);
+        if (key === undefined) return;
+        const active = document.activeElement;
+        const body = layout.current?.querySelector<HTMLElement>('.item-editor .editor-body');
+        const fieldElement =
+            active instanceof HTMLElement && body?.contains(active)
+                ? active.closest<HTMLElement>('[data-field]')
+                : null;
+        const field = fieldElement?.dataset.field;
+        const top = fieldElement?.getBoundingClientRect().top;
+        setFormSession((session) => selectEntityFormSession(session, key));
+        onNavigate(key, 'click');
+        if (!field || top === undefined) return;
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+                const target = layout.current?.querySelector<HTMLElement>(
+                    `.item-editor .editor-body [data-field="${CSS.escape(field)}"]`,
+                );
+                if (!target) return;
+                const scroller = scrollingAncestor(target);
+                if (scroller) scroller.scrollTop += target.getBoundingClientRect().top - top;
+                target
+                    .querySelector<HTMLElement>('input, select, textarea, button')
+                    ?.focus({ preventScroll: true });
+            }),
+        );
+    }
+    const stepRef = useRef(stepItem);
+    stepRef.current = stepItem;
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
+            if (document.querySelector('dialog[open]')) return;
+            event.preventDefault();
+            stepRef.current(event.key === 'PageDown' ? 1 : -1);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
     function openMember(targetCollection: string, key: string) {
         if (targetCollection === collection) {
             focusAfter(key);
@@ -340,7 +377,8 @@ export function EntityList({
     }
     function selectGroup(memberIds: string[], triggerKey: string) {
         groupTriggerKey.current = triggerKey;
-        focusAfter(null);
+        // Fine pointers land in the first shared field (W2c); touch keeps the keyboard closed.
+        focusAfter(null, window.matchMedia('(pointer: fine)').matches ? 'field' : 'heading');
         setFormSession((session) => selectEntityFormSession(session, null));
         onNavigateGroup([...memberIds].sort());
     }
@@ -359,7 +397,7 @@ export function EntityList({
     function closeContext() {
         setContextOpen(false);
         requestAnimationFrame(() => {
-            const toggles = layout.current?.querySelectorAll<HTMLElement>('.context-toggle');
+            const toggles = layout.current?.querySelectorAll<HTMLElement>('.context-summary');
             [...(toggles ?? [])].find((toggle) => toggle.getClientRects().length)?.focus();
         });
     }
@@ -514,22 +552,7 @@ export function EntityList({
     return (
         <div
             ref={layout}
-            onPointerDownCapture={(event) => {
-                if (
-                    typing &&
-                    event.target instanceof Element &&
-                    event.target.closest('.entity-list :is(button, summary)')
-                ) {
-                    listPointer.current = event.pointerId;
-                }
-            }}
-            onFocus={(event) => {
-                if (listPointer.current === null) setTyping(isTextEntry(event.target));
-            }}
-            onBlur={(event) => {
-                if (listPointer.current === null) setTyping(isTextEntry(event.relatedTarget));
-            }}
-            className={`entity-layout ${stat === 'Movement' ? 'movement-preview-layout ' : ''}${contextOpen ? 'context-open ' : ''}${selected !== null || editingGroup ? 'detail-open ' : ''}${hasContext ? '' : 'without-context'}`}
+            className={`entity-layout ${context ? 'movement-preview-layout ' : ''}${contextOpen && !contextDocked ? 'context-open ' : ''}${selected !== null || editingGroup ? 'detail-open ' : ''}${hasContext ? '' : 'without-context'}`}
         >
             <EntityRows
                 collection={collection}
@@ -539,20 +562,16 @@ export function EntityList({
                 draft={draft}
                 selected={selected}
                 search={search}
-                typing={typing}
                 groupBy={groupByField(spec)}
                 editingGroup={editingGroup}
-                headerAction={
-                    context && (
-                        <button
-                            className="context-toggle list-preview-toggle"
-                            aria-expanded={contextOpen}
-                            aria-controls={contextId}
-                            onClick={toggleContext}
-                        >
-                            Speed preview
-                        </button>
-                    )
+                undo={
+                    deletion && !currentById.has(entityRowKey(deletion.item, idKey))
+                        ? {
+                              label: `Deleted ${String(deletion.item.Name ?? 'item')}`,
+                              onUndo: undoDelete,
+                              onDismiss: () => setDeletion(null),
+                          }
+                        : undefined
                 }
                 wheelKeys={wheelKeys}
                 onSearch={setSearch}
@@ -573,7 +592,7 @@ export function EntityList({
                     getManifestName={(memberHash, member) =>
                         lookup(memberHash, manifestTable(member))?.name
                     }
-                    hasContext={hasContext}
+                    contextSummary={summary}
                     contextOpen={contextOpen}
                     contextId={contextId}
                     onToggleContext={toggleContext}
@@ -600,7 +619,7 @@ export function EntityList({
                     deleted={deleted}
                     isDraft={selected === 'draft'}
                     formKey={formSession.token}
-                    hasContext={hasContext}
+                    contextSummary={summary}
                     contextOpen={contextOpen}
                     contextId={contextId}
                     errors={errors.length}
@@ -637,21 +656,12 @@ export function EntityList({
                         if (editorValue) restoreSaved(editorValue);
                     }}
                     onUseManifestName={useManifestName}
+                    onStep={{
+                        previous: neighbour(-1) === undefined ? undefined : () => stepItem(-1),
+                        next: neighbour(1) === undefined ? undefined : () => stepItem(1),
+                    }}
                     onChange={changeValue}
                 />
-            )}
-            {deletion && !currentById.has(entityRowKey(deletion.item, idKey)) && (
-                <div className="undo-delete" role="status">
-                    <span>Deleted {String(deletion.item.Name ?? 'item')}</span>
-                    <button onClick={undoDelete}>Undo delete</button>
-                    <button
-                        className="icon-button"
-                        aria-label="Dismiss undo"
-                        onClick={() => setDeletion(null)}
-                    >
-                        ×
-                    </button>
-                </div>
             )}
             {hasContext && (
                 <div
@@ -677,6 +687,7 @@ export function EntityList({
                                 selected={current}
                                 groupMembers={contextGroupMembers}
                                 supers={supers}
+                                state={contextState}
                                 onOpenMember={(memberCollection, member) =>
                                     openMember(
                                         memberCollection,

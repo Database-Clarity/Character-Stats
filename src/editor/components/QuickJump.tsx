@@ -3,6 +3,7 @@ import { isRecord, movementSpec, statRegistry } from '../../core';
 import { useEditor } from '../state/store';
 import { entityRowKeys, identityKey, type ChangeTarget } from '../state/editing';
 import { statFilePath } from '../state/paths';
+import { isMovementView } from '../state/views';
 import { Modal } from './Modal';
 import { collectionLabel } from './textFormat';
 export function QuickJump({
@@ -23,7 +24,7 @@ export function QuickJump({
                     stat: spec.name,
                     tab: 'Fields',
                     field: '',
-                    label: `${spec.name} / ${spec.name === 'Movement' ? 'Rules' : 'Fields'}`,
+                    label: `${spec.name} / ${isMovementView(spec) ? 'Rules' : 'Fields'}`,
                 },
                 { stat: spec.name, tab: 'Text', field: '', label: `${spec.name} / Text` },
                 ...Object.entries(spec.collections).flatMap(([tab, entity]) => [
@@ -103,14 +104,15 @@ export function QuickJump({
                         {option.label}
                     </button>
                 ))}
+                {options.length === 0 && (
+                    <p className="empty-state" role="status">
+                        No matching items.
+                    </p>
+                )}
             </div>
-            {options.length === 0 && (
-                <p className="empty-state" role="status">
-                    No matching items.
-                </p>
-            )}
             <p className="help">
-                Ctrl+K to jump · / to filter collection · Alt+↑ / Alt+↓ to review changes
+                Ctrl+K to jump · / to filter collection · Alt+↑ / Alt+↓ to review changes · F8 next
+                issue
             </p>
         </Modal>
     );

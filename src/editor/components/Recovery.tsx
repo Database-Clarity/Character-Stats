@@ -1,3 +1,4 @@
+import { ReasonButton } from './ReasonButton';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DataSource } from '../data';
 import {
@@ -81,14 +82,13 @@ function DiscardRecovery({
     const [confirming, setConfirming] = useState(false);
     return (
         <>
-            <button
+            <ReasonButton
                 className="danger"
-                disabled={!count && !unreadable}
-                title={count ? undefined : 'No recoverable snapshots are available'}
+                reason={count || unreadable ? undefined : 'No recoverable snapshots are available.'}
                 onClick={() => setConfirming(true)}
             >
                 Discard stored recovery data
-            </button>
+            </ReasonButton>
             {confirming && (
                 <ConfirmDialog
                     title="Discard recovery data"

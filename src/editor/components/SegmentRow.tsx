@@ -1,239 +1,336 @@
-import { useState } from 'react';
-import { ConfirmDialog } from './ConfirmDialog';
-import { convertSegmentType, insertLinearPoint, segmentBounds } from './curveValuesConversion';
+import { useEffect, useRef, useState } from 'react';
 import type { CurveSegment, Domain, NumericConstraints } from '../../core';
-import { Collapse } from './EditorPrimitives';
+import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { ConfirmDialog } from './ConfirmDialog';
+import { boundaryDraft, type BoundaryDraft } from './curveBoundaries';
+import { changedSegmentKeys } from './curveChanges';
+import { convertSegmentType, insertLinearPoint, segmentBounds } from './curveValuesConversion';
+import { ItemMenu } from './ItemMenu';
 import { numberStep } from './numberStep';
 import { NumberInput } from './NumberInput';
-import { changedSegmentKeys } from './curveChanges';
+import { numericInputMode } from './valueState';
 
+/**
+ * A stat-value boundary typed as text. Typing only changes the draft (shown as a ghost line on
+ * the plot through `onDraft`); Enter, Tab or blur commit it, Escape restores, and an invalid or
+ * out-of-range draft stays visible with its reason in the curve status line (never clamped).
+ */
+export function BoundaryInput({
+    label,
+    value,
+    validate,
+    onCommit,
+    onDraft,
+    onStatus,
+    changed,
+    inputRef,
+}: {
+    label: string;
+    value: number;
+    validate(value: number): string | undefined;
+    onCommit(value: number): void;
+    onDraft?(x: number | undefined): void;
+    onStatus?(message: string | undefined): void;
+    changed?: boolean;
+    inputRef?: (element: HTMLInputElement | null) => void;
+}) {
+    const [state, setState] = useState<BoundaryDraft>({ text: null });
+    const report = useRef({ onDraft, onStatus });
+    report.current = { onDraft, onStatus };
+    function dispatch(event: Parameters<typeof boundaryDraft>[1]) {
+        const next = boundaryDraft(state, event, value, validate);
+        setState(
+            next.error === undefined ? { text: next.text } : { text: next.text, error: next.error },
+        );
+        if (next.commit !== undefined) onCommit(next.commit);
+    }
+    const draftX =
+        state.text !== null && /^\d+$/.test(state.text.trim()) ? Number(state.text) : undefined;
+    useEffect(() => {
+        report.current.onDraft?.(draftX);
+    }, [draftX]);
+    useEffect(() => {
+        report.current.onStatus?.(state.error);
+    }, [state.error]);
+    useEffect(
+        () => () => {
+            report.current.onDraft?.(undefined);
+            report.current.onStatus?.(undefined);
+        },
+        [],
+    );
+    return (
+        <input
+            ref={inputRef}
+            type="text"
+            inputMode="numeric"
+            className="mono boundary-input"
+            aria-label={label}
+            aria-invalid={state.error ? true : undefined}
+            data-changed={changed || undefined}
+            value={state.text ?? String(value)}
+            onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => dispatch({ type: 'type', text: event.target.value })}
+            onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    dispatch({ type: 'commit' });
+                } else if (event.key === 'Escape' && state.text !== null) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    dispatch({ type: 'restore' });
+                }
+            }}
+            onBlur={() => {
+                if (state.text !== null) dispatch({ type: 'commit' });
+            }}
+        />
+    );
+}
+
+/**
+ * One compact segment: `# | Type | From | To | ⋯` on one grid line and the value editor on a
+ * full-width sub-line (Constant value, an auto-height Expression, `y a → b` for a two-point
+ * Linear, or a compact points table). Boundaries are edited through `BoundaryInput`; the first
+ * and last Linear point x are those boundaries, so only interior x are typed in the table.
+ */
 export default function SegmentRow({
-    file,
-    path,
     fieldLabel,
     segment,
     saved,
     index,
-    segmentCount,
     domain,
     precision,
     itemConstraints,
+    from,
+    to,
     onChange,
-    onMoveUp,
     onSplit,
-    onMoveDown,
     onRemove,
+    canRemove,
 }: {
-    file: string;
-    path: string;
     fieldLabel: string;
     segment: CurveSegment;
     saved: unknown;
     index: number;
-    segmentCount: number;
     domain: Domain;
     precision: number;
     itemConstraints: NumericConstraints;
+    /** The From cell: derived text when linked to the previous segment, otherwise an input. */
+    from: React.ReactNode;
+    /** The To cell: the boundary input shared with the next segment. */
+    to: React.ReactNode;
     onChange(segment: CurveSegment): void;
-    onMoveUp(): void;
     onSplit?: (() => void) | undefined;
-    onMoveDown(): void;
     onRemove(): void;
+    canRemove: boolean;
 }) {
     const [conversion, setConversion] = useState<CurveSegment>();
-    const inserted = segment.Type === 'Linear' ? insertLinearPoint(segment.Points) : undefined;
+    const pointInputs = useRef(new Map<number, HTMLInputElement>());
     const bounds = segmentBounds(segment);
     const changed = changedSegmentKeys(saved, segment);
+    const name = `${fieldLabel} segment ${index + 1}`;
+    const valueInput = (
+        valueLabel: string,
+        value: number,
+        key: string,
+        onValue: (next: number) => void,
+    ) => (
+        <NumberInput
+            data-changed={changed.has(key) || undefined}
+            aria-label={`${name} ${valueLabel}`}
+            inputMode={numericInputMode(itemConstraints, false)}
+            step={numberStep(value, { precision })}
+            constraints={itemConstraints}
+            steppers={false}
+            value={Number.isFinite(value) ? value : ''}
+            onCommit={(next) => {
+                if (next !== undefined) onValue(next);
+            }}
+        />
+    );
+    function setPoint(pointIndex: number, axis: 0 | 1, next: number) {
+        if (segment.Type !== 'Linear') return;
+        onChange({
+            ...segment,
+            Points: segment.Points.map((point, i) =>
+                i === pointIndex ? (axis === 0 ? [next, point[1]] : [point[0], next]) : point,
+            ),
+        });
+    }
+    const inserted = segment.Type === 'Linear' ? insertLinearPoint(segment.Points) : undefined;
     return (
-        <Collapse
-            storageKey={`${file}:${path}:segment:${index}`}
-            className="segment"
-            title={
-                <>
-                    <span>Segment {index + 1}</span>
-                    <span className="muted mono">{segment.Type}</span>
-                </>
-            }
-        >
-            <div className="segment-row">
-                <label>
-                    Type
-                    <select
-                        aria-label={`${fieldLabel} segment ${index + 1} type`}
-                        value={segment.Type}
-                        disabled={!bounds || bounds[0] < domain[0] || bounds[1] > domain[1]}
-                        data-changed={changed.has('Type') || undefined}
-                        onChange={(event) => {
-                            const result = convertSegmentType(
-                                segment,
-                                event.target.value as CurveSegment['Type'],
-                                precision,
-                                domain,
-                            );
-                            if (!result) return;
-                            if (result.lossless) onChange(result.segment);
-                            else setConversion(result.segment);
-                        }}
-                    >
-                        <option>Constant</option>
-                        <option disabled={bounds?.[0] === bounds?.[1] && segment.Type !== 'Linear'}>
-                            Linear
-                        </option>
-                        <option>Expression</option>
-                    </select>
-                </label>
-                {segment.Type !== 'Linear' && (
-                    <>
-                        {(['From', 'To'] as const).map((key) => (
-                            <label key={key}>
-                                {key}
-                                <NumberInput
-                                    inputMode="numeric"
-                                    data-changed={changed.has(key) || undefined}
-                                    aria-label={`${fieldLabel} segment ${index + 1} ${key} stat value`}
-                                    value={Number.isFinite(segment[key]) ? segment[key] : ''}
-                                    step={numberStep(segment[key], { precision }, true)}
-                                    constraints={{ min: domain[0], max: domain[1] }}
-                                    onChangeValue={(raw) =>
-                                        onChange({
-                                            ...segment,
-                                            [key]: Number(raw),
-                                        })
-                                    }
-                                />
-                            </label>
-                        ))}
-                        {segment.Type === 'Constant' ? (
-                            <label>
-                                Value
-                                <NumberInput
-                                    data-changed={changed.has('Value') || undefined}
-                                    aria-label={`${fieldLabel} segment ${index + 1} Value`}
-                                    step={numberStep(segment.Value, { precision })}
-                                    constraints={itemConstraints}
-                                    value={Number.isFinite(segment.Value) ? segment.Value : ''}
-                                    onChangeValue={(raw) =>
-                                        onChange({
-                                            ...segment,
-                                            Value: Number(raw),
-                                        })
-                                    }
-                                />
-                            </label>
-                        ) : (
-                            <label className="expression">
-                                Expression
-                                <input
-                                    data-changed={changed.has('Expression') || undefined}
-                                    aria-label={`${fieldLabel} segment ${index + 1} Expression`}
-                                    value={
-                                        typeof segment.Expression === 'string'
-                                            ? segment.Expression
-                                            : ''
-                                    }
-                                    onChange={(event) =>
-                                        onChange({
-                                            ...segment,
-                                            Expression: event.target.value,
-                                        })
-                                    }
-                                />
-                            </label>
-                        )}
-                    </>
-                )}
-                <div className="toolbar segment-actions">
-                    <button disabled={!onSplit} onClick={onSplit}>
-                        Split segment
-                    </button>
-                    <button
-                        className="icon-button"
-                        aria-label={`Move segment ${index + 1} up`}
-                        disabled={!index}
-                        onClick={onMoveUp}
-                    >
-                        ↑
-                    </button>
-                    <button
-                        className="icon-button"
-                        aria-label={`Move segment ${index + 1} down`}
-                        disabled={index === segmentCount - 1}
-                        onClick={onMoveDown}
-                    >
-                        ↓
-                    </button>
-                    <button
-                        className="icon-button danger"
-                        aria-label={`Remove segment ${index + 1}`}
-                        onClick={onRemove}
-                    >
-                        ×
-                    </button>
-                </div>
+        <div className="curve-segment" data-segment={index}>
+            <div className="segment-line">
+                <span className="segment-index mono" aria-hidden="true">
+                    {index + 1}
+                </span>
+                <select
+                    aria-label={`${name} type`}
+                    value={segment.Type}
+                    disabled={!bounds || bounds[0] < domain[0] || bounds[1] > domain[1]}
+                    data-changed={changed.has('Type') || undefined}
+                    onChange={(event) => {
+                        const result = convertSegmentType(
+                            segment,
+                            event.target.value as CurveSegment['Type'],
+                            precision,
+                            domain,
+                        );
+                        if (!result) return;
+                        if (result.lossless) onChange(result.segment);
+                        else setConversion(result.segment);
+                    }}
+                >
+                    <option>Constant</option>
+                    <option disabled={bounds?.[0] === bounds?.[1] && segment.Type !== 'Linear'}>
+                        Linear
+                    </option>
+                    <option>Expression</option>
+                </select>
+                <span className="segment-bound">{from}</span>
+                <span className="segment-bound-sep muted" aria-hidden="true">
+                    –
+                </span>
+                <span className="segment-bound">{to}</span>
+                <ItemMenu
+                    label={`${name} actions`}
+                    actions={[
+                        { label: 'Split segment', disabled: !onSplit, onSelect: () => onSplit?.() },
+                        {
+                            label: 'Remove segment',
+                            danger: true,
+                            disabled: !canRemove,
+                            onSelect: onRemove,
+                        },
+                    ]}
+                />
             </div>
-            {segment.Type === 'Linear' && (
-                <div className="points-grid">
-                    {segment.Points.map((point, pointIndex) => (
-                        <div className="point-row" key={pointIndex}>
-                            <span className="mono muted">{pointIndex}</span>
-                            {([0, 1] as const).map((axis) => (
-                                <label key={axis}>
-                                    {axis === 0 ? 'x' : 'y'}
-                                    <NumberInput
-                                        data-changed={
-                                            changed.has(
-                                                `Points.${pointIndex}.${axis === 0 ? 'x' : 'y'}`,
-                                            ) || undefined
-                                        }
-                                        aria-label={`${fieldLabel} segment ${index + 1} point ${pointIndex} ${axis === 0 ? 'stat value' : 'Value'}`}
-                                        step={numberStep(point[axis], { precision }, axis === 0)}
-                                        constraints={
-                                            axis === 0
-                                                ? { min: domain[0], max: domain[1] }
-                                                : itemConstraints
-                                        }
-                                        value={Number.isFinite(point[axis]) ? point[axis] : ''}
-                                        onChangeValue={(raw) =>
+            <div className="segment-value">
+                {segment.Type === 'Constant' && (
+                    <label className="segment-field">
+                        <span>Value</span>
+                        {valueInput('Value', segment.Value, 'Value', (Value) =>
+                            onChange({ ...segment, Value }),
+                        )}
+                    </label>
+                )}
+                {segment.Type === 'Expression' && (
+                    <AutoResizeTextarea
+                        className="mono segment-expression"
+                        rows={1}
+                        spellCheck={false}
+                        data-changed={changed.has('Expression') || undefined}
+                        aria-label={`${name} Expression`}
+                        value={typeof segment.Expression === 'string' ? segment.Expression : ''}
+                        onChange={(event) =>
+                            onChange({ ...segment, Expression: event.target.value })
+                        }
+                    />
+                )}
+                {segment.Type === 'Linear' && segment.Points.length === 2 && (
+                    <span className="segment-field segment-linear-pair">
+                        <span>y</span>
+                        {valueInput('start value', segment.Points[0]![1], 'Points.0.y', (y) =>
+                            setPoint(0, 1, y),
+                        )}
+                        <span aria-hidden="true">→</span>
+                        {valueInput('end value', segment.Points[1]![1], 'Points.1.y', (y) =>
+                            setPoint(1, 1, y),
+                        )}
+                    </span>
+                )}
+                {segment.Type === 'Linear' && segment.Points.length > 2 && (
+                    <div className="points-table" role="group" aria-label={`${name} points`}>
+                        {segment.Points.map((point, pointIndex) => {
+                            const end =
+                                pointIndex === 0 || pointIndex === segment.Points.length - 1;
+                            return (
+                                <div className="point-row" key={pointIndex}>
+                                    <span className="mono muted point-x">
+                                        {end ? (
+                                            <>x {point[0]}</>
+                                        ) : (
+                                            <NumberInput
+                                                ref={(input) => {
+                                                    if (input)
+                                                        pointInputs.current.set(pointIndex, input);
+                                                    else pointInputs.current.delete(pointIndex);
+                                                }}
+                                                data-changed={
+                                                    changed.has(`Points.${pointIndex}.x`) ||
+                                                    undefined
+                                                }
+                                                aria-label={`${name} point ${pointIndex} stat value`}
+                                                inputMode={numericInputMode(
+                                                    { min: domain[0] },
+                                                    true,
+                                                )}
+                                                step={1}
+                                                steppers={false}
+                                                constraints={{ min: domain[0], max: domain[1] }}
+                                                value={Number.isFinite(point[0]) ? point[0] : ''}
+                                                onCommit={(next) => {
+                                                    if (next !== undefined)
+                                                        setPoint(pointIndex, 0, next);
+                                                }}
+                                            />
+                                        )}
+                                    </span>
+                                    {valueInput(
+                                        `point ${pointIndex} Value`,
+                                        point[1],
+                                        `Points.${pointIndex}.y`,
+                                        (y) => setPoint(pointIndex, 1, y),
+                                    )}
+                                    <button
+                                        type="button"
+                                        className="icon-button array-remove"
+                                        disabled={end || segment.Points.length <= 2}
+                                        aria-label={`Remove point ${pointIndex} of ${name}`}
+                                        onClick={() =>
                                             onChange({
                                                 ...segment,
-                                                Points: segment.Points.map((currentPoint, i) =>
-                                                    i === pointIndex
-                                                        ? axis === 0
-                                                            ? [Number(raw), currentPoint[1]]
-                                                            : [currentPoint[0], Number(raw)]
-                                                        : currentPoint,
+                                                Points: segment.Points.filter(
+                                                    (_, i) => i !== pointIndex,
                                                 ),
                                             })
                                         }
-                                    />
-                                </label>
-                            ))}
-                            <button
-                                className="icon-button danger"
-                                disabled={segment.Points.length <= 2}
-                                aria-label={`Remove point ${pointIndex}`}
-                                onClick={() =>
-                                    onChange({
-                                        ...segment,
-                                        Points: segment.Points.filter((_, i) => i !== pointIndex),
-                                    })
-                                }
-                            >
-                                ×
-                            </button>
-                        </div>
-                    ))}
-                    <button
-                        disabled={!inserted}
-                        title={inserted ? undefined : 'No integer stat fits between these points.'}
-                        onClick={() => {
-                            if (inserted) onChange({ ...segment, Points: inserted });
-                        }}
-                    >
-                        + Insert point
-                    </button>
-                </div>
-            )}
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+                {segment.Type === 'Linear' && (
+                    <span className="segment-point-add">
+                        <button
+                            type="button"
+                            className="slot-action"
+                            disabled={!inserted}
+                            onClick={() => {
+                                if (!inserted) return;
+                                const added = inserted.findIndex(
+                                    (point, i) => point !== segment.Points[i],
+                                );
+                                onChange({ ...segment, Points: inserted });
+                                requestAnimationFrame(() => {
+                                    const input = pointInputs.current.get(added);
+                                    input?.focus();
+                                    input?.select();
+                                });
+                            }}
+                        >
+                            + Point
+                        </button>
+                        {!inserted && (
+                            <span className="muted">No integer stat fits between these points</span>
+                        )}
+                    </span>
+                )}
+            </div>
             {conversion && (
                 <ConfirmDialog
                     title="Change segment type"
@@ -246,6 +343,6 @@ export default function SegmentRow({
                     }}
                 />
             )}
-        </Collapse>
+        </div>
     );
 }

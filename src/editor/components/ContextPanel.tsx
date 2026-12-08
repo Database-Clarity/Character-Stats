@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { contextSelectorFields, subclassOptions } from './selectorOptions';
+import { Segmented } from './Segmented';
 import {
     effectiveCooldown,
     isRecord,
@@ -16,14 +18,122 @@ import { structuralStatIssues } from '../state/structuralValidation';
 import { entityRowKey, entityRowKeys } from '../state/editing';
 import { Collapse, StatControl } from './EditorPrimitives';
 import { HashIdentity } from './ManifestUI';
-import { HashInput } from './HashInput';
 import { MemberDetailIcon } from './MemberDetailIcon';
 import {
     isPreviewAbility,
     isPreviewOverride,
     previewCollections,
     previewEntityIssue,
+    formatDelta,
 } from './previewData';
+
+/** Preview settings shared by the docked panel, its sheet and the one-line header summary. */
+/** Cooldown Δ at the precision of the seconds beside it (up to 3 decimals), neutral in colour. */
+function cooldownDelta(delta: number) {
+    const formatted = formatDelta(delta, 3, { trim: true, baseline: 'the base cooldown' });
+    return <span aria-label={formatted.accessibleLabel}>{formatted.text}</span>;
+}
+
+export function useCooldownContextState() {
+    const [statValue, setStatValue] = useState(100);
+    const [activity, setActivity] = useState<ActivityMode>('PVE');
+    const [selectorValues, setSelectorValues] = useState<Readonly<Record<string, string>>>({});
+    return {
+        statValue,
+        setStatValue,
+        activity,
+        setActivity,
+        selectorValues,
+        setSelectorValue: (itemRef: string, value: string) =>
+            setSelectorValues((current) => ({ ...current, [itemRef]: value })),
+    };
+}
+export type CooldownContextState = ReturnType<typeof useCooldownContextState>;
+
+/** Rule-context key for each selector `itemRef` the preview can set. */
+const ruleContextKeys: Partial<Record<string, keyof RuleContext>> = {
+    subclass: 'subclassHash',
+    super: 'superHash',
+};
+
+interface CooldownPreviewInput {
+    source: StatSource;
+    collection: string;
+    selected: Record<string, unknown> | undefined;
+    groupMembers?: readonly Record<string, unknown>[] | undefined;
+    state: Pick<CooldownContextState, 'statValue' | 'activity' | 'selectorValues'>;
+}
+
+/** One-line result for the editor header below 1024px, where the panel opens as a sheet. */
+export function cooldownSummaryText(input: CooldownPreviewInput): string {
+    const { source, collection, selected, groupMembers, state } = input;
+    const { collections, overrides, abilities } = previewCollections(source);
+    const role = collections[collection]?.role;
+    const activity = state.activity === 'PVP' ? 'PvP' : 'PvE';
+    const fields = isRecord(source.Fields) ? source.Fields : {};
+    const previewSource = fields === source.Fields ? source : { ...source, Fields: fields };
+    const context = selectorContext(state.selectorValues);
+    const cooldown = (ability: Ability | SuperAbility, applied: (Override | SuperOverride)[]) => {
+        try {
+            const result = effectiveCooldown(
+                previewSource,
+                ability,
+                state.statValue,
+                applied,
+                state.activity,
+                context,
+            );
+            return Number.isFinite(result.cooldown) ? result : undefined;
+        } catch {
+            return undefined;
+        }
+    };
+    const scaled = fields.CooldownScalars !== undefined;
+    const at = scaled ? ` · ${source.Name} ${state.statValue}` : '';
+    if (groupMembers !== undefined)
+        return `${activity}${at} · ${groupMembers.length} grouped entries`;
+    if (!selected) return `${activity}${at} · select an entry`;
+    if (isAbilityRole(role) && isPreviewAbility(selected)) {
+        const base = cooldown(selected, []);
+        const applying = overrides.filter((override) =>
+            cooldown(selected, [override])?.appliedOverrides.includes(override.Hash),
+        ).length;
+        return `${activity}${at} · ${base ? `${base.cooldown} s` : 'invalid data'} · ${applying} override${applying === 1 ? '' : 's'}`;
+    }
+    const spec = collections[collection];
+    if (
+        role === 'override' &&
+        spec &&
+        !previewEntityIssue(spec, selected) &&
+        isPreviewOverride(selected)
+    ) {
+        const affected = abilities
+            .filter(isPreviewAbility)
+            .filter((ability) =>
+                cooldown(ability, [selected])?.appliedOverrides.includes(selected.Hash),
+            ).length;
+        return `${activity}${at} · affects ${affected} abilit${affected === 1 ? 'y' : 'ies'}`;
+    }
+    return `${activity} · fix validation errors to preview`;
+}
+
+function selectorContext(values: Readonly<Record<string, string>>): RuleContext {
+    const context: RuleContext = {};
+    for (const [itemRef, value] of Object.entries(values)) {
+        const key = ruleContextKeys[itemRef];
+        if (key && value) context[key] = Number(value);
+    }
+    return context;
+}
+
+export function CooldownContextSummary(props: CooldownPreviewInput) {
+    return (
+        <>
+            <span className="context-summary-label">Context</span>
+            <span className="context-summary-text">{cooldownSummaryText(props)}</span>
+        </>
+    );
+}
 
 export function ContextPanel({
     source,
@@ -31,6 +141,7 @@ export function ContextPanel({
     selected,
     groupMembers,
     supers = [],
+    state: sharedState,
     onOpenMember,
 }: {
     source: StatSource;
@@ -38,18 +149,19 @@ export function ContextPanel({
     selected: Record<string, unknown> | undefined;
     groupMembers?: readonly Record<string, unknown>[] | undefined;
     supers?: readonly Record<string, unknown>[];
+    state?: CooldownContextState;
     onOpenMember?(collection: string, member: Record<string, unknown>): void;
 }) {
-    const [statValue, setStatValue] = useState(100);
-    const [activity, setActivity] = useState<ActivityMode>('PVE');
-    const [subclass, setSubclass] = useState('');
-    const [superHash, setSuperHash] = useState('');
+    const localState = useCooldownContextState();
+    const { statValue, setStatValue, activity, setActivity, selectorValues, setSelectorValue } =
+        sharedState ?? localState;
     const {
         abilities: allAbilities,
         overrides,
         invalidOverrides,
         collections,
     } = useMemo(() => previewCollections(source), [source]);
+    const selectorFields = useMemo(() => contextSelectorFields(collections), [collections]);
     const role = collections[collection]?.role;
     const selectedAbility =
         isAbilityRole(role) && isPreviewAbility(selected) ? selected : undefined;
@@ -58,16 +170,7 @@ export function ContextPanel({
         selected && collectionSpec ? previewEntityIssue(collectionSpec, selected) : undefined;
     const selectedOverride =
         role === 'override' && !selectedIssue && isPreviewOverride(selected) ? selected : undefined;
-    const previewOverrides = selectedOverride ? [...overrides, selectedOverride] : overrides;
-    const selectors = previewOverrides.flatMap((override) =>
-        override.Rules.map((rule) => rule.Match),
-    );
-    const hasSubclass = selectors.some((match) => match.Subclass !== undefined);
-    const hasSuper = selectors.some((match) => match.Super !== undefined);
-    const context: RuleContext = {
-        ...(hasSubclass && subclass ? { subclassHash: Number(subclass) } : {}),
-        ...(hasSuper && superHash ? { superHash: Number(superHash) } : {}),
-    };
+    const context = selectorContext(selectorValues);
     const abilities = useMemo(() => allAbilities.filter(isPreviewAbility), [allAbilities]);
     const abilityCollectionSpecs = Object.entries(collections).filter(([, spec]) =>
         isAbilityRole(spec.role),
@@ -242,40 +345,53 @@ export function ContextPanel({
                 <span className="muted">seconds</span>
             </div>
             <div className="pinned-controls">
-                <label className="inline">
-                    Activity
-                    <select
+                <div className="context-control">
+                    <span className="context-control-label" aria-hidden="true">
+                        Activity
+                    </span>
+                    <Segmented
+                        label="Activity"
                         value={activity}
-                        onChange={(e) => setActivity(e.target.value === 'PVP' ? 'PVP' : 'PVE')}
-                    >
-                        <option value="PVE">PvE</option>
-                        <option value="PVP">PvP</option>
-                    </select>
-                </label>
-                {hasSubclass && (
-                    <label className="inline">
-                        Subclass hash
-                        <HashInput value={subclass} onChangeValue={setSubclass} />
-                    </label>
-                )}
-                {hasSuper && (
-                    <label className="inline">
-                        Equipped Super
-                        <select
-                            value={superHash}
-                            onChange={(event) => setSuperHash(event.target.value)}
-                        >
-                            <option value="">Unspecified</option>
-                            {supers
-                                .filter((entry) => typeof entry.Hash === 'number')
-                                .map((entry) => (
-                                    <option key={String(entry.Hash)} value={String(entry.Hash)}>
-                                        {String(entry.Name)}
+                        options={[
+                            { value: 'PVE', label: 'PvE' },
+                            { value: 'PVP', label: 'PvP' },
+                        ]}
+                        onChange={(next) => setActivity(next === 'PVP' ? 'PVP' : 'PVE')}
+                    />
+                </div>
+                {selectorFields.map((field) => {
+                    const options =
+                        field.itemRef === 'subclass'
+                            ? subclassOptions.map((option) => ({
+                                  value: String(option.hash),
+                                  label: `${option.note} ${option.name}`,
+                              }))
+                            : supers
+                                  .filter((entry) => typeof entry.Hash === 'number')
+                                  .map((entry) => ({
+                                      value: String(entry.Hash),
+                                      label: String(entry.Name),
+                                  }));
+                    const label = field.label ?? field.key;
+                    return (
+                        <label className="inline context-control" key={field.itemRef}>
+                            {label}
+                            <select
+                                value={selectorValues[field.itemRef!] ?? ''}
+                                onChange={(event) =>
+                                    setSelectorValue(field.itemRef!, event.target.value)
+                                }
+                            >
+                                <option value="">Any {label.toLowerCase()}</option>
+                                {options.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
                                     </option>
                                 ))}
-                        </select>
-                    </label>
-                )}
+                            </select>
+                        </label>
+                    );
+                })}
                 {scaled && (
                     <>
                         <StatControl
@@ -372,10 +488,12 @@ export function ContextPanel({
                                                         <td className="mono">
                                                             {row.before ?? '—'} → {row.after}
                                                         </td>
-                                                        <td className="mono info">
+                                                        <td className="mono delta-cell">
                                                             {row.before === undefined
                                                                 ? '—'
-                                                                : `${row.after - row.before > 0 ? '+' : ''}${Number((row.after - row.before).toFixed(3))}`}
+                                                                : cooldownDelta(
+                                                                      row.after - row.before,
+                                                                  )}
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -452,11 +570,11 @@ export function ContextPanel({
                                                     <td className="mono">
                                                         {row.before ?? '—'} → {row.after ?? '—'}
                                                     </td>
-                                                    <td className="mono info">
+                                                    <td className="mono delta-cell">
                                                         {row.before === undefined ||
                                                         row.after === undefined
                                                             ? '—'
-                                                            : `${row.after - row.before > 0 ? '+' : ''}${Number((row.after - row.before).toFixed(3))}`}
+                                                            : cooldownDelta(row.after - row.before)}
                                                     </td>
                                                 </tr>
                                             ))}

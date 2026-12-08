@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Segmented } from './Segmented';
 import { GitHubDataSource } from '../data';
 import { BranchExistsError, StaleHeadError } from '../github/client';
 import { branchNameProblem, defaultBranchName } from '../github/refNames';
@@ -119,9 +120,16 @@ export function ConflictValues({
     );
 }
 
-export function SaveDialog({ onClose }: { onClose(): void }) {
+export function SaveDialog({
+    onClose,
+    initialMessage = '',
+}: {
+    onClose(): void;
+    /** Prefilled from Review (stat and entity names only, public-safe). */
+    initialMessage?: string;
+}) {
     const state = useEditor();
-    const [message, setMessage] = useState('');
+    const [message, setMessage] = useState(initialMessage);
     const [mode, setMode] = useState('direct');
     const [branch, setBranch] = useState('');
     const [branchEdited, setBranchEdited] = useState(false);
@@ -306,6 +314,21 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
                 : `Reloaded the branch at ${reloadedHead}. No remote change overlapped your files.`
             : '';
 
+    const saveBlocked = state.source.readOnly
+        ? 'Local dev data is read-only.'
+        : errors.length > 0
+          ? `Fix ${errors.length === 1 ? 'the validation error' : `${errors.length} validation errors`} first.`
+          : unresolved > 0
+            ? `Resolve ${unresolved === 1 ? 'the conflict' : `${unresolved} conflicts`} first.`
+            : !state.dirty.length
+              ? 'Nothing to save: no source file differs from the branch.'
+              : !message.trim()
+                ? 'Enter a commit message.'
+                : mode === 'pr' && branchProblem
+                  ? branchProblem
+                  : mode === 'pr' && !title.trim()
+                    ? 'Enter a pull request title.'
+                    : undefined;
     return (
         <Modal title="Save changes" onClose={onClose} busy={busy}>
             {success ? (
@@ -452,13 +475,19 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
                                 onChange={(event) => setMessage(event.target.value)}
                             />
                         </label>
-                        <label>
-                            Save method
-                            <select value={mode} onChange={(event) => setMode(event.target.value)}>
-                                <option value="direct">Direct commit to current branch</option>
-                                <option value="pr">New branch + pull request</option>
-                            </select>
-                        </label>
+                        <div className="save-method">
+                            <span>Save method</span>
+                            <Segmented
+                                label="Save method"
+                                value={mode}
+                                options={[
+                                    { value: 'direct', label: 'Commit to this branch' },
+                                    { value: 'pr', label: 'New branch + pull request' },
+                                ]}
+                                fallbackSelect
+                                onChange={setMode}
+                            />
+                        </div>
                         {mode === 'pr' && (
                             <>
                                 <p className="help">
@@ -504,20 +533,20 @@ export function SaveDialog({ onClose }: { onClose(): void }) {
                                 {error}
                             </p>
                         )}
-                        <button
-                            className="primary"
-                            type="submit"
-                            disabled={
-                                state.source.readOnly ||
-                                errors.length > 0 ||
-                                unresolved > 0 ||
-                                !state.dirty.length ||
-                                !message.trim() ||
-                                (mode === 'pr' && (!!branchProblem || !title.trim()))
-                            }
-                        >
-                            {busy ? 'Saving...' : 'Save single commit'}
-                        </button>
+                        <div className="save-submit">
+                            <button
+                                className="primary"
+                                type="submit"
+                                disabled={!!saveBlocked}
+                                aria-describedby={saveBlocked ? 'save-blocked-reason' : undefined}
+                            >
+                                {busy ? 'Saving...' : 'Save single commit'}
+                            </button>
+                            {/* Why Save is unavailable, as text rather than a tooltip. */}
+                            <span id="save-blocked-reason" className="muted">
+                                {saveBlocked}
+                            </span>
+                        </div>
                     </fieldset>
                 </form>
             )}

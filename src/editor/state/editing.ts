@@ -63,25 +63,50 @@ export function groupSnapshot(
     return new Map(rows.map((row) => [row.key ?? String(row.item[idKey]), row.item[field]]));
 }
 
-export interface GroupSnapshot {
-    key: string;
-    values: Map<string, unknown>;
+/**
+ * Where each row sits in the list: its group value and sort name when the list was last
+ * (re)grouped. Edits never move a row by themselves; the author regroups explicitly, or the list
+ * regroups on the next visit to the tab.
+ */
+export interface ListPlacement {
+    groups: Map<string, unknown>;
+    names: Map<string, string>;
 }
 
-/**
- * Rows keep their group only while a field is being typed in (same `key`); any other moment
- * returns `undefined`, so grouping follows the live values (reverts, restores, reloads).
- */
-export function nextGroupSnapshot(
-    previous: GroupSnapshot | undefined,
-    key: string,
-    typing: boolean,
-    rows: readonly EntityRow[],
+export function listPlacement(
+    rows: readonly (EntityRow & { sortName: string })[],
     idKey: string,
-    field: string,
-): GroupSnapshot | undefined {
-    if (!typing) return undefined;
-    return previous?.key === key ? previous : { key, values: groupSnapshot(rows, idKey, field) };
+    field: string | undefined,
+): ListPlacement {
+    const id = (row: EntityRow) => row.key ?? String(row.item[idKey]);
+    return {
+        groups: field ? groupSnapshot(rows, idKey, field) : new Map(),
+        names: new Map(rows.map((row) => [id(row), row.sortName])),
+    };
+}
+
+/** Rows whose live group or sort position differs from the frozen placement. */
+export function stalePlacement(
+    rows: readonly (EntityRow & { sortName: string })[],
+    placement: ListPlacement,
+    idKey: string,
+    groupField: FieldSpec | undefined,
+): { group: number; order: number } {
+    let group = 0,
+        order = 0;
+    for (const row of rows) {
+        if (row.deleted) continue;
+        const id = row.key ?? String(row.item[idKey]);
+        if (
+            groupField &&
+            placement.groups.has(id) &&
+            groupValue(groupField, placement.groups.get(id)) !==
+                groupValue(groupField, row.item[groupField.key])
+        )
+            group++;
+        else if (placement.names.has(id) && placement.names.get(id) !== row.sortName) order++;
+    }
+    return { group, order };
 }
 
 /** Rows grouped by equal finite numeric values (ascending); the rest are ungrouped. */
@@ -336,6 +361,33 @@ export function savedNestedRow(
     if (rows.filter(matches).length !== 1) return undefined;
     const originals = saved.filter(matches);
     return originals.length === 1 ? originals[0] : undefined;
+}
+
+/**
+ * The saved row a working row reverts to. When the row's identity (`key`, such as `Match`) was
+ * edited, no saved row matches it any more; then the saved row at the same index is used, as long
+ * as the row count is unchanged and no current row still claims that saved row's identity.
+ * `fallback` tells the caller to name the restored row explicitly.
+ */
+export function savedRowMatch(
+    rows: readonly unknown[],
+    saved: readonly unknown[],
+    row: Record<string, unknown>,
+    key: string | undefined,
+    index: number,
+): { row: Record<string, unknown>; fallback: boolean } | undefined {
+    const exact = savedNestedRow(rows, saved, row, key, index);
+    if (exact) return { row: exact, fallback: false };
+    if (!key || rows.length !== saved.length) return undefined;
+    const candidate = saved[index];
+    if (!isRecord(candidate)) return undefined;
+    const claimed = rows.some(
+        (entry) =>
+            isRecord(entry) &&
+            entry[key] !== undefined &&
+            identityValue(entry[key]) === identityValue(candidate[key]),
+    );
+    return claimed ? undefined : { row: candidate, fallback: true };
 }
 
 export function updateParallelArrays(

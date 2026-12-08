@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { FieldExtra } from './FieldInput';
 import { type EntitySpec, type StatSource, type StatSpec } from '../../core';
 import { EntityForm } from './EntityForm';
 import { AssociatedEntryText } from './AssociatedEntryText';
@@ -27,7 +28,7 @@ export function ItemEditorPane({
     deleted,
     isDraft,
     formKey,
-    hasContext,
+    contextSummary,
     contextOpen,
     contextId,
     errors,
@@ -40,6 +41,7 @@ export function ItemEditorPane({
     onDiscardDraft,
     onRestoreDeleted,
     onUseManifestName,
+    onStep,
     onChange,
 }: {
     spec: EntitySpec;
@@ -59,7 +61,8 @@ export function ItemEditorPane({
     deleted: boolean;
     isDraft: boolean;
     formKey: number;
-    hasContext: boolean;
+    /** One-line context result; shown in the header below 1024px, where it opens the sheet. */
+    contextSummary?: ReactNode;
     contextOpen: boolean;
     contextId: string;
     errors: number;
@@ -73,6 +76,8 @@ export function ItemEditorPane({
     onDiscardDraft(): void;
     onRestoreDeleted(): void;
     onUseManifestName(): void;
+    /** Previous/next item in list order (‹ › in the header at every width, Alt+PageUp/PageDown). */
+    onStep?: { previous?: (() => void) | undefined; next?: (() => void) | undefined } | undefined;
     onChange(value: Record<string, unknown>): void;
 }) {
     const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
@@ -100,73 +105,140 @@ export function ItemEditorPane({
                 : undefined;
         if (isDraft && path && !touched.has(path)) setTouched(new Set(touched).add(path));
     }
+    const draftStatus =
+        isDraft && editorValue && (duplicate || errors > 0 || attempts > 0)
+            ? duplicate
+                ? 'Hash already in list'
+                : errors > 0
+                  ? plural(errors, 'validation error')
+                  : 'Check the highlighted fields.'
+            : undefined;
+    const name = String(editorValue?.Name ?? '');
+    const nameMismatch =
+        !!manifestName && !name.toLowerCase().startsWith(manifestName.toLowerCase());
+    const fieldExtras: Record<string, FieldExtra> | undefined =
+        editorValue && spec.fields.some((field) => field.key === 'Name')
+            ? {
+                  Name: {
+                      ...(nameMismatch
+                          ? {
+                                meta: {
+                                    text: `Manifest name: ${manifestName}`,
+                                    severity: 'warning' as const,
+                                },
+                            }
+                          : {}),
+                      action: (
+                          <button
+                              type="button"
+                              className="field-action slot-action"
+                              disabled={!nameMismatch}
+                              onClick={onUseManifestName}
+                          >
+                              Use manifest name
+                          </button>
+                      ),
+                  },
+              }
+            : undefined;
     return (
         <section className="item-editor">
             <header className="pane-header editor-header">
                 <button className="list-back" type="button" onClick={onBack}>
-                    ← List
+                    ‹ List
                 </button>
-                <h3 className="editor-title" tabIndex={-1} data-field="">
-                    {editorValue ? (
-                        Number.isFinite(hash) ? (
-                            <HashIdentity
-                                hash={hash}
-                                name={String(editorValue.Name)}
-                                table={manifestTable}
-                            />
+                <div className={`editor-heading${draftStatus ? ' has-status' : ''}`}>
+                    <h3 className="editor-title" tabIndex={-1} data-field="">
+                        {editorValue ? (
+                            Number.isFinite(hash) ? (
+                                <HashIdentity
+                                    hash={hash}
+                                    name={String(editorValue.Name)}
+                                    table={manifestTable}
+                                />
+                            ) : (
+                                <strong>{name || 'New draft'}</strong>
+                            )
                         ) : (
-                            <strong>{String(editorValue.Name ?? '') || 'New draft'}</strong>
-                        )
-                    ) : (
-                        <strong>Item editor</strong>
-                    )}
-                </h3>
-                <div className="toolbar">
-                    {hasContext && (
+                            <strong>Item editor</strong>
+                        )}
+                    </h3>
+                    <span
+                        className="editor-status error"
+                        role="status"
+                        tabIndex={-1}
+                        ref={errorSummary}
+                    >
+                        {draftStatus}
+                    </span>
+                    {contextSummary && !isDraft && (
                         <button
-                            className="context-toggle"
+                            type="button"
+                            className="context-summary"
                             aria-expanded={contextOpen}
                             aria-controls={contextId}
                             onClick={onToggleContext}
                         >
-                            {stat === 'Movement' ? 'Speed preview' : 'Context'}
+                            {contextSummary}
                         </button>
                     )}
-                    {editorValue && !isDraft && (
-                        <ItemMenu label="Selected item actions" actions={actions} />
+                </div>
+                <div className="toolbar editor-actions">
+                    {isDraft && editorValue ? (
+                        <>
+                            <span className="badge">DRAFT</span>
+                            <button
+                                className="primary"
+                                onClick={() => {
+                                    if (
+                                        errors > 0 ||
+                                        duplicate ||
+                                        !draftReady ||
+                                        body.current?.querySelector('[data-numeric-draft-invalid]')
+                                    ) {
+                                        setAttempts(attempts + 1);
+                                    } else onAddDraft();
+                                }}
+                            >
+                                Add to list
+                            </button>
+                            <button onClick={onDiscardDraft}>Discard</button>
+                        </>
+                    ) : (
+                        editorValue && (
+                            <>
+                                {onStep && (
+                                    <span className="item-step" role="group" aria-label="Items">
+                                        <button
+                                            type="button"
+                                            className="icon-button"
+                                            aria-label="Previous item"
+                                            aria-keyshortcuts="Alt+PageUp"
+                                            disabled={!onStep.previous}
+                                            onMouseDown={(event) => event.preventDefault()}
+                                            onClick={onStep.previous}
+                                        >
+                                            ‹
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="icon-button"
+                                            aria-label="Next item"
+                                            aria-keyshortcuts="Alt+PageDown"
+                                            disabled={!onStep.next}
+                                            onMouseDown={(event) => event.preventDefault()}
+                                            onClick={onStep.next}
+                                        >
+                                            ›
+                                        </button>
+                                    </span>
+                                )}
+                                <ItemMenu label="Selected item actions" actions={actions} />
+                            </>
+                        )
                     )}
                 </div>
             </header>
-            {isDraft && editorValue && (
-                <div className="draft-toolbar">
-                    <span className="badge">DRAFT</span>
-                    <button
-                        className="primary"
-                        onClick={() => {
-                            if (
-                                errors > 0 ||
-                                duplicate ||
-                                !draftReady ||
-                                body.current?.querySelector('[data-numeric-draft-invalid]')
-                            ) {
-                                setAttempts(attempts + 1);
-                            } else onAddDraft();
-                        }}
-                    >
-                        Add to list
-                    </button>
-                    <button onClick={onDiscardDraft}>Discard</button>
-                    {(duplicate || errors > 0 || attempts > 0) && (
-                        <span className="error" role="status" tabIndex={-1} ref={errorSummary}>
-                            {duplicate
-                                ? 'Hash already in list'
-                                : errors > 0
-                                  ? plural(errors, 'validation error')
-                                  : 'Check the highlighted fields.'}
-                        </span>
-                    )}
-                </div>
-            )}
             <div className="scroll-pane editor-body" ref={body} onBlur={touch}>
                 {editorValue ? (
                     deleted ? (
@@ -177,18 +249,6 @@ export function ItemEditorPane({
                     ) : (
                         <>
                             <div data-field="" />
-                            {manifestName &&
-                                !String(editorValue.Name ?? '')
-                                    .toLowerCase()
-                                    .startsWith(manifestName.toLowerCase()) && (
-                                    <div className="name-warning warning">
-                                        Source name differs from manifest:{' '}
-                                        <strong>{manifestName}</strong>
-                                        <button onClick={onUseManifestName}>
-                                            Use manifest name
-                                        </button>
-                                    </div>
-                                )}
                             <DraftValidationContext.Provider value={validation}>
                                 <EntityForm
                                     key={formKey}
@@ -199,6 +259,7 @@ export function ItemEditorPane({
                                     path={`${collection}:${selected}`}
                                     abilities={abilities}
                                     supers={supers ?? []}
+                                    {...(fieldExtras ? { fieldExtras } : {})}
                                     onChange={onChange}
                                 />
                             </DraftValidationContext.Provider>

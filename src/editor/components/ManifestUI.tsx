@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { manifestTableFor } from '../manifest/types';
-import { ManifestIcon, useManifest, type ManifestEntry, type ManifestTable } from '../manifest';
+import {
+    ManifestIcon,
+    useManifest,
+    type ManifestEntry,
+    type ManifestStatus,
+    type ManifestTable,
+} from '../manifest';
 import { duplicateNameNotes, identityLabel, manifestStateMessage } from './manifestHelpers';
 export { collectionFilter } from './manifestHelpers';
 import { Modal } from './Modal';
@@ -10,12 +16,15 @@ export function HashIdentity({
     hash,
     name,
     compact = false,
+    row = false,
     table,
     note,
 }: {
     hash: number;
     name?: string | undefined;
     compact?: boolean;
+    /** One list-row line: icon · name … muted item type, without the hash (still searchable). */
+    row?: boolean;
     table?: ManifestTable | undefined;
     /** Muted suffix after the name, e.g. the class of a repeated subclass name. */
     note?: string | undefined;
@@ -23,15 +32,32 @@ export function HashIdentity({
     const { lookup } = useManifest();
     const entry = lookup(hash, table);
     const resolved = identityLabel(hash, name || entry?.name);
+    const icon = (size: number) =>
+        entry?.table === 'class' &&
+        !entry.icon &&
+        entry.classType !== undefined &&
+        entry.classType !== 3 ? (
+            <ClassIcon type={entry.classType} name={entry.name} size={size} />
+        ) : (
+            <ManifestIcon hash={hash} {...(table ? { table } : {})} size={size} />
+        );
+    if (row)
+        return (
+            <span className="hash-identity row-identity">
+                <span className="identity-icon" aria-hidden="true">
+                    {icon(20)}
+                </span>
+                <span className="row-identity-name">
+                    {resolved ?? 'Unknown hash'}
+                    {!entry && hash !== 0 && !name && (
+                        <span className="warning"> · unknown hash</span>
+                    )}
+                </span>
+                {entry?.typeName && <small className="row-identity-type">{entry.typeName}</small>}
+            </span>
+        );
     return (
-        <span
-            className={`hash-identity ${compact ? 'compact' : ''}`}
-            title={
-                entry?.name && entry.name !== resolved
-                    ? `Manifest: ${entry.name}`
-                    : (resolved ?? 'Unknown hash')
-            }
-        >
+        <span className={`hash-identity ${compact ? 'compact' : ''}`}>
             <span className="identity-icon" aria-hidden="true">
                 {entry?.table === 'class' &&
                 !entry.icon &&
@@ -47,17 +73,14 @@ export function HashIdentity({
                 )}
             </span>
             <span className="identity-text">
-                <span title={resolved ?? 'Unknown hash'}>
+                <span>
                     {resolved ?? 'Unknown hash'}
                     {note && <span className="muted"> · {note}</span>}
                     {!entry && hash !== 0 && !name && (
                         <span className="warning"> · unknown hash</span>
                     )}
                 </span>
-                <small
-                    className="mono muted identity-hash"
-                    title={`${hash}${!compact && entry?.typeName ? ` · ${entry.typeName}` : ''}`}
-                >
+                <small className="mono muted identity-hash">
                     {hash}
                     {!compact && entry?.typeName ? ` · ${entry.typeName}` : ''}
                 </small>
@@ -65,45 +88,126 @@ export function HashIdentity({
         </span>
     );
 }
+/** Short, fixed-width manifest state for the top bar; the full text lives in the popover. */
+export function manifestBadgeState(status: ManifestStatus): {
+    glyph: string;
+    text: string;
+    tone: 'success' | 'warning' | 'error' | 'info' | 'muted';
+    detail: string;
+    action?: 'refresh' | 'retry';
+} {
+    switch (status.state) {
+        case 'ready':
+            return status.refreshError
+                ? {
+                      glyph: '▲',
+                      text: 'Cached',
+                      tone: 'warning',
+                      detail: `Using cached manifest ${status.version}. Refresh failed: ${status.refreshError}`,
+                      action: 'refresh',
+                  }
+                : status.refreshing
+                  ? {
+                        glyph: '◌',
+                        text: 'Updating',
+                        tone: 'info',
+                        detail: `Manifest ${status.version}. Checking for a newer version…`,
+                    }
+                  : {
+                        glyph: '●',
+                        text: 'Manifest',
+                        tone: 'success',
+                        detail: `Manifest ${status.version} is ready.`,
+                        action: 'refresh',
+                    };
+        case 'loading':
+            return {
+                glyph: '◌',
+                text:
+                    status.progress === undefined
+                        ? 'Loading'
+                        : `${Math.round(Math.min(100, Math.max(0, status.progress)))}%`,
+                tone: 'info',
+                detail: manifestStateMessage(status),
+            };
+        case 'error':
+            return {
+                glyph: '✕',
+                text: 'Manifest',
+                tone: 'error',
+                detail: `Manifest unavailable: ${status.error}`,
+                action: 'retry',
+            };
+        case 'disabled':
+            return {
+                glyph: '–',
+                text: 'Manifest',
+                tone: 'muted',
+                detail: manifestStateMessage(status),
+            };
+    }
+}
+
+/**
+ * The top-bar manifest status: a fixed-size button (never resizes the toolbar while loading)
+ * whose popover holds the full state and the refresh or retry action.
+ */
 export function ManifestStatusBadge() {
     const { status, refresh } = useManifest();
-    const text = manifestStateMessage(status);
-    if (status.state === 'error')
-        return (
-            <button
-                className="manifest-status error"
-                onClick={refresh}
-                title={`${status.error} (click to retry)`}
-            >
-                Manifest: retry
-            </button>
-        );
-    if (status.state === 'ready')
-        return (
-            <button
-                className="manifest-status ready"
-                onClick={refresh}
-                title={
-                    status.refreshError
-                        ? `Using manifest ${status.version}. Refresh failed: ${status.refreshError}`
-                        : `${text}. Click to refresh.`
-                }
-                aria-label="Refresh manifest"
-            >
-                <span className={status.refreshError ? 'warning' : 'success'} aria-hidden="true">
-                    ●
-                </span>{' '}
-                {status.refreshError
-                    ? 'Cached manifest'
-                    : status.refreshing
-                      ? 'Refreshing manifest…'
-                      : 'Manifest'}
-            </button>
-        );
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLDivElement>(null);
+    const popoverId = useId();
+    const state = manifestBadgeState(status);
+    useEffect(() => {
+        if (!open) return;
+        const close = (event: PointerEvent) => {
+            if (!root.current?.contains(event.target as Node)) setOpen(false);
+        };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setOpen(false);
+        };
+        document.addEventListener('pointerdown', close);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('pointerdown', close);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
     return (
-        <span className={`manifest-status ${status.state}`} title={text}>
-            {text}
-        </span>
+        <div className="manifest-status-root" ref={root}>
+            <button
+                type="button"
+                className={`manifest-status ${status.state}`}
+                aria-label={`Manifest status: ${state.detail}`}
+                aria-expanded={open}
+                aria-controls={popoverId}
+                onClick={() => setOpen(!open)}
+            >
+                <span className={`manifest-status-glyph ${state.tone}`} aria-hidden="true">
+                    {state.glyph}
+                </span>
+                <span className="manifest-status-text" aria-hidden="true">
+                    {state.text}
+                </span>
+            </button>
+            <span className="sr-only" role="status" aria-live="polite">
+                {state.detail}
+            </span>
+            <div id={popoverId} className="manifest-status-popover" role="note" hidden={!open}>
+                <p>{state.detail}</p>
+                {state.action && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setOpen(false);
+                            refresh();
+                        }}
+                    >
+                        {state.action === 'retry' ? 'Retry' : 'Refresh manifest'}
+                    </button>
+                )}
+            </div>
+        </div>
     );
 }
 

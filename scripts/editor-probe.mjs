@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+/**
+ * Editor round-trip and layout probe (V2 / V1), run against a dev server with local dev data:
+ *
+ *   npm run dev -- --port 5190 --strictPort
+ *   node scripts/editor-probe.mjs --base http://localhost:5190/editor/ [--viewports xl,l,m,s390,s360,s320]
+ *
+ * For every viewport it opens every stat, every tab and every item (stepping with the editor
+ * header's Next item button), every group editor and the context panel, then asserts:
+ *   - V2: rendering never writes, so the Changes count is still 0;
+ *   - V1: no input clips its stored value (scrollWidth > clientWidth);
+ *   - no horizontal page scroll, no console errors or warnings;
+ *   - on touch viewports, no visible control smaller than 44px.
+ * Playwright is not a project dependency: install it anywhere and point PLAYWRIGHT_DIR at the
+ * folder that holds its node_modules (or have it resolvable from here). Set CHROMIUM_PATH to use
+ * an already downloaded Chromium build. Exits 1 when any check fails.
+ */
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const args = Object.fromEntries(
+    process.argv
+        .slice(2)
+        .flatMap((arg, index, all) =>
+            arg.startsWith('--') ? [[arg.slice(2), all[index + 1] ?? '']] : [],
+        ),
+);
+const base = args.base || 'http://localhost:5190/editor/';
+const VIEWPORTS = {
+    xl: { width: 1440, height: 900, touch: false },
+    l: { width: 1024, height: 768, touch: false },
+    m: { width: 820, height: 1180, touch: true },
+    s390: { width: 390, height: 844, touch: true },
+    s360: { width: 360, height: 780, touch: true },
+    s320: { width: 320, height: 640, touch: true },
+};
+const names = (args.viewports || Object.keys(VIEWPORTS).join(',')).split(',');
+
+const require = createRequire(
+    process.env.PLAYWRIGHT_DIR
+        ? pathToFileURL(`${process.env.PLAYWRIGHT_DIR.replace(/[\\/]$/, '')}/`).href
+        : import.meta.url,
+);
+const { chromium } = require('playwright');
+
+const failures = [];
+const fail = (viewport, where, message) => failures.push(`${viewport} · ${where}: ${message}`);
+
+async function checks(page, viewport, where, touch) {
+    const result = await page.evaluate((touch) => {
+        const doc = document.documentElement;
+        const workspace = document.querySelector('.workspace');
+        const clipped = [];
+        for (const input of document.querySelectorAll(
+            'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden])',
+        )) {
+            if (!input.getClientRects().length || !input.value) continue;
+            if (getComputedStyle(input).visibility === 'hidden') continue;
+            if (input.scrollWidth > input.clientWidth + 1)
+                clipped.push(`${input.getAttribute('aria-label') ?? input.id} = ${input.value}`);
+        }
+        const small = [];
+        if (touch)
+            for (const element of document.querySelectorAll(
+                'button, select, summary, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [role=menuitem]',
+            )) {
+                if (!element.getClientRects().length) continue;
+                const style = getComputedStyle(element);
+                if (style.visibility === 'hidden' || element.closest('.sr-only, [hidden]'))
+                    continue;
+                const box = element.getBoundingClientRect();
+                // Off-screen skip links and inline help glyphs (44px padding hit area) are fine.
+                if (box.right < 0 || box.bottom < 0) continue;
+                const hit = element.classList.contains('field-help')
+                    ? box.width + 28
+                    : Math.min(box.width, box.height);
+                if (hit < 43.5)
+                    small.push(
+                        `${element.tagName.toLowerCase()}.${String(element.className).split(' ')[0]} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 24)}" ${Math.round(box.width)}×${Math.round(box.height)}`,
+                    );
+            }
+        const changes = document.querySelector('[aria-label^="Changes: "]');
+        return {
+            overflow: Math.max(
+                doc.scrollWidth - doc.clientWidth,
+                workspace ? workspace.scrollWidth - workspace.clientWidth : 0,
+            ),
+            clipped,
+            small,
+            changes: Number(changes?.getAttribute('aria-label')?.replace('Changes: ', '') ?? NaN),
+        };
+    }, touch);
+    if (result.overflow > 0) fail(viewport, where, `horizontal overflow ${result.overflow}px`);
+    for (const value of result.clipped) fail(viewport, where, `clipped value ${value}`);
+    for (const target of [...new Set(result.small)].slice(0, 5))
+        fail(viewport, where, `small target ${target}`);
+    if (result.changes !== 0) fail(viewport, where, `Changes is ${result.changes}, expected 0`);
+}
+
+const browser = await chromium.launch(
+    process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+);
+const summary = {};
+for (const name of names) {
+    const viewport = VIEWPORTS[name];
+    if (!viewport) throw new Error(`Unknown viewport ${name}`);
+    const context = await browser.newContext({
+        viewport: { width: viewport.width, height: viewport.height },
+        hasTouch: viewport.touch,
+        isMobile: viewport.touch && viewport.width < 700,
+    });
+    const page = await context.newPage();
+    const consoleMessages = [];
+    page.on('console', (message) => {
+        if (['error', 'warning'].includes(message.type()))
+            consoleMessages.push(`${message.type()}: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => consoleMessages.push(`pageerror: ${error.message}`));
+    await page.goto(base);
+    await page.getByRole('button', { name: 'Use local dev data' }).click();
+    const skip = page.getByRole('button', { name: 'Continue without restoring' });
+    if (await skip.isVisible({ timeout: 1500 }).catch(() => false)) await skip.click();
+    await page.waitForSelector('.sidebar > button[data-stat-name]');
+    // The first manifest load blocks editing; wait for it (or continue without it on errors).
+    await page.waitForFunction(
+        () =>
+            !!document.querySelector(
+                '.manifest-status.ready, .manifest-status.error, .manifest-status.disabled',
+            ) ||
+            [...document.querySelectorAll('button')].some((button) =>
+                button.textContent?.includes('Continue without manifest'),
+            ),
+        null,
+        { timeout: 120000 },
+    );
+    const withoutManifest = page.getByRole('button', { name: 'Continue without manifest' });
+    if (await withoutManifest.isVisible().catch(() => false)) await withoutManifest.click();
+    let visited = 0;
+    const stats = await page.$$eval('.sidebar > button[data-stat-name]', (buttons) =>
+        buttons.map((button) => button.dataset.statName),
+    );
+    for (const stat of stats) {
+        await page.locator(`.sidebar > button[data-stat-name="${stat}"]`).click();
+        await page.waitForTimeout(150);
+        const tabs = await page.$$eval('.tabs button', (buttons) =>
+            buttons.map((button) => button.textContent.trim()),
+        );
+        for (const tab of tabs) {
+            if (process.env.PROBE_VERBOSE) console.error(`${name} ${stat} › ${tab}`);
+            await page.locator('.tabs button', { hasText: tab }).first().click();
+            await page.waitForTimeout(150);
+            await checks(page, name, `${stat} › ${tab}`, viewport.touch);
+            visited++;
+            const first = page.locator('.row-select').first();
+            if (!(await first.count())) continue;
+            await first.click();
+            await page.waitForTimeout(120);
+            for (let step = 0; step < 400; step++) {
+                const where = `${stat} › ${tab} › ${await page
+                    .locator('.editor-title')
+                    .first()
+                    .innerText()
+                    .catch(() => '?')}`;
+                await checks(page, name, where.replace(/\s+/g, ' '), viewport.touch);
+                visited++;
+                const next = page.getByRole('button', { name: 'Next item' }).first();
+                if (!(await next.count()) || (await next.isDisabled())) break;
+                await next.click();
+                await page.waitForTimeout(80);
+            }
+            // Group editors (grouped lists only).
+            const back = page.locator('.list-back:visible');
+            if (await back.count()) await back.first().click();
+            const edits = page.locator('.cooldown-group-edit:visible');
+            const groupCount = Math.min(await edits.count(), 3);
+            for (let index = 0; index < groupCount; index++) {
+                await page.locator('.cooldown-group-edit:visible').nth(index).click();
+                await page.waitForTimeout(120);
+                await checks(page, name, `${stat} › ${tab} › group ${index + 1}`, viewport.touch);
+                visited++;
+                if (await back.count()) await back.first().click();
+            }
+        }
+    }
+    for (const message of consoleMessages) fail(name, 'console', message);
+    summary[name] = { visited };
+    await context.close();
+}
+await browser.close();
+console.log(JSON.stringify({ summary, failures: failures.length }, null, 2));
+// One line per distinct problem: count, first location and the message.
+const kinds = new Map();
+for (const failure of failures) {
+    const [viewport, rest] = failure.split(' · ');
+    const separator = rest.lastIndexOf(': ');
+    const key = `${viewport} · ${rest.slice(separator + 2)}`;
+    const entry = kinds.get(key) ?? { count: 0, first: rest.slice(0, separator) };
+    entry.count++;
+    kinds.set(key, entry);
+}
+for (const [key, { count, first }] of kinds) console.log(`FAIL ×${count} ${key} (first: ${first})`);
+process.exitCode = failures.length ? 1 : 0;

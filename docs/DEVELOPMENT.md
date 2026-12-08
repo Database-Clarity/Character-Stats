@@ -119,7 +119,7 @@ fields: [
 ```
 
 Use the actual helper for the data kind: `curve`, `numberField`, `integerField`, `numberArrayField`, `integerArrayField`, `enumField`, `objectField`, `objectArrayField`, or `localeField`. `curve` sets a default nonnegative item constraint; specify `domain` and any field-specific constraints. `hashField`, `nameField`, and `notesField` are the shared entity helpers. Most fields are required by default; set `required: false` for optional fields. Add matching values under `Fields` in the affected [`sources/stats/`](../sources/stats/) file(s). For a curve, source JSON may use raw `Values` or validated piecewise `Segments` (see below).
-Use `label` for a concise, unit-specific editor name such as `Damage increase (%)` or `Cooldown scalar`; keep the stable `key` unchanged for source and consumer compatibility. Every form field needs a `label` (`tests/field-labels.test.ts` enforces this); the editor shows it with the key in dimmed monospace text beside it. `hashField`, `nameField` and `notesField` supply default labels. Every form field also needs `help`: editor-only guidance for data authors (what the value means in game, what to enter, how it relates to nearby fields), shown in the field's info popover. Keep `description` as the consumer-facing text, because it becomes `schema.json` documentation; `help` never reaches the schema.
+Use `label` for a concise, unit-specific editor name such as `Damage increase (%)` or `Cooldown scalar`; keep the stable `key` unchanged for source and consumer compatibility. Every form field needs a `label` (`tests/field-labels.test.ts` enforces this); the editor shows it with the key in dimmed monospace text on the meta line under it. `hashField`, `nameField` and `notesField` supply default labels. Every form field also needs `help`: editor-only guidance for data authors (what the value means in game, what to enter, how it relates to nearby fields), shown in the field's info popover. Keep `description` as the consumer-facing text, because it becomes `schema.json` documentation; `help` never reaches the schema.
 
 ## Dynamic locale placeholders
 
@@ -143,7 +143,10 @@ existing names. For example, `{{PVEGrenadeDamageIncrease}}` and `{{PVPGrenadeDam
 resolve separate stat fields, preserving Crowdin placeholders. The same applies to
 `EnergyGainScalar` and `PVPEnergyGainScalar` on Super. Activity variants on ability and movement
 entities and on individual rules use the `{ pve, pvp? }` leaf shape built by
-`activityNumberField`. PvP falls back to PvE. A PvP-only rule uses `{ pvp }`, with no effect in PvE.
+`activityNumberField`. PvP falls back to PvE: the builder marks the `pvp` leaf with
+`fallbackTo: 'pve'`, the meaning-based metadata the editor reads for its `= 42` placeholder and
+for stepping an empty PvP from the inherited value (never branch on the `pvp` key). A PvP-only
+rule uses `{ pvp }`, with no effect in PvE.
 Zero is a value wherever the field permits it. Keep raw HP and damage resistance as distinct
 properties.
 
@@ -172,7 +175,9 @@ objectArrayField('Effects', effectSpec, {
 });
 ```
 
-Both nested helpers take an `EntitySpec`. Fields validate recursively, nested curves expand on export, and nested `Notes` stay editor-only. Arrays support `minItems`, `maxItems`, and `lengthOf`; an entity's `uniqueKey` controls duplicate checks (Movement effects use `Type`). Nested specs drive both the generated contracts and the editor controls. Use `onlyWhen` for fields required only under a particular enum selection and `aliasesKey` for collections with alternate hashes in the primary identity namespace.
+Both nested helpers take an `EntitySpec`. Fields validate recursively, nested curves expand on export, and nested `Notes` stay editor-only. The editor renders every `objectArray` as a compact row table whose layout comes from the entity spec alone (`rowLayout` in `src/editor/components/rowLayout.ts`): `object` fields whose sub-fields are all `hash` fields with an `itemRef`, plus `enum` and `hash` leaves, form the selector line; `activityValue` fields become matrix columns with one row per activity leaf (primary first, then the `fallbackTo` leaves); numeric arrays get their own line, with a `lengthOf` array directly under its source. No collection or field name is consulted, so a new object array needs no editor wiring. A selector's `itemRef` also decides its choices: `ability` offers the stat's registered abilities, `super` the registered Supers and `subclass` the fixed playable list, matching what validation accepts. Arrays support `minItems`, `maxItems`, and `lengthOf`; an entity's `uniqueKey` controls duplicate checks (Movement effects use `Type`). Nested specs drive both the generated contracts and the editor controls. Use `onlyWhen` for fields required only under a particular enum selection and `aliasesKey` for collections with alternate hashes in the primary identity namespace.
+
+`fallbackTo` is a semantic `FieldSpec` key: "when omitted, consumers use this sibling instead". Like the other editor-facing keys it is not read by `schemaGen`, so adding it leaves `schema.json` and `character-stats.d.ts` unchanged.
 
 Set `published: false` on a field whose source data must be retained and validated but is not ready for consumers. The editor marks it **Unpublished**; export and schema omit it recursively. This is distinct from `exported: false`, which is for permanent author-only metadata such as `Notes`. Change `published` to `true` (or remove it) when measurements are ready, then regenerate the schema.
 

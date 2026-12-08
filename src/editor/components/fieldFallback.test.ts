@@ -17,8 +17,9 @@ import { MovementContext } from './MovementContext';
 describe('declarative nested field controls', () => {
     it('previews validated working data and blocks invalid movement instead of showing a fallback', () => {
         const html = renderToStaticMarkup(createElement(MovementContext, { value: movementData }));
-        expect(html).toContain('7.00 m/s');
-        expect(html).not.toContain('Cap: ');
+        // The speed matrix shows m/s once in its header; each cell is the bare value.
+        expect(html).toMatch(/data-stat-key="walk"[^>]*><span class="movement-cell-value">7\.00</);
+        expect(html).not.toContain('Capped by');
         expect(html).toContain('Preview class');
         for (const key of [
             'mobility',
@@ -50,11 +51,10 @@ describe('declarative nested field controls', () => {
             Rules: { ...movementData.Rules, ForwardSpeedCap: 7 },
         };
         const html = renderToStaticMarkup(createElement(MovementContext, { value: capped }));
-        expect(html).toContain('7.00 m/s');
-        expect(html).toContain('title="ForwardSpeedCap"');
-        expect(html).toContain('Capped: Forward');
-        expect(html).not.toContain('Cap: none');
-        expect(html).not.toContain('Capped: none');
+        expect(html).toMatch(/data-stat-key="sprint"[^>]*>.*?7\.00 m\/s/);
+        // The cap reason is visible text (from a label map), never a title.
+        expect(html).toContain('Capped by the forward speed cap: sprint.');
+        expect(html).not.toContain('title="ForwardSpeedCap"');
     });
     it('shows readable activation labels for movement sources', () => {
         const html = renderToStaticMarkup(createElement(MovementContext, { value: movementData }));
@@ -138,8 +138,13 @@ describe('declarative nested field controls', () => {
         expect(html).toContain('<select');
         if (spec.kind === 'objectArray') {
             expect(html).toContain('Values stacks 1');
-            expect(html).toContain('Move effect 1 down');
+            expect(html).toContain('aria-label="Effect 1 actions"');
             expect(html).toContain('data-field="Effects.0.Values"');
+            // BoostedValues is unset: one add action, no Enabled checkbox and no stale [].
+            expect(html).toContain('+ Boosted values');
+            expect(html).not.toContain('Enabled');
+            // Posture is optional with two values: a segmented choice that includes Not set.
+            expect(html).toMatch(/role="radiogroup" aria-label="Effect 1 Posture"/);
         }
     });
     it('renders selectors, rule ordering and PvP-only values without the Manifest', () => {
@@ -156,12 +161,17 @@ describe('declarative nested field controls', () => {
                 onChange() {},
             }),
         );
-        expect(html).toContain('Selected ability');
-        expect(html).toContain('Selected Super');
-        expect(html).toContain('Pick subclass');
-        expect(html).toContain('Move rule 1 up');
+        expect(html).toContain('value="Selected ability"');
+        expect(html).toContain('value="Selected Super"');
+        // Subclass is a closed selector over the playable subclasses, not a manifest search.
+        expect(html).toContain('placeholder="Any subclass"');
+        expect(html).not.toContain('Pick subclass');
+        expect(html).toContain('aria-label="Rule 1 actions"');
         expect(html).toContain('data-field="Rules.0.ChunkEnergyOverride.pvp"');
-        expect(html).toMatch(/aria-label="PvP"[^>]+value="0"/);
+        // Zero is stored and shown; the PvE cell of a PvP-only value reads as unset, not "= PvE".
+        expect(html).toMatch(/aria-label="Chunk energy override PvP"[^>]+value="0"/);
+        expect(html).toMatch(/aria-label="Chunk energy override PvE" placeholder="—"[^>]+value=""/);
+        expect(html).not.toContain('Override</label>');
     });
     it('displays nested validation paths and enum descriptions', () => {
         const spec = movementSourceSpec.fields.find((field) => field.key === 'Effects')!;
@@ -176,7 +186,7 @@ describe('declarative nested field controls', () => {
                 onChange() {},
             }),
         );
-        expect(html).toContain('Effects[0].Type');
+        expect(html).toContain('Effect 1 · Effect type: Expected one of');
         expect(html).toContain('Add hidden Mobility stat points');
         expect(html).toContain('aria-invalid="true"');
     });

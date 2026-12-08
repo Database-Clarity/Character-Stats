@@ -38,7 +38,8 @@ describe('save conflict values', () => {
             }),
         );
         expect(html).toContain('Keep newer edit');
-        expect(html).not.toContain('type="radio"');
+        // The only radios are the two of the Save method segmented control.
+        expect(html.match(/type="radio"/g)).toHaveLength(2);
         expect(html).not.toContain('Apply choices');
     });
 

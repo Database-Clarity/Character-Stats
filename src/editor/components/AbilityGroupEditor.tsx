@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isRecord, type EntitySpec } from '../../core';
 import {
     updateEntityGroupField,
@@ -11,7 +11,7 @@ import {
     sharedEntityFields,
 } from '../state/editing';
 import { FieldInput } from './FieldInput';
-import { MemberDetailIcon } from './MemberDetailIcon';
+import { ManifestIcon, useManifest } from '../manifest';
 
 export function AbilityGroupEditor({
     spec,
@@ -23,7 +23,7 @@ export function AbilityGroupEditor({
     file,
     savedById,
     getManifestName,
-    hasContext,
+    contextSummary,
     contextOpen,
     contextId,
     onToggleContext,
@@ -40,7 +40,7 @@ export function AbilityGroupEditor({
     file: string;
     savedById: Map<string, Record<string, unknown>>;
     getManifestName(hash: number, member: Record<string, unknown>): string | undefined;
-    hasContext: boolean;
+    contextSummary?: ReactNode;
     contextOpen: boolean;
     contextId?: string;
     onToggleContext(): void;
@@ -48,6 +48,7 @@ export function AbilityGroupEditor({
     onOpenMember(member: Record<string, unknown>): void;
     onChange(next: Record<string, unknown>[]): void;
 }) {
+    const { lookup } = useManifest();
     const [revert, setRevert] = useState<{
         field: string;
         label: string;
@@ -88,26 +89,25 @@ export function AbilityGroupEditor({
         <section className="item-editor" aria-label={`Edit ${group.name.toLowerCase()} group`}>
             <header className="pane-header editor-header">
                 <button className="list-back" type="button" onClick={onBack}>
-                    ← List
+                    ‹ List
                 </button>
-                <div className="cooldown-group-title">
+                <div className="editor-heading cooldown-group-title">
                     <strong className="editor-title" tabIndex={-1}>
                         {group.name} group
                     </strong>
-                    <span className="muted">
+                    <span className="muted editor-subline">
                         {members.length} entries · {value}
                         {group.unit && ` ${group.unit}`}
                     </span>
-                </div>
-                <div className="toolbar">
-                    {hasContext && (
+                    {contextSummary && (
                         <button
-                            className="context-toggle"
+                            type="button"
+                            className="context-summary"
                             aria-expanded={contextOpen}
                             aria-controls={contextId}
                             onClick={onToggleContext}
                         >
-                            Context
+                            {contextSummary}
                         </button>
                     )}
                 </div>
@@ -219,23 +219,35 @@ export function AbilityGroupEditor({
                 {!fields.length && (
                     <p className="empty-state">No fields other than identity are shared.</p>
                 )}
-                <section className="cooldown-group-members" aria-label="Cooldown group members">
-                    <strong>Members</strong>
-                    <div className="member-detail-icon-grid" role="group">
+                {/* Members: the full source name (two lines at most, never hover-only), the
+                    muted item type and Open; the whole row opens the member. */}
+                <section className="group-members" aria-label="Group members">
+                    <strong>Members · {members.length}</strong>
+                    <ul className="group-member-table">
                         {members.map((member) => {
                             const hash = Number(member[idKey]);
+                            const type = lookup(hash)?.typeName;
+                            const name =
+                                String(member.Name ?? '') || getManifestName(hash, member) || hash;
                             return (
-                                <MemberDetailIcon
-                                    key={rowKey(member)}
-                                    spec={spec}
-                                    member={member}
-                                    name={getManifestName(hash, member)}
-                                    presentation="card"
-                                    onOpen={onOpenMember}
-                                />
+                                <li key={rowKey(member)}>
+                                    <button
+                                        type="button"
+                                        className="group-member-row"
+                                        aria-label={`Open ${name}`}
+                                        onClick={() => onOpenMember(member)}
+                                    >
+                                        <ManifestIcon hash={hash} size={20} decorative />
+                                        <span className="group-member-name">{name}</span>
+                                        <span className="group-member-type">{type ?? ''}</span>
+                                        <span className="group-member-open" aria-hidden="true">
+                                            Open ›
+                                        </span>
+                                    </button>
+                                </li>
                             );
                         })}
-                    </div>
+                    </ul>
                 </section>
             </div>
         </section>

@@ -1,3 +1,4 @@
+import { formatDelta, type FormattedDelta } from './previewData';
 import {
     movementJumpHeight,
     movementSpeed,
@@ -160,6 +161,26 @@ const scenarios: { key: ScenarioKey; label: string; input: Scenario }[] = [
     },
 ];
 
+/** The speed matrix of the preview: one row per posture, one column per direction. */
+export const MOVEMENT_DIRECTIONS = ['Forward', 'Backward', 'Sideways'] as const;
+export const MOVEMENT_MATRIX: readonly {
+    posture: 'Standing' | 'Crouched';
+    cells: Record<(typeof MOVEMENT_DIRECTIONS)[number], MovementStatKey>;
+}[] = [
+    { posture: 'Standing', cells: { Forward: 'walk', Backward: 'backward', Sideways: 'sideways' } },
+    {
+        posture: 'Crouched',
+        cells: { Forward: 'crouch', Backward: 'crouchBackward', Sideways: 'crouchSideways' },
+    },
+];
+
+/** Readable names for the speed caps the core reports (`cappedBy`). */
+export const SPEED_CAP_LABELS: Record<string, string> = {
+    ForwardSpeedCap: 'Forward speed cap',
+    StrafeSpeedCap: 'Strafe speed cap',
+    CrouchSpeedCap: 'Crouch speed cap',
+};
+
 interface Calculation {
     value?: number;
     mobility?: number;
@@ -308,64 +329,17 @@ export function calculateMovementStats(
     ];
 }
 
-export interface FormattedMovementDelta {
-    direction: 'increase' | 'decrease' | 'neutral';
-    arrow: string;
-    text: string;
-    accessibleLabel: string;
-}
+/** Fraction digits of a movement value: m/s and m at 2, Mobility as an integer. */
+export const movementDigits = (unit: MovementStat['unit']): number => (unit === 'mobility' ? 0 : 2);
 
-function formatDeltaAmount(value: number, unit: MovementStat['unit']): string {
-    return new Intl.NumberFormat('en-US', {
-        minimumFractionDigits: unit === 'mobility' ? 0 : 2,
-        maximumFractionDigits: 6,
-        useGrouping: false,
-    }).format(Math.abs(value));
-}
-
+/** A movement delta at the precision of its value (`formatDelta`), always neutral in colour. */
 export function formatMovementDelta(
     delta: number,
     unit: MovementStat['unit'],
     deltaMax?: number,
-): FormattedMovementDelta {
-    const rounded = Number(delta.toFixed(6));
-    const roundedMax = deltaMax === undefined ? rounded : Number(deltaMax.toFixed(6));
-    const unitLabel = unit === 'mobility' ? 'Mobility' : unit;
-    if (rounded === 0 && roundedMax === 0) {
-        return {
-            direction: 'neutral',
-            arrow: '—',
-            text: unit === 'mobility' ? '0 Mobility' : `0.00 ${unitLabel}`,
-            accessibleLabel: 'Same as with no sources',
-        };
-    }
-    if (Math.sign(rounded) * Math.sign(roundedMax) < 0) {
-        const signed = (value: number) => (value > 0 ? '+' : '-') + formatDeltaAmount(value, unit);
-        const text = signed(rounded) + ' to ' + signed(roundedMax) + ' ' + unitLabel;
-        return {
-            direction: 'neutral',
-            arrow: '↕',
-            text,
-            accessibleLabel: 'Mixed change compared with no sources: ' + text,
-        };
-    }
-    const direction = roundedMax > 0 || rounded > 0 ? 'increase' : 'decrease';
-    const sign = direction === 'increase' ? '+' : '-';
-    if (roundedMax !== rounded) {
-        const low = formatDeltaAmount(rounded, unit);
-        const high = formatDeltaAmount(roundedMax, unit);
-        return {
-            direction,
-            arrow: direction === 'increase' ? '↑' : '↓',
-            text: `${sign}${low}–${high} ${unitLabel}`,
-            accessibleLabel: `${direction === 'increase' ? 'Increase' : 'Decrease'} of ${low} to ${high} ${unitLabel} compared with no sources`,
-        };
-    }
-    const amount = formatDeltaAmount(rounded, unit);
-    return {
-        direction,
-        arrow: direction === 'increase' ? '↑' : '↓',
-        text: `${sign}${amount} ${unitLabel}`,
-        accessibleLabel: `${direction === 'increase' ? 'Increase' : 'Decrease'} of ${amount} ${unitLabel} compared with no sources`,
-    };
+): FormattedDelta {
+    return formatDelta(delta, movementDigits(unit), {
+        ...(deltaMax === undefined ? {} : { max: deltaMax }),
+        unit: unit === 'mobility' ? 'Mobility' : unit,
+    });
 }

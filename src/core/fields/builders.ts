@@ -124,6 +124,7 @@ export function activityNumberField(key: string, options: ActivityNumberOptions)
                 number('pvp', {
                     ...constraints,
                     required: false,
+                    fallbackTo: 'pve',
                     label: 'PvP',
                     help: pvp,
                     description: pvp,

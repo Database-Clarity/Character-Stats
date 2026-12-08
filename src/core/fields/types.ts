@@ -35,6 +35,11 @@ export interface FieldSpec extends NumericConstraints {
     requires?: string;
     /** This field is required and available only for the given sibling enum value. */
     onlyWhen?: { key: string; value: string };
+    /**
+     * When this optional field is omitted, consumers use the value of this sibling field instead
+     * (for example `pvp` falls back to `pve`). Editors show the inherited value as a placeholder.
+     */
+    fallbackTo?: string;
     /** Renders the nested numeric activity values together. */
     activityValue?: boolean;
     /** Group rows by this child value instead of the complete object. */

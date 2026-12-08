@@ -1,0 +1,815 @@
+/* Segmented choice: native radios styled as segments. When a <select> fallback is rendered
+   beside it, a container query shows whichever fits; nothing is measured in JS (N4). */
+.segmented-choice {
+    min-width: 0;
+}
+.segmented-choice.has-fallback {
+    container-type: inline-size;
+    width: 100%;
+}
+.segmented {
+    display: inline-flex;
+    max-width: 100%;
+    border: 1px solid var(--line-control);
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--surface-input);
+}
+.segmented[aria-invalid='true'] {
+    border-color: var(--error);
+}
+.segment {
+    position: relative;
+    display: flex;
+    margin: 0;
+    font-weight: 400;
+}
+.segment + .segment {
+    border-left: 1px solid var(--line-strong);
+}
+.segment > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.segment > span {
+    display: flex;
+    align-items: center;
+    min-height: calc(var(--control) - 2px);
+    padding: 2px 10px;
+    color: var(--muted);
+    font-size: var(--text-label);
+    white-space: nowrap;
+}
+.segment:hover > span {
+    background: var(--surface-hover);
+    color: inherit;
+}
+.segment[data-checked] > span {
+    background: var(--surface-selected);
+    color: var(--accent);
+}
+.segment:has(> input:focus-visible) {
+    outline: 2px solid var(--info);
+    outline-offset: -2px;
+}
+.segmented-fallback {
+    display: none;
+    max-width: 100%;
+}
+@container (max-width: 119px) {
+    .segmented-choice[data-fit='120'] > .segmented {
+        display: none;
+    }
+    .segmented-choice[data-fit='120'] > .segmented-fallback {
+        display: block;
+    }
+}
+@container (max-width: 159px) {
+    .segmented-choice[data-fit='160'] > .segmented {
+        display: none;
+    }
+    .segmented-choice[data-fit='160'] > .segmented-fallback {
+        display: block;
+    }
+}
+@container (max-width: 199px) {
+    .segmented-choice[data-fit='200'] > .segmented {
+        display: none;
+    }
+    .segmented-choice[data-fit='200'] > .segmented-fallback {
+        display: block;
+    }
+}
+@container (max-width: 239px) {
+    .segmented-choice[data-fit='240'] > .segmented {
+        display: none;
+    }
+    .segmented-choice[data-fit='240'] > .segmented-fallback {
+        display: block;
+    }
+}
+@container (max-width: 279px) {
+    .segmented-choice[data-fit='280'] > .segmented {
+        display: none;
+    }
+    .segmented-choice[data-fit='280'] > .segmented-fallback {
+        display: block;
+    }
+}
+@container (max-width: 339px) {
+    .segmented-choice[data-fit='340'] > .segmented {
+        display: none;
+    }
+    .segmented-choice[data-fit='340'] > .segmented-fallback {
+        display: block;
+    }
+}
+@container (max-width: 419px) {
+    .segmented-choice[data-fit='420'] > .segmented {
+        display: none;
+    }
+    .segmented-choice[data-fit='420'] > .segmented-fallback {
+        display: block;
+    }
+}
+@container (max-width: 519px) {
+    .segmented-choice[data-fit='520'] > .segmented {
+        display: none;
+    }
+    .segmented-choice[data-fit='520'] > .segmented-fallback {
+        display: block;
+    }
+}
+/* Touch segments carry 28px more padding each, so they need about a third more room. */
+@media (pointer: coarse) {
+    @container (max-width: 161px) {
+        .segmented-choice[data-fit='120'] > .segmented {
+            display: none;
+        }
+        .segmented-choice[data-fit='120'] > .segmented-fallback {
+            display: block;
+        }
+    }
+    @container (max-width: 215px) {
+        .segmented-choice[data-fit='160'] > .segmented {
+            display: none;
+        }
+        .segmented-choice[data-fit='160'] > .segmented-fallback {
+            display: block;
+        }
+    }
+    @container (max-width: 269px) {
+        .segmented-choice[data-fit='200'] > .segmented {
+            display: none;
+        }
+        .segmented-choice[data-fit='200'] > .segmented-fallback {
+            display: block;
+        }
+    }
+    @container (max-width: 323px) {
+        .segmented-choice[data-fit='240'] > .segmented {
+            display: none;
+        }
+        .segmented-choice[data-fit='240'] > .segmented-fallback {
+            display: block;
+        }
+    }
+    @container (max-width: 377px) {
+        .segmented-choice[data-fit='280'] > .segmented {
+            display: none;
+        }
+        .segmented-choice[data-fit='280'] > .segmented-fallback {
+            display: block;
+        }
+    }
+    @container (max-width: 458px) {
+        .segmented-choice[data-fit='340'] > .segmented {
+            display: none;
+        }
+        .segmented-choice[data-fit='340'] > .segmented-fallback {
+            display: block;
+        }
+    }
+    @container (max-width: 566px) {
+        .segmented-choice[data-fit='420'] > .segmented {
+            display: none;
+        }
+        .segmented-choice[data-fit='420'] > .segmented-fallback {
+            display: block;
+        }
+    }
+    @container (max-width: 701px) {
+        .segmented-choice[data-fit='520'] > .segmented {
+            display: none;
+        }
+        .segmented-choice[data-fit='520'] > .segmented-fallback {
+            display: block;
+        }
+    }
+}
+
+/* Selector combobox: the same box at rest and while filtering; the listbox overlays (N7). */
+.selector-combobox {
+    position: relative;
+    min-width: 0;
+}
+.selector-icon {
+    position: absolute;
+    top: 50%;
+    left: 4px;
+    z-index: 1;
+    display: flex;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.selector-combobox > input {
+    width: 100%;
+    text-overflow: ellipsis;
+}
+.selector-combobox > input.has-icon {
+    padding-left: 28px;
+}
+.selector-listbox {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    z-index: var(--layer-popup);
+    width: max(100%, 280px);
+    max-width: min(420px, calc(100vw - 24px));
+    height: min(260px, 40dvh);
+    margin: 0;
+    padding: 2px 0;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    list-style: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--surface-overlay);
+    box-shadow: 0 8px 24px var(--shadow-color);
+}
+.selector-sheet-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.selector-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--row);
+    padding: 2px 8px;
+    cursor: pointer;
+    font-size: var(--text-label);
+}
+.selector-option[data-active],
+.selector-option:hover {
+    background: var(--surface-hover);
+}
+.selector-option[aria-selected='true'] {
+    color: var(--accent);
+}
+.selector-option-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.selector-option-note,
+.selector-option-hash {
+    flex: none;
+    font-size: var(--text-label-sm);
+}
+.selector-any {
+    color: var(--muted);
+}
+.selector-empty {
+    padding: 6px 8px;
+    font-size: var(--text-label-sm);
+}
+
+/* Row tables: every objectArray (Rules, Effects). A rule is three fixed lines: the selector
+   line, then PvE and PvP across one column per value. Row height never changes from typing (Z1).
+   Cells use 12px mono so a full 12-character value (0.6910167818) and the clear slot fit (V1)
+   even in the 416px editor at 1024px; narrower containers transpose the matrix (PvE | PvP cells,
+   labels once in the sticky header), and phones under 346px stack each value's cells. */
+.row-table {
+    --rt-gap: 3px;
+    --rt-index: 40px;
+    --rt-cell: calc(87px + var(--clear-slot) + 6px);
+    --rt-label: calc(var(--rt-label-ch) * 7px + 4px);
+    container-type: inline-size;
+    min-width: 0;
+    margin: 4px 0 8px;
+}
+.rt-head {
+    position: sticky;
+    top: 0;
+    z-index: var(--layer-sticky);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        'title add'
+        'status status'
+        'cols cols'
+        'leaves leaves';
+    align-items: center;
+    margin: 0 -4px;
+    padding: 4px 4px 0;
+    border-bottom: 1px solid var(--line-strong);
+    background: var(--panel);
+}
+.rt-title {
+    grid-area: title;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: var(--row);
+}
+.rt-title > strong {
+    font-size: var(--text-label);
+}
+.rt-title > .muted {
+    font-size: var(--text-label-sm);
+}
+.rt-title > .field-help-root,
+.rt-column,
+.rt-line-label {
+    position: relative;
+}
+/* The field's revert button sits in the right gutter of the title line when the table changed. */
+.rt-add {
+    grid-area: add;
+    margin-right: var(--revert-gutter);
+    font-size: var(--text-label-sm);
+}
+/* Column names take up to two balanced lines; the height is the same for one or two lines. */
+.rt-columns {
+    grid-area: cols;
+    display: grid;
+    grid-template-columns: var(--rt-label) repeat(var(--rt-cols), minmax(var(--rt-cell), 1fr));
+    gap: var(--rt-gap);
+    align-items: end;
+    min-height: 30px;
+    padding-bottom: 2px;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+}
+.rt-column {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    min-width: 0;
+    padding-right: max(0px, calc(8px - var(--rt-gap)));
+}
+.rt-column-name {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    line-height: 13px;
+    text-wrap: balance;
+}
+.rt-column > .field-help-root {
+    flex: none;
+}
+.rt-leaf-head {
+    grid-area: leaves;
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--rt-gap);
+    align-items: center;
+    height: 20px;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+}
+.rt-status {
+    grid-area: status;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: var(--status-line);
+    font-size: var(--text-label-sm);
+}
+.rt-status-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* Undo has its own fixed slot at the end of the status line, shown whenever a delete can be
+   undone (even while a cell shows a draft message). */
+.rt-undo {
+    flex: none;
+    min-height: 20px;
+    padding: 0 8px;
+    font-size: var(--text-label-sm);
+    line-height: 18px;
+}
+.rt-undo[hidden] {
+    display: none;
+}
+.rt-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.rt-row {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    margin-left: -2px;
+    padding: 4px 0 4px 0;
+    border-bottom: 1px solid var(--line);
+    border-left: 2px solid transparent;
+}
+.rt-row[data-invalid] {
+    border-left-color: var(--error);
+}
+.rt-row[data-added]:not([data-invalid]) {
+    border-left-color: var(--status-added);
+}
+/* The index menu and the selectors share one flex line; narrow tables wrap the selectors after the
+   first (Ability on the index line, Subclass and Super split the next line). */
+.rt-selector-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--rt-gap);
+    min-width: 0;
+}
+.rt-selector-line > .item-menu {
+    flex: none;
+}
+.rt-selectors {
+    display: contents;
+}
+.rt-index {
+    width: var(--rt-index);
+    min-height: var(--control);
+    padding: 0 2px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+    font: 12px var(--font-mono);
+    text-align: left;
+}
+.rt-row .menu-trigger {
+    color: var(--text-3);
+}
+.rt-row:is(:hover, :focus-within) .menu-trigger {
+    color: inherit;
+}
+/* "Any equipped super" fits in 19ch; the first selector (Ability) takes the rest. A first enum
+   rendered as a select (Effects Type) stays at 26ch so a segmented Posture fits beside it. */
+.rt-selector {
+    --sel-scale: 1;
+    position: relative;
+    flex: 0 1 calc(max(19, var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale));
+    min-width: 0;
+}
+/* A stored name longer than the default width widens its selector; the line wraps instead of
+   cutting the name off (V1). The first selector also takes any free space. */
+.rt-selector:first-of-type {
+    flex: 1 1 calc(max(19, var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale));
+}
+@media (pointer: coarse) {
+    .rt-selector {
+        --sel-scale: 1.3;
+    }
+}
+.rt-selector:first-of-type:has(> select) {
+    flex: 0 1 26ch;
+}
+.rt-selector:has(> .segmented-choice) {
+    flex: 1 1 auto;
+}
+.rt-selector-line > .item-menu {
+    align-self: flex-start;
+}
+.rt-selector > select,
+.rt-selector > input {
+    width: 100%;
+}
+.rt-matrix {
+    display: grid;
+    grid-template-columns: var(--rt-label) repeat(var(--rt-cols), minmax(var(--rt-cell), 1fr));
+    gap: 2px var(--rt-gap);
+    align-items: center;
+    min-width: 0;
+}
+.rt-leaf-label {
+    grid-row: var(--nr);
+    grid-column: var(--nc);
+    padding-left: 2px;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+}
+.rt-col-label {
+    display: none;
+    grid-column: 1 / -1;
+    margin-top: 2px;
+    text-align: start;
+    overflow: hidden;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rt-cell {
+    position: relative;
+    grid-row: var(--nr);
+    grid-column: var(--nc);
+    min-width: 0;
+}
+/* The activity label inside a cell is only shown in the stacked phone layout. */
+.rt-cell-leaf {
+    display: none;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+}
+.rt-cell > .stepped-number-input {
+    max-width: none;
+}
+.rt-cell input[type='number'] {
+    padding-left: 3px;
+    font-size: 12px;
+}
+/* Fine pointers: cells are quiet at rest and show their control border on hover and focus. */
+@media (hover: hover) and (pointer: fine) {
+    .rt-cell input:not(:hover):not(:focus):not([aria-invalid='true']) {
+        border-color: var(--line);
+    }
+}
+.rt-line {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    padding-left: 4px;
+}
+.rt-line-label {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 12ch;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+}
+.rt-line-field {
+    display: block;
+}
+.rt-empty {
+    padding: 12px 4px;
+}
+/* Narrow tables: the first selector shares the index line, the others split the next line. */
+@container (max-width: 459px) {
+    .rt-selector-line {
+        flex-wrap: wrap;
+    }
+    .rt-selector:first-of-type,
+    .rt-selector:first-of-type:has(> select) {
+        flex: 1 1
+            max(
+                calc(100% - var(--rt-index) - var(--rt-gap)),
+                calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale))
+            );
+    }
+    .rt-selector:not(:first-of-type) {
+        flex: 1 1
+            max(calc(50% - var(--rt-gap)), calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale)));
+    }
+}
+@media (pointer: coarse) {
+    @container (max-width: 640px) {
+        .rt-selector-line {
+            flex-wrap: wrap;
+        }
+        .rt-selector:first-of-type,
+        .rt-selector:first-of-type:has(> select) {
+            flex: 1 1 calc(100% - var(--rt-index) - var(--rt-gap));
+        }
+        .rt-selector:not(:first-of-type) {
+            flex: 1 1
+                max(
+                    calc(50% - var(--rt-gap)),
+                    calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale))
+                );
+        }
+    }
+}
+/* Too narrow for one column per value: transpose to one line per value with PvE | PvP cells, so
+   every stored value still shows all of its characters (V1). The PvE | PvP labels move into the
+   sticky header. Thresholds follow the column count. */
+@container (max-width: 142px) {
+    .rt-head[data-cols='1'] .rt-columns {
+        display: none;
+    }
+    .rt-head[data-cols='1'] .rt-leaf-head {
+        display: grid;
+    }
+    .rt-rows[data-cols='1'] .rt-matrix {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rt-rows[data-cols='1'] .rt-leaf-label {
+        display: none;
+    }
+    .rt-rows[data-cols='1'] .rt-col-label {
+        display: block;
+        grid-row: var(--tr);
+    }
+    .rt-rows[data-cols='1'] .rt-cell {
+        grid-row: var(--tr);
+        grid-column: var(--tc);
+    }
+}
+@container (max-width: 258px) {
+    .rt-head[data-cols='2'] .rt-columns {
+        display: none;
+    }
+    .rt-head[data-cols='2'] .rt-leaf-head {
+        display: grid;
+    }
+    .rt-rows[data-cols='2'] .rt-matrix {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rt-rows[data-cols='2'] .rt-leaf-label {
+        display: none;
+    }
+    .rt-rows[data-cols='2'] .rt-col-label {
+        display: block;
+        grid-row: var(--tr);
+    }
+    .rt-rows[data-cols='2'] .rt-cell {
+        grid-row: var(--tr);
+        grid-column: var(--tc);
+    }
+}
+@container (max-width: 374px) {
+    .rt-head[data-cols='3'] .rt-columns {
+        display: none;
+    }
+    .rt-head[data-cols='3'] .rt-leaf-head {
+        display: grid;
+    }
+    .rt-rows[data-cols='3'] .rt-matrix {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rt-rows[data-cols='3'] .rt-leaf-label {
+        display: none;
+    }
+    .rt-rows[data-cols='3'] .rt-col-label {
+        display: block;
+        grid-row: var(--tr);
+    }
+    .rt-rows[data-cols='3'] .rt-cell {
+        grid-row: var(--tr);
+        grid-column: var(--tc);
+    }
+}
+@container (max-width: 490px) {
+    .rt-head[data-cols='4'] .rt-columns {
+        display: none;
+    }
+    .rt-head[data-cols='4'] .rt-leaf-head {
+        display: grid;
+    }
+    .rt-rows[data-cols='4'] .rt-matrix {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rt-rows[data-cols='4'] .rt-leaf-label {
+        display: none;
+    }
+    .rt-rows[data-cols='4'] .rt-col-label {
+        display: block;
+        grid-row: var(--tr);
+    }
+    .rt-rows[data-cols='4'] .rt-cell {
+        grid-row: var(--tr);
+        grid-column: var(--tc);
+    }
+}
+@media (pointer: coarse) {
+    @container (max-width: 194px) {
+        .rt-head[data-cols='1'] .rt-columns {
+            display: none;
+        }
+        .rt-head[data-cols='1'] .rt-leaf-head {
+            display: grid;
+        }
+        .rt-rows[data-cols='1'] .rt-matrix {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .rt-rows[data-cols='1'] .rt-leaf-label {
+            display: none;
+        }
+        .rt-rows[data-cols='1'] .rt-col-label {
+            display: block;
+            grid-row: var(--tr);
+        }
+        .rt-rows[data-cols='1'] .rt-cell {
+            grid-row: var(--tr);
+            grid-column: var(--tc);
+        }
+    }
+    @container (max-width: 362px) {
+        .rt-head[data-cols='2'] .rt-columns {
+            display: none;
+        }
+        .rt-head[data-cols='2'] .rt-leaf-head {
+            display: grid;
+        }
+        .rt-rows[data-cols='2'] .rt-matrix {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .rt-rows[data-cols='2'] .rt-leaf-label {
+            display: none;
+        }
+        .rt-rows[data-cols='2'] .rt-col-label {
+            display: block;
+            grid-row: var(--tr);
+        }
+        .rt-rows[data-cols='2'] .rt-cell {
+            grid-row: var(--tr);
+            grid-column: var(--tc);
+        }
+    }
+    @container (max-width: 530px) {
+        .rt-head[data-cols='3'] .rt-columns {
+            display: none;
+        }
+        .rt-head[data-cols='3'] .rt-leaf-head {
+            display: grid;
+        }
+        .rt-rows[data-cols='3'] .rt-matrix {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .rt-rows[data-cols='3'] .rt-leaf-label {
+            display: none;
+        }
+        .rt-rows[data-cols='3'] .rt-col-label {
+            display: block;
+            grid-row: var(--tr);
+        }
+        .rt-rows[data-cols='3'] .rt-cell {
+            grid-row: var(--tr);
+            grid-column: var(--tc);
+        }
+    }
+    @container (max-width: 698px) {
+        .rt-head[data-cols='4'] .rt-columns {
+            display: none;
+        }
+        .rt-head[data-cols='4'] .rt-leaf-head {
+            display: grid;
+        }
+        .rt-rows[data-cols='4'] .rt-matrix {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .rt-rows[data-cols='4'] .rt-leaf-label {
+            display: none;
+        }
+        .rt-rows[data-cols='4'] .rt-col-label {
+            display: block;
+            grid-row: var(--tr);
+        }
+        .rt-rows[data-cols='4'] .rt-cell {
+            grid-row: var(--tr);
+            grid-column: var(--tc);
+        }
+    }
+}
+/* Phones under 346px (two 12-character cells plus clear slots no longer fit side by side): each
+   value is a label line followed by full-width PvE and PvP cells with a 32px inline label. */
+@container (max-width: 231px) {
+    .rt-head:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
+        display: none;
+    }
+    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-matrix {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        align-items: center;
+    }
+    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell-leaf {
+        display: block;
+    }
+}
+@media (pointer: coarse) {
+    @container (max-width: 345px) {
+        .rt-head:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
+            display: none;
+        }
+        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-matrix {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell {
+            display: grid;
+            grid-template-columns: 32px minmax(0, 1fr);
+            align-items: center;
+        }
+        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell-leaf {
+            display: block;
+        }
+    }
+}

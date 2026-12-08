@@ -7,6 +7,7 @@ import {
     HashIdentity,
     ManifestPicker,
     ManifestStatusBadge,
+    manifestBadgeState,
 } from './ManifestUI';
 
 const manifest = vi.hoisted(() => ({
@@ -43,7 +44,7 @@ describe('manifest availability and picker states', () => {
             createElement(HashIdentity, { hash: 123456, name: 'Shared name', compact: true }),
         );
         expect(compact).toContain(
-            '<span title="Shared name">Shared name</span><small class="mono muted identity-hash" title="123456">123456</small>',
+            '<span>Shared name</span><small class="mono muted identity-hash">123456</small>',
         );
 
         const full = renderToStaticMarkup(
@@ -56,27 +57,42 @@ describe('manifest availability and picker states', () => {
         manifest.status = { state: 'disabled', reason: 'No API key' };
         const badge = renderToStaticMarkup(createElement(ManifestStatusBadge));
         expect(badge).toContain('No API key');
-        expect(badge).not.toContain('<button');
+        expect(badge).not.toContain('Retry');
+        expect(badge).not.toContain('Refresh manifest</button>');
         expect(picker()).toContain('Create blank draft');
         expect(picker()).not.toContain('No matching entries');
     });
     it('reserves retry for errors and distinguishes loading from no matches', () => {
         manifest.status = { state: 'error', error: 'Network unavailable' };
         const badge = renderToStaticMarkup(createElement(ManifestStatusBadge));
-        expect(badge).toContain('Manifest: retry');
-        expect(badge).toContain('title="Network unavailable (click to retry)"');
+        expect(badge).toContain('>Retry</button>');
+        expect(badge).toContain('Manifest unavailable: Network unavailable');
         expect(picker()).toContain('Network unavailable');
         expect(picker()).toContain('Create blank draft');
         manifest.status = { state: 'loading', step: 'Downloading items' };
         expect(picker()).toContain('Manifest loading: Downloading items');
         expect(picker()).not.toContain('No matching entries');
     });
-    it('shows the ready badge as a status with an explicit refresh label', () => {
+    it('shows the ready badge as a status with the refresh action in its popover', () => {
         manifest.status = { state: 'ready', version: 'test' };
         const badge = renderToStaticMarkup(createElement(ManifestStatusBadge));
-        expect(badge).toContain('aria-label="Refresh manifest"');
-        expect(badge).toContain('Manifest');
+        expect(badge).toContain('aria-label="Manifest status: Manifest test is ready."');
+        expect(badge).toContain('>Refresh manifest</button>');
         expect(badge).not.toContain('↻');
+    });
+    it('keeps the top-bar manifest text short for every state, so the toolbar never resizes', () => {
+        const states: ManifestStatus[] = [
+            { state: 'disabled', reason: 'No API key' },
+            { state: 'loading', step: 'Checking local cache' },
+            { state: 'loading', step: 'Building compact index', progress: 45 },
+            { state: 'ready', version: 'v', refreshing: true },
+            { state: 'ready', version: 'v', refreshError: 'HTTP 500' },
+            { state: 'ready', version: 'v' },
+            { state: 'error', error: 'Network unavailable' },
+        ];
+        for (const status of states)
+            expect(manifestBadgeState(status).text.length).toBeLessThanOrEqual(8);
+        expect(manifestBadgeState(states[2]!).text).toBe('45%');
     });
     it('uses one search box with suggested and other groups, without a search-all checkbox', () => {
         manifest.status = { state: 'ready', version: 'test' };

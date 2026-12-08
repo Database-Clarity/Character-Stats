@@ -11,11 +11,11 @@ import { updateProperty, useEditorFile, useEditorSelector } from '../state/store
 import { changeAffectsStat, type ChangeTarget } from '../state/editing';
 import { EntityList } from './EntityList';
 import { FieldInput } from './FieldInput';
-import { LongPage, Collapse, FieldName, useDockedContext } from './EditorPrimitives';
+import { LongPage, Collapse, TabRowSlotContext, useDockedContext } from './EditorPrimitives';
 import { TextEditor } from './TextEditor';
-import { MovementContext, useMovementScenario } from './MovementContext';
+import { MovementContext, MovementSummary, useMovementScenario } from './MovementContext';
 import type { EditorNavigationSelection, NavigationMode } from './navigationHistory';
-import { collectionLabel } from './textFormat';
+import { collectionLabel, plural } from './textFormat';
 const emptyFields: Record<string, unknown> = {};
 
 export interface NavigationRequest extends ChangeTarget {
@@ -48,6 +48,7 @@ export function StatView({
         tab = selection.tab,
         selected = selection.itemKey,
         root = useRef<HTMLElement>(null);
+    const [tabRowSlot, setTabRowSlot] = useState<HTMLElement | null>(null);
     const working = useEditorFile(file),
         value = isRecord(working) ? working : emptyFields,
         original = useEditorSelector((state) => state.originalValues[file]),
@@ -64,6 +65,9 @@ export function StatView({
     const [movementPreviewOpen, setMovementPreviewOpen] = useState(false);
     const movementContext = movement ? (
         <MovementContext value={working} scenario={movementScenario} />
+    ) : null;
+    const movementSummary = movement ? (
+        <MovementSummary value={working} scenario={movementScenario} />
     ) : null;
     function setValue(next: unknown) {
         dispatch({ type: 'set', file, value: next });
@@ -154,137 +158,159 @@ export function StatView({
     const visible = spec.fields.filter((f) => f.kind !== 'localeRef');
     return (
         <section className="stat-view" ref={root}>
-            <header className="page-heading">
-                <h1>{spec.name}</h1>
-                <code className="muted">{file}</code>
-                {!movement && <span className="mono muted">Hash {spec.hash}</span>}
-            </header>
-            <div
-                className="tabs"
-                role="tablist"
-                aria-label={`${spec.name} sections`}
-                onKeyDown={(e) => {
-                    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
-                        e.preventDefault();
-                        const buttons = Array.from(
-                            e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-                        );
-                        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-                        const next =
-                            buttons[
-                                e.key === 'Home'
-                                    ? 0
-                                    : e.key === 'End'
-                                      ? buttons.length - 1
-                                      : (index +
-                                            (e.key === 'ArrowRight' ? 1 : -1) +
-                                            buttons.length) %
-                                        buttons.length
-                            ];
-                        next?.click();
-                        next?.focus();
-                    }
-                }}
-            >
-                {['Fields', ...Object.keys(spec.collections), 'Text'].map((name) => {
-                    const count = changes.filter((change) => change.tab === name).length;
-                    return (
-                        <button
-                            role="tab"
-                            aria-selected={tab === name}
-                            tabIndex={tab === name ? 0 : -1}
-                            id={`tab-${name}`}
-                            aria-controls={`panel-${name}`}
-                            key={name}
-                            onClick={() => {
-                                onNavigate({ stat: spec.name, tab: name, itemKey: null }, 'click');
-                            }}
-                        >
-                            {movement && name === 'Fields' ? 'Rules' : collectionLabel(name)}
-                            {count > 0 && <span className="count-badge">{count}</span>}
-                        </button>
-                    );
-                })}
-            </div>
-            <div
-                className="tab-panel"
-                role="tabpanel"
-                id={`panel-${tab}`}
-                aria-labelledby={`tab-${tab}`}
-            >
-                {tab === 'Fields' &&
-                    (movement ? (
-                        <MovementRules
-                            value={value}
-                            saved={saved}
-                            file={file}
-                            onChange={setValue}
-                            context={movementContext}
-                            contextOpen={movementPreviewOpen}
-                            setContextOpen={setMovementPreviewOpen}
-                        />
-                    ) : (
-                        <FieldsPage
-                            fields={visible}
-                            values={fields}
-                            saved={originalFields}
-                            file={file}
-                            pathPrefix="Fields."
-                            onChange={(next) => setValue({ ...value, Fields: next })}
-                        />
-                    ))}
-                {collectionSpec && (
-                    <EntityList
-                        key={tab}
-                        spec={collectionSpec}
-                        items={items}
-                        file={file}
-                        collection={tab}
-                        stat={spec.name}
-                        statSpec={spec}
-                        source={source}
-                        entrySource={value}
-                        {...(movement
-                            ? {
-                                  context: movementContext,
-                                  previewOpen: movementPreviewOpen,
-                                  onPreviewOpenChange: setMovementPreviewOpen,
-                              }
-                            : {})}
-                        selected={selected}
-                        groupMembers={selection.groupMembers}
-                        onSelect={(key) =>
-                            onNavigate({ stat: spec.name, tab, itemKey: key }, 'sync')
-                        }
-                        onNavigate={(key, mode) =>
-                            onNavigate({ stat: spec.name, tab, itemKey: key }, mode)
-                        }
-                        onNavigateGroup={(memberIds) =>
-                            onNavigate(
-                                {
-                                    stat: spec.name,
-                                    tab,
-                                    itemKey: null,
-                                    groupMembers: memberIds,
-                                },
-                                'click',
-                            )
-                        }
-                        onOpenMember={(collection, key) => {
-                            onNavigate({ stat: spec.name, tab: collection, itemKey: key }, 'click');
+            <TabRowSlotContext.Provider value={tabRowSlot}>
+                <div className="tab-row">
+                    <h1 className="tab-row-title">{spec.name}</h1>
+                    <div
+                        className="tabs"
+                        role="tablist"
+                        aria-label={`${spec.name} sections`}
+                        onKeyDown={(e) => {
+                            if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+                                e.preventDefault();
+                                const buttons = Array.from(
+                                    e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                                        '[role="tab"]',
+                                    ),
+                                );
+                                const index = buttons.indexOf(
+                                    document.activeElement as HTMLButtonElement,
+                                );
+                                const next =
+                                    buttons[
+                                        e.key === 'Home'
+                                            ? 0
+                                            : e.key === 'End'
+                                              ? buttons.length - 1
+                                              : (index +
+                                                    (e.key === 'ArrowRight' ? 1 : -1) +
+                                                    buttons.length) %
+                                                buttons.length
+                                    ];
+                                next?.click();
+                                next?.focus();
+                            }
                         }}
-                        onChange={(next) => setValue({ ...value, [tab]: next })}
-                    />
-                )}
-                {tab === 'Text' && (
-                    <TextEditor
-                        spec={spec}
-                        source={source}
-                        entrySource={value}
-                        {...(movement ? { movementKeys: movementSpec.localeKeys } : {})}
-                    />
-                )}
-            </div>
+                    >
+                        {['Fields', ...Object.keys(spec.collections), 'Text'].map((name) => {
+                            const count = changes.filter((change) => change.tab === name).length;
+                            return (
+                                <button
+                                    role="tab"
+                                    aria-selected={tab === name}
+                                    tabIndex={tab === name ? 0 : -1}
+                                    id={`tab-${name}`}
+                                    aria-controls={`panel-${name}`}
+                                    data-changed={count > 0 || undefined}
+                                    key={name}
+                                    onClick={() => {
+                                        onNavigate(
+                                            { stat: spec.name, tab: name, itemKey: null },
+                                            'click',
+                                        );
+                                    }}
+                                >
+                                    {movement && name === 'Fields'
+                                        ? 'Rules'
+                                        : collectionLabel(name)}
+                                    {count > 0 && (
+                                        <span className="sr-only">, {plural(count, 'change')}</span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="tab-row-slot" ref={setTabRowSlot} />
+                    <span className="tab-row-meta mono muted">
+                        {file}
+                        {!movement && <> · Hash {spec.hash}</>}
+                    </span>
+                </div>
+                <div
+                    className="tab-panel"
+                    role="tabpanel"
+                    id={`panel-${tab}`}
+                    aria-labelledby={`tab-${tab}`}
+                >
+                    {tab === 'Fields' &&
+                        (movement ? (
+                            <MovementRules
+                                value={value}
+                                saved={saved}
+                                file={file}
+                                onChange={setValue}
+                                context={movementContext}
+                                summary={movementSummary}
+                                contextOpen={movementPreviewOpen}
+                                setContextOpen={setMovementPreviewOpen}
+                            />
+                        ) : (
+                            <FieldsPage
+                                fields={visible}
+                                values={fields}
+                                saved={originalFields}
+                                file={file}
+                                pathPrefix="Fields."
+                                onChange={(next) => setValue({ ...value, Fields: next })}
+                            />
+                        ))}
+                    {collectionSpec && (
+                        <EntityList
+                            key={tab}
+                            spec={collectionSpec}
+                            items={items}
+                            file={file}
+                            collection={tab}
+                            stat={spec.name}
+                            statSpec={spec}
+                            source={source}
+                            entrySource={value}
+                            {...(movement
+                                ? {
+                                      context: movementContext,
+                                      contextSummary: movementSummary,
+                                      previewOpen: movementPreviewOpen,
+                                      onPreviewOpenChange: setMovementPreviewOpen,
+                                  }
+                                : {})}
+                            selected={selected}
+                            groupMembers={selection.groupMembers}
+                            onSelect={(key) =>
+                                onNavigate({ stat: spec.name, tab, itemKey: key }, 'sync')
+                            }
+                            onNavigate={(key, mode) =>
+                                onNavigate({ stat: spec.name, tab, itemKey: key }, mode)
+                            }
+                            onNavigateGroup={(memberIds) =>
+                                onNavigate(
+                                    {
+                                        stat: spec.name,
+                                        tab,
+                                        itemKey: null,
+                                        groupMembers: memberIds,
+                                    },
+                                    'click',
+                                )
+                            }
+                            onOpenMember={(collection, key) => {
+                                onNavigate(
+                                    { stat: spec.name, tab: collection, itemKey: key },
+                                    'click',
+                                );
+                            }}
+                            onChange={(next) => setValue({ ...value, [tab]: next })}
+                        />
+                    )}
+                    {tab === 'Text' && (
+                        <TextEditor
+                            spec={spec}
+                            source={source}
+                            entrySource={value}
+                            {...(movement ? { movementKeys: movementSpec.localeKeys } : {})}
+                        />
+                    )}
+                </div>
+            </TabRowSlotContext.Provider>
         </section>
     );
 }
@@ -346,6 +372,7 @@ function MovementRules({
     saved,
     file,
     context,
+    summary,
     contextOpen,
     setContextOpen,
     onChange,
@@ -354,6 +381,7 @@ function MovementRules({
     saved: Record<string, unknown>;
     file: string;
     context: ReactNode;
+    summary: ReactNode;
     contextOpen: boolean;
     setContextOpen(open: boolean): void;
     onChange(value: unknown): void;
@@ -368,25 +396,30 @@ function MovementRules({
     const rules = isRecord(value.Rules) ? value.Rules : {},
         savedRules = isRecord(saved.Rules) ? saved.Rules : {};
     return (
-        <div className={`entity-layout movement-rules-layout${contextOpen ? ' context-open' : ''}`}>
+        <div
+            className={`entity-layout movement-rules-layout${contextOpen && !contextDocked ? ' context-open' : ''}`}
+        >
             <section className="item-editor">
-                <header className="pane-header movement-rules-header">
-                    <strong>Rules</strong>
-                    <button
-                        className="context-toggle"
-                        ref={toggle}
-                        aria-expanded={contextOpen}
-                        aria-controls="movement-rules-preview"
-                        onClick={() => {
-                            if (contextOpen) closeContext();
-                            else {
-                                setContextOpen(true);
-                                requestAnimationFrame(() => close.current?.focus());
-                            }
-                        }}
-                    >
-                        Speed preview
-                    </button>
+                <header className="pane-header editor-header movement-rules-header">
+                    <div className="editor-heading">
+                        <h2 className="editor-title">Rules</h2>
+                        <button
+                            type="button"
+                            className="context-summary"
+                            ref={toggle}
+                            aria-expanded={contextOpen}
+                            aria-controls="movement-rules-preview"
+                            onClick={() => {
+                                if (contextOpen) closeContext();
+                                else {
+                                    setContextOpen(true);
+                                    requestAnimationFrame(() => close.current?.focus());
+                                }
+                            }}
+                        >
+                            {summary}
+                        </button>
+                    </div>
                 </header>
                 <FieldsPage
                     fields={movementRulesSpec.fields}

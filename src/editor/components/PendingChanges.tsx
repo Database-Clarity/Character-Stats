@@ -1,3 +1,5 @@
+import { commitMessage } from './commitMessage';
+import { dismissHoldNote, holdNoteText, useHoldNotes } from '../state/holdNotes';
 import { useEditorSelector } from '../state/store';
 import { useState } from 'react';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -160,14 +162,44 @@ function ChangeRows({
         </>
     );
 }
+/** Session-only "verify" notes for hold points added while editing curves (never saved). */
+function HoldNotesList() {
+    const notes = useHoldNotes();
+    if (!notes.length) return null;
+    return (
+        <section className="hold-notes" aria-label="Values to verify">
+            <strong>Verify before saving</strong>
+            <ul>
+                {notes.map((note) => (
+                    <li key={note.key}>
+                        <span>
+                            {note.fieldLabel} · segment {note.segment + 1}: {holdNoteText(note)}
+                        </span>
+                        <span className="muted mono">{note.file}</span>
+                        <button type="button" onClick={() => dismissHoldNote(note.key)}>
+                            Dismiss
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 export function PendingChanges({
     onClose,
     onGo,
     onGoDraft,
+    onStep,
+    onSave,
 }: {
     onClose(): void;
     onGo(change: EditorChange): void;
     onGoDraft(target: ChangeTarget): void;
+    /** Previous / next change (the phone Changes sheet carries its own stepping). */
+    onStep?(direction: 1 | -1): void;
+    /** Opens the Save dialog with a prefilled message (hidden when the source is read-only). */
+    onSave?(message: string): void;
 }) {
     const sources = useEditorSelector((state) => state.sources);
     const dirty = useEditorSelector((state) => state.dirty);
@@ -236,11 +268,21 @@ export function PendingChanges({
                     }}
                 />
             )}
-            <div className="section-bar">
+            <div className="section-bar changes-summary">
                 <p className="muted">
                     {plural(changes.length, 'change')} · {plural(dirty.length, 'file')} ·{' '}
                     {plural(drafts.length, 'unadded draft')}
                 </p>
+                {onStep && (
+                    <span className="changes-steps">
+                        <button type="button" disabled={!changes.length} onClick={() => onStep(-1)}>
+                            ‹ Previous
+                        </button>
+                        <button type="button" disabled={!changes.length} onClick={() => onStep(1)}>
+                            Next ›
+                        </button>
+                    </span>
+                )}
                 <button
                     className="danger"
                     disabled={!dirty.length && !drafts.length}
@@ -248,7 +290,26 @@ export function PendingChanges({
                 >
                     Discard all
                 </button>
+                {onSave && (
+                    <span className="changes-save">
+                        <button
+                            type="button"
+                            className="primary"
+                            disabled={!dirty.length}
+                            aria-describedby={dirty.length ? undefined : 'changes-save-reason'}
+                            onClick={() => onSave(commitMessage(changes))}
+                        >
+                            Save…
+                        </button>
+                        {!dirty.length && (
+                            <span id="changes-save-reason" className="muted">
+                                Nothing to save yet.
+                            </span>
+                        )}
+                    </span>
+                )}
             </div>
+            <HoldNotesList />
             {changes.length > 0 && (
                 <div className="toolbar change-collapse-actions">
                     <button

@@ -11,6 +11,37 @@ _Last updated: 2026-12-08_
   - Removed `OverweightMultiplier` and weapon-stat-dependent hip-fire movement sources (`d3f85d6`).
 - **PR #34** (`4c8e021`, branch `movement/jump-height-and-passive-scope`) — Published `TapJumpHeight`, `HoldJumpHeightMin`, `HoldJumpHeightMax`, `JumpHeightMultiplier`, and `movementJumpHeight` with frame-rate range notes in locale and editor preview; restricted Movement sources to passive `Always` / `WhileHeld` (14 verified sources; removed all conditional procs and Sword guarding).
 
+## Editor UI/UX redesign, Round 1 (in review)
+
+- Branch `t3/editor-ui-redesign-round-1`: zero-jump shell (fixed top bar, validation/recovery chip
+  with F8, fixed manifest status, top-anchored dialogs), one pane geometry per width class (docked
+  context from 1024px, sheet below), "empty means unset" value editing with the core
+  `fallbackTo` metadata, and row tables for every `objectArray` (Rules, Movement Effects).
+  Headless-Chromium probes measured 0px layout shift at 1440×900, 1024×768, 820×1180 and 390×844
+  (touch).
+- Still open: the real-device keyboard checklist on iOS Safari and Android Chrome (emulation cannot
+  show the on-screen keyboard), plus the Round 2 additions to it (the 320px bottom bar, the More
+  sheet above the keyboard, the combobox sheet search with a hardware keyboard).
+
+## Editor UI/UX redesign, Round 2 (in review)
+
+- Branch `t3/editor-ui-redesign-round-2`, on top of Round 1. Round-1 fixes: combobox Backspace only
+  edits the filter (`selectorKeyAction`), row tables keyed by identity (`rowKeys`) with a per-cell
+  draft map and an always-visible Undo, Revert-rule fallback (`savedRowMatch`), the five-slot phone
+  bottom bar with a top-anchored More sheet, transposed/stacked rule cells that keep 12-digit values
+  whole at 320px, two-line column headers, selector widths from stored names, one action slot per
+  optional list, quiet disabled slots, form fields stacked below 480px, wrapping single-line text.
+- Tokens consolidated (six surfaces, three lines, three text levels, strict colour roles, no raw
+  hex outside `:root`), flat Prismatic marker, neutral deltas at value precision (`formatDelta`).
+- Curve card: commit-on-Enter/Tab/blur boundaries with interpolated shrink and hold-point grow
+  (session-only verify notes), compact segment rows, automatic saved overlay, View popover of text
+  buttons, typed x readout on fine pointers. Lists: 28px rows without hashes, one-row group headers,
+  ‹ › item stepping at every width, group member table. Movement context: posture × direction
+  matrix, visible cap notes, WhileHeld radios with None. Review → Save handoff with a prefilled
+  public-safe message. `{{` autocomplete. Movement checks use registry metadata (`isMovementView`).
+  Shortcut sheet (`?`). `scripts/editor-probe.mjs` checks V2 (Changes stays 0) and V1 at six
+  viewports.
+
 ## Pre-v2 schema and movement overhaul
 
 - The v2 integration branch includes ordered override rules, activity leaves, and the shared

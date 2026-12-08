@@ -1,14 +1,30 @@
+import { useRef } from 'react';
 import type { CurveSegment, Domain, NumericConstraints } from '../../core';
 import {
     isEditableSegment,
+    segmentBounds,
     splitCurveSegment,
     uncoveredSegmentRange,
 } from './curveValuesConversion';
+import {
+    moveBoundary,
+    moveStart,
+    removeSegment,
+    segmentsSorted,
+    sortSegments,
+    type HoldPoint,
+} from './curveBoundaries';
+import { changedSegmentKeys } from './curveChanges';
 import { numericDefault } from '../state/editing';
-import SegmentRow from './SegmentRow';
+import SegmentRow, { BoundaryInput } from './SegmentRow';
 
+/**
+ * The segment table. Contiguous segments share one boundary: segment N's To input also sets
+ * segment N+1's From (shown as derived text), so the two can never overlap or leave a gap. A
+ * boundary commits only on Enter, Tab or blur (`BoundaryInput`); growing a Linear segment adds a
+ * hold point that `onHold` reports as a session-only "verify" note.
+ */
 export default function SegmentList({
-    file,
     path,
     fieldLabel,
     segments,
@@ -17,6 +33,9 @@ export default function SegmentList({
     precision,
     itemConstraints,
     onChange,
+    onHold,
+    onDraftBoundary,
+    onStatus,
 }: {
     file: string;
     path: string;
@@ -27,29 +46,44 @@ export default function SegmentList({
     precision: number;
     itemConstraints: NumericConstraints;
     onChange(segments: unknown[]): void;
+    onHold(segment: number, hold: HoldPoint): void;
+    onDraftBoundary(x: number | undefined): void;
+    onStatus(message: string | undefined): void;
 }) {
-    function update(index: number, next: CurveSegment) {
-        onChange(segments.map((segment, i) => (index === i ? next : segment)));
-    }
-
-    function move(index: number, destination: number) {
-        const next = [...segments];
-        next.splice(destination, 0, next.splice(index, 1)[0]!);
-        onChange(next);
-    }
-
+    const root = useRef<HTMLDivElement>(null);
+    const toInputs = useRef(new Map<number, HTMLInputElement>());
     const uncovered = uncoveredSegmentRange(segments, domain);
-    function split(index: number, portions: [CurveSegment, CurveSegment]) {
-        const next = [...segments];
-        next.splice(index, 1, ...portions);
-        onChange(next);
+    const sorted = segmentsSorted(segments);
+    const editable = (index: number) => {
+        const segment = segments[index];
+        return isEditableSegment(segment) ? segment : undefined;
+    };
+    /** The next segment when it starts right after this one ends (a shared boundary). */
+    function contiguousRight(index: number): CurveSegment | undefined {
+        const left = editable(index),
+            right = editable(index + 1);
+        const leftBounds = left && segmentBounds(left),
+            rightBounds = right && segmentBounds(right);
+        return leftBounds && rightBounds && rightBounds[0] === leftBounds[1] + 1
+            ? right
+            : undefined;
+    }
+    function replace(updates: Record<number, CurveSegment>) {
+        onChange(segments.map((segment, i) => updates[i] ?? segment));
+    }
+    function focusBoundary(index: number) {
+        requestAnimationFrame(() => {
+            const input = toInputs.current.get(index);
+            input?.focus();
+            input?.select();
+        });
     }
     return (
-        <>
+        <div className="segment-list" ref={root}>
             {segments.map((segment, index) => {
                 if (!isEditableSegment(segment))
                     return (
-                        <div key={index} className="section-bar">
+                        <div key={index} className="curve-segment segment-invalid">
                             <span className="error">Segment {index + 1} has an invalid shape.</span>
                             <button
                                 onClick={() => onChange(segments.filter((_, i) => i !== index))}
@@ -58,49 +92,152 @@ export default function SegmentList({
                             </button>
                         </div>
                     );
+                const bounds = segmentBounds(segment);
+                const right = contiguousRight(index);
+                const linkedLeft = index > 0 && contiguousRight(index - 1) === segment;
+                const changed = changedSegmentKeys(saved[index], segment);
                 const portions = splitCurveSegment(segment);
+                const name = `${fieldLabel} segment ${index + 1}`;
+                const from = !bounds ? (
+                    <span className="muted">—</span>
+                ) : linkedLeft ? (
+                    <span className="mono segment-derived" aria-label={`${name} From`}>
+                        {bounds[0]}
+                    </span>
+                ) : (
+                    <BoundaryInput
+                        label={`${name} From stat value`}
+                        value={bounds[0]}
+                        changed={changed.has('From') || changed.has('Points.0.x')}
+                        validate={(value) => {
+                            const result = moveStart(segment, value, domain);
+                            return 'error' in result ? result.error : undefined;
+                        }}
+                        onDraft={onDraftBoundary}
+                        onStatus={onStatus}
+                        onCommit={(value) => {
+                            const result = moveStart(segment, value, domain);
+                            if ('error' in result) return;
+                            replace({ [index]: result.left });
+                            if (result.hold) onHold(index, result.hold);
+                        }}
+                    />
+                );
+                const to = !bounds ? (
+                    <span className="muted">—</span>
+                ) : (
+                    <BoundaryInput
+                        label={`${name} To stat value`}
+                        value={bounds[1]}
+                        changed={
+                            changed.has('To') ||
+                            (segment.Type === 'Linear' &&
+                                changed.has(`Points.${segment.Points.length - 1}.x`))
+                        }
+                        inputRef={(input) => {
+                            if (input) toInputs.current.set(index, input);
+                            else toInputs.current.delete(index);
+                        }}
+                        validate={(value) => {
+                            const result = moveBoundary(segment, right, value, domain);
+                            return 'error' in result ? result.error : undefined;
+                        }}
+                        onDraft={onDraftBoundary}
+                        onStatus={onStatus}
+                        onCommit={(value) => {
+                            const result = moveBoundary(segment, right, value, domain);
+                            if ('error' in result) return;
+                            replace({
+                                [index]: result.left,
+                                ...(right && result.right ? { [index + 1]: result.right } : {}),
+                            });
+                            if (result.hold)
+                                onHold(
+                                    result.hold.side === 'left' ? index : index + 1,
+                                    result.hold,
+                                );
+                        }}
+                    />
+                );
                 return (
                     <SegmentRow
-                        file={file}
-                        path={path}
+                        key={index}
                         fieldLabel={fieldLabel}
                         segment={segment}
                         saved={saved[index]}
                         index={index}
-                        segmentCount={segments.length}
                         domain={domain}
                         precision={precision}
                         itemConstraints={itemConstraints}
-                        onChange={(next) => update(index, next)}
-                        onSplit={portions ? () => split(index, portions) : undefined}
-                        onMoveUp={() => move(index, index - 1)}
-                        onMoveDown={() => move(index, index + 1)}
-                        onRemove={() => onChange(segments.filter((_, i) => i !== index))}
-                        key={index}
+                        from={from}
+                        to={to}
+                        onChange={(next) => replace({ [index]: next })}
+                        onSplit={
+                            portions
+                                ? () => {
+                                      const next = [...segments];
+                                      next.splice(index, 1, ...portions);
+                                      onChange(next);
+                                      // Split focuses the new boundary with its text selected.
+                                      focusBoundary(index);
+                                  }
+                                : undefined
+                        }
+                        canRemove={segments.length > 1}
+                        onRemove={() => {
+                            const result = removeSegment(segments, index);
+                            onChange(result.segments);
+                            if (result.hold) onHold(result.hold.segment, result.hold);
+                        }}
                     />
                 );
             })}
-            <button
-                disabled={!uncovered}
-                title={
-                    uncovered
-                        ? undefined
-                        : 'All stat values are covered. Split a segment to divide the range.'
-                }
-                onClick={() => {
-                    if (!uncovered) return;
-                    const value = numericDefault(
-                        { key: '', kind: 'numberArray', items: itemConstraints, description: '' },
-                        true,
-                    );
-                    onChange([
-                        ...segments,
-                        { Type: 'Constant', From: uncovered[0], To: uncovered[1], Value: value },
-                    ]);
-                }}
-            >
-                + Add segment
-            </button>
-        </>
+            <div className="segment-add">
+                <button
+                    disabled={!uncovered}
+                    aria-describedby={`${path}-segment-add-note`}
+                    onClick={() => {
+                        if (!uncovered) return;
+                        const value = numericDefault(
+                            {
+                                key: '',
+                                kind: 'numberArray',
+                                items: itemConstraints,
+                                description: '',
+                            },
+                            true,
+                        );
+                        onChange([
+                            ...segments,
+                            {
+                                Type: 'Constant',
+                                From: uncovered[0],
+                                To: uncovered[1],
+                                Value: value,
+                            },
+                        ]);
+                        // Every add action focuses what it created (M5).
+                        requestAnimationFrame(() => {
+                            const added = root.current?.querySelectorAll('.curve-segment');
+                            added?.[added.length - 1]
+                                ?.querySelector<HTMLElement>('select, input')
+                                ?.focus();
+                        });
+                    }}
+                >
+                    + Add segment
+                </button>
+                <span className="muted segment-add-note" id={`${path}-segment-add-note`}>
+                    {uncovered
+                        ? `Adds x ${uncovered[0]}–${uncovered[1]} (not covered yet)`
+                        : 'Every stat value is covered; split a segment to divide its range.'}
+                </span>
+                {!sorted && (
+                    <button type="button" onClick={() => onChange(sortSegments(segments))}>
+                        Sort segments
+                    </button>
+                )}
+            </div>
+        </div>
     );
 }

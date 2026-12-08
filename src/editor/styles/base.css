@@ -2,34 +2,80 @@
     color-scheme: dark;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 13px;
-    color: #e2e4e9;
+    color: var(--text);
     background: var(--canvas);
-    --border: #30343c;
-    --muted: #a2a9b5;
+    /* Surfaces: six steps from the canvas up. Older names alias them. */
+    --surface-canvas: #111317;
+    --surface-inset: #14161a;
+    --surface-panel: #181b20;
+    --surface-raised: #1d2026;
+    --surface-control: #22252c;
+    --surface-hover: #2c3038;
+    --canvas: var(--surface-canvas);
+    --surface-input: var(--surface-inset);
+    --surface-plot: var(--surface-inset);
+    --panel: var(--surface-panel);
+    --surface-subtle: var(--surface-panel);
+    --surface-header: var(--surface-raised);
+    --surface-overlay: var(--surface-raised);
+    --surface-selected: var(--surface-control);
+    /* Lines: dividers, then buttons and pane edges, then only what you can type into or choose
+       from. A button never uses --line-control. */
+    --line: #262a31;
+    --line-strong: #3d434e;
+    --line-strong-hover: #59606c;
+    --line-control: #667080;
+    --border: var(--line-strong);
+    /* Text: primary, secondary (labels, computed values, deltas) and tertiary (placeholders and
+       resting row actions, at least 3:1). */
+    --text: #e2e4e9;
+    --text-2: #a2a9b5;
+    --text-3: #8a93a1;
+    --muted: var(--text-2);
+    /* Colour roles: green = current, selected or yours; cyan = saved, modified, revert, focus and
+       navigation; amber and red = warning and error only. Computed data (deltas) is neutral. */
     --accent: #24ec54;
+    --accent-hover: #76f993;
+    --on-accent: #09200f;
     --info: #1cdcfc;
     --error: #ffaaa4;
     --warning: #ecc481;
-    --canvas: #111317;
-    --surface-input: #121419;
-    --surface-plot: #12151a;
-    --surface-inset: #15171b;
-    --panel: #181b20;
-    --surface-subtle: #191c21;
-    --surface-header: #1b1e23;
-    --surface-overlay: #20252d;
-    --surface-control: #22252c;
-    --surface-selected: #252a2c;
-    --surface-hover: #2c3038;
     --scroll-thumb: #6b7585;
     --scroll-edge: #8892a380;
-    --text-caption-xs: 9px;
-    --text-caption: 10px;
+    --shadow-color: #0008;
+    --shadow-overlay: 0 8px 24px var(--shadow-color);
+    --backdrop: #0009;
+    --prismatic: #c077ec;
+    --prismatic-edge: #f3daff;
+    --diff-added-text: #adf5bb;
+    --diff-added-bg: #173422;
+    --diff-removed-text: #ffbab5;
+    --diff-removed-bg: #3b2328;
+    /* Type floor is 11px: the two caption tokens alias it (sizes are 11, 12, 13, 14 and 16). */
+    --text-caption-xs: 11px;
+    --text-caption: 11px;
     --text-label-sm: 11px;
     --text-label: 12px;
+    --font-mono:
+        ui-monospace, 'Cascadia Mono', 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+    /* Geometry: every interactive size derives from these (coarse pointers override them). */
     --control-sm: 24px;
     --control: 26px;
     --control-lg: 28px;
+    --row: 28px;
+    --hit: 28px;
+    --gap: 4px;
+    --topbar: 44px;
+    --pane-header: 40px;
+    --editor-header: 48px;
+    --rail: 156px;
+    --list: 248px;
+    --outline-rail: 196px;
+    --clear-slot: 20px;
+    /* Right gutter of a field row and a table header: the revert button lives here. */
+    --revert-gutter: 40px;
+    --status-line: 24px;
+    --meta-line: 14px;
     --layer-sticky: 1;
     --layer-control: 2;
     --layer-list: 3;
@@ -57,7 +103,7 @@ select {
     font: inherit;
 }
 button {
-    border: 1px solid #6b7585;
+    border: 1px solid var(--line-strong);
     color: inherit;
     border-radius: 3px;
     background: var(--surface-control);
@@ -68,14 +114,14 @@ button {
 }
 button:hover:not(:disabled) {
     background: var(--surface-hover);
-    border-color: #8892a3;
+    border-color: var(--line-strong-hover);
 }
 button:disabled {
     opacity: 0.42;
     cursor: not-allowed;
 }
 button.primary {
-    color: #09200f;
+    color: var(--on-accent);
     background: var(--accent);
     border-color: var(--accent);
     font-weight: 650;
@@ -87,8 +133,8 @@ button.primary:disabled {
     opacity: 1;
 }
 button.primary:hover:not(:disabled) {
-    background: #76f993;
-    color: #09200f;
+    background: var(--accent-hover);
+    color: var(--on-accent);
 }
 button.danger,
 .danger {
@@ -108,7 +154,7 @@ textarea,
 select {
     width: 100%;
     min-width: 0;
-    border: 1px solid #626c7a;
+    border: 1px solid var(--line-control);
     border-radius: 3px;
     padding: 3px 6px;
     background: var(--surface-input);
@@ -120,7 +166,7 @@ input[type='number'],
 .mono,
 code,
 pre {
-    font-family: 'Cascadia Code', Consolas, ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
 }
 input[type='number'] {
@@ -129,7 +175,9 @@ input[type='number'] {
 input[type='number']::-webkit-inner-spin-button {
     opacity: 0.4;
 }
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
+    flex: none;
     width: 13px;
     min-height: 13px;
     height: 13px;
@@ -262,20 +310,39 @@ small {
 }
 .workspace {
     display: grid;
-    grid-template-columns: 156px minmax(0, 1fr);
-    grid-template-rows: 48px minmax(0, 1fr);
-    height: 100dvh;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    grid-template-rows: var(--topbar) minmax(0, 1fr);
+    height: var(--vv-h, 100dvh);
     overflow: hidden;
 }
+/* Fixed tracks, no wrapping: no status, count or label change can resize the top bar (Z4). */
 .topbar {
     grid-column: 1 / -1;
-    display: flex;
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr) auto;
     align-items: center;
-    gap: 16px;
-    padding: 0 12px;
+    gap: 8px;
+    padding-right: 12px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-header);
     min-width: 0;
+}
+.topbar > .brand {
+    min-width: 0;
+    padding-left: 12px;
+    overflow: hidden;
+}
+.topbar > .toolbar {
+    flex-wrap: nowrap;
+}
+.primary-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+.primary-actions > .status-chip {
+    margin-left: auto;
 }
 .source-label {
     color: var(--muted);
@@ -287,42 +354,191 @@ small {
     font-size: var(--text-label);
 }
 .quick-jump-button {
+    display: flex;
+    flex: 0 1 240px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+    overflow: hidden;
     background: transparent;
     color: var(--muted);
-    display: flex;
-    gap: 16px;
-    min-width: 112px;
-    align-items: center;
-    margin-left: auto;
+    white-space: nowrap;
+}
+.quick-jump-button > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 kbd {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: 18px;
-    font:
-        10px 'Cascadia Code',
-        Consolas,
-        monospace;
+    font: 11px var(--font-mono);
     line-height: 16px;
     color: var(--muted);
     border: 1px solid var(--border);
     border-radius: 2px;
     padding: 0 3px;
 }
+/* Manifest status: one fixed-size button; the full state and Refresh live in its popover (J1). */
+.manifest-status-root,
+.reason-button {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+}
 .manifest-status {
-    font-size: var(--text-label-sm);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    inline-size: 92px;
+    padding: 0 6px;
+    overflow: hidden;
     background: transparent;
     border-color: transparent;
     color: var(--muted);
-    padding: 0 4px;
+    font-size: var(--text-label-sm);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
-.manifest-status.ready {
+.manifest-status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.manifest-status-popover,
+.reason-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: var(--layer-popup);
+    width: max-content;
+    max-width: min(300px, calc(100vw - 24px));
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--surface-overlay);
+    box-shadow: 0 8px 24px var(--shadow-color);
+    color: var(--text);
+    font-size: var(--text-label);
+    line-height: 17px;
+    white-space: normal;
+}
+.manifest-status-popover > p {
+    margin: 0 0 8px;
+}
+.manifest-status-popover[hidden],
+.reason-popover[hidden] {
+    display: none;
+}
+/* Unavailable actions stay clickable so the reason can be read (no tooltip-only facts, D11).
+   One quiet style for every ReasonButton, primary or not (F19). */
+button.is-unavailable,
+button.primary.is-unavailable,
+button.is-unavailable:hover:not(:disabled),
+button.primary.is-unavailable:hover:not(:disabled) {
+    border-color: var(--line);
+    background: transparent;
+    color: var(--text-3);
+    opacity: 1;
+    cursor: help;
+}
+/* Validation and recovery: a fixed-width chip with an overlay list (J4, J5). */
+.status-chip {
+    position: static;
+    display: inline-flex;
+    flex: none;
+    align-items: stretch;
+}
+.status-chip > button {
+    min-height: var(--control);
+    border-radius: 0;
+    background: transparent;
+}
+.status-chip > button:first-child {
+    border-radius: 3px 0 0 3px;
+}
+.status-chip > button:nth-child(3) {
+    border-radius: 0 3px 3px 0;
+}
+.status-chip-step {
+    width: 22px;
+    padding: 0;
     color: var(--muted);
 }
-.manifest-status.error {
+.status-chip-label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-inline-size: 9ch;
+    margin: 0 -1px;
+    font-variant-numeric: tabular-nums;
+}
+.status-chip-error .status-chip-label {
+    color: var(--error);
+}
+.status-chip-warning .status-chip-label {
     color: var(--warning);
+}
+.status-chip-dot {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--warning);
+}
+/* XL/L: the list overlays the context column, never the field it navigates to (N5). */
+.status-panel {
+    position: fixed;
+    top: var(--topbar);
+    right: 0;
+    bottom: 0;
+    z-index: var(--layer-context);
+    display: flex;
+    flex-direction: column;
+    width: max(320px, calc((100vw - var(--rail) - var(--list)) * 0.4));
+    border-left: 1px solid var(--line-strong);
+    background: var(--surface-overlay);
+    box-shadow: -8px 0 24px var(--shadow-color);
+}
+.status-panel[hidden] {
+    display: none;
+}
+.status-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--pane-header);
+    padding: 4px 8px 4px 12px;
+    border-bottom: 1px solid var(--border);
+}
+.status-panel-header > h2 {
+    font-size: var(--text-label);
+}
+.status-panel-keys {
+    margin-left: auto;
+    font-size: var(--text-label-sm);
+}
+.status-panel-body {
+    flex: 1;
+    padding: 4px 12px 12px;
+    font-size: var(--text-label);
+}
+.status-issues {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.status-issue-path {
+    display: block;
+    overflow-wrap: anywhere;
+}
+.status-panel-recovery {
+    margin: 8px 0;
 }
 .change-controls {
     display: flex;
@@ -336,35 +552,20 @@ kbd {
     background: transparent;
 }
 .changes-indicator.has-changes {
-    color: var(--accent);
-    border-color: #46634c;
-}
-.count-badge {
-    font:
-        11px 'Cascadia Code',
-        Consolas,
-        monospace;
-    background: #30363e;
     color: var(--info);
+}
+/* Fixed width up to three digits (99+), so a growing count never shifts its neighbours (J2). */
+.count-badge {
+    display: inline-block;
+    min-inline-size: calc(3ch + 8px);
+    padding: 0 4px;
     border-radius: 3px;
-    padding: 0 5px;
-    min-width: 18px;
-    text-align: center;
+    background: var(--surface-hover);
+    color: var(--info);
+    font: 11px var(--font-mono);
+    font-variant-numeric: tabular-nums;
     line-height: 18px;
-}
-.toolbar-manifest {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    min-width: 0;
-}
-.toolbar-manifest .manifest-status {
-    display: inline-flex;
-    align-items: center;
-    max-width: 130px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    text-align: center;
 }
 .account-button {
     display: inline-flex;
@@ -402,7 +603,7 @@ kbd {
     border: 1px solid var(--border);
     border-radius: 4px;
     background: var(--surface-header);
-    box-shadow: 0 8px 24px #0008;
+    box-shadow: 0 8px 24px var(--shadow-color);
 }
 .more-menu-identity {
     display: grid;
@@ -436,7 +637,7 @@ kbd {
 }
 .sidebar {
     border-right: 1px solid var(--border);
-    background: #17191e;
+    background: var(--surface-inset);
     display: flex;
     flex-direction: column;
     padding: 12px 0 8px;
@@ -463,13 +664,13 @@ kbd {
     border-left: 2px solid transparent;
 }
 .sidebar[data-navigation-active='true'] {
-    background-color: #202a31;
+    background-color: color-mix(in srgb, var(--info) 8%, var(--surface-panel));
     box-shadow: inset 0 0 0 2px var(--info);
 }
 .sidebar > button[aria-current] {
     border-left-color: var(--accent);
-    background: #24272e;
-    color: #f1f3f5;
+    background: var(--surface-control);
+    color: var(--text);
 }
 .sidebar > button > span:nth-child(2) {
     flex: 1;
@@ -481,17 +682,32 @@ kbd {
     font-size: var(--text-caption);
     line-height: 16px;
 }
-.sidebar-footer .help {
-    font-size: var(--text-caption);
-    margin: 12px 0 0;
+.sidebar-footer {
+    display: grid;
+    gap: 6px;
 }
-.status-dot {
-    width: 5px;
-    height: 5px;
-    display: inline-block;
-    border-radius: 50%;
-    background: var(--accent);
-    margin-right: 6px;
+.shortcuts-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-self: start;
+    min-height: var(--control);
+    padding: 2px 4px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+}
+.status-panel-steps {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: auto;
+}
+.status-panel-steps > button {
+    font-size: var(--text-label-sm);
+}
+.status-panel-keys + .status-panel-steps {
+    margin-left: 8px;
 }
 .main {
     min-width: 0;
@@ -504,9 +720,6 @@ kbd {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 0;
-    padding: 2px 8px 2px 12px;
-    border-bottom: 1px solid var(--border);
     color: var(--muted);
     font-size: var(--text-label);
 }
@@ -514,25 +727,11 @@ kbd {
     flex: 1;
     min-width: 0;
 }
-.validation {
-    font-size: var(--text-label-sm);
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-    background: #15181c;
-}
-.validation > summary {
-    padding: 5px 12px;
-    min-height: var(--control-lg);
-}
-.validation-issues {
-    max-height: 96px;
-    overflow: auto;
-    padding: 0 12px;
-}
 .validation-issue {
     display: flex;
     align-items: flex-start;
     gap: 8px;
+    border-bottom: 1px solid var(--line);
 }
 .validation-issue p {
     flex: 1;
@@ -543,9 +742,6 @@ kbd {
     flex: none;
     margin-top: 6px;
 }
-.validation.has-errors {
-    background: #231c1d;
-}
 .stat-view {
     display: flex;
     flex: 1;
@@ -553,44 +749,71 @@ kbd {
     min-height: 0;
     min-width: 0;
 }
-.page-heading {
+/* Stat name, tabs, the outline trigger and file metadata share one row (D6). */
+.tab-row {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
-    gap: 16px;
-    min-height: 40px;
-    padding: 0 16px;
+    gap: 8px;
+    min-width: 0;
+    min-height: 37px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
 }
-.page-heading h1 {
-    font-size: 14px;
-}
-.page-heading code {
-    font-size: var(--text-label-sm);
-    flex: 1;
-}
-.page-heading > span {
-    font-size: var(--text-label-sm);
+.tab-row-title {
+    flex: none;
+    margin-right: 8px;
+    font-size: 16px;
 }
 .tabs {
     display: flex;
-    gap: 4px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
+    flex: 0 1 auto;
+    gap: 2px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
 }
 .tabs button {
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    border-radius: 0;
-    padding: 6px 12px;
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex: none;
+    min-height: 36px;
+    padding: 6px 16px 6px 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    white-space: nowrap;
 }
 .tabs button[aria-selected='true'] {
     border-bottom-color: var(--accent);
-    color: #edf1f7;
+    color: var(--text);
     background: transparent;
+}
+/* A zero-width change marker inside reserved padding: tabs never grow (J3). */
+.tabs button[data-changed]::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--status-modified);
+}
+.tab-row-slot {
+    flex: none;
+    margin-left: auto;
+}
+.tab-row-meta {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    font-size: var(--text-label-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .tab-panel {
     flex: 1;
@@ -601,6 +824,7 @@ kbd {
 .scroll-pane {
     min-height: 0;
     overflow: auto;
+    scrollbar-gutter: stable;
     scrollbar-width: thin;
     scrollbar-color: var(--scroll-thumb) transparent;
     overscroll-behavior: contain;
@@ -608,6 +832,6 @@ kbd {
 
 input::placeholder,
 textarea::placeholder {
-    color: #9aa3b0;
+    color: var(--text-3);
     opacity: 1;
 }
