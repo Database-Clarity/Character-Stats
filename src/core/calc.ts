@@ -4,13 +4,23 @@ import type {
     Override,
     SuperOverride,
     MovementEffectType,
+    MovementDirection,
+    MovementPosture,
+    BaseActivityValue,
+    ActivityValue,
+    RuleMatch,
 } from './entities';
 import type { StatSource, MovementSource } from './sources';
 import { evaluateCurve, roundValue, type Curve } from './curves';
 
 export type ActivityMode = 'PVE' | 'PVP';
 
-export interface LoadoutOptions {
+export interface RuleContext {
+    subclassHash?: number;
+    superHash?: number;
+}
+
+export interface LoadoutOptions extends RuleContext {
     /** Hashes of the overrides equipped in this loadout. Defaults to an empty list. */
     activeOverrides?: readonly number[];
     activity?: ActivityMode;
@@ -18,14 +28,39 @@ export interface LoadoutOptions {
 
 function loadoutOverrides(source: StatSource, activeOverrides: readonly number[] = []) {
     const active = new Set(activeOverrides);
-    return (source.Overrides ?? []).filter((override) => active.has(override.Hash));
+    return (source.Overrides ?? []).filter(
+        ({ Hash, AlsoMatches }) =>
+            active.has(Hash) || AlsoMatches?.some((hash) => active.has(hash)),
+    );
+}
+
+export function activityValue(value: BaseActivityValue, activity: ActivityMode): number;
+export function activityValue(
+    value: ActivityValue | undefined,
+    activity: ActivityMode,
+): number | undefined;
+export function activityValue(value: ActivityValue | undefined, activity: ActivityMode) {
+    return activity === 'PVP' ? (value?.pvp ?? value?.pve) : value?.pve;
+}
+
+export function matchesRule(
+    match: RuleMatch,
+    ability: Ability | SuperAbility,
+    context: RuleContext = {},
+): boolean {
+    const superHash =
+        context.superHash ?? ('ActiveRegenScalar' in ability ? ability.Hash : undefined);
+    return (
+        (match.Ability === undefined || match.Ability === ability.Hash) &&
+        (match.Subclass === undefined || match.Subclass === context.subclassHash) &&
+        (match.Super === undefined || match.Super === superHash)
+    );
 }
 
 export interface CooldownResult {
     cooldown: number;
     effectiveBase: number;
     appliedOverrides: number[];
-    unresolved: { hash: number; message: string }[];
 }
 
 export function calculateCooldown(
@@ -34,64 +69,45 @@ export function calculateCooldown(
     cooldownScalars: Curve | undefined,
     statValue: number,
     activity: ActivityMode = 'PVE',
+    context: RuleContext = {},
 ): CooldownResult {
     if (!Number.isFinite(statValue)) {
         throw new Error('Stat value must be finite');
     }
-    let base =
-        activity === 'PVP'
-            ? (ability.PVPBaseCooldown ?? ability.BaseCooldown)
-            : ability.BaseCooldown;
-    const appliedOverrides: number[] = [],
-        unresolved: CooldownResult['unresolved'] = [];
-    const applicable: { override: Override | SuperOverride; indices: number[] }[] = [];
+    let base = activityValue(ability.BaseCooldown, activity);
+    const appliedOverrides: number[] = [];
+    const scalars: number[] = [];
     for (const override of overrides) {
-        const indices: number[] = [];
-        override.Requirements.forEach((req, i) => {
-            if (req < 0) {
-                unresolved.push({ hash: req, message: 'subclass filter, cannot resolve' });
-            }
-            if (req === 0 || req === ability.Hash) {
-                indices.push(i);
-            }
-        });
-        if (indices.length) {
-            applicable.push({ override, indices });
-            appliedOverrides.push(override.Hash);
+        let applied = false;
+        for (const rule of override.Rules) {
+            if (!matchesRule(rule.Match, ability, context)) continue;
+            const replacement = activityValue(rule.CooldownOverride, activity);
+            const scalar = activityValue(rule.Scalar, activity);
+            const other =
+                'ActiveRegenOverride' in rule
+                    ? activityValue(rule.ActiveRegenOverride, activity)
+                    : 'ChunkEnergyOverride' in rule
+                      ? activityValue(rule.ChunkEnergyOverride, activity)
+                      : undefined;
+            if (replacement !== undefined) base = replacement;
+            if (scalar !== undefined) scalars.push(scalar);
+            applied ||= replacement !== undefined || scalar !== undefined || other !== undefined;
         }
+        if (applied) appliedOverrides.push(override.Hash);
     }
-    // Replacement precedes all multiplicative scalars, including stacked overrides.
-    for (const { override } of applicable) {
-        const replacement =
-            activity === 'PVP'
-                ? (override.PVPCooldownOverride ?? override.CooldownOverride)
-                : override.CooldownOverride;
-        if (replacement !== undefined) {
-            base = replacement;
-        }
-    }
-    for (const { override, indices } of applicable) {
-        const scalars =
-            activity === 'PVP' ? (override.PVPScalar ?? override.Scalar) : override.Scalar;
-        for (const index of indices) {
-            base *= scalars?.[index] ?? 1;
-        }
-    }
+    for (const scalar of scalars) base *= scalar;
     let scalar = 1;
     if (!('ActiveRegenScalar' in ability) && cooldownScalars !== undefined) {
-        scalar = evaluateCurve(
-            cooldownScalars,
-            Math.max(0, Math.min(100, Math.trunc(statValue))),
-            [0, 100],
-        );
+        scalar = evaluateCurve(cooldownScalars, baseStat(statValue), [0, 100]);
     }
     return {
         cooldown: roundValue(base * scalar, 3),
         effectiveBase: base,
         appliedOverrides,
-        unresolved,
     };
 }
+
+const baseStat = (statValue: number) => Math.max(0, Math.min(100, Math.trunc(statValue)));
 
 export function effectiveCooldown(
     source: StatSource,
@@ -99,6 +115,7 @@ export function effectiveCooldown(
     statValue: number,
     overrides = source.Overrides ?? [],
     activity: ActivityMode = 'PVE',
+    context: RuleContext = {},
 ): CooldownResult {
     return calculateCooldown(
         ability,
@@ -106,6 +123,7 @@ export function effectiveCooldown(
         source.Fields.CooldownScalars as Curve | undefined,
         statValue,
         activity,
+        context,
     );
 }
 
@@ -114,7 +132,7 @@ export function loadoutCooldown(
     source: StatSource,
     ability: Ability | SuperAbility,
     statValue: number,
-    { activeOverrides, activity }: LoadoutOptions = {},
+    { activeOverrides, activity, ...context }: LoadoutOptions = {},
 ): CooldownResult {
     return effectiveCooldown(
         source,
@@ -122,48 +140,56 @@ export function loadoutCooldown(
         statValue,
         loadoutOverrides(source, activeOverrides),
         activity,
+        context,
     );
+}
+
+export function calculateChunkEnergy(
+    ability: Ability,
+    overrides: readonly (Override | SuperOverride)[] = [],
+    activity: ActivityMode = 'PVE',
+    context: RuleContext = {},
+): number {
+    let scalar = activityValue(ability.ChunkEnergyScalar, activity);
+    for (const override of overrides) {
+        for (const rule of override.Rules) {
+            if ('ChunkEnergyOverride' in rule && matchesRule(rule.Match, ability, context)) {
+                scalar = activityValue(rule.ChunkEnergyOverride, activity) ?? scalar;
+            }
+        }
+    }
+    return scalar;
 }
 
 export function calculateActiveRegen(
     ability: SuperAbility,
     curve: Curve,
     statValue: number,
-    overrides: readonly SuperOverride[] = [],
+    overrides: readonly (Override | SuperOverride)[] = [],
     activity: ActivityMode = 'PVE',
+    context: RuleContext = {},
 ): number {
     if (!Number.isFinite(statValue)) {
         throw new Error('Stat value must be finite');
     }
-    let activeScalar =
-        activity === 'PVP'
-            ? (ability.PVPActiveRegenScalar ?? ability.ActiveRegenScalar)
-            : ability.ActiveRegenScalar;
+    let scalar = activityValue(ability.ActiveRegenScalar, activity);
     for (const override of overrides) {
-        const values =
-            activity === 'PVP'
-                ? (override.PVPActiveRegenOverride ?? override.ActiveRegenOverride)
-                : override.ActiveRegenOverride;
-        if (!values) continue;
-        override.Requirements.forEach((req, i) => {
-            if (req === 0 || req === ability.Hash) {
-                const replacement = values[i];
-                if (replacement !== undefined) activeScalar = replacement;
+        for (const rule of override.Rules) {
+            if ('ActiveRegenOverride' in rule && matchesRule(rule.Match, ability, context)) {
+                scalar = activityValue(rule.ActiveRegenOverride, activity) ?? scalar;
             }
-        });
+        }
     }
-    return (
-        activeScalar *
-        evaluateCurve(curve, Math.max(0, Math.min(100, Math.trunc(statValue))), [0, 100])
-    );
+    return scalar * evaluateCurve(curve, baseStat(statValue), [0, 100]);
 }
 
 export function effectiveActiveRegen(
     source: StatSource,
     ability: SuperAbility,
     statValue: number,
-    overrides: readonly SuperOverride[] = (source.Overrides as SuperOverride[] | undefined) ?? [],
+    overrides = source.Overrides ?? [],
     activity: ActivityMode = 'PVE',
+    context: RuleContext = {},
 ): number {
     const curve = (
         activity === 'PVP'
@@ -173,7 +199,7 @@ export function effectiveActiveRegen(
     if (curve === undefined) {
         throw new Error('Super energy gain curve is required for active regen');
     }
-    return calculateActiveRegen(ability, curve, statValue, overrides, activity);
+    return calculateActiveRegen(ability, curve, statValue, overrides, activity, context);
 }
 
 /** Calculates active Super regeneration using only the loadout's active hashes, in source order. */
@@ -181,7 +207,7 @@ export function loadoutActiveRegen(
     source: StatSource,
     ability: SuperAbility,
     statValue: number,
-    { activeOverrides, activity }: LoadoutOptions = {},
+    { activeOverrides, activity, ...context }: LoadoutOptions = {},
 ): number {
     return effectiveActiveRegen(
         source,
@@ -189,6 +215,7 @@ export function loadoutActiveRegen(
         statValue,
         loadoutOverrides(source, activeOverrides),
         activity,
+        context,
     );
 }
 
@@ -221,13 +248,9 @@ export function effectiveSuperDuration(
     );
 }
 
-export interface MovementSpeedInput {
-    classHash: number;
-    activity: ActivityMode;
-    /** Active sources only; callers resolve equipped and held-weapon activation. */
-    sources: readonly { hash: number; stacks?: number; boosted?: boolean }[];
-    direction: 'Forward' | 'Strafe';
-    posture: 'Standing' | 'Crouched';
+export interface MovementSpeedInput extends MovementJumpHeightInput {
+    direction: MovementDirection;
+    posture: MovementPosture;
     sprint?: boolean;
 }
 
@@ -240,8 +263,13 @@ export interface MovementSpeedResult {
 export interface MovementJumpHeightInput {
     classHash: number;
     activity: ActivityMode;
-    /** Active sources only; callers resolve equipped and held-weapon activation. */
-    sources: readonly { hash: number; stacks?: number; boosted?: boolean }[];
+    /** Callers resolve equipped and held sources. Set sources also require an equipped piece count. */
+    sources: readonly {
+        hash: number;
+        stacks?: number;
+        boosted?: boolean;
+        equippedPieces?: number;
+    }[];
 }
 
 export interface MovementJumpHeightResult {
@@ -251,15 +279,16 @@ export interface MovementJumpHeightResult {
     holdMax: number;
 }
 
-function resolveMovementContext(input: MovementJumpHeightInput, source: MovementSource) {
+function resolveMovementContext(
+    input: MovementJumpHeightInput,
+    source: MovementSource,
+    posture?: MovementPosture,
+) {
     const character = source.Classes.find((entry) => entry.ClassHash === input.classHash);
     if (!character) throw new Error('Unknown movement class ' + input.classHash);
     if (input.activity !== 'PVE' && input.activity !== 'PVP') throw new Error('Unknown activity');
     const rules = source.Rules;
-    let mobility =
-        input.activity === 'PVP'
-            ? (character.BaseMobilityPVP ?? character.BaseMobility)
-            : character.BaseMobility;
+    let mobility = activityValue(character.BaseMobility, input.activity);
     let sprintBoost = 0;
     let strafeAdditive = 0;
     let crouchAdditive = 0;
@@ -271,6 +300,8 @@ function resolveMovementContext(input: MovementJumpHeightInput, source: Movement
         number
     > = {
         ForwardMultiplier: 1,
+        LongitudinalMultiplier: 1,
+        SidewaysMultiplier: 1,
         SprintMultiplier: 1,
         StrafeMultiplier: 1,
         CrouchMultiplier: 1,
@@ -291,11 +322,18 @@ function resolveMovementContext(input: MovementJumpHeightInput, source: Movement
         if (activeSourceHashes.has(entry.Hash))
             throw new Error('Duplicate active movement source ' + entry.Hash);
         activeSourceHashes.add(entry.Hash);
+        if (entry.RefType === 'equipableItemSet') {
+            const pieces = active.equippedPieces ?? 0;
+            if (!Number.isSafeInteger(pieces) || pieces < 0)
+                throw new Error('Equipped set pieces must be a nonnegative integer');
+            if (entry.RequiredPieces === undefined || pieces < entry.RequiredPieces) continue;
+        }
         const stacks = active.stacks ?? 1;
         if (!Number.isSafeInteger(stacks) || stacks < 1)
             throw new Error('Source stacks must be a positive integer');
         // boosted is the caller's assertion that every BoostRequiresAll hash is equipped.
         for (const effect of entry.Effects) {
+            if (effect.Posture !== undefined && effect.Posture !== posture) continue;
             const values =
                 active.boosted && entry.BoostRequiresAll?.length
                     ? (effect.BoostedValues ?? effect.Values)
@@ -327,14 +365,15 @@ export function movementSpeed(
     input: MovementSpeedInput,
     source: MovementSource,
 ): MovementSpeedResult {
-    const { character, rules, mobility, sprintBoost, strafeAdditive, crouchAdditive, multipliers } =
-        resolveMovementContext(input, source);
-    if (!['Forward', 'Strafe'].includes(input.direction))
+    if (!['Forward', 'Backward', 'Sideways'].includes(input.direction))
         throw new Error('Unknown movement direction');
     if (!['Standing', 'Crouched'].includes(input.posture))
         throw new Error('Unknown movement posture');
     if (input.sprint && (input.direction !== 'Forward' || input.posture !== 'Standing'))
         throw new Error('Sprint requires forward standing movement');
+    const { character, rules, mobility, sprintBoost, strafeAdditive, crouchAdditive, multipliers } =
+        resolveMovementContext(input, source, input.posture);
+    const strafe = input.direction !== 'Forward';
     let speed: number;
     if (input.sprint) {
         const baseSprint = Math.max(character.BaseSprintSpeed, sprintBoost);
@@ -342,23 +381,25 @@ export function movementSpeed(
             baseSprint *
             multipliers.SprintMultiplier *
             multipliers.ForwardMultiplier *
+            multipliers.LongitudinalMultiplier *
             multipliers.GroundedMultiplier;
     } else {
         let baseWalk = evaluateCurve(rules.WalkSpeed, mobility, [0, 100]);
-        if (input.direction === 'Strafe') baseWalk *= rules.StrafeMultiplier;
+        if (strafe) baseWalk *= rules.StrafeMultiplier;
         if (input.posture === 'Crouched') baseWalk *= rules.CrouchMultiplier;
         // Additive bonuses apply to the base lane before multiplicative modifiers.
-        if (input.direction === 'Strafe') baseWalk += strafeAdditive;
+        if (strafe) baseWalk += strafeAdditive;
         if (input.posture === 'Crouched') baseWalk += crouchAdditive;
         speed = Math.max(0, baseWalk);
         if (input.direction === 'Forward') speed *= multipliers.ForwardMultiplier;
-        if (input.direction === 'Strafe') speed *= multipliers.StrafeMultiplier;
+        if (input.direction === 'Sideways') speed *= multipliers.SidewaysMultiplier;
+        else speed *= multipliers.LongitudinalMultiplier;
+        if (strafe) speed *= multipliers.StrafeMultiplier;
         if (input.posture === 'Crouched') speed *= multipliers.CrouchMultiplier;
         speed *= multipliers.GroundedMultiplier;
     }
     let cappedBy: NonNullable<MovementSpeedResult['cappedBy']> = 'ForwardSpeedCap';
-    if (input.direction === 'Strafe' && rules.StrafeSpeedCap < rules[cappedBy])
-        cappedBy = 'StrafeSpeedCap';
+    if (strafe && rules.StrafeSpeedCap < rules[cappedBy]) cappedBy = 'StrafeSpeedCap';
     if (input.posture === 'Crouched' && rules.CrouchSpeedCap < rules[cappedBy])
         cappedBy = 'CrouchSpeedCap';
     const cap = rules[cappedBy];

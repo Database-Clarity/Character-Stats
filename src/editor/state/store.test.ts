@@ -137,6 +137,28 @@ describe('editor in-memory state', () => {
         expect(state.issues).toEqual([]);
         expect(state.sources.stats).toHaveLength(statRegistry.length);
     });
+    it('reports dangling Super selectors in another file after editing the Super collection', () => {
+        const state = initial();
+        const file = 'sources/stats/super.json';
+        const source = state.values[file] as { Abilities: { Hash: number }[] };
+        const edited = editorReducer(state, {
+            type: 'set',
+            file,
+            value: {
+                ...source,
+                Abilities: source.Abilities.filter(({ Hash }) => Hash !== 2529942645),
+            },
+        });
+        expect(deriveEditorState(edited).issues).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    path: expect.stringMatching(/\.Overrides\[\d+\]\.Rules\[\d+\]\.Match\.Super$/),
+                    message: 'Unknown Super hash 2529942645',
+                }),
+            ]),
+        );
+    });
+
     it('validates edits using core rules and discards a file without mutating originals', () => {
         const state = initial();
         const path = 'sources/movement.json';
@@ -384,8 +406,8 @@ describe('rebase merges remote edits per path', () => {
     interface Ability {
         Hash: number;
         Name: string;
-        BaseCooldown: number;
-        ChunkEnergyScalar: number;
+        BaseCooldown: { pve: number; pvp?: number };
+        ChunkEnergyScalar: { pve: number; pvp?: number };
     }
     interface GrenadeFile {
         Abilities: Ability[];
@@ -402,9 +424,9 @@ describe('rebase merges remote edits per path', () => {
     const localeOf = (state: State) => structuredClone(state.values[localePath]) as LocaleFile;
     const abilityIn = (value: unknown, name: string) =>
         (value as GrenadeFile).Abilities.find((ability) => ability.Name === name);
-    const cooldownIn = (value: unknown, name: string) => abilityIn(value, name)?.BaseCooldown;
+    const cooldownIn = (value: unknown, name: string) => abilityIn(value, name)?.BaseCooldown.pve;
     const withCooldown = (grenade: GrenadeFile, name: string, seconds: number) => {
-        abilityIn(grenade, name)!.BaseCooldown = seconds;
+        abilityIn(grenade, name)!.BaseCooldown.pve = seconds;
         return grenade;
     };
     const withLocaleLeaf = (locale: LocaleFile, key: string, value: string): LocaleFile => ({
@@ -457,7 +479,7 @@ describe('rebase merges remote edits per path', () => {
         expect(derived.changes).toHaveLength(1);
         expect(derived.changes[0]).toMatchObject({
             file: grenadePath,
-            field: 'BaseCooldown',
+            field: 'BaseCooldown.pve',
             after: 200,
         });
     });
@@ -512,7 +534,7 @@ describe('rebase merges remote edits per path', () => {
         expect(restored.conflicts).toEqual([]);
         expect(abilityIn(restored.values[grenadePath], AXION)).toEqual({
             ...axion,
-            BaseCooldown: 200,
+            BaseCooldown: { pve: 200 },
         });
 
         const edited = edit(base, grenadePath, withCooldown(grenadeOf(base), AXION, 200));

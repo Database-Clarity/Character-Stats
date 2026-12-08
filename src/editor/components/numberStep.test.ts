@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { overrideSpec } from '../../core';
+import { overrideRuleSpec } from '../../core';
 import { numberStep } from './numberStep';
 
 describe('numberStep', () => {
@@ -22,14 +22,15 @@ describe('numberStep', () => {
         expect(numberStep(1, { exclusiveMin: 0, max: 1 })).toBe(0.01);
     });
     it('uses declared field precision for integral values', () => {
-        const scalar = overrideSpec.fields.find((field) => field.key === 'Scalar');
-        const chunkEnergy = overrideSpec.fields.find(
+        const scalar = overrideRuleSpec.fields.find((field) => field.key === 'Scalar')?.entity
+            ?.fields[0];
+        const chunkEnergy = overrideRuleSpec.fields.find(
             (field) => field.key === 'ChunkEnergyOverride',
-        );
-        if (!scalar || !chunkEnergy) throw new Error('Missing override parallel fields');
+        )?.entity?.fields[0];
+        if (!scalar || !chunkEnergy) throw new Error('Missing activity fields');
 
-        expect(numberStep(1, scalar.items)).toBe(0.01);
-        expect(numberStep(1, chunkEnergy.items)).toBe(0.01);
+        expect(numberStep(1, scalar)).toBe(0.01);
+        expect(numberStep(1, chunkEnergy)).toBe(0.01);
         expect(numberStep(1, { round: 2 })).toBe(0.01);
     });
     it('keeps integer controls integral', () => {

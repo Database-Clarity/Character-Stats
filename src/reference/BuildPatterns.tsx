@@ -314,8 +314,8 @@ export function MovementCard({ loadout }: { loadout: Loadout }) {
                     )}
                 </dl>
                 <div className="speeds">
-                    {speeds.map(({ label, speed, cappedBy }) => (
-                        <div className="speed" key={label}>
+                    {speeds.map(({ label, speed, cappedBy, sprint }) => (
+                        <div className={sprint ? 'speed speed-sprint' : 'speed'} key={label}>
                             <span>{label}</span>
                             <strong>
                                 {number(speed)} <small>m/s</small>

@@ -44,9 +44,9 @@ consumers must retain their exact v1 paths rather than deriving a directory.
 
 ## Example: showing a cooldown
 
-Stat keys are decimal-string manifest hashes. An ability's cooldown at a stat value is its
-`BaseCooldown`, then the applicable overrides, then the stat's `CooldownScalars` curve (stat 0-100,
-index = stat value). Curves are already expanded to arrays.
+Stat keys are decimal-string Manifest hashes. In v2, each stat's abilities are under
+`Abilities`, including Supers. Read the ability's activity value, apply matching overrides,
+then multiply by the stat's expanded `CooldownScalars` curve for non-Super abilities.
 
 ```ts
 import type { Class, Grenade, Melee } from './character-stats';
@@ -54,30 +54,44 @@ import type { Class, Grenade, Melee } from './character-stats';
 function cooldown(
     stat: Class | Grenade | Melee,
     abilityHash: number,
-    activeOverrides: number[],
+    activeOverrides: ReadonlySet<number>,
     statValue: number,
+    { pvp = false, subclassHash, superHash }: {
+        pvp?: boolean;
+        subclassHash?: number;
+        superHash?: number;
+    } = {},
 ): number {
-    const ability = stat.Abilities.find((a) => a.Hash === abilityHash)!;
-    // Active overrides that apply to this ability, with the Requirements indices that matched.
-    const applied = stat.Overrides.filter((o) => activeOverrides.includes(o.Hash))
-        .map((o) => ({
-            o,
-            indices: o.Requirements.flatMap((r, i) => (r === 0 || r === abilityHash ? [i] : [])),
-        }))
-        .filter(({ indices }) => indices.length);
-    let seconds = ability.BaseCooldown;
-    for (const { o } of applied) seconds = o.CooldownOverride ?? seconds; // last replacement wins
-    for (const { o, indices } of applied) for (const i of indices) seconds *= o.Scalar?.[i] ?? 1;
+    const ability = stat.Abilities.find((entry) => entry.Hash === abilityHash);
+    if (!ability) throw new Error('Unknown ability');
+    const activityValue = (value?: { pve?: number; pvp?: number }) =>
+        pvp ? value?.pvp ?? value?.pve : value?.pve;
+    const rules = stat.Overrides
+        .filter((entry) => activeOverrides.has(entry.Hash) ||
+            entry.AlsoMatches?.some((hash) => activeOverrides.has(hash)))
+        .flatMap((entry) => entry.Rules.filter(({ Match }) =>
+            (Match.Ability === undefined || Match.Ability === abilityHash) &&
+            (Match.Subclass === undefined || Match.Subclass === subclassHash) &&
+            (Match.Super === undefined || Match.Super === superHash),
+        ));
+
+    let seconds = activityValue(ability.BaseCooldown)!;
+    for (const rule of rules) seconds = activityValue(rule.CooldownOverride) ?? seconds;
+    for (const rule of rules) seconds *= activityValue(rule.Scalar) ?? 1;
     const index = Math.max(0, Math.min(100, Math.trunc(statValue)));
     return Number((seconds * stat.CooldownScalars[index]!).toFixed(3));
 }
-// cooldown(data['1735777505'], grenadeHash, [aspectHash], 70) // 1735777505 is the Grenade stat
 ```
 
-- A `Requirements` entry of `0` matches every ability in the stat, a positive entry matches one ability, and a **negative** entry is a negated subclass hash that your app must resolve (apply the override only when that subclass is active). `Scalar` entries are per requirement index.
-- Super cooldowns do not use `CooldownScalars` (leave out the last factor); Super stat `SuperAbilities` replace `Abilities`.
-- Super duration: `BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100)`, rounded to 2 decimals.
-- Movement speeds are described by `Movement.Rules`, `Classes` and `Sources`; the exact order of operations is in the movement section of the [development guide](docs/DEVELOPMENT.md#movement-data-and-calculations), and the reference implementation is `movementSpeed` in [`src/core/calc.ts`](src/core/calc.ts).
+- An empty `Match` applies to every loadout. All supplied selectors must match. Overrides
+  and rules resolve in array order. The last matching replacement wins and matching scalars multiply.
+- PvP uses `pvp` when present and falls back to `pve`. A rule with only `pvp` applies only in PvP.
+- Super passive cooldown has a stat multiplier of 1. Active regeneration and chunk energy use
+  the last matching replacement for the activity. Super duration is
+  `BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100)`, rounded to two decimals.
+- Movement supports forward, backward, and sideways speed while standing or crouched. For
+  armor set sources, count equipped pieces for the set hash before applying the perk.
+  See the [movement formulas and source format](docs/DEVELOPMENT.md#movement-data-and-calculations).
 
 ## Database Information
 

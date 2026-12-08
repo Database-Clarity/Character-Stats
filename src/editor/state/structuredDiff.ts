@@ -1,4 +1,4 @@
-import { expandCurve, isRecord, type Curve, type Domain } from '../../core';
+import { expandCurve, isRecord, type Curve, type Domain, type FieldSpec } from '../../core';
 import { structuredDiff as storedDiff, type StructuredDiff } from '../components/structuredDiff';
 
 export { formatChangeValue, type StructuredChange } from '../components/structuredDiff';
@@ -7,8 +7,9 @@ export function structuredDiff(
     before: unknown,
     after: unknown,
     precision?: number,
+    spec?: FieldSpec,
 ): StructuredDiff | undefined {
-    const diff = storedDiff(before, after);
+    const diff = storedDiff(before, after, spec);
     if (!diff?.formatChange || !isRecord(before) || !isRecord(after)) return diff;
     const rawDomain = Array.isArray(before.Segments) ? before.Domain : after.Domain;
     if (

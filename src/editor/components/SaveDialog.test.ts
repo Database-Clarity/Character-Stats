@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { overrideSpec } from '../../core';
 import { LocalDevDataSource } from '../data';
 import { EditorProvider } from '../state/store';
 import { ConflictValues, SaveDialog } from './SaveDialog';
@@ -57,6 +58,21 @@ describe('save conflict values', () => {
         expect(html).toContain(prefix + 'original');
     });
 
+    it('displays order conflicts as moves of the same rules', () => {
+        const spec = overrideSpec.fields.find((field) => field.key === 'Rules')!;
+        const a = { Match: {}, Scalar: { pve: 1 } };
+        const b = { Match: { Ability: 123 }, Scalar: { pve: 2 } };
+        const html = renderToStaticMarkup(
+            createElement(ConflictValues, {
+                base: [a, b],
+                working: [b, a],
+                remote: [a, b],
+                spec,
+            }),
+        );
+        expect(html).toContain('Rule 1 position');
+        expect(html).toContain('<del>1</del> → <ins>2</ins>');
+    });
     it('identifies changed indices late in a curve', () => {
         const values = Array.from({ length: 60 }, () => 1);
         const curve = (lastValue: number) => ({ Values: [...values, lastValue] });

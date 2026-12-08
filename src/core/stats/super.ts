@@ -6,7 +6,7 @@ export const superSpec: StatSpec = {
     name: 'Super',
     hash: 144602215,
     abilityKind: 'super',
-    collections: { SuperAbilities: superAbilitySpec, Overrides: superOverrideSpec },
+    collections: { Abilities: superAbilitySpec, Overrides: superOverrideSpec },
     fields: [
         curve('EnergyGainScalar', {
             help: "How effective outside sources of Super energy (Orbs of Power, dealing/taking damage, perks) are in PvE at each stat value (0–100), as a multiplier: 1 is normal. Also scales active Super regeneration alongside each Super's Active regeneration scalar. Stat values above 100 use the value at 100.",
@@ -25,10 +25,9 @@ export const superSpec: StatSpec = {
             items: { min: 0 },
             label: 'PvP energy gain scalar',
             description:
-                'Values represent how effective external sources of Super Energy (Orbs of ' +
-                'Power, exchanging damage, perks, etc.) are in PvP, and multiply each ' +
-                "Super Ability's <PVPActiveRegenScalar> (or <ActiveRegenScalar>) for active " +
-                'Super regeneration in PvP.',
+                'Effectiveness of external Super energy sources in PvP, including Orbs of Power, ' +
+                'damage exchanges, and perks. For active Super regeneration in PvP, multiply this ' +
+                'value by the resolved ActiveRegenScalar for the activity.',
         }),
 
         curve('SuperDamageIncrease', {
@@ -55,7 +54,7 @@ export const superSpec: StatSpec = {
             items: { min: 0 },
             label: 'Super duration increase (%)',
             description:
-                'Percentage duration increase for SuperAbilities that define BaseDuration. ' +
+                'Percentage duration increase for Abilities that define BaseDuration. ' +
                 'Supers without BaseDuration do not receive a duration change through this field.',
         }),
     ],

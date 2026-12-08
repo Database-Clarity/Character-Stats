@@ -15,7 +15,7 @@ import {
     validateField,
     fieldSchema,
     healthSpec,
-    overrideSpec,
+    overrideRuleSpec,
     validateSources,
 } from '../src/core';
 import { validateExport } from '../src/cli/io';
@@ -40,7 +40,12 @@ describe('exports and generated schema', () => {
         expect(melee.Overview).toBe('Melee.Overview');
         expect(melee.ChargeBasedScalingTooltip).toBe('ChargeBasedScaling');
         expect(melee.Abilities).toEqual([
-            { Hash: 1, Name: 'Test ability', BaseCooldown: 100, ChunkEnergyScalar: 0.5 },
+            {
+                Hash: 1,
+                Name: 'Test ability',
+                BaseCooldown: { pve: 100 },
+                ChunkEnergyScalar: { pve: 0.5 },
+            },
         ]);
         expect(JSON.stringify(result)).not.toContain('Notes');
         expect(result.Movement).toMatchObject({
@@ -117,7 +122,7 @@ describe('exports and generated schema', () => {
         expect(
             superAbilitySpec.fields.find((field) => field.key === 'ActiveRegenScalar')?.label,
         ).toBe('Active regeneration scalar');
-        expect(overrideSpec.fields.find((field) => field.key === 'Scalar')?.label).toBe(
+        expect(overrideRuleSpec.fields.find((field) => field.key === 'Scalar')?.label).toBe(
             'Cooldown scalar',
         );
     });
@@ -125,6 +130,9 @@ describe('exports and generated schema', () => {
         const data = exportSources(fixture(), { placement: 'topLevel' });
         expect((data['4244567218'] as Record<string, unknown>).Abilities).toBeUndefined();
         expect(data.Abilities).toHaveProperty('4244567218');
+        expect(data.Abilities).toHaveProperty(
+            String(statRegistry.find(({ name }) => name === 'Super')!.hash),
+        );
         expect(validateExport(data, generateSchema({ placement: 'topLevel' }))).toEqual([]);
     });
     it('documents explicit scalar-percent formatting in the consumer schema', () => {
@@ -145,13 +153,46 @@ describe('exports and generated schema', () => {
             exportEntity(abilitySpec, {
                 Hash: 1,
                 Name: 'A',
-                BaseCooldown: 1.23456,
-                ChunkEnergyScalar: 0.5,
+                BaseCooldown: { pve: 1.23456 },
+                ChunkEnergyScalar: { pve: 0.5 },
             }).BaseCooldown,
-        ).toBe(1.235);
+        ).toEqual({ pve: 1.235 });
         const data = exportSources(fixture());
         (data['392767087'] as Record<string, unknown>).FlinchResistance = [1];
         expect(validateExport(data, generateSchema()).length).toBeGreaterThan(0);
+    });
+    it('enforces activity rules and set thresholds in the consumer schema', () => {
+        const data = exportSources(fixture());
+        const stat = data['1735777505'] as { Overrides: unknown[] };
+        const movement = data.Movement as { Sources: unknown[] };
+        stat.Overrides = [
+            { Hash: 20, Name: 'PvP', Rules: [{ Match: {}, ChunkEnergyOverride: { pvp: 0 } }] },
+        ];
+        const set = {
+            Hash: 2618364783,
+            Name: 'Per Audacia',
+            RefType: 'equipableItemSet',
+            RequiredPieces: 4,
+            PerkHash: 3091068917,
+            Activation: 'Always',
+            Effects: [{ Type: 'Mobility', Values: [15] }],
+        };
+        movement.Sources = [set];
+        const schema = generateSchema();
+        expect(validateExport(data, schema)).toEqual([]);
+        movement.Sources = [{ ...set, RequiredPieces: undefined }];
+        expect(validateExport(data, schema)).not.toEqual([]);
+        movement.Sources = [{ ...set, RefType: 'item' }];
+        expect(validateExport(data, schema)).not.toEqual([]);
+        movement.Sources = [set];
+        for (const bad of [
+            { Match: {}, ChunkEnergyOverride: {} },
+            { Match: {} },
+            { Match: { Ability: 0 }, Scalar: { pve: 1 } },
+        ]) {
+            stat.Overrides = [{ Hash: 20, Name: 'Bad', Rules: [bad] }];
+            expect(validateExport(data, schema)).not.toEqual([]);
+        }
     });
     it('uses configurable default rounding while respecting an explicit curve Round', () => {
         const sources = fixture();
@@ -205,8 +246,8 @@ describe('exports and generated schema', () => {
     });
     it('places movement aliases immediately after identity fields in forms, exports and schema', () => {
         const fields = ['Hash', 'Name', 'RefType', 'AlsoMatches', 'Activation', 'Effects'];
-        expect(movementSourceSpec.fields.slice(0, fields.length).map((field) => field.key)).toEqual(
-            fields,
+        expect(movementSourceSpec.fields.slice(0, 4).map((field) => field.key)).toEqual(
+            fields.slice(0, 4),
         );
         const entry = {
             Hash: 123,
@@ -222,7 +263,10 @@ describe('exports and generated schema', () => {
             { properties: Record<string, Record<string, unknown>> }
         >;
         expect(Object.keys(definitions.MovementSource!.properties)).toEqual([
-            ...fields,
+            ...fields.slice(0, 4),
+            'RequiredPieces',
+            'PerkHash',
+            ...fields.slice(4),
             'BoostRequiresAll',
         ]);
         expect(definitions.MovementSource!.properties.AlsoMatches!.uniqueItems).toBe(true);
@@ -290,8 +334,8 @@ describe('source parsing and stable serialization', () => {
     it('sorts entities and round trips without mutating curve points', () => {
         const source = fixture().stats.find((s) => s.Name === 'Melee')!;
         source.Abilities = [
-            { Hash: 2, Name: 'Zulu', BaseCooldown: 1, ChunkEnergyScalar: 1 },
-            { Hash: 1, Name: 'Alpha', BaseCooldown: 2, ChunkEnergyScalar: 0.5 },
+            { Hash: 2, Name: 'Zulu', BaseCooldown: { pve: 1 }, ChunkEnergyScalar: { pve: 1 } },
+            { Hash: 1, Name: 'Alpha', BaseCooldown: { pve: 2 }, ChunkEnergyScalar: { pve: 0.5 } },
         ];
         const before = JSON.stringify(source);
         const text = serializeSource(source);

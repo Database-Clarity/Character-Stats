@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import type { EntitySpec } from '../../core';
+import { isRecord, type EntitySpec } from '../../core';
 import {
     updateEntityGroupField,
+    updateNestedField,
     equal,
     entityRowKey,
     groupByField,
+    groupValue,
     labelParts,
     sharedEntityFields,
 } from '../state/editing';
@@ -71,10 +73,17 @@ export function AbilityGroupEditor({
         setRevert(undefined);
     }
     const first = members[0]!;
-    const fields = sharedEntityFields(spec, members, idKey);
+    const shared = sharedEntityFields(spec, members, idKey);
     const groupField = groupByField(spec);
+    const groupedLeaf = groupField?.entity?.fields.find(
+        (field) => field.key === groupField.groupByValue,
+    );
+    const fields =
+        groupedLeaf && groupField && !shared.includes(groupField)
+            ? [groupField, ...shared]
+            : shared;
     const group = groupField ? labelParts(groupField) : { name: 'Shared value', unit: '' };
-    const value = groupField ? String(first[groupField.key]) : '';
+    const value = groupField ? String(groupValue(groupField, first[groupField.key])) : '';
     return (
         <section className="item-editor" aria-label={`Edit ${group.name.toLowerCase()} group`}>
             <header className="pane-header editor-header">
@@ -104,19 +113,34 @@ export function AbilityGroupEditor({
                 </div>
             </header>
             <div className="scroll-pane editor-body">
-                <p className="help">
-                    Changes apply to every entry. Only shared fields appear. Hash identities and
-                    Overrides remain unchanged.
-                </p>
+                <p className="help">Shared values can be edited for every member of this group.</p>
                 {fields.map((field) => {
+                    const grouped = field === groupField && groupedLeaf && !shared.includes(field);
+                    const shown = (value: unknown) =>
+                        grouped && isRecord(value)
+                            ? { [groupedLeaf.key]: value[groupedLeaf.key] }
+                            : value;
                     const affected = members.flatMap((member) => {
                         const id = rowKey(member);
                         const saved = savedById.get(id);
-                        return saved && !equal(member[field.key], saved[field.key])
+                        return saved && !equal(shown(member[field.key]), shown(saved[field.key]))
                             ? [
                                   [
                                       id,
-                                      { before: member[field.key], after: saved[field.key] },
+                                      {
+                                          before: member[field.key],
+                                          after:
+                                              grouped && isRecord(member[field.key])
+                                                  ? updateNestedField(
+                                                        member[field.key] as Record<
+                                                            string,
+                                                            unknown
+                                                        >,
+                                                        groupedLeaf.key,
+                                                        groupValue(field, saved[field.key]),
+                                                    )
+                                                  : saved[field.key],
+                                      },
                                   ] as const,
                               ]
                             : [];
@@ -125,9 +149,16 @@ export function AbilityGroupEditor({
                     return (
                         <FieldInput
                             key={field.key}
-                            spec={field}
-                            value={first[field.key]}
-                            saved={savedById.get(rowKey(first))?.[field.key]}
+                            spec={
+                                grouped
+                                    ? {
+                                          ...field,
+                                          entity: { ...field.entity!, fields: [groupedLeaf] },
+                                      }
+                                    : field
+                            }
+                            value={shown(first[field.key])}
+                            saved={shown(savedById.get(rowKey(first))?.[field.key])}
                             modified={changes.size > 0}
                             revertTitle={
                                 'Restore saved values for ' +
@@ -145,10 +176,18 @@ export function AbilityGroupEditor({
                                         idKey,
                                         memberIds,
                                         field.key,
-                                        () => value,
+                                        (member) =>
+                                            grouped && isRecord(member[field.key])
+                                                ? updateNestedField(
+                                                      member[field.key] as Record<string, unknown>,
+                                                      groupedLeaf.key,
+                                                      groupValue(field, value),
+                                                  )
+                                                : value,
                                     ),
                                 )
                             }
+                            revertTogether
                             onRevert={() => {
                                 onChange(
                                     updateEntityGroupField(

@@ -6,9 +6,9 @@ const entry = { table: 'item', hash: 123, name: 'Example' } satisfies ManifestEn
 
 function manifestStorage() {
     const records = new Map([
-        ['v0:format-1', { version: 'v0:format-1', entries: [entry], cachedAt: 0 }],
-        ['v1:format-2', { version: 'v1:format-2', entries: [entry], cachedAt: 1 }],
-        ['v2:format-2', { version: 'v2:format-2', entries: [entry], cachedAt: 2 }],
+        ['v0:format-2', { version: 'v0:format-2', entries: [entry], cachedAt: 0 }],
+        ['v1:format-3', { version: 'v1:format-3', entries: [entry], cachedAt: 1 }],
+        ['v2:format-3', { version: 'v2:format-3', entries: [entry], cachedAt: 2 }],
     ]);
     const database = {
         close() {},
@@ -66,7 +66,7 @@ describe('manifest cache', () => {
         const records = manifestStorage();
         expect(await readLatestCachedIndex()).toEqual({ version: 'v2', entries: [entry] });
         await pruneCachedIndexes('v2');
-        expect([...records.keys()]).toEqual(['v2:format-2']);
+        expect([...records.keys()]).toEqual(['v2:format-3']);
     });
 
     it('replaces stale versions and preserves the newer index when an older refresh finishes late', async () => {
@@ -74,7 +74,7 @@ describe('manifest cache', () => {
         await writeCachedIndex('v3', [entry], 3);
         await writeCachedIndex('v2', [entry], 2);
         await pruneCachedIndexes('v2');
-        expect([...records.keys()]).toEqual(['v3:format-2']);
+        expect([...records.keys()]).toEqual(['v3:format-3']);
         expect(await readLatestCachedIndex()).toEqual({ version: 'v3', entries: [entry] });
     });
 });

@@ -146,8 +146,12 @@
         {
             "Hash": 2307689415,
             "Name": "Arcane Needle",
-            "BaseCooldown": 125.9,
-            "ChunkEnergyScalar": 0.8,
+            "BaseCooldown": {
+                "pve": 125.9
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            },
             "ChargeBasedScaling": [
                 1,
                 1.415,
@@ -157,9 +161,13 @@
         {
             "Hash": 3644045871,
             "Name": "Arcane Needle - Prismatic",
-            "BaseCooldown": 125.9,
-            "ChunkEnergyScalar": 0.8,
-            "PVPChunkEnergyScalar": 0.64,
+            "BaseCooldown": {
+                "pve": 125.9
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8,
+                "pvp": 0.64
+            },
             "ChargeBasedScaling": [
                 1,
                 1.415,
@@ -169,26 +177,42 @@
         {
             "Hash": 1232050830,
             "Name": "Ball Lightning",
-            "BaseCooldown": 164.6,
-            "ChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 164.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7
+            }
         },
         {
             "Hash": 2708585276,
             "Name": "Ballistic Slam",
-            "BaseCooldown": 164.6,
-            "ChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 164.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7
+            }
         },
         {
             "Hash": 1470370539,
             "Name": "Celestial Fire",
-            "BaseCooldown": 162.6,
-            "ChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 162.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7
+            }
         },
         {
             "Hash": 1232050831,
             "Name": "Chain Lightning",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9,
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            },
             "ChargeBasedScaling": [
                 1,
                 1
@@ -198,34 +222,54 @@
         {
             "Hash": 3644045868,
             "Name": "Chain Lightning - Prismatic",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9,
-            "PVPChunkEnergyScalar": 0.72
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9,
+                "pvp": 0.72
+            }
         },
         {
             "Hash": 2716335211,
             "Name": "Combination Blow",
-            "BaseCooldown": 58.1,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 58.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2657901005,
             "Name": "Combination Blow - Prismatic",
-            "BaseCooldown": 58.1,
-            "ChunkEnergyScalar": 1,
-            "PVPChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 58.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1,
+                "pvp": 0.8
+            }
         },
         {
             "Hash": 2716335210,
             "Name": "Disorienting Blow",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.9
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 4094417246,
             "Name": "Frenzied Blade",
-            "BaseCooldown": 143.1,
-            "ChunkEnergyScalar": 0.7,
+            "BaseCooldown": {
+                "pve": 143.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7
+            },
             "ChargeBasedScaling": [
                 1,
                 1.35,
@@ -235,9 +279,13 @@
         {
             "Hash": 1980796564,
             "Name": "Frenzied Blade - Prismatic",
-            "BaseCooldown": 143.1,
-            "ChunkEnergyScalar": 0.7,
-            "PVPChunkEnergyScalar": 0.56,
+            "BaseCooldown": {
+                "pve": 143.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7,
+                "pvp": 0.56
+            },
             "ChargeBasedScaling": [
                 1,
                 1.35,
@@ -247,47 +295,75 @@
         {
             "Hash": 852252788,
             "Name": "Hammer Strike",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 1980796562,
             "Name": "Hammer Strike - Prismatic",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.8,
-            "PVPChunkEnergyScalar": 0.64
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8,
+                "pvp": 0.64
+            }
         },
         {
             "Hash": 1470370538,
             "Name": "Incinerator Snap",
-            "BaseCooldown": 119.8,
-            "ChunkEnergyScalar": 0.9
+            "BaseCooldown": {
+                "pve": 119.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 3644045869,
             "Name": "Incinerator Snap - Prismatic",
-            "BaseCooldown": 119.8,
-            "ChunkEnergyScalar": 0.9,
-            "PVPChunkEnergyScalar": 0.72
+            "BaseCooldown": {
+                "pve": 119.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9,
+                "pvp": 0.72
+            }
         },
         {
             "Hash": 4016776972,
             "Name": "Knife Trick",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.9
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 2657901004,
             "Name": "Knife Trick - Prismatic",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.9,
-            "PVPChunkEnergyScalar": 0.72
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9,
+                "pvp": 0.72
+            }
         },
         {
             "Hash": 4016776974,
             "Name": "Lightweight Knife",
-            "BaseCooldown": 145.2,
-            "ChunkEnergyScalar": 0.8,
+            "BaseCooldown": {
+                "pve": 145.2
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            },
             "ChargeBasedScaling": [
                 1,
                 1
@@ -296,27 +372,43 @@
         {
             "Hash": 2543177538,
             "Name": "Penumbral Blast",
-            "BaseCooldown": 146.3,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 146.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 3644045867,
             "Name": "Penumbral Blast - Prismatic",
-            "BaseCooldown": 146.3,
-            "ChunkEnergyScalar": 0.8,
-            "PVPChunkEnergyScalar": 0.64
+            "BaseCooldown": {
+                "pve": 146.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8,
+                "pvp": 0.64
+            }
         },
         {
             "Hash": 1139822080,
             "Name": "Phantom Surge",
-            "BaseCooldown": 130.7,
-            "ChunkEnergyScalar": 0.9
+            "BaseCooldown": {
+                "pve": 130.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 2299867342,
             "Name": "Pocket Singularity",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9,
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            },
             "ChargeBasedScaling": [
                 1,
                 1
@@ -325,9 +417,13 @@
         {
             "Hash": 3644045870,
             "Name": "Pocket Singularity - Prismatic",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9,
-            "PVPChunkEnergyScalar": 0.72,
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9,
+                "pvp": 0.72
+            },
             "ChargeBasedScaling": [
                 1,
                 1
@@ -336,103 +432,167 @@
         {
             "Hash": 4016776973,
             "Name": "Proximity Explosive Knife",
-            "BaseCooldown": 161.3,
-            "ChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 161.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7
+            }
         },
         {
             "Hash": 2708585277,
             "Name": "Seismic Strike",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 4220332375,
             "Name": "Shield Bash",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7
+            }
         },
         {
             "Hash": 4220332374,
             "Name": "Shield Throw",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 1980796560,
             "Name": "Shield Throw - Prismatic",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9,
-            "PVPChunkEnergyScalar": 0.72
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9,
+                "pvp": 0.72
+            }
         },
         {
             "Hash": 2028772231,
             "Name": "Shiver Strike",
-            "BaseCooldown": 146.3,
-            "ChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 146.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7
+            }
         },
         {
             "Hash": 1980796561,
             "Name": "Shiver Strike - Prismatic",
-            "BaseCooldown": 146.3,
-            "ChunkEnergyScalar": 0.7,
-            "PVPChunkEnergyScalar": 0.56
+            "BaseCooldown": {
+                "pve": 146.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.7,
+                "pvp": 0.56
+            }
         },
         {
             "Hash": 1139822081,
             "Name": "Snare Bomb",
-            "BaseCooldown": 130.7,
-            "ChunkEnergyScalar": 0.9
+            "BaseCooldown": {
+                "pve": 130.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 2657901007,
             "Name": "Snare Bomb - Prismatic",
-            "BaseCooldown": 130.7,
-            "ChunkEnergyScalar": 0.9,
-            "PVPChunkEnergyScalar": 0.72
+            "BaseCooldown": {
+                "pve": 130.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9,
+                "pvp": 0.72
+            }
         },
         {
             "Hash": 1680616210,
             "Name": "Threaded Spike",
-            "BaseCooldown": 145.2,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 145.2
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 2657901002,
             "Name": "Threaded Spike - Prismatic",
-            "BaseCooldown": 145.2,
-            "ChunkEnergyScalar": 0.8,
-            "PVPChunkEnergyScalar": 0.64
+            "BaseCooldown": {
+                "pve": 145.2
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8,
+                "pvp": 0.64
+            }
         },
         {
             "Hash": 852252789,
             "Name": "Throwing Hammer",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 2708585279,
             "Name": "Thunderclap",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 1980796563,
             "Name": "Thunderclap - Prismatic",
-            "BaseCooldown": 131.7,
-            "ChunkEnergyScalar": 0.9,
-            "PVPChunkEnergyScalar": 0.72
+            "BaseCooldown": {
+                "pve": 131.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.9,
+                "pvp": 0.72
+            }
         },
         {
             "Hash": 4016776975,
             "Name": "Weighted Throwing Knife",
-            "BaseCooldown": 197.9,
-            "ChunkEnergyScalar": 0.6
+            "BaseCooldown": {
+                "pve": 197.9
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.6
+            }
         },
         {
             "Hash": 1341767667,
             "Name": "Withering Blade",
-            "BaseCooldown": 145.2,
-            "ChunkEnergyScalar": 0.8,
+            "BaseCooldown": {
+                "pve": 145.2
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            },
             "ChargeBasedScaling": [
                 1,
                 1
@@ -441,9 +601,13 @@
         {
             "Hash": 2657901006,
             "Name": "Withering Blade - Prismatic",
-            "BaseCooldown": 145.2,
-            "ChunkEnergyScalar": 0.8,
-            "PVPChunkEnergyScalar": 0.64,
+            "BaseCooldown": {
+                "pve": 145.2
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8,
+                "pvp": 0.64
+            },
             "ChargeBasedScaling": [
                 1,
                 1
@@ -454,24 +618,32 @@
         {
             "Hash": 1616346845,
             "Name": "Prismatic Titan - Subclass",
-            "Notes": "Frenzied Blade receives a 0.7x passive regeneration speed penalty on Prismatic (1 / 0.7 = 1.4285714286).",
-            "Requirements": [
-                1980796564
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 1980796564
+                    },
+                    "Scalar": {
+                        "pve": 1.4285714286
+                    }
+                }
             ],
-            "Scalar": [
-                1.4285714286
-            ]
+            "Notes": "Frenzied Blade receives a 0.7x passive regeneration speed penalty on Prismatic (1 / 0.7 = 1.4285714286)."
         },
         {
             "Hash": 3893112950,
             "Name": "Prismatic Warlock - Subclass",
-            "Notes": "Arcane Needle receives a 0.7x passive regeneration speed penalty on Prismatic (1 / 0.7 = 1.4285714286).",
-            "Requirements": [
-                3644045871
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 3644045871
+                    },
+                    "Scalar": {
+                        "pve": 1.4285714286
+                    }
+                }
             ],
-            "Scalar": [
-                1.4285714286
-            ]
+            "Notes": "Arcane Needle receives a 0.7x passive regeneration speed penalty on Prismatic (1 / 0.7 = 1.4285714286)."
         }
     ]
 }

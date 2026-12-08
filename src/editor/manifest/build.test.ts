@@ -168,4 +168,25 @@ describe('manifest definition transformation', () => {
         expect(searchManifestEntries(index, '301').map((entry) => entry.name)).toEqual(['Titan']);
         expect(lookupManifestEntry(index, -301)).toBeUndefined();
     });
+    it('indexes armor sets and sandbox perks in their own definition tables', () => {
+        const set = 2618364783;
+        const perk = 3091068917;
+        const definitions = (hash: number, name: string) => ({
+            [hash]: { displayProperties: { name } },
+        });
+        const index = createManifestSearchIndex(
+            buildManifestEntries(
+                definitions(set, 'Item with the same hash'),
+                {},
+                {},
+                undefined,
+                {},
+                definitions(set, 'Per Audacia'),
+                definitions(perk, 'Sublime Transit'),
+            ),
+        );
+        expect(lookupManifestEntry(index, set, 'equipableItemSet')?.name).toBe('Per Audacia');
+        expect(lookupManifestEntry(index, set, 'item')?.name).toBe('Item with the same hash');
+        expect(lookupManifestEntry(index, perk, 'sandboxPerk')?.name).toBe('Sublime Transit');
+    });
 });

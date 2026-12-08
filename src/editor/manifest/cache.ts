@@ -2,7 +2,7 @@ import type { ManifestEntry } from './types';
 
 const DATABASE_NAME = 'destiny-manifest-index';
 const DATABASE_VERSION = 2;
-const CACHE_FORMAT_VERSION = 2;
+const CACHE_FORMAT_VERSION = 3;
 const STORE_NAME = 'indexes';
 const CACHED_AT = 'cachedAt';
 const FORMAT_SUFFIX = `:format-${CACHE_FORMAT_VERSION}`;

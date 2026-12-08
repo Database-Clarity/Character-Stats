@@ -185,7 +185,7 @@ describe('fractional HP values', () => {
         expect(
             validateField(
                 movementClassSpec.fields.find((candidate) => candidate.key === 'BaseMobility')!,
-                2.5,
+                { pve: 2.5 },
             ).map((issue) => issue.message),
         ).toContain('Enter a whole number');
 
@@ -211,7 +211,8 @@ describe('fractional HP values', () => {
         expect(field('PVPHealthHP').precision).toBe(3);
         expect(field('PVEBonusShieldHP').precision).toBe(3);
         expect(
-            movementClassSpec.fields.find((candidate) => candidate.key === 'BaseMobility')?.kind,
+            movementClassSpec.fields.find((candidate) => candidate.key === 'BaseMobility')?.entity
+                ?.fields[0]?.kind,
         ).toBe('int');
     });
 });

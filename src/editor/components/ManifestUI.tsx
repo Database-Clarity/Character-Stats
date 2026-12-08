@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { manifestTableFor } from '../manifest/types';
 import { ManifestIcon, useManifest, type ManifestEntry, type ManifestTable } from '../manifest';
-import { identityLabel, manifestStateMessage } from './manifestHelpers';
+import { duplicateNameNotes, identityLabel, manifestStateMessage } from './manifestHelpers';
 export { collectionFilter } from './manifestHelpers';
 import { Modal } from './Modal';
 import { ClassIcon } from './ClassIcon';
@@ -9,22 +10,19 @@ export function HashIdentity({
     hash,
     name,
     compact = false,
-    requirement = false,
     table,
     note,
 }: {
     hash: number;
     name?: string | undefined;
     compact?: boolean;
-    requirement?: boolean;
     table?: ManifestTable | undefined;
     /** Muted suffix after the name, e.g. the class of a repeated subclass name. */
-    note?: string;
+    note?: string | undefined;
 }) {
     const { lookup } = useManifest();
-    const resolvedHash = requirement ? Math.abs(hash) : hash;
-    const entry = lookup(resolvedHash, table);
-    const resolved = identityLabel(hash, name || entry?.name, requirement);
+    const entry = lookup(hash, table);
+    const resolved = identityLabel(hash, name || entry?.name);
     return (
         <span
             className={`hash-identity ${compact ? 'compact' : ''}`}
@@ -42,7 +40,7 @@ export function HashIdentity({
                     <ClassIcon type={entry.classType} name={entry.name} size={compact ? 20 : 28} />
                 ) : (
                     <ManifestIcon
-                        hash={resolvedHash}
+                        hash={hash}
                         {...(table ? { table } : {})}
                         size={compact ? 20 : 28}
                     />
@@ -127,9 +125,11 @@ export function ManifestPicker({
     table,
     chooseTable = false,
     existing,
+    onlyMatching = false,
 }: {
     title: string;
-    filter?: (entry: ManifestEntry) => boolean;
+    filter?: ((entry: ManifestEntry) => boolean) | undefined;
+    onlyMatching?: boolean;
     onPick(entry: ManifestEntry): void;
     onClose(): void;
     onCreateBlank?(): void;
@@ -151,7 +151,7 @@ export function ManifestPicker({
     }, [query]);
     const groups = useMemo(() => {
         if (status.state !== 'ready') return [];
-        const titles = filter ? ['Suggested', 'Other matches'] : ['Matches'];
+        const titles = filter && !onlyMatching ? ['Suggested', 'Other matches'] : ['Matches'];
         const addedGroup = titles.length;
         if (existing?.size) titles.push('Already added');
         const matches = searchGroups(debouncedQuery, {
@@ -159,17 +159,20 @@ export function ManifestPicker({
             limit: 40,
             groupFor: (entry) => {
                 if (searchTable && searchTable !== entry.table) return undefined;
+                if (onlyMatching && filter && !filter(entry)) return undefined;
                 if (existing?.has(entry.hash)) return addedGroup;
                 return !filter || filter(entry) ? 0 : 1;
             },
         });
+        const notes = duplicateNameNotes(matches.flat().filter((entry) => entry.isSubclass));
         const list = titles.map((title, i) => ({
             title,
             entries: matches[i] ?? [],
             added: i === addedGroup,
+            notes,
         }));
         return debouncedQuery.trim() ? list.filter((group) => group.entries.length) : list;
-    }, [searchGroups, status.state, debouncedQuery, filter, searchTable, existing]);
+    }, [searchGroups, status.state, debouncedQuery, filter, searchTable, existing, onlyMatching]);
     const count = groups.reduce((total, group) => total + group.entries.length, 0);
     function focusResult() {
         results.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
@@ -182,14 +185,11 @@ export function ManifestPicker({
                     <select
                         aria-label="Manifest reference type"
                         value={pickedTable}
-                        onChange={(e) =>
-                            setPickedTable(
-                                e.target.value === 'itemCategory' ? 'itemCategory' : 'item',
-                            )
-                        }
+                        onChange={(e) => setPickedTable(manifestTableFor(e.target.value) ?? 'item')}
                     >
                         <option value="item">Items</option>
                         <option value="itemCategory">Item categories</option>
+                        <option value="equipableItemSet">Armor sets</option>
                     </select>
                 </label>
             )}
@@ -270,6 +270,7 @@ export function ManifestPicker({
                                         hash={entry.hash}
                                         name={entry.name}
                                         table={entry.table}
+                                        note={group.notes.get(entry.hash)}
                                     />
                                     {group.added && <span className="badge">added</span>}
                                 </button>

@@ -16,7 +16,7 @@ async function check(name: string, body: string): Promise<string[]> {
     const file = join(dir, name + '.ts');
     await writeFile(
         file,
-        `import type { CharacterStatInfo, UpdateInfo } from '../character-stats';\n${body}`,
+        `import type { CharacterStatInfo, OverrideRule, UpdateInfo } from '../character-stats';\n${body}`,
     );
     const program = ts.createProgram([file], {
         strict: true,
@@ -40,14 +40,27 @@ describe('character-stats.d.ts', () => {
         expect(await readFile('character-stats.d.ts', 'utf8')).toBe(generated);
         expect(generated).toContain('export interface CharacterStatInfo');
         expect(generated).toContain('export interface UpdateInfo');
-        expect(generated).toContain('Base cooldown in seconds at a stat value of 0 in PvE');
+        expect(generated).toContain('Base cooldown in seconds at stat 0, before overrides');
+        expect(generated).toContain('export type OverrideRule');
+        expect(generated).toContain('Match: RuleMatch');
+        expect(generated).not.toContain('SuperAbilities');
     });
 
     it('type-checks an export and rejects a mistyped one', { timeout: 15_000 }, async () => {
         const data = JSON.stringify(exportSources(fixture()));
-        expect(await check('valid', `export const data: CharacterStatInfo = ${data};\n`)).toEqual(
-            [],
-        );
+        expect(
+            await check(
+                'valid',
+                `export const data: CharacterStatInfo = ${data};
+export const pvpOnly: OverrideRule = { Match: {}, ChunkEnergyOverride: { pvp: 0 } };
+export const both: OverrideRule = { Match: {}, Scalar: { pve: 1, pvp: 2 } };
+// @ts-expect-error A rule must supply an effect.
+export const noEffect: OverrideRule = { Match: {} };
+// @ts-expect-error An effect must supply at least one activity value.
+export const noValue: OverrideRule = { Match: {}, Scalar: {} };
+`,
+            ),
+        ).toEqual([]);
         expect(
             await check(
                 'update',

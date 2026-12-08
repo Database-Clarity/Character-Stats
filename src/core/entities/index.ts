@@ -1,4 +1,4 @@
-import type { EntitySpec } from '../fields/types';
+import type { EntitySpec, FieldSpec } from '../fields/types';
 import type { Curve } from '../curves';
 import {
     hashField,
@@ -10,17 +10,23 @@ import {
     integerField,
     enumField,
     objectArrayField,
+    objectField,
+    activityNumberField,
     curve,
     localeField,
 } from '../fields/builders';
 
+export type ActivityValue = { pve: number; pvp?: number } | { pve?: never; pvp: number };
+export interface BaseActivityValue {
+    pve: number;
+    pvp?: number;
+}
+
 export interface Ability {
     Hash: number;
     Name: string;
-    BaseCooldown: number;
-    PVPBaseCooldown?: number;
-    ChunkEnergyScalar: number;
-    PVPChunkEnergyScalar?: number;
+    BaseCooldown: BaseActivityValue;
+    ChunkEnergyScalar: BaseActivityValue;
     ChargeBasedScaling?: number[];
     Notes?: string;
 }
@@ -28,46 +34,53 @@ export interface Ability {
 export interface SuperAbility {
     Hash: number;
     Name: string;
-    BaseCooldown: number;
-    PVPBaseCooldown?: number;
-    ActiveRegenScalar: number;
-    PVPActiveRegenScalar?: number;
+    BaseCooldown: BaseActivityValue;
+    ActiveRegenScalar: BaseActivityValue;
     BaseDuration?: number;
     EnhancedDurationTooltip?: string;
     Notes?: string;
 }
 
-export interface Override {
+/** An empty selector matches all abilities. Every supplied hash must match. */
+export interface RuleMatch {
+    Ability?: number;
+    Subclass?: number;
+    Super?: number;
+}
+
+interface CooldownRule {
+    Match: RuleMatch;
+    CooldownOverride?: ActivityValue;
+    Scalar?: ActivityValue;
+}
+
+export interface OverrideRule extends CooldownRule {
+    ChunkEnergyOverride?: ActivityValue;
+}
+
+export interface SuperOverrideRule extends CooldownRule {
+    ActiveRegenOverride?: ActivityValue;
+}
+
+interface OverrideIdentity {
     Hash: number;
     Name: string;
-    Requirements: number[];
-    CooldownOverride?: number;
-    PVPCooldownOverride?: number;
-    Scalar?: number[];
-    PVPScalar?: number[];
-    ChunkEnergyOverride?: number[];
-    PVPChunkEnergyOverride?: number[];
+    AlsoMatches?: number[];
     Notes?: string;
 }
 
-export interface SuperOverride {
-    Hash: number;
-    Name: string;
-    Requirements: number[];
-    CooldownOverride?: number;
-    PVPCooldownOverride?: number;
-    Scalar?: number[];
-    PVPScalar?: number[];
-    ActiveRegenOverride?: number[];
-    PVPActiveRegenOverride?: number[];
-    Notes?: string;
+export interface Override extends OverrideIdentity {
+    Rules: OverrideRule[];
+}
+
+export interface SuperOverride extends OverrideIdentity {
+    Rules: SuperOverrideRule[];
 }
 
 export interface MovementClass {
     ClassHash: number;
     Name: string;
-    BaseMobility: number;
-    BaseMobilityPVP?: number;
+    BaseMobility: BaseActivityValue;
     BaseSprintSpeed: number;
     Notes?: string;
 }
@@ -89,6 +102,8 @@ export type MovementEffectType =
     | 'Mobility'
     | 'SprintBoost'
     | 'ForwardMultiplier'
+    | 'LongitudinalMultiplier'
+    | 'SidewaysMultiplier'
     | 'SprintMultiplier'
     | 'StrafeMultiplier'
     | 'CrouchMultiplier'
@@ -100,18 +115,35 @@ export interface MovementEffect {
     Type: MovementEffectType;
     Values: number[];
     BoostedValues?: number[];
+    Posture?: MovementPosture;
 }
+
+export type MovementDirection = 'Forward' | 'Backward' | 'Sideways';
+export type MovementPosture = 'Standing' | 'Crouched';
+export type MovementReference = 'item' | 'itemCategory' | 'equipableItemSet';
 
 export interface MovementSourceEntry {
     Hash: number;
     Name: string;
-    RefType: 'item' | 'itemCategory';
+    RefType: MovementReference;
+    RequiredPieces?: number;
+    PerkHash?: number;
     Activation: 'Always' | 'WhileHeld';
     Effects: MovementEffect[];
     AlsoMatches?: number[];
     BoostRequiresAll?: number[];
     Notes?: string;
 }
+
+const baseCooldownField = (description: string): FieldSpec =>
+    activityNumberField('BaseCooldown', {
+        label: 'Base cooldown (s)',
+        help: description + ' Lists group by the PvE cooldown.',
+        description,
+        groupBy: true,
+        exclusiveMin: 0,
+        round: 3,
+    });
 
 export const abilitySpec: EntitySpec = {
     name: 'Ability',
@@ -123,46 +155,14 @@ export const abilitySpec: EntitySpec = {
 
         nameField(),
 
-        numberField('BaseCooldown', {
-            groupBy: true,
-            help: 'Cooldown in seconds at stat 0 in PvE (and in PvP unless PvP base cooldown is set), before overrides and the stat curve. Abilities with the same base cooldown are grouped in the list so you can edit them together.',
-            label: 'Base cooldown (s)',
-            exclusiveMin: 0,
-            round: 3,
-            description:
-                'Base cooldown in seconds at a stat value of 0 in PvE (and in PvP when PVPBaseCooldown is omitted). Applicable CooldownOverride values replace this ' +
-                'base first (last matching replacement wins in collection order), then ' +
-                'all matching Scalar entries multiply it, then ' +
-                'CooldownScalars[min(stat value, 100)] multiplies the result.',
-        }),
+        baseCooldownField('Base cooldown in seconds at stat 0, before overrides and stat scaling.'),
 
-        numberField('PVPBaseCooldown', {
-            help: "Set only if the ability's base cooldown at stat 0 differs in PvP before overrides and the stat curve.",
-            label: 'PvP base cooldown (s)',
-            exclusiveMin: 0,
-            round: 3,
-            required: false,
-            description:
-                'Base cooldown in seconds at a stat value of 0 in PvP when it differs from PvE.',
-        }),
-
-        numberField('ChunkEnergyScalar', {
-            help: 'How much this ability gains from chunk energy sources in PvE (and in PvP unless PvP chunk energy scalar is set), as a multiplier: 1 is normal.',
-            min: 0,
-            round: 3,
+        activityNumberField('ChunkEnergyScalar', {
             label: 'Chunk energy scalar',
-            description:
-                'Nonnegative scalar for chunk energy gains in PvE (and in PvP when PVPChunkEnergyScalar is omitted).',
-        }),
-
-        numberField('PVPChunkEnergyScalar', {
-            help: "Set only if the ability's chunk energy scalar differs in PvP (for example, Prismatic abilities receive a 0.8x PvP chunk scalar).",
+            help: 'Multiplier for chunk energy gains. Enter 1 for normal gain.',
+            description: 'Nonnegative multiplier for chunk energy gains.',
             min: 0,
             round: 3,
-            required: false,
-            label: 'PvP chunk energy scalar',
-            description:
-                'Nonnegative scalar for chunk energy gains in PvP when it differs from PvE.',
         }),
 
         numberArrayField('ChargeBasedScaling', {
@@ -193,42 +193,13 @@ export const superAbilitySpec: EntitySpec = {
 
         nameField(),
 
-        numberField('BaseCooldown', {
-            groupBy: true,
-            help: 'Super cooldown in seconds in PvE (and in PvP unless PvP base cooldown is set). It does not change with the Super stat; overrides can still replace or scale it.',
-            label: 'Base cooldown (s)',
-            exclusiveMin: 0,
-            round: 3,
-            description:
-                'Fixed Super cooldown in seconds in PvE (and in PvP when PVPBaseCooldown is omitted), independent of the Super stat. Applicable CooldownOverride values replace this ' +
-                'base first (last matching replacement wins in collection order), then ' +
-                'all matching Scalar entries multiply it.',
-        }),
+        baseCooldownField('Fixed base Super cooldown in seconds, independent of the Super stat.'),
 
-        numberField('PVPBaseCooldown', {
-            help: "Set only if the Super's base cooldown differs in PvP.",
-            label: 'PvP base cooldown (s)',
-            exclusiveMin: 0,
-            round: 3,
-            required: false,
-            description: 'Fixed Super cooldown in seconds in PvP when it differs from PvE.',
-        }),
-
-        numberField('ActiveRegenScalar', {
-            help: "This Super's active regeneration multiplier in PvE (and in PvP unless PvP active regeneration scalar is set). The Super stat's EnergyGainScalar curve multiplies it.",
-            min: 0,
+        activityNumberField('ActiveRegenScalar', {
             label: 'Active regeneration scalar',
-            description:
-                'Nonnegative active Super regeneration scalar in PvE (and in PvP when PVPActiveRegenScalar is omitted), multiplied by EnergyGainScalar.',
-        }),
-
-        numberField('PVPActiveRegenScalar', {
-            help: "Set only if this Super's active regeneration multiplier differs in PvP (for example, Roaming Supers do not receive their PvE roaming bonus in PvP, and Prismatic Supers receive a 0.9x PvP active regeneration penalty). Multiplied by PVPEnergyGainScalar.",
+            help: 'Active regeneration multiplier before the Super stat’s activity-specific energy gain curve.',
+            description: 'Nonnegative active Super regeneration multiplier before stat scaling.',
             min: 0,
-            required: false,
-            label: 'PvP active regeneration scalar',
-            description:
-                'Nonnegative active Super regeneration scalar in PvP when it differs from PvE, multiplied by PVPEnergyGainScalar.',
         }),
 
         numberField('BaseDuration', {
@@ -256,224 +227,133 @@ export const superAbilitySpec: EntitySpec = {
     ],
 };
 
-export const overrideSpec: EntitySpec = {
-    name: 'Override',
-    role: 'override',
-    orderSensitive: true,
+const ruleMatchSpec: EntitySpec = {
+    name: 'RuleMatch',
     fields: [
-        hashField('Hash', {
-            help: 'Manifest hash of the item that triggers this override, such as an aspect, fragment, exotic or subclass. Use Pick item to search.',
-        }),
-
-        nameField({
-            description:
-                'For organization purposes only. Does not necessarily match the ' +
-                'inventoryItem entry name from the D2 Manifest.',
-        }),
-
-        integerArrayField('Requirements', {
-            help: 'Which abilities this override affects. Pick specific abilities, use 0 to match every ability in this stat, or a negative subclass hash to match by subclass (apps resolve those; the preview cannot). The scalar columns hold one value per row.',
-            label: 'Requirements',
+        hashField('Ability', {
+            label: 'Ability',
+            help: 'Choose an ability in this stat. Leave blank to allow any ability.',
+            description: 'Ability hash in this stat.',
             itemRef: 'ability',
-            refSubclassFilters: true,
-            minItems: 1,
-            uniqueItems: true,
-            items: { min: -4294967295, max: 4294967295 },
-            description:
-                'Any matching requirement selects this override for abilities in the same stat: ' +
-                '0 is a wildcard, positive values are ability manifest hashes, and negative ' +
-                'values are negated subclass hashes requiring consumer-side resolution. ' +
-                'Each matching index selects the corresponding parallel-array entry.',
-        }),
-
-        numberField('CooldownOverride', {
-            help: "Replaces matching abilities' Base cooldown in PvE (and in PvP unless PvP cooldown override is set), in seconds (at stat 0 for non-Super abilities). If several overrides set one, the last in the source file wins.",
-            label: 'Cooldown override (s)',
-            exclusiveMin: 0,
-            round: 3,
+            min: 1,
             required: false,
-            description:
-                'Replacement base cooldown in seconds for matching Requirements in PvE (and in PvP when PVPCooldownOverride is omitted; at a stat value of 0 ' +
-                'for non-Super abilities). Applied ' +
-                'before all Scalar multipliers and, for non-Super abilities, CooldownScalars[min(stat value, 100)]. ' +
-                'If multiple replacements match, the last in collection order wins.',
         }),
-
-        numberField('PVPCooldownOverride', {
-            help: "Replaces matching abilities' Base cooldown in PvP only, in seconds (at stat 0 for non-Super abilities).",
-            label: 'PvP cooldown override (s)',
-            exclusiveMin: 0,
-            round: 3,
+        hashField('Subclass', {
+            label: 'Subclass',
+            help: 'Choose a subclass. Leave blank to allow any subclass.',
+            description: 'Equipped subclass item hash.',
+            itemRef: 'subclass',
+            min: 1,
             required: false,
-            description:
-                'Replacement base cooldown in seconds for matching Requirements in PvP when it differs from PvE.',
         }),
-
-        numberArrayField('Scalar', {
-            help: 'Cooldown multiplier for each requirement row in PvE (and in PvP unless PvP cooldown scalar is set): 0.8 makes the cooldown 20% shorter, 1.25 makes it 25% longer. Applied after the base or override cooldown.',
-            minItems: 1,
-            lengthOf: 'Requirements',
-            items: { exclusiveMin: 0 },
+        hashField('Super', {
+            label: 'Equipped Super',
+            help: 'Choose the required equipped Super. Leave blank to allow any Super.',
+            description: 'Equipped Super ability hash.',
+            itemRef: 'super',
+            min: 1,
             required: false,
-            label: 'Cooldown scalar',
-            description:
-                'Multiplies the cooldown duration for matching Requirements in PvE (and in PvP when PVPScalar is omitted). After BaseCooldown or ' +
-                'CooldownOverride is selected, each active Scalar multiplies the result, then ' +
-                'non-Super abilities also multiply it by CooldownScalars[min(stat value, 100)]. ' +
-                'A Scalar of 0.8 makes the cooldown 20% shorter; 1.25 makes it 25% longer.',
         }),
-
-        numberArrayField('PVPScalar', {
-            help: 'Cooldown multiplier for each requirement row in PvP only, used instead of Cooldown scalar in PvP.',
-            minItems: 1,
-            lengthOf: 'Requirements',
-            items: { exclusiveMin: 0 },
-            required: false,
-            label: 'PvP cooldown scalar',
-            description:
-                'Multiplies the cooldown duration for matching Requirements in PvP when it differs from PvE.',
-        }),
-
-        numberArrayField('ChunkEnergyOverride', {
-            help: "Chunk energy multiplier for each requirement row in PvE (and in PvP unless PvP chunk energy scalar is set), used instead of the ability's Chunk energy scalar.",
-            minItems: 1,
-            lengthOf: 'Requirements',
-            items: { min: 0 },
-            required: false,
-            label: 'Chunk energy scalar',
-            description:
-                'Chunk energy scalars for corresponding Requirements, applied in ' +
-                'place of ChunkEnergyScalar.',
-        }),
-
-        numberArrayField('PVPChunkEnergyOverride', {
-            help: 'Chunk energy multiplier for each requirement row in PvP only, used instead of Chunk energy scalar in PvP.',
-            minItems: 1,
-            lengthOf: 'Requirements',
-            items: { min: 0 },
-            required: false,
-            label: 'PvP chunk energy scalar',
-            description:
-                'Chunk energy scalars for corresponding Requirements in PvP when they differ from PvE.',
-        }),
-
-        notesField(),
-    ],
-    anyOf: [
-        ['CooldownOverride'],
-        ['PVPCooldownOverride'],
-        ['Scalar'],
-        ['PVPScalar'],
-        ['ChunkEnergyOverride'],
-        ['PVPChunkEnergyOverride'],
     ],
 };
 
-export const superOverrideSpec: EntitySpec = {
-    name: 'SuperOverride',
-    role: 'override',
-    orderSensitive: true,
-    fields: [
-        hashField('Hash', {
-            help: 'Manifest hash of the item that triggers this override, such as an exotic, aspect or subclass. Use Pick item to search.',
-        }),
+function ruleSpec(name: string, effect: FieldSpec): EntitySpec {
+    return {
+        name,
+        uniqueKey: 'Match',
+        orderSensitive: true,
+        anyOf: [['CooldownOverride'], ['Scalar'], [effect.key]],
+        fields: [
+            objectField('Match', ruleMatchSpec, {
+                label: 'Match',
+                help: 'All selected hashes must match. Leave the selector empty to match every ability.',
+                description: 'Conjunction of the supplied selectors. An empty object matches all.',
+            }),
+            activityNumberField('CooldownOverride', {
+                label: 'Cooldown override (s)',
+                help: 'Replaces the base cooldown in seconds before applying scalars. The last matching replacement wins.',
+                description:
+                    'Replacement base cooldown in seconds. The last matching replacement wins.',
+                required: false,
+                allowPvpOnly: true,
+                exclusiveMin: 0,
+                round: 3,
+            }),
+            activityNumberField('Scalar', {
+                label: 'Cooldown scalar',
+                help: 'Multiplies the cooldown after base replacement. Matching scalars stack multiplicatively.',
+                description:
+                    'Cooldown multiplier. Multiply all matching scalars after selecting the base cooldown.',
+                required: false,
+                allowPvpOnly: true,
+                exclusiveMin: 0,
+            }),
+            effect,
+        ],
+    };
+}
 
-        nameField({
-            description:
-                'For organization purposes only. Does not necessarily match the ' +
-                'inventoryItem entry name from the D2 Manifest.',
-        }),
+export const overrideRuleSpec = ruleSpec(
+    'OverrideRule',
+    activityNumberField('ChunkEnergyOverride', {
+        label: 'Chunk energy override',
+        help: 'Replaces the ability’s chunk energy scalar. The last matching replacement wins.',
+        description: 'Replacement chunk energy scalar. The last matching replacement wins.',
+        required: false,
+        allowPvpOnly: true,
+        min: 0,
+    }),
+);
 
-        integerArrayField('Requirements', {
-            help: 'Which Supers this override affects. Pick specific Supers, use 0 to match every Super, or a negative subclass hash to match by subclass (apps resolve those; the preview cannot). The scalar columns hold one value per row.',
-            label: 'Requirements',
-            itemRef: 'ability',
-            refSubclassFilters: true,
-            minItems: 1,
-            uniqueItems: true,
-            items: { min: -4294967295, max: 4294967295 },
-            description:
-                'Any matching requirement selects this override for Supers: ' +
-                '0 is a wildcard, positive values are Super manifest hashes, and negative ' +
-                'values are negated subclass hashes requiring consumer-side resolution. ' +
-                'Each matching index selects the corresponding parallel-array entry.',
-        }),
+export const superOverrideRuleSpec = ruleSpec(
+    'SuperOverrideRule',
+    activityNumberField('ActiveRegenOverride', {
+        label: 'Active regeneration override',
+        help: 'Replaces the Super’s active regeneration scalar. The last matching replacement wins.',
+        description: 'Replacement active regeneration scalar. The last matching replacement wins.',
+        required: false,
+        allowPvpOnly: true,
+        min: 0,
+    }),
+);
 
-        numberField('CooldownOverride', {
-            help: "Replaces matching Supers' Base cooldown in PvE (and in PvP unless PvP cooldown override is set), in seconds. If several overrides set one, the last in the source file wins.",
-            label: 'Cooldown override (s)',
-            exclusiveMin: 0,
-            round: 3,
-            required: false,
-            description:
-                'Replacement base cooldown in seconds for matching Requirements in PvE (and in PvP when PVPCooldownOverride is omitted).',
-        }),
+function overrideEntity(name: string, rule: EntitySpec): EntitySpec {
+    return {
+        name,
+        role: 'override',
+        orderSensitive: true,
+        aliasesKey: 'AlsoMatches',
+        fields: [
+            hashField('Hash', {
+                help: 'Manifest hash of the item that triggers the override. Use the intrinsic plug for Exotic armor.',
+            }),
+            nameField(),
+            integerArrayField('AlsoMatches', {
+                label: 'Also matches',
+                help: 'Other item hashes that activate this same override, such as an Exotic armor item.',
+                description: 'Alternate inventory item hashes that activate this override once.',
+                required: false,
+                minItems: 1,
+                uniqueItems: true,
+                items: { min: 1, max: 4294967295 },
+                itemRef: 'item',
+            }),
+            objectArrayField('Rules', rule, {
+                label: 'Rules',
+                help: 'Rules are evaluated in this order for the selected ability and loadout.',
+                description:
+                    'Ordered rules with distinct Match selectors within each override. The last ' +
+                    'matching replacement wins and all matching cooldown scalars multiply.',
+                minItems: 1,
+                uniqueItems: true,
+            }),
+            notesField(),
+        ],
+    };
+}
 
-        numberField('PVPCooldownOverride', {
-            help: "Replaces matching Supers' Base cooldown in PvP only, in seconds.",
-            label: 'PvP cooldown override (s)',
-            exclusiveMin: 0,
-            round: 3,
-            required: false,
-            description:
-                'Replacement base cooldown in seconds for matching Requirements in PvP when it differs from PvE.',
-        }),
-
-        numberArrayField('Scalar', {
-            help: 'Cooldown multiplier for each requirement row in PvE (and in PvP unless PvP cooldown scalar is set). Applied after the base or override cooldown.',
-            minItems: 1,
-            lengthOf: 'Requirements',
-            items: { exclusiveMin: 0 },
-            required: false,
-            label: 'Cooldown scalar',
-            description:
-                'Multiplies the Super cooldown duration for matching Requirements in PvE (and in PvP when PVPScalar is omitted).',
-        }),
-
-        numberArrayField('PVPScalar', {
-            help: 'Cooldown multiplier for each requirement row in PvP only.',
-            minItems: 1,
-            lengthOf: 'Requirements',
-            items: { exclusiveMin: 0 },
-            required: false,
-            label: 'PvP cooldown scalar',
-            description:
-                'Multiplies the Super cooldown duration for matching Requirements in PvP when it differs from PvE.',
-        }),
-
-        numberArrayField('ActiveRegenOverride', {
-            help: "Active regeneration scalar for each requirement row in PvE (and in PvP unless PvP active regen override is set), used instead of the Super's Active regeneration scalar (for example, Celestial Nighthawk or Pyrogale Gauntlets removing the Roaming Super bonus).",
-            minItems: 1,
-            lengthOf: 'Requirements',
-            items: { min: 0 },
-            required: false,
-            label: 'Active regen scalar',
-            description:
-                "Replacement active Super regeneration scalars for corresponding Requirements in PvE, applied in place of the Super's ActiveRegenScalar.",
-        }),
-
-        numberArrayField('PVPActiveRegenOverride', {
-            help: 'Active regeneration scalar for each requirement row in PvP only.',
-            minItems: 1,
-            lengthOf: 'Requirements',
-            items: { min: 0 },
-            required: false,
-            label: 'PvP active regen scalar',
-            description:
-                'Replacement active Super regeneration scalars for corresponding Requirements in PvP when they differ from PvE.',
-        }),
-
-        notesField(),
-    ],
-    anyOf: [
-        ['CooldownOverride'],
-        ['PVPCooldownOverride'],
-        ['Scalar'],
-        ['PVPScalar'],
-        ['ActiveRegenOverride'],
-        ['PVPActiveRegenOverride'],
-    ],
-};
+export const overrideSpec = overrideEntity('Override', overrideRuleSpec);
+export const superOverrideSpec = overrideEntity('SuperOverride', superOverrideRuleSpec);
 
 export const movementClassSpec: EntitySpec = {
     name: 'MovementClass',
@@ -486,20 +366,14 @@ export const movementClassSpec: EntitySpec = {
             description: 'D2 Manifest class hash.',
         }),
         nameField(),
-        integerField('BaseMobility', {
-            help: "The class's hidden Mobility stat with no bonuses, in PvE, and in PvP unless PvP base Mobility is set.",
+        activityNumberField('BaseMobility', {
             label: 'Base Mobility',
+            help: 'Hidden Mobility before source bonuses. Enter a separate PvP value if it differs.',
+            description: 'Baseline hidden Mobility before equipped bonuses.',
+            integer: true,
             min: 0,
-            description:
-                'Base hidden Mobility stat in PvE, and in PvP when no PvP value is specified.',
         }),
-        integerField('BaseMobilityPVP', {
-            help: "Set only if the class's base Mobility stat is different in PvP.",
-            label: 'PvP base Mobility',
-            min: 0,
-            required: false,
-            description: 'Base hidden Mobility stat in PvP when it differs from PvE.',
-        }),
+
         numberField('BaseSprintSpeed', {
             help: 'Sprint speed in m/s before multipliers. Mobility does not affect sprint.',
             label: 'Base sprint speed (m/s)',
@@ -604,6 +478,11 @@ export const movementEffectSpec: EntitySpec = {
                     description:
                         'Multiply forward walking, standing or crouched, and sprint before the speed cap; never affects strafing.',
                 },
+                {
+                    value: 'LongitudinalMultiplier',
+                    description: 'Multiplies forward and backward speed, including forward sprint.',
+                },
+                { value: 'SidewaysMultiplier', description: 'Multiplies sideways speed.' },
                 { value: 'SprintMultiplier', description: 'Multiply sprint speed only.' },
                 {
                     value: 'StrafeMultiplier',
@@ -640,7 +519,22 @@ export const movementEffectSpec: EntitySpec = {
                 description: 'Movement effect to apply.',
             },
         ),
+        enumField(
+            'Posture',
+            [
+                { value: 'Standing', description: 'Applies while standing.' },
+                { value: 'Crouched', description: 'Applies while crouched.' },
+            ],
+            {
+                label: 'Posture',
+                help: 'Limit a speed multiplier or additive bonus to one posture. Leave blank for both.',
+                description: 'Optional posture restriction for speed effects.',
+                required: false,
+            },
+        ),
         numberArrayField('Values', {
+            stackCounts: true,
+            integerWhen: { key: 'Type', value: 'Mobility' },
             help: 'Effect value per stack: the first box is 1 stack, the next 2 stacks, and so on. Use one value if it does not stack. If unknown, enter 0 for Mobility/additive or 1 for multipliers and add a note.',
             label: 'Values',
             minItems: 1,
@@ -648,6 +542,8 @@ export const movementEffectSpec: EntitySpec = {
                 'Entry i is the effect value with i + 1 stacks; length 1 for nonstacking effects. Unknown Mobility/additive values use 0; unknown multipliers use 1.',
         }),
         numberArrayField('BoostedValues', {
+            stackCounts: true,
+            integerWhen: { key: 'Type', value: 'Mobility' },
             help: 'Values used instead of Values when every item in Boost requires all is equipped. Needs the same number of entries as Values.',
             label: 'Boosted values',
             minItems: 1,
@@ -661,12 +557,13 @@ export const movementEffectSpec: EntitySpec = {
 
 export const movementSourceSpec: EntitySpec = {
     name: 'MovementSource',
+    aliasesKey: 'AlsoMatches',
     fields: [
         hashField('Hash', {
-            help: 'Manifest hash of the item, mod, perk or plug that grants this effect, of an item category when Reference type is item category, or a stable buff ID when Reference type is buff. Use Pick item to search; 0 marks a hash that still needs checking.',
+            help: 'Pick the item, item category, or armor set that grants this effect. Enter 0 for an unverified reference.',
             warnIfZero: true,
-            description:
-                'Manifest inventory item, plug, mod or perk hash, or item-category hash according to RefType; 0 warns that verification is needed.',
+            refTypeField: 'RefType',
+            description: 'Manifest hash in the definition table selected by RefType.',
         }),
         nameField(),
         enumField(
@@ -678,10 +575,14 @@ export const movementSourceSpec: EntitySpec = {
                         'DestinyInventoryItemDefinition hash (inventory item, plug, mod or perk).',
                 },
                 { value: 'itemCategory', description: 'DestinyItemCategoryDefinition hash.' },
+                {
+                    value: 'equipableItemSet',
+                    description: 'DestinyEquipableItemSetDefinition hash.',
+                },
             ],
             {
                 label: 'Reference type',
-                help: 'Whether Hash is a specific item, perk or mod, or an item category.',
+                help: 'Which Manifest table contains the source hash.',
                 description: 'Manifest definition table used by Hash.',
             },
         ),
@@ -695,6 +596,23 @@ export const movementSourceSpec: EntitySpec = {
             required: false,
             description:
                 'Other inventory-item or plug hashes that activate this same source. Hash remains the primary identity; apply the source only once.',
+        }),
+        integerField('RequiredPieces', {
+            label: 'Required pieces',
+            help: 'Minimum number of equipped armor pieces from this set.',
+            description: 'Minimum number of equipped set pieces needed to activate the set perk.',
+            required: false,
+            min: 1,
+            onlyWhen: { key: 'RefType', value: 'equipableItemSet' },
+        }),
+        hashField('PerkHash', {
+            label: 'Set perk hash',
+            help: 'Sandbox perk granted by the chosen armor set at the required piece count.',
+            description: 'DestinySandboxPerkDefinition hash granted at the required piece count.',
+            min: 1,
+            required: false,
+            onlyWhen: { key: 'RefType', value: 'equipableItemSet' },
+            itemRef: 'sandboxPerk',
         }),
         enumField(
             'Activation',
@@ -733,6 +651,9 @@ export const entityRegistry = {
     SuperAbility: superAbilitySpec,
     Override: overrideSpec,
     SuperOverride: superOverrideSpec,
+    RuleMatch: ruleMatchSpec,
+    OverrideRule: overrideRuleSpec,
+    SuperOverrideRule: superOverrideRuleSpec,
     MovementClass: movementClassSpec,
     MovementRules: movementRulesSpec,
     MovementEffect: movementEffectSpec,

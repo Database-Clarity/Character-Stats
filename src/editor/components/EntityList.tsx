@@ -3,6 +3,7 @@ import {
     collectionItems,
     isAbilityRole,
     isRecord,
+    statRegistry,
     validateEntity,
     type EntitySpec,
     type StatSource,
@@ -23,6 +24,8 @@ import {
     selectEntityFormSession,
 } from '../state/editing';
 import { useManifest } from '../manifest';
+import { manifestTableFor } from '../manifest/types';
+import { statFilePath } from '../state/paths';
 import { ManifestPicker, collectionFilter } from './ManifestUI';
 import { type ItemAction } from './ItemMenu';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -144,14 +147,29 @@ export function EntityList({
     const originalFile = useEditorSelector((state) => state.originalValues[file]);
     const dispatch = useEditorSelector((state) => state.dispatch);
     const { lookup } = useManifest();
+    const referenceType = spec.fields.find((field) => field.refTypeField)?.refTypeField;
+    const superSpec = statRegistry.find((entry) =>
+        Object.values(entry.collections).some((entity) => entity.role === 'superAbility'),
+    );
+    const superSource = useEditorSelector((state) => {
+        const path = superSpec && statFilePath(state.values, superSpec.name);
+        return path ? state.values[path] : undefined;
+    });
+    const supers = useMemo(
+        () =>
+            collectionItems(
+                superSource,
+                superSpec?.collections ?? {},
+                (entity) => entity.role === 'superAbility',
+            ),
+        [superSource, superSpec],
+    );
     function manifestTable(item: Record<string, unknown>) {
-        return item.RefType === 'itemCategory'
-            ? ('itemCategory' as const)
-            : item.RefType === 'item'
-              ? ('item' as const)
-              : spec.role === 'movementClass'
-                ? ('class' as const)
-                : undefined;
+        return referenceType
+            ? manifestTableFor(item[referenceType])
+            : spec.role === 'movementClass'
+              ? 'class'
+              : undefined;
     }
     const idKey = identityKey(spec),
         draftKey = `${file}:${collection}`,
@@ -340,9 +358,10 @@ export function EntityList({
     }
     function closeContext() {
         setContextOpen(false);
-        requestAnimationFrame(() =>
-            layout.current?.querySelector<HTMLElement>('.context-toggle')?.focus(),
-        );
+        requestAnimationFrame(() => {
+            const toggles = layout.current?.querySelectorAll<HTMLElement>('.context-toggle');
+            [...(toggles ?? [])].find((toggle) => toggle.getClientRects().length)?.focus();
+        });
     }
     function toggleContext() {
         if (contextOpen) closeContext();
@@ -523,6 +542,18 @@ export function EntityList({
                 typing={typing}
                 groupBy={groupByField(spec)}
                 editingGroup={editingGroup}
+                headerAction={
+                    context && (
+                        <button
+                            className="context-toggle list-preview-toggle"
+                            aria-expanded={contextOpen}
+                            aria-controls={contextId}
+                            onClick={toggleContext}
+                        >
+                            Speed preview
+                        </button>
+                    )
+                }
                 wheelKeys={wheelKeys}
                 onSearch={setSearch}
                 {...rowHandlers}
@@ -562,6 +593,7 @@ export function EntityList({
                     editorValue={editorValue}
                     saved={selected === 'draft' ? (editorValue ?? {}) : (original ?? {})}
                     abilities={abilities}
+                    supers={supers}
                     hash={hash}
                     manifestName={manifest?.name}
                     manifestTable={editorValue ? manifestTable(editorValue) : undefined}
@@ -644,6 +676,7 @@ export function EntityList({
                                 collection={collection}
                                 selected={current}
                                 groupMembers={contextGroupMembers}
+                                supers={supers}
                                 onOpenMember={(memberCollection, member) =>
                                     openMember(
                                         memberCollection,
@@ -674,7 +707,7 @@ export function EntityList({
             {picker && (
                 <ManifestPicker
                     title={`Add ${spec.name} from manifest`}
-                    chooseTable={spec.fields.some((field) => field.key === 'RefType')}
+                    chooseTable={referenceType !== undefined}
                     filter={collectionFilter(stat, collection)}
                     existing={existingHashes}
                     onClose={() => setPicker(false)}
@@ -687,12 +720,7 @@ export function EntityList({
                             ...createItemDraft(spec, items),
                             [idKey]: entry.hash,
                             Name: entry.name,
-                            ...(spec.fields.some((field) => field.key === 'RefType')
-                                ? {
-                                      RefType:
-                                          entry.table === 'itemCategory' ? 'itemCategory' : 'item',
-                                  }
-                                : {}),
+                            ...(referenceType ? { [referenceType]: entry.table } : {}),
                         };
                         startDraft(next);
                         navigateItem('draft', 'click');

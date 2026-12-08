@@ -710,3 +710,38 @@
     text-align: left;
     cursor: auto;
 }
+
+.activity-value {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.activity-value legend {
+    padding: 0;
+    margin-bottom: 4px;
+}
+
+.activity-value .field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+}
+
+.activity-value .field-value {
+    flex: 1;
+    min-width: 52px;
+}
+
+.activity-value input[type='number'] {
+    width: 100%;
+}
+
+.activity-toggle {
+    margin-bottom: 4px;
+}

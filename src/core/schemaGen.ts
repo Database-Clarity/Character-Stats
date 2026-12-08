@@ -40,12 +40,17 @@ export function fieldSchema(field: FieldSpec): JsonSchema {
             ...schema,
         };
     }
-    if (field.kind === 'object' && field.entity)
-        return { ...entitySchema(field.entity), ...schema };
-    if (field.kind === 'objectArray' && field.entity) {
+    const nested =
+        field.entity &&
+        (Object.values(entityRegistry).some((entity) => entity === field.entity)
+            ? { $ref: '#/definitions/' + field.entity.name }
+            : entitySchema(field.entity));
+    if (field.kind === 'object' && nested) return { ...nested, ...schema };
+    if (field.kind === 'objectArray' && nested) {
         return {
             type: 'array',
-            items: entitySchema(field.entity),
+            items: nested,
+            ...(field.uniqueItems ? { uniqueItems: true } : {}),
             ...(field.minItems === undefined ? {} : { minItems: field.minItems }),
             ...(field.maxItems === undefined ? {} : { maxItems: field.maxItems }),
             ...schema,
@@ -92,6 +97,19 @@ function objectSchema(
             ? [[f.key, [f.requires]] as const]
             : [],
     );
+    const conditional = exported.flatMap((field) => {
+        if (!field.onlyWhen) return [];
+        const { key, value } = field.onlyWhen;
+        const matches = { required: [key], properties: { [key]: { const: value } } };
+        return [
+            {
+                oneOf: [
+                    { ...matches, required: [key, field.key] },
+                    { not: { anyOf: [matches, { required: [field.key] }] } },
+                ],
+            },
+        ];
+    });
     return {
         type: 'object',
         additionalProperties: false,
@@ -101,6 +119,7 @@ function objectSchema(
         },
         required: [...exported.filter((f) => f.required).map((f) => f.key), ...Object.keys(extra)],
         ...(dependencies.length ? { dependencies: Object.fromEntries(dependencies) } : {}),
+        ...(conditional.length ? { allOf: conditional } : {}),
     };
 }
 

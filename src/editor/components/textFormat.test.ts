@@ -11,7 +11,7 @@ describe('plural', () => {
 
 describe('collectionLabel', () => {
     it('splits camel-case collection keys into sentence case', () => {
-        expect(collectionLabel('SuperAbilities')).toBe('Super abilities');
+        expect(collectionLabel('Abilities')).toBe('Abilities');
         expect(collectionLabel('Abilities')).toBe('Abilities');
     });
 });

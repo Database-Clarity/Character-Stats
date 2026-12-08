@@ -5,8 +5,10 @@ import {
     validateEntity,
     validateCollection,
     type ValidationIssue,
+    type FieldSpec,
 } from './fields';
 import { statRegistry, localeFields } from './stats';
+import { isSubclassHash } from './subclasses';
 import { movementSpec } from './movement';
 import { localeId, resolveLocale, validatePlaceholders, type LocaleData } from './locale';
 
@@ -25,6 +27,56 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
     }
     const stats: unknown[] = Array.isArray(input.stats) ? input.stats : [];
     const seen = new Set<string>();
+    const registered = (source: Record<string, unknown>, role: 'ability' | 'superAbility') => {
+        const spec = statRegistry.find((entry) => entry.name === source.Name);
+        return new Set(
+            collectionItems(source, spec?.collections ?? {}, (entity) =>
+                role === 'superAbility' ? entity.role === role : isAbilityRole(entity.role),
+            ).map((entry) => entry.Hash),
+        );
+    };
+    const superStat = statRegistry.find((spec) =>
+        Object.values(spec.collections).some((entity) => entity.role === 'superAbility'),
+    );
+    const superSource = stats.find((source) => isRecord(source) && source.Name === superStat?.name);
+    const supers = isRecord(superSource) ? registered(superSource, 'superAbility') : undefined;
+
+    function checkSelectors(
+        field: FieldSpec,
+        value: unknown,
+        path: string,
+        abilities: Set<unknown>,
+    ) {
+        const hashes =
+            field.itemRef === 'ability'
+                ? abilities
+                : field.itemRef === 'super'
+                  ? supers
+                  : undefined;
+        if (hashes && typeof value === 'number' && value > 0 && !hashes.has(value))
+            error(
+                path,
+                (field.itemRef === 'super'
+                    ? 'Unknown Super hash '
+                    : 'Ability hash is not present in this stat: ') + value,
+            );
+        if (
+            field.itemRef === 'subclass' &&
+            typeof value === 'number' &&
+            value > 0 &&
+            !isSubclassHash(value)
+        )
+            error(path, 'Unknown playable subclass hash ' + value);
+        if (!field.entity) return;
+        const check = (entry: unknown, at: string) => {
+            if (!isRecord(entry)) return;
+            for (const child of field.entity!.fields)
+                checkSelectors(child, entry[child.key], at + '.' + child.key, abilities);
+        };
+        if (Array.isArray(value))
+            value.forEach((entry, index) => check(entry, path + '[' + index + ']'));
+        else check(value, path);
+    }
     stats.forEach((source, i) => {
         const path = 'stats[' + i + ']';
         if (!isRecord(source)) {
@@ -84,27 +136,18 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                 });
             }
         }
-        const abilities = collectionItems(source, spec.collections, (entity) =>
-            isAbilityRole(entity.role),
-        );
-        const hashes = new Set(abilities.map((ability) => ability.Hash));
+        const abilities = registered(source, 'ability');
         for (const [key, entity] of Object.entries(spec.collections)) {
             if (entity.role !== 'override' || !Array.isArray(source[key])) continue;
             source[key].forEach((override: unknown, index: number) => {
                 if (!isRecord(override)) return;
-                for (const field of entity.fields.filter((field) => field.itemRef === 'ability')) {
-                    const requirements = override[field.key];
-                    if (!Array.isArray(requirements)) continue;
-                    requirements.forEach((hash: unknown, requirementIndex: number) => {
-                        if (typeof hash === 'number' && hash > 0 && !hashes.has(hash)) {
-                            issues.push({
-                                path: `${path}.${key}[${index}].${field.key}[${requirementIndex}]`,
-                                message: 'Ability hash ' + hash + ' is not present in this stat',
-                                severity: 'warning',
-                            });
-                        }
-                    });
-                }
+                for (const field of entity.fields)
+                    checkSelectors(
+                        field,
+                        override[field.key],
+                        `${path}.${key}[${index}].${field.key}`,
+                        abilities,
+                    );
             });
         }
         if (locale) {
@@ -142,35 +185,23 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
             issues.push(...validateCollection(spec, movement[key], 'movement.' + key));
         }
         if (Array.isArray(movement.Sources)) {
-            const sourceHashes = new Map<number, { sourceIndex: number; isPrimary: boolean }>();
-            movement.Sources.forEach((source: unknown, index: number) => {
-                if (!isRecord(source)) return;
-                const registerHash = (hash: unknown, path: string, isPrimary: boolean) => {
-                    if (typeof hash !== 'number') return;
-                    const previous = sourceHashes.get(hash);
-                    if (
-                        previous &&
-                        (previous.sourceIndex !== index || previous.isPrimary || isPrimary)
-                    )
-                        error(path, 'Duplicate movement source hash or alias: ' + hash);
-                    if (!previous) sourceHashes.set(hash, { sourceIndex: index, isPrimary });
-                };
-                registerHash(source.Hash, `movement.Sources[${index}].Hash`, true);
-                if (Array.isArray(source.AlsoMatches))
-                    source.AlsoMatches.forEach((hash: unknown, aliasIndex: number) =>
-                        registerHash(
-                            hash,
-                            `movement.Sources[${index}].AlsoMatches[${aliasIndex}]`,
-                            false,
-                        ),
-                    );
-            });
             movement.Sources.forEach((source: unknown, index: number) => {
                 if (!isRecord(source)) return;
                 const path = 'movement.Sources[' + index + ']';
                 if (Array.isArray(source.Effects))
                     source.Effects.forEach((effect: unknown, effectIndex: number) => {
                         if (!isRecord(effect)) return;
+                        if (
+                            effect.Posture !== undefined &&
+                            ['Mobility', 'JumpHeightMultiplier', 'SprintBoost'].includes(
+                                String(effect.Type),
+                            )
+                        ) {
+                            error(
+                                path + '.Effects[' + effectIndex + '].Posture',
+                                'Only speed multipliers and additive effects support posture restrictions',
+                            );
+                        }
                         if (
                             effect.BoostedValues !== undefined &&
                             !Array.isArray(source.BoostRequiresAll)

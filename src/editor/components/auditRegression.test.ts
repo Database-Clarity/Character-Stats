@@ -8,8 +8,17 @@ import { identityLabel, collectionFilter, manifestStateMessage } from './manifes
 import { type StatSource, collectionItems, isAbilityRole, isRecord } from '../../core';
 import { type ManifestEntry } from '../manifest';
 
-const ability = { Hash: 1, Name: 'Firebolt', BaseCooldown: 64, ChunkEnergyScalar: 1 };
-const override = { Hash: 2, Name: 'Override', Requirements: [0], CooldownOverride: 152 };
+const ability = {
+    Hash: 1,
+    Name: 'Firebolt',
+    BaseCooldown: { pve: 64 },
+    ChunkEnergyScalar: { pve: 1 },
+};
+const override = {
+    Hash: 2,
+    Name: 'Override',
+    Rules: [{ Match: {}, CooldownOverride: { pve: 152 } }],
+};
 const source: StatSource = {
     Hash: 1735777505,
     Name: 'Grenade',
@@ -44,21 +53,21 @@ describe('audit editor regressions', () => {
         const superAbility = {
             Hash: 7,
             Name: 'Nova Bomb',
-            BaseCooldown: 600,
-            ActiveRegenScalar: 1,
+            BaseCooldown: { pve: 600 },
+            ActiveRegenScalar: { pve: 1 },
         };
         const fixed: StatSource = {
             Hash: 1,
             Name: 'Super',
             Fields: {},
-            SuperAbilities: [superAbility],
+            Abilities: [superAbility],
         };
         for (const statValue of [0, 59, 100, 200])
             expect(tooltipAbilityContext(fixed, superAbility, statValue).Cooldown).toBe(600);
         const html = renderToStaticMarkup(
             createElement(ContextPanel, {
                 source: fixed,
-                collection: 'SuperAbilities',
+                collection: 'Abilities',
                 selected: superAbility,
             }),
         );
@@ -111,7 +120,12 @@ describe('audit editor regressions', () => {
         const groupedSource: StatSource = {
             ...source,
             Abilities: [ability, second],
-            Overrides: [{ ...override, Requirements: [ability.Hash] }],
+            Overrides: [
+                {
+                    ...override,
+                    Rules: [{ Match: { Ability: ability.Hash }, CooldownOverride: { pve: 152 } }],
+                },
+            ],
         };
         const html = renderToStaticMarkup(
             createElement(ContextPanel, {
@@ -151,25 +165,25 @@ describe('audit editor regressions', () => {
         expect(table).toContain('data-min-columns="3"');
         expect(table.match(/class="member-detail-icon"/g)).toHaveLength(4);
     });
-    it('populates group context for SuperAbilities without adding a stat control', () => {
+    it('populates group context for Abilities without adding a stat control', () => {
         const first = {
             Hash: 7,
             Name: 'Nova Bomb',
-            BaseCooldown: 600,
-            ActiveRegenScalar: 1,
+            BaseCooldown: { pve: 600 },
+            ActiveRegenScalar: { pve: 1 },
         };
         const second = { ...first, Hash: 8, Name: 'Ward of Dawn' };
         const superSource: StatSource = {
             Hash: 1,
             Name: 'Super',
             Fields: {},
-            SuperAbilities: [first, second],
+            Abilities: [first, second],
             Overrides: [override],
         };
         const html = renderToStaticMarkup(
             createElement(ContextPanel, {
                 source: superSource,
-                collection: 'SuperAbilities',
+                collection: 'Abilities',
                 selected: undefined,
                 groupMembers: [first, second],
             }),
@@ -207,23 +221,20 @@ describe('audit editor regressions', () => {
         expect(html).toContain('class="member-detail-icon"');
         expect(html).toContain('Show details for Firebolt (hash 1)');
     });
-    it.each([
-        null,
-        5,
-        {},
-        { ...override, Requirements: 'bad' },
-        { ...override, Requirements: [null] },
-    ])('keeps malformed overrides renderable: %j', (selected) => {
-        expect(() =>
-            renderToStaticMarkup(
-                createElement(ContextPanel, {
-                    source,
-                    collection: 'Overrides',
-                    selected: isRecord(selected) ? selected : undefined,
-                }),
-            ),
-        ).not.toThrow();
-    });
+    it.each([null, 5, {}, { ...override, Rules: 'bad' }, { ...override, Rules: [null] }])(
+        'keeps malformed overrides renderable: %j',
+        (selected) => {
+            expect(() =>
+                renderToStaticMarkup(
+                    createElement(ContextPanel, {
+                        source,
+                        collection: 'Overrides',
+                        selected: isRecord(selected) ? selected : undefined,
+                    }),
+                ),
+            ).not.toThrow();
+        },
+    );
     it('ignores malformed array items in quick jump', () => {
         expect(
             renderToStaticMarkup(createElement(QuickJump, { onClose: () => {}, onGo: () => {} })),
@@ -238,15 +249,12 @@ describe('audit editor regressions', () => {
             ),
         ).toEqual([ability]);
         expect(
-            previewCollections({ ...source, Overrides: [{ ...override, Requirements: 'bad' }] })
-                .overrides,
+            previewCollections({ ...source, Overrides: [{ ...override, Rules: 'bad' }] }).overrides,
         ).toEqual([]);
     });
-    it('reserves wildcard/subclass labels for requirement references', () => {
+    it('labels unset and invalid Manifest hashes', () => {
         expect(identityLabel(0)).toBe('Unset (0)');
-        expect(identityLabel(0, undefined, true)).toBe('All abilities (wildcard)');
         expect(identityLabel(-12, 'Arc')).toBe('Unknown hash');
-        expect(identityLabel(-12, 'Arc', true)).toBe('Subclass: Arc');
     });
     it('suggests real grenade abilities rather than grenade launchers', () => {
         const entry: ManifestEntry = {

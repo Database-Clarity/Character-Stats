@@ -7,6 +7,8 @@ import {
     type Ability,
     type SuperAbility,
     type Override,
+    type SuperOverride,
+    type RuleContext,
     type EntitySpec,
     type StatSource,
 } from '../../core';
@@ -14,6 +16,7 @@ import { structuralStatIssues } from '../state/structuralValidation';
 import { entityRowKey, entityRowKeys } from '../state/editing';
 import { Collapse, StatControl } from './EditorPrimitives';
 import { HashIdentity } from './ManifestUI';
+import { HashInput } from './HashInput';
 import { MemberDetailIcon } from './MemberDetailIcon';
 import {
     isPreviewAbility,
@@ -27,22 +30,44 @@ export function ContextPanel({
     collection,
     selected,
     groupMembers,
+    supers = [],
     onOpenMember,
 }: {
     source: StatSource;
     collection: string;
     selected: Record<string, unknown> | undefined;
     groupMembers?: readonly Record<string, unknown>[] | undefined;
+    supers?: readonly Record<string, unknown>[];
     onOpenMember?(collection: string, member: Record<string, unknown>): void;
 }) {
     const [statValue, setStatValue] = useState(100);
     const [activity, setActivity] = useState<ActivityMode>('PVE');
+    const [subclass, setSubclass] = useState('');
+    const [superHash, setSuperHash] = useState('');
     const {
         abilities: allAbilities,
         overrides,
         invalidOverrides,
         collections,
     } = useMemo(() => previewCollections(source), [source]);
+    const role = collections[collection]?.role;
+    const selectedAbility =
+        isAbilityRole(role) && isPreviewAbility(selected) ? selected : undefined;
+    const collectionSpec = collections[collection];
+    const selectedIssue =
+        selected && collectionSpec ? previewEntityIssue(collectionSpec, selected) : undefined;
+    const selectedOverride =
+        role === 'override' && !selectedIssue && isPreviewOverride(selected) ? selected : undefined;
+    const previewOverrides = selectedOverride ? [...overrides, selectedOverride] : overrides;
+    const selectors = previewOverrides.flatMap((override) =>
+        override.Rules.map((rule) => rule.Match),
+    );
+    const hasSubclass = selectors.some((match) => match.Subclass !== undefined);
+    const hasSuper = selectors.some((match) => match.Super !== undefined);
+    const context: RuleContext = {
+        ...(hasSubclass && subclass ? { subclassHash: Number(subclass) } : {}),
+        ...(hasSuper && superHash ? { superHash: Number(superHash) } : {}),
+    };
     const abilities = useMemo(() => allAbilities.filter(isPreviewAbility), [allAbilities]);
     const abilityCollectionSpecs = Object.entries(collections).filter(([, spec]) =>
         isAbilityRole(spec.role),
@@ -67,7 +92,7 @@ export function ContextPanel({
                 <p className="empty-state">No cooldown context for this collection.</p>
             </aside>
         );
-    function result(ability: Ability | SuperAbility, applied: Override[]) {
+    function result(ability: Ability | SuperAbility, applied: (Override | SuperOverride)[]) {
         if (curveIssue && !('ActiveRegenScalar' in ability)) return undefined;
         try {
             const calculated = effectiveCooldown(
@@ -76,6 +101,7 @@ export function ContextPanel({
                 statValue,
                 applied,
                 activity,
+                context,
             );
             if (Number.isFinite(calculated.cooldown)) return calculated;
             failures.add('The calculated cooldown is not finite.');
@@ -86,14 +112,6 @@ export function ContextPanel({
         }
         return undefined;
     }
-    const role = collections[collection]?.role;
-    const selectedAbility =
-        isAbilityRole(role) && isPreviewAbility(selected) ? selected : undefined;
-    const collectionSpec = collections[collection];
-    const selectedIssue =
-        selected && collectionSpec ? previewEntityIssue(collectionSpec, selected) : undefined;
-    const selectedOverride =
-        role === 'override' && !selectedIssue && isPreviewOverride(selected) ? selected : undefined;
     function memberSpecFor(member: Record<string, unknown>): [string, EntitySpec] | undefined {
         const byIdentity = abilityCollectionSpecs.find(([key]) => {
             const items = isRecord(source) ? source[key] : undefined;
@@ -217,13 +235,6 @@ export function ContextPanel({
                     : [];
             })
           : [];
-    const unresolved = (
-        selectedOverride
-            ? [selectedOverride]
-            : selectedAbility || groupMembers !== undefined
-              ? overrides
-              : []
-    ).filter((o) => o.Requirements.some((r) => r < 0));
     return (
         <aside className="context">
             <div className="pane-header">
@@ -241,6 +252,30 @@ export function ContextPanel({
                         <option value="PVP">PvP</option>
                     </select>
                 </label>
+                {hasSubclass && (
+                    <label className="inline">
+                        Subclass hash
+                        <HashInput value={subclass} onChangeValue={setSubclass} />
+                    </label>
+                )}
+                {hasSuper && (
+                    <label className="inline">
+                        Equipped Super
+                        <select
+                            value={superHash}
+                            onChange={(event) => setSuperHash(event.target.value)}
+                        >
+                            <option value="">Unspecified</option>
+                            {supers
+                                .filter((entry) => typeof entry.Hash === 'number')
+                                .map((entry) => (
+                                    <option key={String(entry.Hash)} value={String(entry.Hash)}>
+                                        {String(entry.Name)}
+                                    </option>
+                                ))}
+                        </select>
+                    </label>
+                )}
                 {scaled && (
                     <>
                         <StatControl
@@ -351,7 +386,7 @@ export function ContextPanel({
                                             !failures.size &&
                                             !invalidOverrides.length && (
                                                 <p className="help">
-                                                    No resolved applicable effects.
+                                                    No effects match the current context.
                                                 </p>
                                             )}
                                     </div>
@@ -431,22 +466,11 @@ export function ContextPanel({
                                         !curveIssue &&
                                         !failures.size &&
                                         !(selectedAbility && invalidOverrides.length) && (
-                                            <p className="help">No resolved applicable effects.</p>
+                                            <p className="help">
+                                                No effects match the current context.
+                                            </p>
                                         )}
                                 </div>
-                            </Collapse>
-                        )}
-                        {unresolved.length > 0 && (
-                            <Collapse
-                                storageKey={`${source.Name}:unresolved`}
-                                title="Unresolved subclass filters"
-                            >
-                                {unresolved.map((o) => (
-                                    <p key={entityRowKey(o, 'Hash')} className="warning">
-                                        <HashIdentity hash={o.Hash} name={o.Name} compact />{' '}
-                                        unresolved: subclass filter
-                                    </p>
-                                ))}
                             </Collapse>
                         )}
                     </>

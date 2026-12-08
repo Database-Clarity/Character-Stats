@@ -190,432 +190,810 @@
         {
             "Hash": 3636300852,
             "Name": "Acrobat's Dodge",
-            "BaseCooldown": 56,
-            "PVPBaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 56,
+                "pvp": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 2711519343,
             "Name": "Acrobat's Dodge - Prismatic",
-            "BaseCooldown": 56,
-            "PVPBaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5,
-            "PVPChunkEnergyScalar": 0.4
+            "BaseCooldown": {
+                "pve": 56,
+                "pvp": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5,
+                "pvp": 0.4
+            }
         },
         {
             "Hash": 25156514,
             "Name": "Empowering Rift - Arc",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 1444664839,
             "Name": "Empowering Rift - Prismatic",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5,
-            "PVPChunkEnergyScalar": 0.4
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5,
+                "pvp": 0.4
+            }
         },
         {
             "Hash": 2979486802,
             "Name": "Empowering Rift - Solar",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 3492047640,
             "Name": "Empowering Rift - Stasis",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 383852321,
             "Name": "Empowering Rift - Strand",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 2209081648,
             "Name": "Empowering Rift - Void",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 426473317,
             "Name": "Gambler's Dodge - Arc",
-            "BaseCooldown": 56,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 56
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 2711519340,
             "Name": "Gambler's Dodge - Prismatic",
-            "BaseCooldown": 56,
-            "ChunkEnergyScalar": 0.8,
-            "PVPChunkEnergyScalar": 0.64
+            "BaseCooldown": {
+                "pve": 56
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8,
+                "pvp": 0.64
+            }
         },
         {
             "Hash": 3636300855,
             "Name": "Gambler's Dodge - Solar",
-            "BaseCooldown": 56,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 56
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 3933525367,
             "Name": "Gambler's Dodge - Stasis",
-            "BaseCooldown": 56,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 56
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 1282157890,
             "Name": "Gambler's Dodge - Strand",
-            "BaseCooldown": 56,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 56
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 2816982785,
             "Name": "Gambler's Dodge - Void",
-            "BaseCooldown": 56,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 56
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 25156515,
             "Name": "Healing Rift - Arc",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 1444664838,
             "Name": "Healing Rift - Prismatic",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5,
-            "PVPChunkEnergyScalar": 0.4
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5,
+                "pvp": 0.4
+            }
         },
         {
             "Hash": 2979486803,
             "Name": "Healing Rift - Solar",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 3492047641,
             "Name": "Healing Rift - Stasis",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 383852320,
             "Name": "Healing Rift - Strand",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 2209081649,
             "Name": "Healing Rift - Void",
-            "BaseCooldown": 118.8,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 118.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 426473316,
             "Name": "Marksman's Dodge - Arc",
-            "BaseCooldown": 42,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 42
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2711519341,
             "Name": "Marksman's Dodge - Prismatic",
-            "BaseCooldown": 42,
-            "ChunkEnergyScalar": 1,
-            "PVPChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 42
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1,
+                "pvp": 0.8
+            }
         },
         {
             "Hash": 3636300854,
             "Name": "Marksman's Dodge - Solar",
-            "BaseCooldown": 42,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 42
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 3933525366,
             "Name": "Marksman's Dodge - Stasis",
-            "BaseCooldown": 42,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 42
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 1282157891,
             "Name": "Marksman's Dodge - Strand",
-            "BaseCooldown": 42,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 42
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2816982784,
             "Name": "Marksman's Dodge - Void",
-            "BaseCooldown": 42,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 42
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2979486801,
             "Name": "Phoenix Dive",
-            "BaseCooldown": 79.6,
-            "ChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 79.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8
+            }
         },
         {
             "Hash": 1444664836,
             "Name": "Phoenix Dive - Prismatic",
-            "BaseCooldown": 79.6,
-            "ChunkEnergyScalar": 0.8,
-            "PVPChunkEnergyScalar": 0.64
+            "BaseCooldown": {
+                "pve": 79.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.8,
+                "pvp": 0.64
+            }
         },
         {
             "Hash": 489583097,
             "Name": "Rally Barricade - Arc",
-            "BaseCooldown": 55.1,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 55.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2868073560,
             "Name": "Rally Barricade - Prismatic",
-            "BaseCooldown": 55.1,
-            "ChunkEnergyScalar": 1,
-            "PVPChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 55.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1,
+                "pvp": 0.8
+            }
         },
         {
             "Hash": 2495523341,
             "Name": "Rally Barricade - Solar",
-            "BaseCooldown": 55.1,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 55.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 3260056809,
             "Name": "Rally Barricade - Stasis",
-            "BaseCooldown": 55.1,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 55.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2087010644,
             "Name": "Rally Barricade - Strand",
-            "BaseCooldown": 55.1,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 55.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2722641741,
             "Name": "Rally Barricade - Void",
-            "BaseCooldown": 55.1,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 55.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 489583098,
             "Name": "Thruster",
-            "BaseCooldown": 52.1,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 52.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2868073563,
             "Name": "Thruster - Prismatic",
-            "BaseCooldown": 52.1,
-            "ChunkEnergyScalar": 1,
-            "PVPChunkEnergyScalar": 0.8
+            "BaseCooldown": {
+                "pve": 52.1
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1,
+                "pvp": 0.8
+            }
         },
         {
             "Hash": 489583096,
             "Name": "Towering Barricade - Arc",
-            "BaseCooldown": 101.3,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 101.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 2868073561,
             "Name": "Towering Barricade - Prismatic",
-            "BaseCooldown": 101.3,
-            "ChunkEnergyScalar": 0.5,
-            "PVPChunkEnergyScalar": 0.4
+            "BaseCooldown": {
+                "pve": 101.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5,
+                "pvp": 0.4
+            }
         },
         {
             "Hash": 2495523340,
             "Name": "Towering Barricade - Solar",
-            "BaseCooldown": 101.3,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 101.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 3260056808,
             "Name": "Towering Barricade - Stasis",
-            "BaseCooldown": 101.3,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 101.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 2087010645,
             "Name": "Towering Barricade - Strand",
-            "BaseCooldown": 101.3,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 101.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 2722641740,
             "Name": "Towering Barricade - Void",
-            "BaseCooldown": 101.3,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 101.3
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         }
     ],
     "Overrides": [
         {
-            "Hash": 90009855,
-            "Name": "Arbor Warden - Exotic Chest",
-            "Notes": "Models Towering Barricade at 70s and Rally Barricade at 38s through cooldown multipliers. Rally and PvP behavior are provisional pending in-game tests of the slot replacement, Thruster, and Bastion interactions.",
-            "Requirements": [
-                489583096,
-                2868073561,
-                2495523340,
-                3260056808,
-                2087010645,
-                2722641740,
-                489583097,
-                2868073560,
-                2495523341,
-                3260056809,
-                2087010644,
-                2722641741
+            "Hash": 2445247031,
+            "Name": "Barri-nade",
+            "AlsoMatches": [
+                90009855
             ],
-            "Scalar": [
-                0.6910167818,
-                0.6910167818,
-                0.6910167818,
-                0.6910167818,
-                0.6910167818,
-                0.6910167818,
-                0.6896551724,
-                0.6896551724,
-                0.6896551724,
-                0.6896551724,
-                0.6896551724,
-                0.6896551724
-            ]
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 489583096
+                    },
+                    "Scalar": {
+                        "pve": 0.6910167818
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2868073561
+                    },
+                    "Scalar": {
+                        "pve": 0.6910167818
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2495523340
+                    },
+                    "Scalar": {
+                        "pve": 0.6910167818
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 3260056808
+                    },
+                    "Scalar": {
+                        "pve": 0.6910167818
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2087010645
+                    },
+                    "Scalar": {
+                        "pve": 0.6910167818
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2722641740
+                    },
+                    "Scalar": {
+                        "pve": 0.6910167818
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 489583097
+                    },
+                    "Scalar": {
+                        "pve": 0.6896551724
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2868073560
+                    },
+                    "Scalar": {
+                        "pve": 0.6896551724
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2495523341
+                    },
+                    "Scalar": {
+                        "pve": 0.6896551724
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 3260056809
+                    },
+                    "Scalar": {
+                        "pve": 0.6896551724
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2087010644
+                    },
+                    "Scalar": {
+                        "pve": 0.6896551724
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2722641741
+                    },
+                    "Scalar": {
+                        "pve": 0.6896551724
+                    }
+                }
+            ],
+            "Notes": "Models Towering Barricade at 70s and Rally Barricade at 38s through cooldown multipliers. Rally and PvP behavior are provisional pending in-game tests of the slot replacement, Thruster, and Bastion interactions."
         },
         {
             "Hash": 1602994569,
             "Name": "Bastion - Void Aspect",
-            "Notes": "The model applies a PvP-only cooldown penalty of 1.4085x for Towering Barricade (142.7s) and 1.9601x for Rally Barricade (108.0s) before Crucible mode scaling. The PvP cooldowns and Rally's 0.5x chunk override are provisional pending in-game verification.",
-            "Requirements": [
-                2722641741,
-                2722641740
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 2722641741
+                    },
+                    "Scalar": {
+                        "pvp": 1.9600725953
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2722641740
+                    },
+                    "Scalar": {
+                        "pvp": 1.4084507042
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5
+                    }
+                }
             ],
-            "PVPScalar": [
-                1.9600725953,
-                1.4084507042
-            ],
-            "ChunkEnergyOverride": [
-                0.5,
-                0.5
-            ]
+            "Notes": "The model applies a PvP-only cooldown penalty of 1.4085x for Towering Barricade (142.7s) and 1.9601x for Rally Barricade (108.0s) before Crucible mode scaling. The PvP cooldowns and Rally's 0.5x chunk override are provisional pending in-game verification."
         },
         {
             "Hash": 3066103997,
             "Name": "Crackshot - Solar Aspect",
-            "Notes": "Added in Update 9.7.0 (Monument of Triumph). Overrides Solar Gambler's and Acrobat's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x).",
-            "Requirements": [
-                3636300855,
-                3636300852
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 3636300855
+                    },
+                    "CooldownOverride": {
+                        "pve": 42
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 3636300852
+                    },
+                    "CooldownOverride": {
+                        "pve": 42
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1
+                    }
+                }
             ],
-            "CooldownOverride": 42,
-            "ChunkEnergyOverride": [
-                1,
-                1
-            ]
+            "Notes": "Added in Update 9.7.0 (Monument of Triumph). Overrides Solar Gambler's and Acrobat's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x)."
         },
         {
-            "Hash": 1322544481,
-            "Name": "Hoarfrost-Z - Exotic Chest",
-            "Notes": "Overrides Rally Barricade cooldown to Towering Barricade (101.3s) while keeping a 1.0x chunk energy scalar.",
-            "Requirements": [
-                3260056809,
-                2868073560
+            "Hash": 2471523345,
+            "Name": "Glacial Fortification",
+            "AlsoMatches": [
+                1322544481
             ],
-            "CooldownOverride": 101.3,
-            "ChunkEnergyOverride": [
-                1,
-                1
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 3260056809
+                    },
+                    "CooldownOverride": {
+                        "pve": 101.3
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2868073560
+                    },
+                    "CooldownOverride": {
+                        "pve": 101.3
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1,
+                        "pvp": 0.8
+                    }
+                }
             ],
-            "PVPChunkEnergyOverride": [
-                1,
-                0.8
-            ]
+            "Notes": "Overrides Rally Barricade cooldown to Towering Barricade (101.3s) while keeping a 1.0x chunk energy scalar."
         },
         {
-            "Hash": 1467044898,
-            "Name": "Icefall Mantle - Exotic Arms",
-            "Notes": "Requires a Stasis Super (Stasis or Prismatic Titan). Replaces Barricades with Glacial Guard at a 70s base cooldown and 0.5x chunk energy scalar (class ability recharge tier 3).",
-            "Requirements": [
-                3260056809,
-                2868073560,
-                3260056808,
-                2868073561
+            "Hash": 185514250,
+            "Name": "Glacial Guard",
+            "AlsoMatches": [
+                1467044898
             ],
-            "CooldownOverride": 70,
-            "ChunkEnergyOverride": [
-                0.5,
-                0.5,
-                0.5,
-                0.5
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 3260056809
+                    },
+                    "CooldownOverride": {
+                        "pve": 70
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2868073560,
+                        "Super": 2529942645
+                    },
+                    "CooldownOverride": {
+                        "pve": 70
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5,
+                        "pvp": 0.4
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 3260056808
+                    },
+                    "CooldownOverride": {
+                        "pve": 70
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2868073561,
+                        "Super": 2529942645
+                    },
+                    "CooldownOverride": {
+                        "pve": 70
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5,
+                        "pvp": 0.4
+                    }
+                }
             ],
-            "PVPChunkEnergyOverride": [
-                0.5,
-                0.4,
-                0.5,
-                0.4
-            ]
+            "Notes": "Requires a Stasis Super (Stasis or Prismatic Titan). Replaces Barricades with Glacial Guard at a 70s base cooldown and 0.5x chunk energy scalar (class ability recharge tier 3)."
         },
         {
-            "Hash": 1619425569,
-            "Name": "Mask of Bakris - Exotic Helmet",
-            "Notes": "Requires an Arc or Stasis Super. Overrides Gambler's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x); does not replace Acrobat's Dodge. Passive regen pauses during the 11s Light Shift buff.",
-            "Requirements": [
-                426473317,
-                3933525367,
-                2711519340
+            "Hash": 692285813,
+            "Name": "Light Shift",
+            "AlsoMatches": [
+                1619425569
             ],
-            "CooldownOverride": 42,
-            "ChunkEnergyOverride": [
-                1,
-                1,
-                1
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 426473317
+                    },
+                    "CooldownOverride": {
+                        "pve": 42
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 3933525367
+                    },
+                    "CooldownOverride": {
+                        "pve": 42
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2711519340,
+                        "Super": 2370269391
+                    },
+                    "CooldownOverride": {
+                        "pve": 42
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1,
+                        "pvp": 0.8
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2711519340,
+                        "Super": 2370269388
+                    },
+                    "CooldownOverride": {
+                        "pve": 42
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1,
+                        "pvp": 0.8
+                    }
+                }
             ],
-            "PVPChunkEnergyOverride": [
-                1,
-                1,
-                0.8
-            ]
+            "Notes": "Requires an Arc or Stasis Super. Overrides Gambler's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x); does not replace Acrobat's Dodge. Passive regen pauses during the 11s Light Shift buff."
         },
         {
             "Hash": 3573490508,
             "Name": "Spirit of Hoarfrost - Exotic Class Item Perk",
-            "Notes": "Shares the same barricade-replacement behavior as Hoarfrost-Z on Prismatic Rally Barricade (101.3s cooldown, 1.0x chunk scalar).",
-            "Requirements": [
-                2868073560
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 2868073560
+                    },
+                    "CooldownOverride": {
+                        "pve": 101.3
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1,
+                        "pvp": 0.8
+                    }
+                }
             ],
-            "CooldownOverride": 101.3,
-            "ChunkEnergyOverride": [
-                1
-            ],
-            "PVPChunkEnergyOverride": [
-                0.8
-            ]
+            "Notes": "Shares the same barricade-replacement behavior as Hoarfrost-Z on Prismatic Rally Barricade (101.3s cooldown, 1.0x chunk scalar)."
         },
         {
             "Hash": 4249729125,
             "Name": "Threaded Specter",
-            "Requirements": [
-                1282157890,
-                1282157891
-            ],
-            "Scalar": [
-                1.6666666667,
-                1.6666666667
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 1282157890
+                    },
+                    "Scalar": {
+                        "pve": 1.6666666667
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 1282157891
+                    },
+                    "Scalar": {
+                        "pve": 1.6666666667
+                    }
+                }
             ]
         },
         {
             "Hash": 2835214897,
             "Name": "Threaded Specter - Prismatic",
-            "Requirements": [
-                2711519340,
-                2711519341
-            ],
-            "Scalar": [
-                1.6666666667,
-                1.6666666667
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 2711519340
+                    },
+                    "Scalar": {
+                        "pve": 1.6666666667
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2711519341
+                    },
+                    "Scalar": {
+                        "pve": 1.6666666667
+                    }
+                }
             ]
         }
     ]

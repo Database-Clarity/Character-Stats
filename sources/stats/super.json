@@ -121,344 +121,546 @@
             ]
         }
     },
-    "Notes": "EnergyGainScalar (PvE 0.4 to 0.9, Round 4) and PVPEnergyGainScalar (PvP 0.4 to 1.15, Round 4) scale eligible external and active Super energy gains. Active regeneration also uses the equipped Super's ActiveRegenScalar or its PvP counterpart. Roaming Supers include the PvE ~3x active regeneration bonus (with PVPActiveRegenScalar preserving the base tier scalar in PvP); Prismatic Supers additionally receive a 0.9x PvP active regeneration penalty. Celestial Nighthawk and Pyrogale Gauntlets remove the roaming bonus (with Celestial Nighthawk preserving the 0.81x Prismatic PvP scalar via PVPActiveRegenOverride). Storm's Edge and Silkstrike updated to 500s; SuperDurationIncrease set to 33.33% (40.0s at 200 Super).",
-    "Overrides": [
-        {
-            "Hash": 3960926756,
-            "Name": "Celestial Nighthawk - Exotic Helmet",
-            "Notes": "Removes the PvE roaming Super active regeneration bonus from Golden Gun while preserving the 0.9x Prismatic PvP active regeneration penalty (0.81x) on Golden Gun: Marksman - Prismatic.",
-            "Requirements": [
-                375052469,
-                375052468,
-                2370269390
-            ],
-            "ActiveRegenOverride": [
-                0.9,
-                0.9,
-                0.9
-            ],
-            "PVPActiveRegenOverride": [
-                0.9,
-                0.9,
-                0.81
-            ]
-        },
-        {
-            "Hash": 2066430310,
-            "Name": "Pyrogale Gauntlets - Exotic Arms",
-            "Notes": "Removes the PvE roaming Super active regeneration bonus from Burning Maul.",
-            "Requirements": [
-                2747500760
-            ],
-            "ActiveRegenOverride": [
-                1
-            ]
-        }
-    ],
-    "SuperAbilities": [
+    "Notes": "EnergyGainScalar (PvE 0.4 to 0.9, Round 4) and PVPEnergyGainScalar (PvP 0.4 to 1.15, Round 4) scale eligible external and active Super energy gains. Active regeneration also uses the equipped Super's activity-specific ActiveRegenScalar. Roaming Supers include the PvE ~3x active regeneration bonus (with ActiveRegenScalar.pvp preserving the base tier scalar in PvP); Prismatic Supers additionally receive a 0.9x PvP active regeneration penalty. Celestial Nighthawk and Pyrogale Gauntlets remove the roaming bonus (with Celestial Nighthawk preserving the 0.81x Prismatic PvP scalar via ActiveRegenOverride.pvp). Storm's Edge and Silkstrike updated to 500s; SuperDurationIncrease set to 33.33% (40.0s at 200 Super).",
+    "Abilities": [
         {
             "Hash": 3769507633,
             "Name": "Arc Staff",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 375052471,
             "Name": "Blade Barrage",
-            "BaseCooldown": 455,
-            "ActiveRegenScalar": 1.1
+            "BaseCooldown": {
+                "pve": 455
+            },
+            "ActiveRegenScalar": {
+                "pve": 1.1
+            }
         },
         {
             "Hash": 3574662354,
             "Name": "Bladefury",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 2529942642,
             "Name": "Bladefury - Prismatic",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.81
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.81
+            }
         },
         {
             "Hash": 2747500760,
             "Name": "Burning Maul",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 3,
-            "PVPActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 3,
+                "pvp": 1
+            }
         },
         {
             "Hash": 1081893461,
             "Name": "Chaos Reach",
-            "BaseCooldown": 455,
-            "ActiveRegenScalar": 1.1
+            "BaseCooldown": {
+                "pve": 455
+            },
+            "ActiveRegenScalar": {
+                "pve": 1.1
+            }
         },
         {
             "Hash": 2274196886,
             "Name": "Daybreak",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 119041299,
             "Name": "Fists of Havoc",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 3769507632,
             "Name": "Gathering Storm",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2021620139,
             "Name": "Glacial Quake",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 2529942645,
             "Name": "Glacial Quake - Prismatic",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.81
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.81
+            }
         },
         {
             "Hash": 375052469,
             "Name": "Golden Gun: Deadshot",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 375052468,
             "Name": "Golden Gun: Marksman",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 2370269390,
             "Name": "Golden Gun: Marksman - Prismatic",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.81
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.81
+            }
         },
         {
             "Hash": 2747500761,
             "Name": "Hammer of Sol",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 2529942647,
             "Name": "Hammer of Sol - Prismatic",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.81
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.81
+            }
         },
         {
             "Hash": 1885339915,
             "Name": "Needlestorm",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 1869939001,
             "Name": "Needlestorm - Prismatic",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 1656118682,
             "Name": "Nova Bomb: Cataclysm",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 1869939004,
             "Name": "Nova Bomb: Cataclysm - Prismatic",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 1656118681,
             "Name": "Nova Bomb: Vortex",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 1656118680,
             "Name": "Nova Warp",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 4260353952,
             "Name": "Sentinel Shield",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 2722573683,
             "Name": "Shadowshot: Deadfall",
-            "BaseCooldown": 455,
-            "ActiveRegenScalar": 1.1
+            "BaseCooldown": {
+                "pve": 455
+            },
+            "ActiveRegenScalar": {
+                "pve": 1.1
+            }
         },
         {
             "Hash": 2370269389,
             "Name": "Shadowshot: Deadfall - Prismatic",
-            "BaseCooldown": 455,
-            "ActiveRegenScalar": 1.1,
-            "PVPActiveRegenScalar": 0.99
+            "BaseCooldown": {
+                "pve": 455
+            },
+            "ActiveRegenScalar": {
+                "pve": 1.1,
+                "pvp": 0.99
+            }
         },
         {
             "Hash": 2722573681,
             "Name": "Shadowshot: Moebius Quiver",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2625980631,
             "Name": "Silence and Squall",
-            "BaseCooldown": 455,
-            "ActiveRegenScalar": 1.1
+            "BaseCooldown": {
+                "pve": 455
+            },
+            "ActiveRegenScalar": {
+                "pve": 1.1
+            }
         },
         {
             "Hash": 2370269391,
             "Name": "Silence and Squall - Prismatic",
-            "BaseCooldown": 455,
-            "ActiveRegenScalar": 1.1,
-            "PVPActiveRegenScalar": 0.99
+            "BaseCooldown": {
+                "pve": 455
+            },
+            "ActiveRegenScalar": {
+                "pve": 1.1,
+                "pvp": 0.99
+            }
         },
         {
             "Hash": 2463983862,
             "Name": "Silkstrike",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 3,
-            "PVPActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 3,
+                "pvp": 1
+            }
         },
         {
             "Hash": 2370269384,
             "Name": "Silkstrike - Prismatic",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 3,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 3,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 2274196884,
             "Name": "Song of Flame",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 1869939005,
             "Name": "Song of Flame - Prismatic",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 0.9,
-            "PVPActiveRegenScalar": 0.81
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 0.9,
+                "pvp": 0.81
+            }
         },
         {
             "Hash": 2722573682,
             "Name": "Spectral Blades",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 3769507635,
             "Name": "Storm's Edge",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2370269388,
             "Name": "Storm's Edge - Prismatic",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 1081893460,
             "Name": "Stormtrance",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 1869939007,
             "Name": "Stormtrance - Prismatic",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.81
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.81
+            }
         },
         {
             "Hash": 119041298,
             "Name": "Thundercrash",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 0.9
+            }
         },
         {
             "Hash": 2529942644,
             "Name": "Thundercrash - Prismatic",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 0.9,
-            "PVPActiveRegenScalar": 0.81
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 0.9,
+                "pvp": 0.81
+            }
         },
         {
             "Hash": 4260353955,
             "Name": "Twilight Arsenal",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2529942646,
             "Name": "Twilight Arsenal - Prismatic",
-            "BaseCooldown": 500,
-            "ActiveRegenScalar": 1,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 500
+            },
+            "ActiveRegenScalar": {
+                "pve": 1,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 4260353953,
             "Name": "Ward of Dawn",
-            "BaseCooldown": 455,
-            "ActiveRegenScalar": 1.1,
+            "BaseCooldown": {
+                "pve": 455
+            },
+            "ActiveRegenScalar": {
+                "pve": 1.1
+            },
             "BaseDuration": 30,
             "EnhancedDurationTooltip": "Super.SuperAbilities.4260353953.EnhancedDurationTooltip"
         },
         {
             "Hash": 2274196887,
             "Name": "Well of Radiance",
-            "BaseCooldown": 455,
-            "ActiveRegenScalar": 1.1,
+            "BaseCooldown": {
+                "pve": 455
+            },
+            "ActiveRegenScalar": {
+                "pve": 1.1
+            },
             "BaseDuration": 30,
             "EnhancedDurationTooltip": "Super.SuperAbilities.2274196887.EnhancedDurationTooltip"
         },
         {
             "Hash": 3683904166,
             "Name": "Winter's Wrath",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.9
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.9
+            }
         },
         {
             "Hash": 1869939006,
             "Name": "Winter's Wrath - Prismatic",
-            "BaseCooldown": 556,
-            "ActiveRegenScalar": 2.7,
-            "PVPActiveRegenScalar": 0.81
+            "BaseCooldown": {
+                "pve": 556
+            },
+            "ActiveRegenScalar": {
+                "pve": 2.7,
+                "pvp": 0.81
+            }
+        }
+    ],
+    "Overrides": [
+        {
+            "Hash": 2663272110,
+            "Name": "Hawkeye Hack",
+            "AlsoMatches": [
+                3960926756
+            ],
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 375052469
+                    },
+                    "ActiveRegenOverride": {
+                        "pve": 0.9
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 375052468
+                    },
+                    "ActiveRegenOverride": {
+                        "pve": 0.9
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2370269390
+                    },
+                    "ActiveRegenOverride": {
+                        "pve": 0.9,
+                        "pvp": 0.81
+                    }
+                }
+            ],
+            "Notes": "Removes the PvE roaming Super active regeneration bonus from Golden Gun while preserving the 0.9x Prismatic PvP active regeneration penalty (0.81x) on Golden Gun: Marksman - Prismatic."
+        },
+        {
+            "Hash": 1630940558,
+            "Name": "Percussive Flames",
+            "AlsoMatches": [
+                2066430310
+            ],
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 2747500760
+                    },
+                    "ActiveRegenOverride": {
+                        "pve": 1
+                    }
+                }
+            ],
+            "Notes": "Pyrogale Gauntlets remove the PvE roaming Super active regeneration bonus from Burning Maul."
         }
     ]
 }

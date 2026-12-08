@@ -74,7 +74,7 @@ describe('movement calculator', () => {
             ],
         });
         const sources = [{ hash: 1 }];
-        expect(movementSpeed(input({ direction: 'Strafe', sources }), source).speed).toBe(0);
+        expect(movementSpeed(input({ direction: 'Sideways', sources }), source).speed).toBe(0);
         expect(movementSpeed(input({ posture: 'Crouched', sources }), source).speed).toBe(0);
     });
     it('applies MIDA Multi-Tool and boosted MIDA Synergy', () => {
@@ -92,7 +92,7 @@ describe('movement calculator', () => {
             Activation: 'WhileHeld',
             Effects: [
                 { Type: 'Mobility', Values: [0], BoostedValues: [20] },
-                { Type: 'ForwardMultiplier', Values: [1], BoostedValues: [1.1102] },
+                { Type: 'LongitudinalMultiplier', Values: [1], BoostedValues: [1.1102] },
             ],
             BoostRequiresAll: [1331482397],
         });
@@ -108,7 +108,7 @@ describe('movement calculator', () => {
             movementSpeed(input({ sources: [{ hash: 1888623310, boosted: true }], sprint: true }))
                 .speed,
         ).toBeCloseTo(8 * 1.1102, 12);
-        expect(movementSpeed(input({ sources, direction: 'Strafe' })).speed).toBeCloseTo(
+        expect(movementSpeed(input({ sources, direction: 'Sideways' })).speed).toBeCloseTo(
             5.6 * 0.85,
             12,
         );
@@ -143,11 +143,11 @@ describe('movement calculator', () => {
     });
     it('reproduces 20-Mobility strafe and 70-Mobility Lightweight speeds without rounding', () => {
         const source = data();
-        source.Classes[0]!.BaseMobility = 20;
+        source.Classes[0]!.BaseMobility.pve = 20;
         expect(
-            movementSpeed(input({ classHash: hunter, direction: 'Strafe' }), source).speed,
+            movementSpeed(input({ classHash: hunter, direction: 'Sideways' }), source).speed,
         ).toBeCloseTo(5.1, 12);
-        source.Classes[0]!.BaseMobility = 50;
+        source.Classes[0]!.BaseMobility.pve = 50;
         const options = input({
             classHash: hunter,
             sources: [{ hash: 1458010786 }],
@@ -173,7 +173,7 @@ describe('movement calculator', () => {
                 source,
             ),
         ).toEqual({ mobility: 100, speed: 7.6 });
-        source.Classes[0]!.BaseMobility = -50;
+        source.Classes[0]!.BaseMobility.pve = -50;
         expect(movementSpeed(input({ classHash: hunter }), source)).toEqual({
             mobility: 0,
             speed: 5.6,
@@ -265,7 +265,7 @@ describe('movement calculator', () => {
             Effects: [{ Type: 'StrafeAdditive', Values: [2] }],
         });
         expect(
-            movementSpeed(input({ direction: 'Strafe', sources: [{ hash: 999 }] }), source),
+            movementSpeed(input({ direction: 'Sideways', sources: [{ hash: 999 }] }), source),
         ).toEqual({
             mobility: 0,
             speed: 6,
@@ -376,9 +376,9 @@ describe('movement calculator', () => {
     });
     it.each([
         ['Forward', 'Standing', 9, 'ForwardSpeedCap'],
-        ['Strafe', 'Standing', 6, 'StrafeSpeedCap'],
+        ['Sideways', 'Standing', 6, 'StrafeSpeedCap'],
         ['Forward', 'Crouched', 4, 'CrouchSpeedCap'],
-        ['Strafe', 'Crouched', 4, 'CrouchSpeedCap'],
+        ['Sideways', 'Crouched', 4, 'CrouchSpeedCap'],
     ] as const)('caps %s / %s after all multipliers', (direction, posture, speed, cappedBy) => {
         const source = data();
         source.Sources.push({
@@ -395,8 +395,8 @@ describe('movement calculator', () => {
     it.each([
         ['Forward', 'Standing', 6 * 1.0625],
         ['Forward', 'Crouched', 6 * 1.0625 * 0.55],
-        ['Strafe', 'Standing', 6 * 0.85],
-        ['Strafe', 'Crouched', 6 * 0.85 * 0.55],
+        ['Sideways', 'Standing', 6 * 0.85],
+        ['Sideways', 'Crouched', 6 * 0.85 * 0.55],
     ] as const)(
         'applies Lightweight forward bonus only to %s / %s as appropriate',
         (direction, posture, speed) => {
@@ -408,13 +408,17 @@ describe('movement calculator', () => {
     it('uses the lowest of forward, strafe, and crouch caps when both direction and posture apply', () => {
         const source = data();
         source.Rules.StrafeSpeedCap = 2;
-        expect(movementSpeed(input({ direction: 'Strafe', posture: 'Crouched' }), source)).toEqual({
+        expect(
+            movementSpeed(input({ direction: 'Sideways', posture: 'Crouched' }), source),
+        ).toEqual({
             mobility: 0,
             speed: 2,
             cappedBy: 'StrafeSpeedCap',
         });
         source.Rules.ForwardSpeedCap = 1;
-        expect(movementSpeed(input({ direction: 'Strafe', posture: 'Crouched' }), source)).toEqual({
+        expect(
+            movementSpeed(input({ direction: 'Sideways', posture: 'Crouched' }), source),
+        ).toEqual({
             mobility: 0,
             speed: 1,
             cappedBy: 'ForwardSpeedCap',
@@ -443,7 +447,7 @@ describe('movement calculator', () => {
             ...[0, -1, 1.5, NaN, Infinity].map((stacks) =>
                 input({ sources: [{ hash: 1133590731, stacks }] }),
             ),
-            input({ sprint: true, direction: 'Strafe' }),
+            input({ sprint: true, direction: 'Sideways' }),
             input({ sprint: true, posture: 'Crouched' }),
         ])
             expect(() => movementSpeed(options)).toThrow();
@@ -483,7 +487,7 @@ describe('movement source validation', () => {
             validateSources(source).some(
                 (issue) =>
                     issue.path === 'movement.Sources[0].AlsoMatches[0]' &&
-                    issue.message.includes('Duplicate movement source hash or alias'),
+                    issue.message.includes('Duplicate hash or alias'),
             ),
         ).toBe(true);
 
@@ -495,7 +499,7 @@ describe('movement source validation', () => {
                 (issue) =>
                     issue.path ===
                         `movement.Sources[1].AlsoMatches[${secondAliases?.length ?? 0}]` &&
-                    issue.message.includes('Duplicate movement source hash or alias'),
+                    issue.message.includes('Duplicate hash or alias'),
             ),
         ).toBe(true);
 
@@ -517,7 +521,7 @@ describe('movement source validation', () => {
     });
     it('allows Mobility above the cap, negative Mobility effects and unbounded positive multipliers', () => {
         const source = fixture();
-        source.movement.Classes[0]!.BaseMobility = 200;
+        source.movement.Classes[0]!.BaseMobility.pve = 200;
         source.movement.Sources = [
             {
                 Hash: 123,
@@ -539,7 +543,7 @@ describe('movement source validation', () => {
     it('restricts repository movement sources to passive Always and WhileHeld entries only', () => {
         for (const entry of data().Sources) {
             expect(['Always', 'WhileHeld']).toContain(entry.Activation);
-            expect(entry.RefType).toBe('item');
+            expect(['item', 'equipableItemSet']).toContain(entry.RefType);
         }
         expect(data().Sources.find((entry) => entry.Hash === 117669763)?.Activation).toBe(
             'WhileHeld',
@@ -601,6 +605,116 @@ describe('movement source validation', () => {
             2,
         );
     });
+    it('gives Lightweight distinct backward and sideways speeds in both postures', () => {
+        const sources = [{ hash: 1458010786 }];
+        expect(movementSpeed(input({ direction: 'Sideways', sources })).speed).toBeCloseTo(5.1, 12);
+        expect(movementSpeed(input({ direction: 'Backward', sources })).speed).toBeCloseTo(
+            5.41875,
+            12,
+        );
+        expect(
+            movementSpeed(input({ direction: 'Sideways', posture: 'Crouched', sources })).speed,
+        ).toBeCloseTo(2.805, 12);
+        expect(
+            movementSpeed(input({ direction: 'Backward', posture: 'Crouched', sources })).speed,
+        ).toBeCloseTo(2.9803125, 12);
+    });
+    it.each([1657056865, 3884127242])(
+        'limits the Heavy Fusion penalty to standing backward and sideways for %i',
+        (hash) => {
+            for (const direction of ['Backward', 'Sideways'] as const) {
+                const sources = [{ hash }];
+                expect(movementSpeed(input({ direction, sources })).speed).toBeCloseTo(
+                    3.966666508,
+                    12,
+                );
+                expect(
+                    movementSpeed(input({ direction, posture: 'Crouched', sources })).speed,
+                ).toBeCloseTo(2.618, 12);
+            }
+        },
+    );
+    it.each([
+        { hash: 377257911, boosted: false, base: 6, longitudinal: 1.1102, sideways: 1 },
+        { hash: 2213377102, boosted: false, base: 6, longitudinal: 1.0625, sideways: 1 },
+        { hash: 2213377102, boosted: true, base: 6, longitudinal: 1.1102, sideways: 1 },
+        { hash: 1888623310, boosted: true, base: 6, longitudinal: 1.1102, sideways: 1 },
+        { hash: 117669763, boosted: false, base: 6.2, longitudinal: 1.045, sideways: 1.1 },
+    ])(
+        'applies longitudinal and sideways modifiers separately in both postures for $hash',
+        ({ hash, boosted, base, longitudinal, sideways }) => {
+            for (const posture of ['Standing', 'Crouched'] as const) {
+                const sources = [{ hash, boosted }];
+                const crouch = posture === 'Crouched' ? 0.55 : 1;
+                expect(
+                    movementSpeed(input({ direction: 'Forward', posture, sources })).speed,
+                ).toBeCloseTo(base * crouch * longitudinal, 12);
+                expect(
+                    movementSpeed(input({ direction: 'Backward', posture, sources })).speed,
+                ).toBeCloseTo(base * 0.85 * crouch * longitudinal, 12);
+                expect(
+                    movementSpeed(input({ direction: 'Sideways', posture, sources })).speed,
+                ).toBeCloseTo(base * 0.85 * crouch * sideways, 12);
+            }
+        },
+    );
+    it('activates Sublime Transit at four equipped pieces and does not infer a piece count from stacks', () => {
+        const hash = 2618364783;
+        const perk = data().Sources.find((source) => source.Hash === hash)!;
+        expect(perk).toMatchObject({
+            RefType: 'equipableItemSet',
+            RequiredPieces: 4,
+            PerkHash: 3091068917,
+        });
+        for (const activity of ['PVE', 'PVP'] as const) {
+            for (const sources of [
+                [{ hash, stacks: 4 }],
+                [{ hash, equippedPieces: 1 }],
+                [{ hash, equippedPieces: 3 }],
+            ]) {
+                expect(movementSpeed(input({ activity, sources, sprint: true }))).toEqual({
+                    mobility: 0,
+                    speed: 8,
+                });
+            }
+            const sources = [{ hash, equippedPieces: 4 }];
+            expect(movementSpeed(input({ activity, sources, sprint: true }))).toEqual({
+                mobility: 15,
+                speed: 8.5,
+            });
+            expect(movementSpeed(input({ activity, sources })).speed).toBeCloseTo(5.9, 12);
+        }
+    });
+    it('requires positive set piece counts and the sandbox perk hash on set sources only', () => {
+        const source = fixture();
+        source.movement = data();
+        const perk = source.movement.Sources.find(({ Hash }) => Hash === 2618364783)!;
+        delete perk.PerkHash;
+        perk.RequiredPieces = 0;
+        expect(validateSources(source)).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    path: expect.stringMatching(/\.PerkHash$/),
+                    message: 'Required',
+                }),
+                expect.objectContaining({
+                    path: expect.stringMatching(/\.RequiredPieces$/),
+                    message: 'Must be >= 1',
+                }),
+            ]),
+        );
+        perk.PerkHash = 3091068917;
+        perk.RequiredPieces = 4;
+        perk.RefType = 'item';
+        expect(validateSources(source)).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    path: expect.stringMatching(/\.RequiredPieces$/),
+                    message: 'Only valid for equipableItemSet',
+                }),
+            ]),
+        );
+    });
     it('models passive weapon strafe modifiers and Radiant Dance Machines hip-fire bonuses', () => {
         const repo = data();
         const titan = 3655393761;
@@ -612,7 +726,7 @@ describe('movement source validation', () => {
                     classHash: titan,
                     activity: 'PVE',
                     sources: [{ hash: intrinsic }],
-                    direction: 'Strafe',
+                    direction: 'Sideways',
                     posture: 'Standing',
                 },
                 repo,
@@ -660,7 +774,7 @@ describe('movement source validation', () => {
                 classHash: titan,
                 activity: 'PVE',
                 sources: [{ hash: 117669763 }],
-                direction: 'Strafe',
+                direction: 'Sideways',
                 posture: 'Standing',
             },
             repo,

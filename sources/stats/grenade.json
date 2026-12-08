@@ -146,351 +146,569 @@
         {
             "Hash": 1582574009,
             "Name": "Arcbolt Grenade",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75
+            }
         },
         {
             "Hash": 3897682694,
             "Name": "Arcbolt Grenade - Prismatic",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75,
-            "PVPChunkEnergyScalar": 0.6
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75,
+                "pvp": 0.6
+            }
         },
         {
             "Hash": 3232422679,
             "Name": "Axion Bolt",
-            "BaseCooldown": 219.6,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 219.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 1399219,
             "Name": "Coldsnap Grenade",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 4265391440,
             "Name": "Coldsnap Grenade - Prismatic",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625,
-            "PVPChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625,
+                "pvp": 0.5
+            }
         },
         {
             "Hash": 1399216,
             "Name": "Duskfield Grenade",
-            "BaseCooldown": 131.8,
-            "ChunkEnergyScalar": 0.875
+            "BaseCooldown": {
+                "pve": 131.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875
+            }
         },
         {
             "Hash": 4051767608,
             "Name": "Duskfield Grenade - Prismatic",
-            "BaseCooldown": 131.8,
-            "ChunkEnergyScalar": 0.875,
-            "PVPChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 131.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875,
+                "pvp": 0.7
+            }
         },
         {
             "Hash": 2202441959,
             "Name": "Firebolt Grenade",
-            "BaseCooldown": 92.2,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 92.2
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 2909720723,
             "Name": "Flashbang Grenade",
-            "BaseCooldown": 131.8,
-            "ChunkEnergyScalar": 0.875
+            "BaseCooldown": {
+                "pve": 131.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875
+            }
         },
         {
             "Hash": 4198689901,
             "Name": "Flux Grenade",
-            "BaseCooldown": 105.4,
-            "ChunkEnergyScalar": 0.875
+            "BaseCooldown": {
+                "pve": 105.4
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875
+            }
         },
         {
             "Hash": 1013086087,
             "Name": "Fusion Grenade",
-            "BaseCooldown": 105.4,
-            "ChunkEnergyScalar": 1
+            "BaseCooldown": {
+                "pve": 105.4
+            },
+            "ChunkEnergyScalar": {
+                "pve": 1
+            }
         },
         {
             "Hash": 1399217,
             "Name": "Glacier Grenade",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 934199459,
             "Name": "Glacier Grenade - Prismatic",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625,
-            "PVPChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625,
+                "pvp": 0.5
+            }
         },
         {
             "Hash": 2470512752,
             "Name": "Grapple",
-            "BaseCooldown": 118.6,
-            "ChunkEnergyScalar": 0.875
+            "BaseCooldown": {
+                "pve": 118.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875
+            }
         },
         {
             "Hash": 1225978592,
             "Name": "Grapple - Prismatic",
-            "BaseCooldown": 118.6,
-            "ChunkEnergyScalar": 0.875,
-            "PVPChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 118.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875,
+                "pvp": 0.7
+            }
         },
         {
             "Hash": 1841016428,
             "Name": "Healing Grenade",
-            "BaseCooldown": 131.8,
-            "ChunkEnergyScalar": 0.875
+            "BaseCooldown": {
+                "pve": 131.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875
+            }
         },
         {
             "Hash": 3040080535,
             "Name": "Healing Grenade - Prismatic",
-            "BaseCooldown": 131.8,
-            "ChunkEnergyScalar": 0.875,
-            "PVPChunkEnergyScalar": 0.7
+            "BaseCooldown": {
+                "pve": 131.8
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875,
+                "pvp": 0.7
+            }
         },
         {
             "Hash": 2581086849,
             "Name": "Incendiary Grenade",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75
+            }
         },
         {
             "Hash": 2994412667,
             "Name": "Lightning Grenade",
-            "BaseCooldown": 219.6,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 219.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 1547656727,
             "Name": "Magnetic Grenade",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75
+            }
         },
         {
             "Hash": 886607940,
             "Name": "Magnetic Grenade - Prismatic",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75,
-            "PVPChunkEnergyScalar": 0.6
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75,
+                "pvp": 0.6
+            }
         },
         {
             "Hash": 1713935764,
             "Name": "Pulse Grenade",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 1323461861,
             "Name": "Pulse Grenade - Prismatic",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625,
-            "PVPChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625,
+                "pvp": 0.5
+            }
         },
         {
             "Hash": 1514173218,
             "Name": "Scatter Grenade",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75
+            }
         },
         {
             "Hash": 2809342386,
             "Name": "Shackle Grenade",
-            "BaseCooldown": 219.6,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 219.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 1517917190,
             "Name": "Shackle Grenade - Prismatic",
-            "BaseCooldown": 219.6,
-            "ChunkEnergyScalar": 0.5,
-            "PVPChunkEnergyScalar": 0.4
+            "BaseCooldown": {
+                "pve": 219.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5,
+                "pvp": 0.4
+            }
         },
         {
             "Hash": 1399218,
             "Name": "Shatter Grenade",
-            "BaseCooldown": 105.4,
-            "ChunkEnergyScalar": 0.875,
+            "BaseCooldown": {
+                "pve": 105.4
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.875
+            },
             "Notes": "Added in Update 9.7.0 (Monument of Triumph). Cooldown matches the 105.4s tier; ChunkEnergyScalar provisionally set to 0.875 pending in-game verification."
         },
         {
             "Hash": 146194908,
             "Name": "Skip Grenade",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75
+            }
         },
         {
             "Hash": 1377143502,
             "Name": "Slicewire Grenade",
-            "BaseCooldown": 219.6,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 219.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 2216698406,
             "Name": "Solar Grenade",
-            "BaseCooldown": 219.6,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 219.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 2481624867,
             "Name": "Storm Grenade",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 4241856103,
             "Name": "Storm Grenade - Prismatic",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625,
-            "PVPChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625,
+                "pvp": 0.5
+            }
         },
         {
             "Hash": 2265076177,
             "Name": "Suppressor Grenade",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 3923577992,
             "Name": "Suppressor Grenade - Prismatic",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625,
-            "PVPChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625,
+                "pvp": 0.5
+            }
         },
         {
             "Hash": 3199702642,
             "Name": "Swarm Grenade",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75
+            }
         },
         {
             "Hash": 2842514288,
             "Name": "Swarm Grenade - Prismatic",
-            "BaseCooldown": 151.5,
-            "ChunkEnergyScalar": 0.75,
-            "PVPChunkEnergyScalar": 0.6
+            "BaseCooldown": {
+                "pve": 151.5
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.75,
+                "pvp": 0.6
+            }
         },
         {
             "Hash": 3969294337,
             "Name": "Thermite Grenade",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 2400634603,
             "Name": "Thermite Grenade - Prismatic",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625,
-            "PVPChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625,
+                "pvp": 0.5
+            }
         },
         {
             "Hash": 4228170798,
             "Name": "Threadling Grenade",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 3994381207,
             "Name": "Threadling Grenade - Prismatic",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625,
-            "PVPChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625,
+                "pvp": 0.5
+            }
         },
         {
             "Hash": 2946990961,
             "Name": "Tripmine Grenade",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 1255073825,
             "Name": "Void Spike",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 2809141585,
             "Name": "Void Wall",
-            "BaseCooldown": 175.7,
-            "ChunkEnergyScalar": 0.625
+            "BaseCooldown": {
+                "pve": 175.7
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.625
+            }
         },
         {
             "Hash": 1016030582,
             "Name": "Vortex Grenade",
-            "BaseCooldown": 219.6,
-            "ChunkEnergyScalar": 0.5
+            "BaseCooldown": {
+                "pve": 219.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5
+            }
         },
         {
             "Hash": 1048847436,
             "Name": "Vortex Grenade - Prismatic",
-            "BaseCooldown": 219.6,
-            "ChunkEnergyScalar": 0.5,
-            "PVPChunkEnergyScalar": 0.4
+            "BaseCooldown": {
+                "pve": 219.6
+            },
+            "ChunkEnergyScalar": {
+                "pve": 0.5,
+                "pvp": 0.4
+            }
         }
     ],
     "Overrides": [
         {
             "Hash": 790664813,
             "Name": "Bleak Watcher - Prismatic Aspect",
-            "Notes": "Floor replacement cooldown (175.7s at stat 0) before the Warlock override (x0.909 -> 159.7s); Healing Grenade - Prismatic is the only Prismatic Warlock grenade shorter than 175.7s. Chunk scalar is inherited.",
-            "Requirements": [
-                3040080535
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 3040080535
+                    },
+                    "CooldownOverride": {
+                        "pve": 175.7
+                    }
+                }
             ],
-            "CooldownOverride": 175.7
+            "Notes": "Floor replacement cooldown (175.7s at stat 0) before the Warlock override (x0.909 -> 159.7s); Healing Grenade - Prismatic is the only Prismatic Warlock grenade shorter than 175.7s. Chunk scalar is inherited."
         },
         {
             "Hash": 2642597904,
             "Name": "Bleak Watcher - Stasis Aspect",
-            "Notes": "Sets shorter Stasis grenades (Coldsnap, Shatter, Duskfield) to Glacier Grenade's base cooldown (175.7s) and chunk scalar (0.625x).",
-            "Requirements": [
-                1399216,
-                1399218,
-                1399219
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 1399216
+                    },
+                    "CooldownOverride": {
+                        "pve": 175.7
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.625
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 1399218
+                    },
+                    "CooldownOverride": {
+                        "pve": 175.7
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.625
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 1399219
+                    },
+                    "CooldownOverride": {
+                        "pve": 175.7
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.625
+                    }
+                }
             ],
-            "CooldownOverride": 175.7,
-            "ChunkEnergyOverride": [
-                0.625,
-                0.625,
-                0.625
-            ]
+            "Notes": "Sets shorter Stasis grenades (Coldsnap, Shatter, Duskfield) to Glacier Grenade's base cooldown (175.7s) and chunk scalar (0.625x)."
         },
         {
             "Hash": 1262901521,
             "Name": "Unbreakable - Prismatic Aspect",
-            "Notes": "Models a 219.6s grenade cooldown and 0.5x chunk scalar (0.4x in PvP). Destiny Data Compendium lists 152s. Verify the cooldown and the chunk scalar on non-Void Prismatic grenades in-game.",
-            "Requirements": [
-                0
+            "Rules": [
+                {
+                    "Match": {},
+                    "CooldownOverride": {
+                        "pve": 219.6
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5,
+                        "pvp": 0.4
+                    }
+                }
             ],
-            "CooldownOverride": 219.6,
-            "ChunkEnergyOverride": [
-                0.5
-            ],
-            "PVPChunkEnergyOverride": [
-                0.4
-            ]
+            "Notes": "Models a 219.6s grenade cooldown and 0.5x chunk scalar (0.4x in PvP). Destiny Data Compendium lists 152s. Verify the cooldown and the chunk scalar on non-Void Prismatic grenades in-game."
         },
         {
             "Hash": 1602994571,
             "Name": "Unbreakable - Void Aspect",
-            "Notes": "Models a 219.6s Void grenade cooldown and 0.5x chunk scalar. Destiny Data Compendium lists 152s. The cooldown is disputed pending in-game verification.",
-            "Requirements": [
-                0
+            "Rules": [
+                {
+                    "Match": {},
+                    "CooldownOverride": {
+                        "pve": 219.6
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5
+                    }
+                }
             ],
-            "CooldownOverride": 219.6,
-            "ChunkEnergyOverride": [
-                0.5
-            ]
+            "Notes": "Models a 219.6s Void grenade cooldown and 0.5x chunk scalar. Destiny Data Compendium lists 152s. The cooldown is disputed pending in-game verification."
         },
         {
             "Hash": 2271682572,
             "Name": "Warlock",
-            "Requirements": [
-                0
-            ],
-            "Scalar": [
-                0.9090909091
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pve": 0.9090909091
+                    }
+                }
             ]
         }
     ]

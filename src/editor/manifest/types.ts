@@ -1,4 +1,5 @@
-export type ManifestTable = 'item' | 'class' | 'stat' | 'itemCategory';
+export type ManifestTable =
+    'item' | 'class' | 'stat' | 'itemCategory' | 'equipableItemSet' | 'sandboxPerk';
 
 export interface ManifestEntry {
     hash: number;
@@ -45,4 +46,22 @@ export type ManifestWorkerResponse =
 export interface ManifestLoadResult {
     version: string;
     index: ManifestSearchIndex;
+}
+
+export function manifestTableFor(value: unknown): ManifestTable | undefined {
+    switch (value) {
+        case 'item':
+        case 'class':
+        case 'stat':
+        case 'itemCategory':
+        case 'equipableItemSet':
+        case 'sandboxPerk':
+            return value;
+        case 'subclass':
+        case 'ability':
+        case 'super':
+            return 'item';
+        default:
+            return undefined;
+    }
 }

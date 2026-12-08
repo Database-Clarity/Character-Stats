@@ -16,31 +16,31 @@ Compact technical reference for formulas, stat curves, override precedence, Exot
 
 ### Cooldown composition order (`src/core/calc.ts`)
 
-1. Start from `ability.PVPBaseCooldown ?? ability.BaseCooldown` (PvP) or `ability.BaseCooldown` (PvE).
-2. Match overrides whose `Requirements` contains `0` (wildcard) or `ability.Hash`. Negative entries are negated subclass hashes (reported as `unresolved` by core/editor; resolved by consumer apps).
-3. Apply `PVPCooldownOverride ?? CooldownOverride` (PvP) or `CooldownOverride` (PvE) — **last matching replacement wins** in collection order.
-4. Multiply by every matching `PVPScalar ?? Scalar` (PvP) or `Scalar` (PvE) at each matching requirement index → produces `effectiveBase`.
-5. Apply stat scaling at `clampedStat = clamp(trunc(statValue), 0, 100)` and return `roundValue(effectiveBase * CooldownScalars[clampedStat], 3)`.
+1. Read the ability's `BaseCooldown` activity value, using the PvE value as the PvP fallback.
+2. Select equipped overrides by primary hash or alias. Evaluate their rules in source order. Every supplied selector in `Match` must match.
+3. Apply the last matching `CooldownOverride` for the activity, then multiply all matching `Scalar` values.
+4. Multiply by `CooldownScalars[clamp(trunc(statValue), 0, 100)]` and round to three decimals.
 
-Override source and export collections preserve author order. For an explicit loadout, use `loadoutCooldown` or `loadoutActiveRegen` with the equipped override hashes.
-
-Mode-wide Crucible passive regen penalties are unmodeled in `PVPBaseCooldown`. See the [Crucible verification question](OPEN_QUESTIONS.md#oq-10-global-crucible-passive-cooldown-penalties) for candidate factors.
+Use `loadoutCooldown` or `loadoutActiveRegen` with equipped hashes, activity, and any relevant
+subclass or Super hash. Mode-wide Crucible passive regen penalties are unmodeled in `BaseCooldown.pvp`.
+See [OQ-10](OPEN_QUESTIONS.md#oq-10-global-crucible-passive-cooldown-penalties) for candidate factors.
 
 The paused `data/passive-regen-overrides` branch proposes summing matching `AdditionalBaseRegenRate` values (or `PVPAdditionalBaseRegenRate` in PvP). The proposed rate is `1 / CooldownScalars[clampedStat] + additionalBaseRegen * EnergyGainScalar[clampedStat]`, with `roundValue(effectiveBase / rate, 3)` as the cooldown. The [additive regen verification question](OPEN_QUESTIONS.md#oq-1-blocking-does-additionalbaseregenrate-scale-with-energygainscalar) tracks this formula.
 
 ### Class & Subclass intrinsic cooldown modifiers
 
-- **Warlock Grenades (`2271682572`):** `1.1×` passive grenade regen speed → `Scalar: [0.9090909091]` (`1 / 1.1`), `Requirements: [0]`.
-- **Prismatic PvP chunk penalty** applies `0.8×` to Prismatic Grenades, Melees, and Class abilities. The Class replacements from Hoarfrost-Z, Spirit of Hoarfrost, Icefall Mantle, and Mask of Bakris preserve the penalty in `PVPChunkEnergyOverride`.
+- **Warlock Grenades (`2271682572`):** `1.1×` passive grenade regen speed → `Scalar: { pve: 0.9090909091 }` (`1 / 1.1`) with `Match: {}`.
+- **Prismatic PvP chunk penalty** applies `0.8×` to Prismatic Grenades, Melees, and Class abilities. The Class replacements from Hoarfrost-Z, Spirit of Hoarfrost, Icefall Mantle, and Mask of Bakris preserve the penalty in `ChunkEnergyOverride.pvp`.
+- Icefall Mantle requires Glacial Quake on Prismatic. Mask of Bakris requires Silence and Squall or Storm’s Edge on Prismatic. [Bungie Icefall Mantle change](https://www.bungie.net/7/en/News/Article/twid_10_03_2024) · [Bungie Mask of Bakris change](https://www.bungie.net/7/en/News/Article/twid_06_19_2025)
 - **Threaded Specter** applies the equip-time cooldown penalty to Marksman's and Gambler's Dodge. Acrobat's Dodge is exempt. [Bungie Update 8.0.5.4](https://www.bungie.net/7/en/News/article/destiny_2_update_8_0_5_4)
-- **Prismatic Strand Melees:** Frenzied Blade (`1980796564`) and Arcane Needle (`3644045871`) have `0.7×` passive regen speed on Prismatic → `Scalar: [1.4285714286]` (`1 / 0.7`).
+- **Prismatic Strand Melees:** Frenzied Blade (`1980796564`) and Arcane Needle (`3644045871`) have `0.7×` passive regen speed on Prismatic → `Scalar: { pve: 1.4285714286 }` (`1 / 0.7`).
 - **Provisional values** remain in the current data for [Unbreakable](OPEN_QUESTIONS.md#oq-4-unbreakable-cooldown-and-prismatic-grenade-chunk-scalars), [Scatter Grenade](OPEN_QUESTIONS.md#oq-8-scatter-grenade-perk-energy), [Bleak Watcher](OPEN_QUESTIONS.md#oq-9-bleak-watcher-cooldown-coverage), [Bastion](OPEN_QUESTIONS.md#oq-11-bastion-pvp-cooldown-and-rally-chunk-override), and [Arbor Warden](OPEN_QUESTIONS.md#oq-6-arbor-warden-2445247031-stacking-behavior).
 
 ## 2. Super Stat
 
 - **Passive cooldown:** Fixed independent of Super stat (`m = 1` across `0–200`), still subject to `CooldownOverride` and `Scalar`.
-- **Active Super regeneration:** `ActiveRegenScalar` (or `PVPActiveRegenScalar`, overridden by `SuperOverride.ActiveRegenOverride` / `PVPActiveRegenOverride`) multiplied by `EnergyGainScalar` (`0.4 → 0.9` PvE) or `PVPEnergyGainScalar` (`0.4 → 1.15` PvP).
-  - Roaming Supers carry a ~`3×` PvE active regen bonus (removed in PvP via `PVPActiveRegenScalar`, and removed in PvE by Celestial Nighthawk / Pyrogale Gauntlets).
+- **Active Super regeneration:** the activity value from `ActiveRegenScalar` or the last matching `ActiveRegenOverride` multiplied by `EnergyGainScalar` (`0.4 → 0.9` PvE) or `PVPEnergyGainScalar` (`0.4 → 1.15` PvP).
+  - Roaming Supers carry a ~`3×` PvE active regen bonus (removed in PvP via `ActiveRegenScalar.pvp`, and removed in PvE by Celestial Nighthawk / Pyrogale Gauntlets).
   - Prismatic Supers carry a `0.9×` PvP active regen penalty (preserved under Celestial Nighthawk as `0.81` on Golden Gun: Marksman - Prismatic).
 - **Enhanced Super duration (`100–200`):** `roundValue(BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100), 2)` — currently `0 → 33.33%` (`30s → 40.0s`) for Well of Radiance and Ward of Dawn.
 
@@ -48,15 +48,15 @@ The paused `data/passive-regen-overrides` branch proposes summing matching `Addi
 
 ### Modeled and proposed equipment bonuses
 
-Eye of Another World, Starfire Protocol, and Chaos Accelerant are proposals on the paused `data/passive-regen-overrides` branch. Arbor Warden and Warlock are modeled on `master`. The Arbor Warden table row gives the candidate intrinsic plug hash.
+Eye of Another World, Starfire Protocol, and Chaos Accelerant are proposals on the paused `data/passive-regen-overrides` branch. Arbor Warden and Warlock are modeled on `master`. Arbor Warden uses its intrinsic plug hash and also matches its original armor item hash.
 
 | Item / Aspect | Hash | Stat file(s) | Mechanism | Value | Scope |
 | --- | --- | --- | --- | --- | --- |
-| **Cerebral Uplink (Eye of Another World)** | `3927963100` | `grenade.json`, `melee.json`, `class.json` | `AdditionalBaseRegenRate` | `+0.5` (`+50%` raw) | All abilities (`[0]`) |
+| **Cerebral Uplink (Eye of Another World)** | `3927963100` | `grenade.json`, `melee.json`, `class.json` | `AdditionalBaseRegenRate` | `+0.5` (`+50%` raw) | All abilities |
 | **Fusion Harness (Starfire Protocol)** | `926349161` | `grenade.json` | `AdditionalBaseRegenRate` | `+0.2` (`+20%` raw) | Fusion Grenade (`1013086087`) |
 | **Chaos Accelerant - Void Aspect** | `2321824285` | `grenade.json` | `Scalar` | `0.8665511265` (`1 / 1.154`) | Magnetic (`1547656727`), Suppressor (`2265076177`), Void Spike (`1255073825`), Void Wall (`2809141585`) |
 | **Barri-nade (Arbor Warden)** | `2445247031` | `class.json` | `Scalar` | `0.6910167818` (Towering → 70s), `0.6896551724` (Rally → 38s) | All Towering & Rally Barricades |
-| **Warlock** | `2271682572` | `grenade.json` | `Scalar` | `0.9090909091` (`1 / 1.1`) | All Grenades (`[0]`) |
+| **Warlock** | `2271682572` | `grenade.json` | `Scalar` | `0.9090909091` (`1 / 1.1`) | All Grenades |
 
 ### Confirmed out of scope (conditional procs / deprecated / non-stat)
 
@@ -66,9 +66,9 @@ Eye of Another World, Starfire Protocol, and Chaos Accelerant are proposals on t
 
 ## 4. Exotic Intrinsic Plug Hash Reference
 
-The Bungie Manifest links these Exotic armor variants to shared intrinsic plugs. The proposed migration of existing override hashes is on `data/passive-regen-overrides`.
+The Bungie Manifest links these Exotic armor variants to shared intrinsic plugs. The six modeled Exotic overrides use their intrinsic plug hashes. Their former primary armor item hashes remain aliases. The Manifest displays the Pyrogale plug as Percussive Flames.
 
-| Exotic Armor | Intrinsic Plug Name | Intrinsic Plug Hash | Armor 3.0 Item Hash | Legacy Armor 2.0 Item Hash | Stat file(s) |
+| Exotic Armor | Source Name | Intrinsic Plug Hash | Armor 3.0 Item Hash | Legacy Armor 2.0 Item Hash | Stat file(s) |
 | --- | --- | --- | --- | --- | --- |
 | Eye of Another World | Cerebral Uplink | `3927963100` | `925466717` | `3381022970` | `grenade.json`, `melee.json`, `class.json` |
 | Starfire Protocol | Fusion Harness | `926349161` | `599049453` | `2082483156` | `grenade.json` |
@@ -90,10 +90,19 @@ The Bungie Manifest links these Exotic armor variants to shared intrinsic plugs.
   - `HoldJumpHeightMin` (30 FPS): `1.870 m` (0) → `2.981 m` (100).
   - `HoldJumpHeightMax` (high/uncapped FPS): `2.066 m` (0) → `3.230 m` (100).
   - Multipliers & caps: `StrafeMultiplier: 0.85`, `CrouchMultiplier: 0.55`, `ForwardSpeedCap: 9`, `StrafeSpeedCap: 6`, `CrouchSpeedCap: 4`, `MaxMobility: 100`.
-- **Order of operations (`src/core/calc.ts`):**
-  - Sum `Mobility` → clamp `[0, MaxMobility]`.
-  - Sprint: `max(BaseSprintSpeed, SprintBoost) * SprintMultiplier * ForwardMultiplier * GroundedMultiplier`, capped at `ForwardSpeedCap`.
-  - Walk/Strafe/Crouch uses `max(0, WalkSpeed(mob) * laneMultipliers + laneAdditive)`, then applies direction/posture multipliers and `GroundedMultiplier`, capped at the lowest applicable speed cap.
-  - Jump height: `Tap/HoldMin/HoldMax(mob) * JumpHeightMultiplier`.
-- **14 modeled passive sources** (`Always` / `WhileHeld`) include Lightweight Frame (36 aliases, including `3377988521` linked to craftable weapons in the Bungie Manifest) and separate MIDA Synergy sources for SMGs and Macro-Tool. The unlinked legacy MIDA Synergy trait lacks the base Lightweight bonus.
-- The [movement backlog](OPEN_QUESTIONS.md#oq-12-movement-candidates-and-lane-coverage) tracks Per Audacia's set perk, the backward/sideways split, Heavy Fusion Rifle penalties while standing, and uncertain hip-fire mobility effects. The [passive equipment backlog](OPEN_QUESTIONS.md#oq-13-other-passive-candidates) tracks extra charges, Super durations, and Weapons effects.
+- **Order of operations**
+  - Sum Mobility and clamp it to `[0, MaxMobility]`.
+  - Sprint uses the larger of base sprint speed and the active sprint floor. Apply sprint,
+    forward, longitudinal, and grounded multipliers, then cap at `ForwardSpeedCap`.
+  - For walking, start at `WalkSpeed[mobility]`, apply base direction and posture multipliers,
+    add lane bonuses, and floor at zero. Apply matching effect multipliers and the lowest cap.
+  - Jump height multiplies the initial tap and hold-range curves by `JumpHeightMultiplier`.
+- Lightweight, MIDA movement traits, and The Dance apply longitudinal speed bonuses in both
+  postures. The Dance applies a separate `1.1×` sideways bonus.
+- One Thousand Voices and Sleeper Simulant use `0.8333333×` standing backward and sideways
+  speed. At 0 Mobility those lanes are about `3.966667 m/s` standing and `2.618 m/s` crouched.
+- Sublime Transit gives `+15` Mobility and an `8.5 m/s` sprint floor at four equipped pieces of
+  Per Audacia (set `2618364783`, sandbox perk `3091068917`). The two-piece perk requires kills.
+- The [movement backlog](OPEN_QUESTIONS.md#oq-12-movement-follow-up) tracks remaining
+  measurements. The [passive equipment backlog](OPEN_QUESTIONS.md#oq-13-other-passive-candidates)
+  tracks extra charges, Super durations, and Weapons effects.

@@ -221,9 +221,11 @@ export function Sandbox({ loadout, setLoadout, onPoints }: Props) {
                                         locale,
                                         'Movement.Sources.' + source.Hash + '.Description',
                                     );
-                                    const updateMovement = (
-                                        changes: { stacks: number } | { boosted: boolean },
-                                    ) =>
+                                    const updateMovement = (changes: {
+                                        stacks?: number;
+                                        boosted?: boolean;
+                                        equippedPieces?: number;
+                                    }) =>
                                         setLoadout((current) => ({
                                             ...current,
                                             movement: current.movement.map((entry) =>
@@ -255,6 +257,31 @@ export function Sandbox({ loadout, setLoadout, onPoints }: Props) {
                                             {active && (
                                                 <div className="movement-options-extra">
                                                     {description && <p>{description}</p>}
+                                                    {source.RequiredPieces !== undefined && (
+                                                        <label className="select-label">
+                                                            Equipped set pieces
+                                                            <input
+                                                                type="number"
+                                                                min={0}
+                                                                step={1}
+                                                                value={active.equippedPieces ?? 0}
+                                                                onChange={(event) => {
+                                                                    const pieces =
+                                                                        event.currentTarget
+                                                                            .valueAsNumber;
+                                                                    if (
+                                                                        Number.isSafeInteger(
+                                                                            pieces,
+                                                                        ) &&
+                                                                        pieces >= 0
+                                                                    )
+                                                                        updateMovement({
+                                                                            equippedPieces: pieces,
+                                                                        });
+                                                                }}
+                                                            />
+                                                        </label>
+                                                    )}
                                                     {stackCount > 1 && (
                                                         <label className="select-label">
                                                             {source.Name} stacks
