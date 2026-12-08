@@ -41,32 +41,54 @@ shows one tooltip per character stat (the six armor stats and hidden Mobility) f
 you can edit in place: what a partner app would attach to each stat.
 
 - `src/reference/tooltip.ts` builds each tooltip as a list of lines and has no React or DOM
-  dependency. Every line renders at the same height, so a tooltip's height is its line count.
-  `RESERVED_LINES` holds the tallest tooltip each stat can produce, and the page reserves that
-  much room so a loadout change never moves a neighboring tooltip. A test recomputes it over
-  every class, subclass, ability, override, and movement source: update the constant when that
-  test reports a new maximum. The same test checks a character budget per line layout, so a new
-  label, hint, or modifier effect that would not fit a 320px card fails there first.
+  dependency. One model covers PvE and PvP: a loadout has no activity setting and the page has
+  no activity switch. `buildTooltip(loadout, stat, { compare })` also returns `summary`, the
+  stat's `locale/en.json` text with every placeholder filled in by the core `renderTooltip`
+  (the base text through 100, the enhanced text above it, the charge text for abilities whose
+  stored charges recharge at different rates, the duration text for an enhanced timed Super,
+  and for Mobility the overview, the class, and each active source). The header's
+  **Summary text** button shows it under each card.
 - The model's conventions, which partner apps are meant to copy:
-  - A row scoped to one activity carries a `PvE` or `PvP` tag. In the other activity it stays
-    in place, muted, and never gold, so switching activity never adds or removes a line. Rows
-    whose value merely differs by activity (Health, the ability damage rows) carry the current
-    activity's tag. Bonus ammo brick chance is not scoped in the data, so it is not scoped here.
+  - PvE and PvP are shown together. A property that reads the same in both is one row with no
+    badge. One that differs is a `PvE` row followed by a `continued` `PvP` row with the same
+    label: both are lit, and neither is ever muted. A row that exists in one activity only
+    (Bonus Shields, Damage vs Players) carries that activity's badge. Bonus ammo brick chance
+    is not scoped in the data, so it is not scoped here. PvP targets are called Players.
+  - The `Enhanced (101–200)` section and its rows appear only when the stat is above 100, or
+    when the ±10 columns are shown and the +10 column reaches 101 (`showsEnhanced`). In that
+    preview the heading reads `not active yet`. Health always shows Base Shields and shield
+    recharge, which exist at every stat value.
   - Gold means an enhanced (101–200) value in effect now; `off` means not in effect at this
     stat value. Each row keeps one precision for its whole field, so values do not change
     width while a stat is scrubbed. A neighbor equal to the current value renders as a dash.
-  - Override lines show what they replace (`base ×2.7 → ×0.9`). An equipped override that
-    changes nothing in the current activity stays listed, muted, as `no change in PvP`.
-  - The equipped ability's name is the card's subtitle; its first row is always `Cooldown`.
+  - A modifier line lists its `items`, each with an icon, then its `effects`. Override lines
+    show what they replace (`ability scalar ×2.7 → ×0.9`), and an effect that happens in one
+    activity only is tagged with it. A movement source that needs a second item is a combo of
+    two items (`Peacekeepers + MIDA Mini-Tool`, `MIDA Macro-Tool + MIDA Multi-Tool`).
+  - The equipped ability's name and icon are the card's subtitle; its first row is always
+    `Passive Cooldown`.
+- Lines are as tall as their text. Nothing reserves room for a taller tooltip, a label that
+  does not fit wraps, and the page deals the cards into columns (`App.tsx` picks the count
+  with the same breakpoints as `styles.css`) so a short card leaves no gap under it.
+- `src/reference/icons.ts` maps Manifest hashes to icon files on Bungie's CDN for every
+  ability, override, movement source, and example weapon the page can show. A class override
+  shows the class glyph, and a set bonus shows its `PerkHash` icon. Add an entry when the data
+  gains an entity: the tests fail for an equippable ability or override without one.
 - `src/reference/loadout.ts` holds the curated class and subclass selector lists. Keep them in
-  sync when ability eligibility changes. `MODIFIER_CELLS` is the most cells any subclass fills
-  in the deck's Modifiers grid (its overrides, a movement caption, and its movement sources).
-  Desktop lays that grid out as three columns of six rows and phones reserve `MODIFIER_CELLS`
-  rows, so a test fails when the data outgrows 18 cells instead of the deck growing on a
-  subclass switch.
+  sync when ability eligibility changes. It also holds six example weapons with the Manifest
+  fields a partner app reads (`itemCategoryHashes`, ammo type) and the movement source each
+  one carries. A loadout equips one weapon per slot and readies one of them.
+  `resolveMovement` decides which sources are active from that alone, with the core helpers
+  `movementSourceAppliesToHeldWeapon` and `movementSourceHasEffect`: a stowed weapon's perk
+  does nothing, Exotic armor checks the readied weapon's type or ammo, and a `BoostRequiresAll`
+  perk is boosted when its partners are equipped. A source that is equipped but not active
+  (MIDA Macro-Tool without MIDA Multi-Tool) is never a modifier line; the deck says what it
+  needs instead.
 - On phones the stat strip docks at the bottom of the screen and opens the pinned tooltip in a
-  fixed-height sheet above it. On wider screens hovering a stat opens a popover and spotlights
-  the same card in the grid; only opacity and outlines change, so nothing moves.
+  sheet above it, as tall as the tooltip up to a share of the screen. On wider screens
+  hovering a stat opens a popover and spotlights the same card in the grid; only opacity and
+  outlines change, so nothing moves. The popover takes the pointer, because the Mobility
+  tooltip holds the held-weapon switch when two weapons are equipped.
 - The collapsed integration note at the bottom of the page describes the published JSON layout
   and its expanded curve arrays.
 There is no manual schema-version argument. The version baseline is

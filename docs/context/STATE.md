@@ -65,6 +65,15 @@ _Last updated: 2026-12-08_
   movement lists into one Modifiers grid, and adds a legend card, a docked phone stat bar, a
   custom stat slider, and a popover-to-grid spotlight. The Grapple boss-melee figure is still
   read from locale text: see [OQ-15](OPEN_QUESTIONS.md).
+- Redesign v2 of the reference (branch `feat/reference-overhaul-v2`) trades compactness for
+  clarity. PvE and PvP values show together (one row when they agree, a badged pair when not)
+  and the activity switch is gone. Cards are wider and as tall as their content, with no
+  reserved rows. The Enhanced section appears only above 100 or in the +10 preview. Health
+  lists Base Shields explicitly. Abilities, overrides, movement sources, and weapons carry
+  Manifest icons. Six example weapons can be equipped and readied, and held-weapon sources and
+  paired perks resolve from them automatically, shown as two-item combos. A **Summary text**
+  toggle shows each stat's locale text filled in for the loadout. This supersedes the Round 2
+  rules about muting the other activity and reserving line counts.
 
 ## Paused additive regeneration proposal
 

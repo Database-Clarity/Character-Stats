@@ -110,7 +110,7 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 ## OQ-14: Does the enhanced Weapons ammo-brick bonus apply in PvP?
 
 - `LargeAmmoBrickChance` and its locale text are not scoped to an activity, so the partner reference shows the bonus in PvP too.
-- Collect ammo bricks in a private Crucible match at Weapons 200 and at 100, counting how often a brick contains extra ammo. If it is PvE-only, encode that in the data and the locale text; the reference then mutes and tags it in PvP like other PvE-only rows.
+- Collect ammo bricks in a private Crucible match at Weapons 200 and at 100, counting how often a brick contains extra ammo. If it is PvE-only, encode that in the data and the locale text; the reference then tags the row `PvE` like other PvE-only rows.
 
 ## OQ-15: Grapple's boss-melee bonus from the Grenade stat
 

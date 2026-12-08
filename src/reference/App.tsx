@@ -1,39 +1,67 @@
-import { useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import logo from '../editor/assets/clarity-logo.svg';
 import { statIds, type StatId } from './data';
 import { IntegrationNote } from './IntegrationNote';
-import { LoadoutDeck, Segmented } from './LoadoutDeck';
-import { presets, type Loadout } from './loadout';
-import { SHEET_LINES, StatStrip, TooltipSheet } from './StatStrip';
-import { LEGEND_LINES, LegendCard, StatTooltipCard } from './StatTooltipCard';
-import { RESERVED_LINES, buildTooltip, type TooltipModel } from './tooltip';
+import { LoadoutDeck } from './LoadoutDeck';
+import { holdWeapon, presets, type Loadout } from './loadout';
+import { StatStrip, TooltipSheet } from './StatStrip';
+import { LegendCard, StatTooltipCard } from './StatTooltipCard';
+import { buildTooltip, type TooltipModel } from './tooltip';
 
-const narrow = '(max-width: 719px)';
-const watchNarrow = (notify: () => void) => {
-    const query = window.matchMedia(narrow);
-    query.addEventListener('change', notify);
-    return () => query.removeEventListener('change', notify);
+// The widths at which the page fits four, three and two tooltips across. styles.css sets the
+// page's width at the same points. Below the last one the page is a single column, and the
+// tooltips open in a sheet above the docked stat bar.
+const columnQueries = ['(min-width: 1624px)', '(min-width: 1228px)', '(min-width: 720px)'];
+const watchColumns = (notify: () => void) => {
+    const queries = columnQueries.map((query) => window.matchMedia(query));
+    for (const query of queries) query.addEventListener('change', notify);
+    return () => {
+        for (const query of queries) query.removeEventListener('change', notify);
+    };
 };
-
-const activities = ['PvE', 'PvP'] as const;
+const columnCount = () => {
+    const index = columnQueries.findIndex((query) => window.matchMedia(query).matches);
+    return index < 0 ? 1 : 4 - index;
+};
 
 export default function App() {
     const [loadout, setLoadout] = useState<Loadout>(presets[0]!.loadout);
     const [compare, setCompare] = useState(true);
+    const [showSummary, setShowSummary] = useState(false);
     const [pinned, setPinned] = useState<StatId | null>(null);
     const [hovered, setHovered] = useState<StatId | null>(null);
     const [focused, setFocused] = useState<StatId | null>(null);
-    const sheet = useSyncExternalStore(watchNarrow, () => window.matchMedia(narrow).matches);
+    const columns = useSyncExternalStore(watchColumns, columnCount);
+    const sheet = columns === 1;
     const models = useMemo(
         () =>
             Object.fromEntries(
-                statIds.map((stat) => [stat, buildTooltip(loadout, stat)]),
+                statIds.map((stat) => [stat, buildTooltip(loadout, stat, { compare })]),
             ) as Record<StatId, TooltipModel>,
-        [loadout],
+        [loadout, compare],
+    );
+    const hold = useCallback(
+        (hash: number) => setLoadout((current) => holdWeapon(current, hash)),
+        [],
     );
     // A pin holds its tooltip open while the pointer goes to the loadout controls.
     const open = sheet ? null : (pinned ?? hovered ?? focused);
     const sheetStat = sheet ? pinned : null;
+    const cards = [
+        ...statIds.map((stat) => (
+            <div className="slot" key={stat} data-linked={open === stat}>
+                <StatTooltipCard
+                    model={models[stat]}
+                    compare={compare}
+                    summary={showSummary}
+                    onHold={hold}
+                />
+            </div>
+        )),
+        <div className="slot" key="legend">
+            <LegendCard />
+        </div>,
+    ];
     return (
         <>
             <header className="bar">
@@ -41,62 +69,58 @@ export default function App() {
                 <h1>
                     Character Stats <small>stat tooltips</small>
                 </h1>
-                <Segmented
-                    label="Activity"
-                    options={activities}
-                    value={loadout.activity === 'PVE' ? 'PvE' : 'PvP'}
-                    onChange={(next) =>
-                        setLoadout((current) => ({
-                            ...current,
-                            activity: next === 'PvE' ? 'PVE' : 'PVP',
-                        }))
-                    }
-                />
                 <button
                     type="button"
-                    className="compare"
+                    aria-pressed={showSummary}
+                    aria-label="Summary text: each stat's locale text, filled in for this loadout"
+                    onClick={() => setShowSummary(!showSummary)}
+                >
+                    Summary<span className="bar-word"> text</span>
+                </button>
+                <button
+                    type="button"
                     aria-pressed={compare}
                     aria-label="Compare ±10: values ten points below and above"
                     onClick={() => setCompare(!compare)}
                 >
-                    <span className="compare-word">Compare </span>±10
+                    <span className="bar-word">Compare </span>±10
                 </button>
             </header>
-            <main
-                data-sheet={sheetStat !== null}
-                style={{ '--sheet-lines': SHEET_LINES } as CSSProperties}
-            >
+            <main data-sheet={sheetStat !== null}>
                 <LoadoutDeck loadout={loadout} setLoadout={setLoadout} />
                 <StatStrip
                     models={models}
                     compare={compare}
+                    summary={showSummary}
                     open={open}
                     pinned={pinned}
                     focused={focused}
                     onPin={setPinned}
                     onHover={setHovered}
                     onFocusStat={setFocused}
+                    onHold={hold}
                     sheet={sheet}
                 />
                 <section aria-labelledby="all-tooltips">
                     <h2 className="label" id="all-tooltips">
-                        All seven tooltips <small>· live for this loadout</small>
+                        All seven tooltips{' '}
+                        <small>· PvE and PvP together, live for this loadout</small>
                     </h2>
-                    {/* An open popover spotlights its card here. Opacity and outline only paint. */}
-                    <div className="grid" data-dim={open !== null}>
-                        {statIds.map((stat) => (
-                            <div
-                                className="slot"
-                                key={stat}
-                                data-linked={open === stat}
-                                style={{ '--lines': RESERVED_LINES[stat] } as CSSProperties}
-                            >
-                                <StatTooltipCard model={models[stat]} compare={compare} />
+                    {/*
+                     * Cards are dealt across the columns in reading order, and each column
+                     * stacks its own, so a short tooltip never leaves a gap under it. An open
+                     * popover spotlights its card here: opacity and outline only paint.
+                     */}
+                    <div
+                        className="grid"
+                        data-dim={open !== null}
+                        style={{ '--cols': columns } as CSSProperties}
+                    >
+                        {Array.from({ length: columns }, (_, column) => (
+                            <div className="grid-col" key={column}>
+                                {cards.filter((_, index) => index % columns === column)}
                             </div>
                         ))}
-                        <div className="slot" style={{ '--lines': LEGEND_LINES } as CSSProperties}>
-                            <LegendCard activity={loadout.activity} />
-                        </div>
                     </div>
                 </section>
                 <IntegrationNote />
@@ -105,8 +129,10 @@ export default function App() {
                 <TooltipSheet
                     models={models}
                     compare={compare}
+                    summary={showSummary}
                     stat={sheetStat}
                     onPin={setPinned}
+                    onHold={hold}
                 />
             )}
         </>
