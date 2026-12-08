@@ -78,7 +78,7 @@ editor keeps the access token in memory and sends it to the GitHub REST API.
 ## 3. Configure and publish the editor
 
 1. In **Database-Clarity/Character-Stats → Settings → Secrets and variables →
-   Actions → Variables**, set the repository variable `GITHUB_OAUTH_CLIENT_ID` to
+   Actions → Variables**, set the repository variable `OAUTH_CLIENT_ID` to
    the app's Client ID. Optionally set `OAUTH_WORKER_URL` to
    `https://oauth.d2clarity.com/stats`, the production default. These are public
    Vite build settings. Store the client secret only on the Worker.

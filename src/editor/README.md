@@ -279,10 +279,10 @@ expire the cookie. Use **Recovery** in the ☰ repository menu to discard any
 saved editor drafts.
 
 Pages sets `VITE_GITHUB_OAUTH_CLIENT_ID` from the repository variable
-`GITHUB_OAUTH_CLIENT_ID`. `VITE_OAUTH_WORKER_URL` uses the repository variable
-`OAUTH_WORKER_URL` if set, then falls back to the earlier variable
-`GITHUB_OAUTH_PROXY_URL`. Its default is `https://oauth.d2clarity.com/stats` in
-production and `http://localhost:8787/stats` in Vite dev.
+`OAUTH_CLIENT_ID` (GitHub Actions reserves the `GITHUB_` prefix).
+`VITE_OAUTH_WORKER_URL` uses the repository variable `OAUTH_WORKER_URL` if set,
+defaulting to `https://oauth.d2clarity.com/stats` in production and
+`http://localhost:8787/stats` in Vite dev.
 See the deployment guide for the GitHub App permissions, Worker secrets, numeric
 allowlist, and local OAuth setup. [OAuth Worker setup](../../workers/oauth/README.md)
 
