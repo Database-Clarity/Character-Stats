@@ -687,6 +687,10 @@ span.stat-icon {
     gap: 8px;
 }
 
+.summary-sync-note {
+    color: var(--dim2);
+}
+
 .summary-edit-head {
     display: flex;
     flex-wrap: wrap;

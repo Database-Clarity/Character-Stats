@@ -1,34 +1,42 @@
-import { describe, expect, it } from 'vitest';
-import { locale } from './data';
+import { describe, expect, it, vi } from 'vitest';
+import type { OAuthSession } from '../editor/github/oauth';
+import { defaultLayout, locale } from './data';
 import {
     applyDraftToModel,
     availablePlaceholders,
     buildMergedLocale,
-    buildReviewMarkdown,
-    countDraftEdits,
-    DRAFT_STORAGE_KEY,
+    defaultCommitMessage,
+    draftFromLayout,
     emptyDraft,
-    exportDraftJson,
+    emptyLayout,
+    LAYOUT_FILE,
+    layoutEquals,
     lineIdsFor,
-    loadDraft,
+    LOCALE_FILE,
     moveLineOrder,
-    parseDraftJson,
+    parseLayoutJson,
+    prepareSavePayload,
     reconcileOrder,
     resetLineOverride,
     resetLocaleOverride,
-    saveDraft,
+    serializeLayout,
     setLineOverride,
     setLocaleOverride,
     validateLocaleDraft,
 } from './draft';
+import { detectOwnerBackend } from './liveSync';
 import { presets } from './loadout';
 import { buildTooltip, renderStatLocaleEntry } from './tooltip';
 
 const warlock = presets[0]!.loadout;
 const hunter = presets[1]!.loadout;
 
-describe('reference WYSIWYG-lite draft state', () => {
-    it('attaches deterministic IDs to tooltip lines and shares IDs across PvE/PvP continued rows', () => {
+describe('reference default layout & live-synced editing', () => {
+    it('ships a valid committed default layout.json', () => {
+        expect(parseLayoutJson(serializeLayout(defaultLayout))).toEqual(defaultLayout);
+    });
+
+    it('derives deterministic IDs and shares IDs across PvE/PvP continued rows', () => {
         const model = buildTooltip(warlock, 'Health');
         const ids = lineIdsFor('Health', model.lines);
         expect(ids.every((id) => typeof id === 'string' && id.length > 0)).toBe(true);
@@ -53,21 +61,20 @@ describe('reference WYSIWYG-lite draft state', () => {
             { label: 'Orb Heal', hint: '' },
             { label: 'Health from Orbs of Power', hint: 'over 1.5s' },
         );
-        expect(countDraftEdits(draft)).toBe(1);
+        expect(layoutEquals(draft, emptyLayout())).toBe(false);
 
         const applied = applyDraftToModel(model, draft, false);
         const updated = applied.model.lines[orbIndex];
         expect(updated?.kind === 'row' && updated.label).toBe('Orb Heal');
         expect(updated?.kind === 'row' && updated.hint).toBeUndefined();
 
-        // Restoring original label & hint removes the override completely.
         draft = setLineOverride(
             draft,
             id,
             { label: 'Health from Orbs of Power', hint: 'over 1.5s' },
             { label: 'Health from Orbs of Power', hint: 'over 1.5s' },
         );
-        expect(countDraftEdits(draft)).toBe(0);
+        expect(layoutEquals(draft, emptyLayout())).toBe(true);
     });
 
     it('hides both PvE and PvP halves in view mode while keeping them restorable in edit mode', () => {
@@ -89,17 +96,20 @@ describe('reference WYSIWYG-lite draft state', () => {
             (line) => line.kind === 'row' && line.label === 'Base Health',
         );
         expect(shown).toHaveLength(2);
-        const primaryIndex = edit.lineMeta.findIndex((meta) => meta?.id === baseHealthId);
+        const primaryIndex = edit.lineMeta.findIndex(
+            (meta) => meta?.id === baseHealthId && !meta.isContinuation,
+        );
         expect(edit.lineMeta[primaryIndex]?.hidden).toBe(true);
+        expect(edit.lineMeta[primaryIndex + 1]?.isContinuation).toBe(true);
 
         const cleared = resetLineOverride(draft, baseHealthId);
-        expect(countDraftEdits(cleared)).toBe(0);
+        expect(layoutEquals(cleared, emptyLayout())).toBe(true);
     });
 
-    it('reorders logical blocks together and clears custom order when moved back to natural order', () => {
+    it('reorders logical blocks together and clears custom order when moved back', () => {
         const model = buildTooltip(warlock, 'Health');
         const initial = applyDraftToModel(model, emptyDraft(), true);
-        const targetId = initial.naturalOrder[2]!; // ADS Flinch Resistance
+        const targetId = initial.naturalOrder[2]!;
         const movedUp = moveLineOrder(
             emptyDraft(),
             'Health',
@@ -124,42 +134,65 @@ describe('reference WYSIWYG-lite draft state', () => {
             1,
         );
         expect(movedBack.order.Health).toBeUndefined();
-        expect(countDraftEdits(movedBack)).toBe(0);
     });
 
     it('reconciles custom order cleanly when newly active lines appear', () => {
-        const order = reconcileOrder(['a', 'b', 'c', 'd'], ['a', 'c', 'b']);
-        expect(order).toEqual(['a', 'c', 'b', 'd']);
+        expect(reconcileOrder(['a', 'b', 'c', 'd'], ['a', 'c', 'b'])).toEqual(['a', 'c', 'b', 'd']);
     });
 
-    it('live-renders locale overrides in tooltips and exports formatted locale/en.json', () => {
-        let draft = setLocaleOverride(
-            emptyDraft(),
+    it('renders against a live-synced baseLocale and emits only changed repo files on save', () => {
+        const liveLocale = structuredClone(locale) as Record<string, unknown>;
+        (liveLocale.Health as Record<string, string>).BaseStatTooltip =
+            'Live server text: {{OrbOfPowerHealthRestore}}{{HP}}.';
+
+        const liveModel = buildTooltip(warlock, 'Health', { baseLocale: liveLocale });
+        expect(liveModel.summary[0]).toMatch(/^Live server text: \d+ HP\.$/);
+
+        const baseLayout = emptyLayout();
+        let draft = draftFromLayout(baseLayout);
+
+        // No edits -> empty file payload.
+        expect(prepareSavePayload(draft, baseLayout, liveLocale).files).toEqual({});
+
+        // Edit only layout -> only src/reference/layout.json is staged.
+        const ids = lineIdsFor('Health', liveModel.lines);
+        draft = setLineOverride(draft, ids[1]!, { label: 'Orb Heal' });
+        const layoutOnly = prepareSavePayload(draft, baseLayout, liveLocale);
+        expect(Object.keys(layoutOnly.files)).toEqual([LAYOUT_FILE]);
+        expect(layoutOnly.layoutChanged).toBe(true);
+        expect(layoutOnly.localeChanges).toBe(0);
+        expect(defaultCommitMessage(layoutOnly.layoutChanged, layoutOnly.localeChanges)).toContain(
+            'layout',
+        );
+
+        // Edit live string too -> both files staged, formatted with 4 spaces & trailing LF.
+        draft = setLocaleOverride(
+            draft,
             'Health.BaseStatTooltip',
-            'Custom heal: {{OrbOfPowerHealthRestore}}{{HP}}.',
-            locale,
+            'Updated live text: {{OrbOfPowerHealthRestore}}{{HP}}.',
+            liveLocale,
         );
-        expect(countDraftEdits(draft)).toBe(1);
-
-        const model = buildTooltip(warlock, 'Health', { localeOverrides: draft.locale });
-        expect(model.summary[0]).toMatch(/^Custom heal: \d+ HP\.$/);
-        expect(model.summaryEntries[0]?.localeId).toBe('Health.BaseStatTooltip');
-
-        const exported = buildMergedLocale(draft, locale);
-        expect(exported.changes).toHaveLength(1);
-        expect(exported.changes[0]?.id).toBe('Health.BaseStatTooltip');
-        expect(exported.json.endsWith('\n')).toBe(true);
-        const reparsed = JSON.parse(exported.json) as typeof locale;
-        expect(reparsed.Health.BaseStatTooltip).toBe(
-            'Custom heal: {{OrbOfPowerHealthRestore}}{{HP}}.',
+        const both = prepareSavePayload(draft, baseLayout, liveLocale);
+        expect(Object.keys(both.files).sort()).toEqual([LOCALE_FILE, LAYOUT_FILE]);
+        expect(both.validationErrors).toHaveLength(0);
+        expect(both.files[LOCALE_FILE]!.endsWith('\n')).toBe(true);
+        expect((JSON.parse(both.files[LOCALE_FILE]!) as typeof locale).Health.BaseStatTooltip).toBe(
+            'Updated live text: {{OrbOfPowerHealthRestore}}{{HP}}.',
         );
 
-        const md = buildReviewMarkdown(draft, locale);
-        expect(md).toContain('Health.BaseStatTooltip');
-        expect(md).toContain('Custom heal: {{OrbOfPowerHealthRestore}}{{HP}}.');
+        // Invalid placeholder is flagged in validationErrors.
+        const badDraft = setLocaleOverride(
+            draft,
+            'Health.BaseStatTooltip',
+            'Broken {{DoesNotExist}}',
+            liveLocale,
+        );
+        expect(prepareSavePayload(badDraft, baseLayout, liveLocale).validationErrors).toHaveLength(
+            1,
+        );
 
         draft = resetLocaleOverride(draft, 'Health.BaseStatTooltip');
-        expect(countDraftEdits(draft)).toBe(0);
+        expect(buildMergedLocale(draft, liveLocale).changes).toHaveLength(0);
     });
 
     it('renders non-active stat tooltip variants cleanly for editing', () => {
@@ -167,6 +200,9 @@ describe('reference WYSIWYG-lite draft state', () => {
         expect(enhancedPreview?.localeId).toBe('Health.EnhancedStatTooltip');
         expect(enhancedPreview?.paragraphs.join(' ')).toContain('Enhanced:');
         expect(enhancedPreview?.paragraphs.join(' ')).not.toContain('{{');
+        expect(buildTooltip(hunter, 'Mobility').summaryEntries[0]?.localeId).toBe(
+            'Movement.Overview',
+        );
     });
 
     it('validates placeholders and lists valid tokens per locale key', () => {
@@ -182,34 +218,32 @@ describe('reference WYSIWYG-lite draft state', () => {
         expect(availablePlaceholders('Movement.Overview')).toEqual([]);
     });
 
-    it('supports Mobility summary entries and lossless JSON/storage round-trip', () => {
-        const model = buildTooltip(hunter, 'Mobility');
-        expect(model.summaryEntries[0]?.localeId).toBe('Movement.Overview');
+    it('restricts editing to authenticated owner in production (never anonymous visitors)', async () => {
+        const unconfigured = {
+            configurationError: 'not configured',
+            restore: vi.fn().mockResolvedValue(null),
+        } as unknown as OAuthSession;
+        expect(await detectOwnerBackend(unconfigured, false)).toBeNull();
 
-        const ids = lineIdsFor('Mobility', model.lines);
-        const draft = setLineOverride(
-            setLocaleOverride(emptyDraft(), 'Movement.Overview', 'Short mobility copy.', locale),
-            ids[1]!,
-            { label: 'Class Base Mobility' },
-        );
-        const reparsed = parseDraftJson(exportDraftJson(draft));
-        expect(reparsed).toEqual(draft);
+        const anonymous = {
+            configurationError: '',
+            restore: vi.fn().mockResolvedValue(null),
+        } as unknown as OAuthSession;
+        expect(await detectOwnerBackend(anonymous, false)).toBeNull();
 
-        const mem = new Map<string, string>();
-        const fakeStorage = {
-            getItem: (key: string) => mem.get(key) ?? null,
-            setItem: (key: string, value: string) => {
-                mem.set(key, value);
-            },
-            removeItem: (key: string) => {
-                mem.delete(key);
-            },
-        };
-        saveDraft(draft, fakeStorage);
-        expect(mem.has(DRAFT_STORAGE_KEY)).toBe(true);
-        expect(loadDraft(fakeStorage)).toEqual(draft);
+        const owner = {
+            configurationError: '',
+            restore: vi.fn().mockResolvedValue({
+                id: 117818418,
+                login: 'StardustD2',
+                avatar_url: 'https://avatars.githubusercontent.com/u/117818418',
+            }),
+        } as unknown as OAuthSession;
+        const ghBackend = await detectOwnerBackend(owner, false);
+        expect(ghBackend?.mode).toBe('github');
+        expect(ghBackend?.user?.login).toBe('StardustD2');
 
-        saveDraft(emptyDraft(), fakeStorage);
-        expect(mem.has(DRAFT_STORAGE_KEY)).toBe(false);
+        const devBackend = await detectOwnerBackend(unconfigured, true);
+        expect(devBackend?.mode).toBe('dev-disk');
     });
 });

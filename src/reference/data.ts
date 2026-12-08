@@ -6,6 +6,7 @@ import classData from '../../sources/stats/class.json';
 import weaponsData from '../../sources/stats/weapons.json';
 import movementData from '../../sources/movement.json';
 import english from '../../locale/en.json';
+import defaultLayoutData from './layout.json';
 import mobilityIcon from '../editor/assets/mobility.png';
 import type { MovementSource, StatSource } from '../core/sources';
 import type { Ability, SuperAbility } from '../core/entities';
@@ -47,6 +48,13 @@ export const abilities = {
 
 export const movement = movementData as unknown as MovementSource;
 export const locale = english;
+export const defaultLayout = defaultLayoutData as {
+    lines: Record<
+        string,
+        { label?: string; hint?: string; text?: string; columns?: string[]; hidden?: boolean }
+    >;
+    order: Partial<Record<StatId, string[]>>;
+};
 
 const bungieIcon = (id: string) =>
     'https://www.bungie.net/common/destiny2_content/icons/' + id + '.png';

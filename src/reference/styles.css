@@ -206,7 +206,7 @@ main > * {
     background: var(--chrome);
 }
 
-/* WYSIWYG-lite edit toolbar & inline export/import drawer. */
+/* Owner-only live-sync edit toolbar. */
 .edit-bar {
     border-left: 3px solid var(--blue);
     padding: 8px 10px;
@@ -223,16 +223,48 @@ main > * {
 .edit-bar-info {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 10px;
+    align-items: center;
+    gap: 6px 10px;
     min-width: 0;
 }
 
-.edit-bar-title {
-    color: #fff;
-    font-size: 11px;
+.sync-pill {
+    display: inline-block;
+    padding: 0 5px;
+    border: 1px solid var(--line);
+    color: var(--dim2);
+    font-size: 10px;
     letter-spacing: 0.06em;
+    line-height: 16px;
     text-transform: uppercase;
+}
+
+.sync-pill[data-state='live'] {
+    border-color: rgb(143 211 192 / 0.55);
+    background: rgb(143 211 192 / 0.1);
+    color: var(--pve);
+}
+
+.sync-pill[data-state='error'] {
+    border-color: rgb(240 160 140 / 0.55);
+    background: rgb(240 160 140 / 0.1);
+    color: var(--pvp);
+}
+
+.edit-bar-target {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #fff;
+}
+
+.edit-branch-select {
+    flex: none;
+    max-width: 180px;
+}
+
+.edit-user {
+    color: var(--dim2);
 }
 
 .edit-bar-hint {
@@ -240,30 +272,11 @@ main > * {
     font-size: 12px;
 }
 
-.edit-glyph-hint {
-    display: inline-block;
-    padding: 0 4px;
-    border: 1px solid var(--line);
-    color: var(--text);
-    font-size: 11px;
-    line-height: 15px;
-}
-
 .edit-bar-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-}
-
-.edit-count {
-    color: var(--dim);
-    font-size: 11px;
-    margin-right: 4px;
-}
-
-.edit-count[data-dirty='true'] {
-    color: #9ec0fa;
 }
 
 .edit-confirm {
@@ -283,65 +296,103 @@ main > * {
     color: #fff;
 }
 
+.edit-bar button.edit-save-btn {
+    border-color: rgb(143 211 192 / 0.6);
+    background: rgb(143 211 192 / 0.16);
+    color: var(--pve);
+    font-weight: 600;
+}
+
 .edit-bar button:disabled {
     opacity: 0.45;
     cursor: default;
 }
 
-.edit-drawer {
+.edit-signin-link {
+    display: inline-flex;
+    align-items: center;
+    height: var(--ctl);
+    padding: 0 8px;
+    border: 1px solid rgb(98 151 239 / 0.55);
+    background: rgb(98 151 239 / 0.14);
+    color: #fff;
+    text-decoration: none;
+}
+
+.edit-save-row {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid var(--line);
 }
 
-.edit-drawer-head {
+.edit-status {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    gap: 6px 10px;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    font-size: 12px;
+}
+
+.edit-status.error {
+    border-color: rgb(240 160 140 / 0.5);
+    background: rgb(240 160 140 / 0.08);
+    color: var(--pvp);
+}
+
+.edit-status.ok {
+    border-color: rgb(143 211 192 / 0.45);
+    background: rgb(143 211 192 / 0.08);
+    color: var(--pve);
+}
+
+.edit-commit-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 6px 10px;
 }
 
-.edit-drawer-tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.edit-drawer-note {
+.edit-files {
     color: var(--dim2);
+    font-size: 11px;
 }
 
-.edit-code {
-    width: 100%;
-    padding: 8px 10px;
+.edit-files code {
+    color: var(--text);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+.edit-commit-input,
+.edit-branch-input {
+    height: var(--ctl);
+    padding: 0 7px;
     border: 1px solid var(--line);
     border-radius: 0;
     background: #101218;
     color: var(--text);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 11px;
-    line-height: 16px;
-    resize: vertical;
+    font: inherit;
 }
 
-.edit-import {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+.edit-commit-input {
+    flex: 1 1 220px;
+    min-width: 160px;
 }
 
-.edit-import-actions {
-    display: flex;
-    gap: 6px;
+.edit-branch-input {
+    width: 170px;
 }
 
-.edit-error {
-    color: var(--pvp);
-    font-size: 12px;
+.edit-branch-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--dim2);
+    white-space: nowrap;
 }
 
 /*

@@ -7,17 +7,16 @@ import {
     type CSSProperties,
 } from 'react';
 import logo from '../editor/assets/clarity-logo.svg';
-import { statIds, type StatId } from './data';
+import { OAuthSession } from '../editor/github/oauth';
+import { defaultLayout, locale as bundledLocale, statIds, type StatId } from './data';
 import {
     applyDraftToModel,
-    countDraftEdits,
-    emptyDraft,
-    loadDraft,
+    draftFromLayout,
     moveLineOrder,
+    prepareSavePayload,
     resetLineOverride,
     resetLocaleOverride,
     resetStatOrder,
-    saveDraft,
     setLineOverride,
     setLocaleOverride,
     type AppliedTooltipModel,
@@ -27,6 +26,13 @@ import {
 } from './draft';
 import { EditBar } from './EditBar';
 import { IntegrationNote } from './IntegrationNote';
+import {
+    detectOwnerBackend,
+    StaleHeadError,
+    type LiveSnapshot,
+    type ReferenceBackend,
+    type SaveResult,
+} from './liveSync';
 import { LoadoutDeck } from './LoadoutDeck';
 import { holdWeapon, presets, type Loadout } from './loadout';
 import { StatStrip, TooltipSheet } from './StatStrip';
@@ -67,12 +73,28 @@ function dealColumns<T>(cards: readonly T[], columns: number): T[][] {
     );
 }
 
+const wantsEditParam = () =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('edit');
+
 export default function App() {
     const [loadout, setLoadout] = useState<Loadout>(presets[0]!.loadout);
     const [compare, setCompare] = useState(true);
     const [showSummary, setShowSummary] = useState(false);
+
+    // Owner-only live-synced editing state. Public visitors never receive a backend or Edit UI.
+    const [session] = useState(() => new OAuthSession());
+    const [backend, setBackend] = useState<ReferenceBackend | null>(null);
+    const [authChecked, setAuthChecked] = useState(false);
     const [editMode, setEditMode] = useState(false);
-    const [draft, setDraft] = useState<ReferenceDraft>(() => loadDraft());
+    const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
+    const [syncing, setSyncing] = useState(false);
+    const [syncError, setSyncError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const [staleHead, setStaleHead] = useState(false);
+    const [lastSave, setLastSave] = useState<SaveResult | null>(null);
+    const [draft, setDraft] = useState<ReferenceDraft>(() => draftFromLayout(defaultLayout));
+
     const [pinned, setPinned] = useState<StatId | null>(null);
     const [hovered, setHovered] = useState<StatId | null>(null);
     const [focused, setFocused] = useState<StatId | null>(null);
@@ -80,28 +102,86 @@ export default function App() {
     const sheet = columns === 1;
 
     useEffect(() => {
-        saveDraft(draft);
-    }, [draft]);
+        let cancelled = false;
+        void detectOwnerBackend(session).then((detected) => {
+            if (cancelled) return;
+            setBackend(detected);
+            setAuthChecked(true);
+            if (detected && wantsEditParam()) {
+                setEditMode(true);
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [session]);
 
-    const editCount = useMemo(() => countDraftEdits(draft), [draft]);
+    const loadLive = useCallback(async (targetBackend: ReferenceBackend, branch?: string) => {
+        setSyncing(true);
+        setSyncError(null);
+        setSaveError(null);
+        setStaleHead(false);
+        try {
+            const live = await targetBackend.load(branch);
+            setSnapshot(live);
+            setDraft(draftFromLayout(live.layout));
+        } catch (error) {
+            setSyncError(
+                error instanceof Error ? error.message : 'Failed to sync live repository files.',
+            );
+        } finally {
+            setSyncing(false);
+        }
+    }, []);
+
+    // Sync live layout.json and locale/en.json automatically the first time Edit mode opens.
+    useEffect(() => {
+        if (!editMode || !backend || snapshot || syncing) return;
+        void loadLive(backend);
+    }, [editMode, backend, snapshot, syncing, loadLive]);
+
+    const activeLocale = snapshot?.locale ?? bundledLocale;
+    const activeLayout = snapshot?.layout ?? defaultLayout;
+
+    const savePayload = useMemo(
+        () => (snapshot ? prepareSavePayload(draft, snapshot.layout, snapshot.locale) : null),
+        [draft, snapshot],
+    );
+    const unsavedCount = (savePayload?.layoutChanged ? 1 : 0) + (savePayload?.localeChanges ?? 0);
 
     const rawModels = useMemo(
         () =>
             Object.fromEntries(
                 statIds.map((stat) => [
                     stat,
-                    buildTooltip(loadout, stat, { compare, localeOverrides: draft.locale }),
+                    buildTooltip(loadout, stat, {
+                        compare,
+                        baseLocale: activeLocale,
+                        ...(backend ? { localeOverrides: draft.locale } : {}),
+                    }),
                 ]),
             ) as Record<StatId, TooltipModel>,
-        [loadout, compare, draft.locale],
+        [loadout, compare, activeLocale, backend, draft.locale],
+    );
+
+    const effectiveDraft = useMemo<ReferenceDraft>(
+        () => (backend ? draft : draftFromLayout(activeLayout)),
+        [backend, draft, activeLayout],
     );
 
     const applied = useMemo(
         () =>
             Object.fromEntries(
-                statIds.map((stat) => [stat, applyDraftToModel(rawModels[stat], draft, editMode)]),
+                statIds.map((stat) => [
+                    stat,
+                    applyDraftToModel(
+                        rawModels[stat],
+                        effectiveDraft,
+                        Boolean(backend && editMode),
+                    ),
+                ]),
             ) as Record<StatId, AppliedTooltipModel>,
-        [rawModels, draft, editMode],
+        [rawModels, effectiveDraft, backend, editMode],
     );
 
     // Popovers and touch sheets always render the clean view-mode result (hidden rows omitted).
@@ -110,12 +190,12 @@ export default function App() {
             Object.fromEntries(
                 statIds.map((stat) => [
                     stat,
-                    editMode
-                        ? applyDraftToModel(rawModels[stat], draft, false).model
+                    backend && editMode
+                        ? applyDraftToModel(rawModels[stat], effectiveDraft, false).model
                         : applied[stat].model,
                 ]),
             ) as Record<StatId, TooltipModel>,
-        [rawModels, draft, editMode, applied],
+        [rawModels, effectiveDraft, backend, editMode, applied],
     );
 
     const hold = useCallback(
@@ -125,24 +205,33 @@ export default function App() {
 
     const handleUpdateLine = useCallback(
         (lineId: string, patch: Partial<LineOverride>, defaults: LineDefaults) => {
+            setLastSave(null);
             setDraft((current) => setLineOverride(current, lineId, patch, defaults));
         },
         [],
     );
 
     const handleResetLine = useCallback((lineId: string) => {
+        setLastSave(null);
         setDraft((current) => resetLineOverride(current, lineId));
     }, []);
 
-    const handleChangeLocale = useCallback((localeId: string, value: string) => {
-        setDraft((current) => setLocaleOverride(current, localeId, value));
-    }, []);
+    const handleChangeLocale = useCallback(
+        (localeId: string, value: string) => {
+            if (!snapshot) return;
+            setLastSave(null);
+            setDraft((current) => setLocaleOverride(current, localeId, value, snapshot.locale));
+        },
+        [snapshot],
+    );
 
     const handleResetLocale = useCallback((localeId: string) => {
+        setLastSave(null);
         setDraft((current) => resetLocaleOverride(current, localeId));
     }, []);
 
     const handleResetCard = useCallback((stat: StatId) => {
+        setLastSave(null);
         setDraft((current) => {
             let next = resetStatOrder(current, stat);
             const linePrefix = stat + '.';
@@ -160,22 +249,82 @@ export default function App() {
         });
     }, []);
 
+    const handleSave = useCallback(
+        async (options: { message: string; newBranch?: string; createPr?: boolean }) => {
+            if (!backend || !snapshot || !savePayload) return;
+            if (Object.keys(savePayload.files).length === 0) return;
+            setSaving(true);
+            setSaveError(null);
+            setStaleHead(false);
+            setLastSave(null);
+            try {
+                const result = await backend.save({
+                    files: savePayload.files,
+                    message: options.message,
+                    head: snapshot.head,
+                    branch: snapshot.branch,
+                    ...(options.newBranch ? { newBranch: options.newBranch } : {}),
+                    ...(options.createPr !== undefined ? { createPr: options.createPr } : {}),
+                });
+                const nextLayout = {
+                    lines: structuredClone(draft.lines),
+                    order: structuredClone(draft.order),
+                };
+                const nextSnapshot: LiveSnapshot = {
+                    ...snapshot,
+                    head: result.sha,
+                    branch: result.branch,
+                    locale: savePayload.mergedLocale,
+                    layout: nextLayout,
+                    ...(snapshot.branches && !snapshot.branches.includes(result.branch)
+                        ? { branches: [result.branch, ...snapshot.branches] }
+                        : {}),
+                };
+                setSnapshot(nextSnapshot);
+                setDraft(draftFromLayout(nextLayout));
+                setLastSave(result);
+            } catch (error) {
+                setStaleHead(error instanceof StaleHeadError);
+                setSaveError(
+                    error instanceof Error
+                        ? error.message
+                        : 'Failed to save changes to repository.',
+                );
+            } finally {
+                setSaving(false);
+            }
+        },
+        [backend, snapshot, savePayload, draft],
+    );
+
+    const handleDiscard = useCallback(() => {
+        setSaveError(null);
+        setStaleHead(false);
+        setLastSave(null);
+        setDraft(draftFromLayout(activeLayout));
+    }, [activeLayout]);
+
     // A pin holds its tooltip open while the pointer goes to the loadout controls.
     const open = sheet ? null : (pinned ?? hovered ?? focused);
     const sheetStat = sheet ? pinned : null;
+    const isEditing = Boolean(backend && editMode);
+
     const cards = [
         ...statIds.map((stat) => {
             const state = applied[stat];
             const minIndex = state.model.lines[0]?.kind === 'head' ? 1 : 0;
-            const editorProps: TooltipEditorProps | undefined = editMode
+            const editorProps: TooltipEditorProps | undefined = isEditing
                 ? {
                       loadout,
                       draft,
+                      liveLocale: snapshot?.locale ?? null,
+                      syncing,
                       lineMeta: state.lineMeta,
                       editCount: state.editCount,
                       onUpdateLine: handleUpdateLine,
                       onResetLine: handleResetLine,
-                      onMoveLine: (lineId, delta) =>
+                      onMoveLine: (lineId, delta) => {
+                          setLastSave(null);
                           setDraft((current) =>
                               moveLineOrder(
                                   current,
@@ -186,7 +335,8 @@ export default function App() {
                                   delta,
                                   minIndex,
                               ),
-                          ),
+                          );
+                      },
                       onChangeLocale: handleChangeLocale,
                       onResetLocale: handleResetLocale,
                       onResetCard: () => handleResetCard(stat),
@@ -208,6 +358,9 @@ export default function App() {
             <LegendCard />
         </div>,
     ];
+
+    const showSignInNotice = authChecked && !backend && wantsEditParam();
+
     return (
         <>
             <header className="bar">
@@ -215,14 +368,16 @@ export default function App() {
                 <h1>
                     Character Stats <small>stat tooltips</small>
                 </h1>
-                <button
-                    type="button"
-                    aria-pressed={editMode}
-                    aria-label="Edit display labels and tooltip texts inline"
-                    onClick={() => setEditMode(!editMode)}
-                >
-                    Edit{editCount > 0 ? ` (${editCount})` : ''}
-                </button>
+                {backend && (
+                    <button
+                        type="button"
+                        aria-pressed={editMode}
+                        aria-label="Edit default tooltip layouts and live locale strings"
+                        onClick={() => setEditMode(!editMode)}
+                    >
+                        Edit{unsavedCount > 0 ? ` (${unsavedCount})` : ''}
+                    </button>
+                )}
                 <button
                     type="button"
                     aria-pressed={showSummary}
@@ -241,11 +396,34 @@ export default function App() {
                 </button>
             </header>
             <main data-sheet={sheetStat !== null}>
-                {editMode && (
+                {showSignInNotice && (
+                    <section className="edit-bar" aria-label="Owner sign-in required">
+                        <div className="edit-bar-row">
+                            <span className="edit-bar-hint">
+                                Sign in with an authorized GitHub account in the Editor to edit
+                                default layouts and live strings.
+                            </span>
+                            <a className="edit-signin-link" href="/editor/">
+                                Open Editor sign-in
+                            </a>
+                        </div>
+                    </section>
+                )}
+                {isEditing && backend && (
                     <EditBar
-                        draft={draft}
-                        onImport={(imported) => setDraft(imported)}
-                        onResetAll={() => setDraft(emptyDraft())}
+                        backend={backend}
+                        snapshot={snapshot}
+                        syncing={syncing}
+                        syncError={syncError}
+                        saving={saving}
+                        saveError={saveError}
+                        staleHead={staleHead}
+                        lastSave={lastSave}
+                        payload={savePayload}
+                        onSelectBranch={(branch) => void loadLive(backend, branch)}
+                        onReload={() => void loadLive(backend, snapshot?.branch)}
+                        onSave={(options) => void handleSave(options)}
+                        onDiscard={handleDiscard}
                         onDone={() => setEditMode(false)}
                     />
                 )}
@@ -268,8 +446,8 @@ export default function App() {
                         All seven tooltips{' '}
                         <small>
                             ·{' '}
-                            {editMode
-                                ? 'click any label, hint, or tooltip text to edit in place'
+                            {isEditing
+                                ? 'editing committed defaults & live locale/en.json'
                                 : 'PvE and PvP together, live for this loadout'}
                         </small>
                     </h2>

@@ -5,10 +5,11 @@ import {
     validatePlaceholders,
     type LocaleData,
 } from '../core/locale';
-import { locale as baseLocale, statNames, stats, type Stat, type StatId } from './data';
+import { locale as bundledLocale, statNames, stats, type StatId } from './data';
 import type { Line, TooltipModel } from './tooltip';
 
-export const DRAFT_STORAGE_KEY = 'clarity-reference-draft-v1';
+export const LAYOUT_FILE = 'src/reference/layout.json';
+export const LOCALE_FILE = 'locale/en.json';
 
 export interface LineOverride {
     label?: string;
@@ -19,13 +20,15 @@ export interface LineOverride {
     hidden?: boolean;
 }
 
-export interface ReferenceDraft {
-    /** Overrides keyed by `locale/en.json` dot path, e.g. `Health.BaseStatTooltip`. */
-    locale: Record<string, string>;
-    /** Display overrides keyed by stable line ID, e.g. `Health.row.base-shields`. */
+/** Committed default layout config stored in `src/reference/layout.json`. */
+export interface ReferenceLayout {
     lines: Record<string, LineOverride>;
-    /** Custom logical line order per stat (array of stable line IDs). */
     order: Partial<Record<StatId, string[]>>;
+}
+
+/** Active owner editing state: candidate default layout + uncommitted live `locale/en.json` edits. */
+export interface ReferenceDraft extends ReferenceLayout {
+    locale: Record<string, string>;
 }
 
 export interface LineDefaults {
@@ -53,12 +56,24 @@ export interface AppliedTooltipModel {
     naturalOrder: string[];
     /** Current logical ID order after custom reordering. */
     logicalOrder: string[];
-    /** Number of custom overrides affecting this stat card. */
+    /** Number of custom overrides currently configured for this stat card. */
     editCount: number;
+}
+
+export function emptyLayout(): ReferenceLayout {
+    return { lines: {}, order: {} };
 }
 
 export function emptyDraft(): ReferenceDraft {
     return { locale: {}, lines: {}, order: {} };
+}
+
+export function draftFromLayout(layout: ReferenceLayout): ReferenceDraft {
+    return {
+        locale: {},
+        lines: structuredClone(layout.lines),
+        order: structuredClone(layout.order),
+    };
 }
 
 function cleanLineOverride(override: LineOverride): LineOverride | undefined {
@@ -71,11 +86,68 @@ function cleanLineOverride(override: LineOverride): LineOverride | undefined {
     return Object.keys(cleaned).length > 0 ? cleaned : undefined;
 }
 
+export function parseLayoutJson(raw: string): ReferenceLayout {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return emptyLayout();
+    const lines: Record<string, LineOverride> = {};
+    if (isRecord(parsed.lines)) {
+        for (const [key, value] of Object.entries(parsed.lines)) {
+            if (!isRecord(value)) continue;
+            const entry: LineOverride = {};
+            if (typeof value.label === 'string') entry.label = value.label;
+            if (typeof value.hint === 'string') entry.hint = value.hint;
+            if (typeof value.text === 'string') entry.text = value.text;
+            if (
+                Array.isArray(value.columns) &&
+                value.columns.every((col) => typeof col === 'string')
+            ) {
+                entry.columns = [...value.columns];
+            }
+            if (value.hidden === true) entry.hidden = true;
+            const cleaned = cleanLineOverride(entry);
+            if (cleaned) lines[key] = cleaned;
+        }
+    }
+    const order: Partial<Record<StatId, string[]>> = {};
+    if (isRecord(parsed.order)) {
+        const validStats = new Set<string>([...statNames, 'Mobility']);
+        for (const [key, value] of Object.entries(parsed.order)) {
+            if (
+                validStats.has(key) &&
+                Array.isArray(value) &&
+                value.every((id) => typeof id === 'string')
+            ) {
+                order[key as StatId] = [...value];
+            }
+        }
+    }
+    return { lines, order };
+}
+
+/** Deterministic 4-space JSON serialization for `src/reference/layout.json`. */
+export function serializeLayout(layout: ReferenceLayout): string {
+    const sortedLines: Record<string, LineOverride> = {};
+    for (const key of Object.keys(layout.lines).sort()) {
+        const cleaned = cleanLineOverride(layout.lines[key]!);
+        if (cleaned) sortedLines[key] = cleaned;
+    }
+    const sortedOrder: Partial<Record<StatId, string[]>> = {};
+    for (const key of (Object.keys(layout.order) as StatId[]).sort()) {
+        const ids = layout.order[key];
+        if (ids && ids.length > 0) sortedOrder[key] = [...ids];
+    }
+    return JSON.stringify({ lines: sortedLines, order: sortedOrder }, null, 4) + '\n';
+}
+
+export function layoutEquals(a: ReferenceLayout, b: ReferenceLayout): boolean {
+    return serializeLayout(a) === serializeLayout(b);
+}
+
 export function setLocaleOverride(
     draft: ReferenceDraft,
     localeId: string,
     value: string,
-    sourceLocale: LocaleData = baseLocale,
+    sourceLocale: LocaleData = bundledLocale,
 ): ReferenceDraft {
     const original = resolveLocale(sourceLocale, localeId);
     const nextLocale = { ...draft.locale };
@@ -170,7 +242,6 @@ export function lineIdsFor(stat: StatId, lines: readonly Line[]): string[] {
     });
 }
 
-/** Extracts logical line blocks, keeping PvE/PvP continued halves together as one unit. */
 function groupLogicalBlocks(stat: StatId, lines: Line[]): { id: string; lines: Line[] }[] {
     const ids = lineIdsFor(stat, lines);
     const blocks: { id: string; lines: Line[] }[] = [];
@@ -291,7 +362,6 @@ function applyOverrideToLine(line: Line, override: LineOverride): Line {
                 ...line,
                 label: override.label ?? line.label,
             };
-            // Hint override applies to the primary row; a continued PvP row keeps its own detail.
             if (!line.continued && override.hint !== undefined) {
                 if (override.hint) next.hint = override.hint;
                 else delete next.hint;
@@ -308,7 +378,7 @@ function applyOverrideToLine(line: Line, override: LineOverride): Line {
 }
 
 /**
- * Applies display overrides (renamed labels/hints/notes/columns, hidden lines, and custom row
+ * Applies layout overrides (renamed labels/hints/notes/columns, hidden lines, and custom row
  * ordering) to a built `TooltipModel`. In edit mode, hidden lines stay visible with metadata so
  * they can be restored; in view mode, hidden lines are omitted.
  */
@@ -321,7 +391,6 @@ export function applyDraftToModel(
     const naturalOrder = blocks.map((block) => block.id);
     const logicalOrder = reconcileOrder(naturalOrder, draft.order[model.stat]);
     const blockById = new Map(blocks.map((block) => [block.id, block]));
-    // Keep the top "Community Insight" header pinned at index 0 so stat columns stay anchored.
     const firstBlock = blocks[0];
     const minMovableIndex = firstBlock?.lines[0]?.kind === 'head' ? 1 : 0;
 
@@ -383,14 +452,6 @@ export function applyDraftToModel(
         logicalOrder,
         editCount: affectedLineIds.size + localeEdits + (orderEdited ? 1 : 0),
     };
-}
-
-export function countDraftEdits(draft: ReferenceDraft): number {
-    return (
-        Object.keys(draft.locale).length +
-        Object.keys(draft.lines).length +
-        Object.keys(draft.order).length
-    );
 }
 
 /** Validates placeholder syntax and field names for a `locale/en.json` dot path. */
@@ -465,13 +526,14 @@ function setNestedString(target: LocaleData, path: string, value: string): void 
 
 export interface MergedLocaleExport {
     json: string;
+    merged: LocaleData;
     changes: { id: string; before: string; after: string }[];
 }
 
 /** Produces a complete 4-space `locale/en.json` file with every draft locale edit applied. */
 export function buildMergedLocale(
     draft: ReferenceDraft,
-    sourceLocale: LocaleData = baseLocale,
+    sourceLocale: LocaleData = bundledLocale,
 ): MergedLocaleExport {
     const merged = structuredClone(sourceLocale) as LocaleData;
     const changes: { id: string; before: string; after: string }[] = [];
@@ -484,129 +546,54 @@ export function buildMergedLocale(
     }
     return {
         json: JSON.stringify(merged, null, 4) + '\n',
+        merged,
         changes,
     };
 }
 
-/** Produces a concise Markdown summary of every display and locale edit for easy review/sharing. */
-export function buildReviewMarkdown(
+export interface SavePayload {
+    files: Record<string, string>;
+    layoutChanged: boolean;
+    localeChanges: number;
+    validationErrors: ValidationIssue[];
+    mergedLocale: LocaleData;
+    serializedLayout: string;
+}
+
+/**
+ * Computes the exact repository files to commit (`src/reference/layout.json` and/or
+ * `locale/en.json`) relative to the live synced snapshot, plus any placeholder validation errors.
+ */
+export function prepareSavePayload(
     draft: ReferenceDraft,
-    sourceLocale: LocaleData = baseLocale,
-): string {
-    const sections: string[] = ['# Reference Tooltip Edits'];
-    const lineIds = Object.keys(draft.lines).sort();
-    const orderStats = (Object.keys(draft.order) as StatId[]).filter(
-        (stat) => (draft.order[stat]?.length ?? 0) > 0,
-    );
-    if (lineIds.length > 0 || orderStats.length > 0) {
-        sections.push('## Display & Layout');
-        for (const id of lineIds) {
-            const override = draft.lines[id]!;
-            const parts: string[] = [];
-            if (override.hidden) parts.push('hidden');
-            if (override.label !== undefined) parts.push(`label -> \`${override.label}\``);
-            if (override.hint !== undefined) {
-                parts.push(override.hint ? `hint -> \`${override.hint}\`` : 'hint cleared');
-            }
-            if (override.text !== undefined) parts.push(`note -> \`${override.text}\``);
-            if (override.columns !== undefined) {
-                parts.push(`columns -> \`${override.columns.join(' | ')}\``);
-            }
-            sections.push(`- \`${id}\`: ${parts.join(', ')}`);
-        }
-        for (const stat of orderStats) {
-            sections.push(`- \`${stat}\` order: ${draft.order[stat]!.join(' -> ')}`);
-        }
+    baseLayout: ReferenceLayout,
+    baseLocale: LocaleData,
+): SavePayload {
+    const serializedLayout = serializeLayout(draft);
+    const layoutChanged = serializedLayout !== serializeLayout(baseLayout);
+    const localeResult = buildMergedLocale(draft, baseLocale);
+    const validationErrors: ValidationIssue[] = [];
+    for (const { id, after } of localeResult.changes) {
+        validationErrors.push(...validateLocaleDraft(id, after));
     }
-    const { changes } = buildMergedLocale(draft, sourceLocale);
-    if (changes.length > 0) {
-        sections.push('## Locale Texts (`locale/en.json`)');
-        for (const { id, after } of changes) {
-            sections.push(`### \`${id}\`\n\n${after}`);
-        }
-    }
-    if (sections.length === 1) {
-        sections.push('_No edits yet._');
-    }
-    return sections.join('\n\n') + '\n';
+    const files: Record<string, string> = {};
+    if (layoutChanged) files[LAYOUT_FILE] = serializedLayout;
+    if (localeResult.changes.length > 0) files[LOCALE_FILE] = localeResult.json;
+    return {
+        files,
+        layoutChanged,
+        localeChanges: localeResult.changes.length,
+        validationErrors,
+        mergedLocale: localeResult.merged,
+        serializedLayout,
+    };
 }
 
-export function exportDraftJson(draft: ReferenceDraft): string {
-    return JSON.stringify(draft, null, 4) + '\n';
-}
-
-export function parseDraftJson(raw: string): ReferenceDraft | null {
-    try {
-        const parsed: unknown = JSON.parse(raw);
-        if (!isRecord(parsed)) return null;
-        const locale: Record<string, string> = {};
-        if (isRecord(parsed.locale)) {
-            for (const [key, value] of Object.entries(parsed.locale)) {
-                if (typeof value === 'string') locale[key] = value;
-            }
-        }
-        const lines: Record<string, LineOverride> = {};
-        if (isRecord(parsed.lines)) {
-            for (const [key, value] of Object.entries(parsed.lines)) {
-                if (!isRecord(value)) continue;
-                const entry: LineOverride = {};
-                if (typeof value.label === 'string') entry.label = value.label;
-                if (typeof value.hint === 'string') entry.hint = value.hint;
-                if (typeof value.text === 'string') entry.text = value.text;
-                if (
-                    Array.isArray(value.columns) &&
-                    value.columns.every((col) => typeof col === 'string')
-                ) {
-                    entry.columns = [...value.columns];
-                }
-                if (value.hidden === true) entry.hidden = true;
-                const cleaned = cleanLineOverride(entry);
-                if (cleaned) lines[key] = cleaned;
-            }
-        }
-        const order: Partial<Record<StatId, string[]>> = {};
-        if (isRecord(parsed.order)) {
-            const validStats = new Set<string>([...statNames, 'Mobility']);
-            for (const [key, value] of Object.entries(parsed.order)) {
-                if (
-                    validStats.has(key) &&
-                    Array.isArray(value) &&
-                    value.every((id) => typeof id === 'string')
-                ) {
-                    order[key as StatId] = [...value];
-                }
-            }
-        }
-        return { locale, lines, order };
-    } catch {
-        return null;
+export function defaultCommitMessage(layoutChanged: boolean, localeChanges: number): string {
+    if (layoutChanged && localeChanges > 0) {
+        return 'Update reference tooltip layout and locale copy';
     }
-}
-
-export function loadDraft(storage?: Pick<Storage, 'getItem'>): ReferenceDraft {
-    try {
-        const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-        const raw = store?.getItem(DRAFT_STORAGE_KEY);
-        if (!raw) return emptyDraft();
-        return parseDraftJson(raw) ?? emptyDraft();
-    } catch {
-        return emptyDraft();
-    }
-}
-
-export function saveDraft(
-    draft: ReferenceDraft,
-    storage?: Pick<Storage, 'setItem' | 'removeItem'>,
-): void {
-    try {
-        const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-        if (!store) return;
-        if (countDraftEdits(draft) === 0) {
-            store.removeItem(DRAFT_STORAGE_KEY);
-        } else {
-            store.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
-        }
-    } catch {
-        // Ignore storage quota or private-mode failures.
-    }
+    if (layoutChanged) return 'Update reference tooltip default layout';
+    if (localeChanges > 0) return 'Update tooltip copy in locale/en.json';
+    return 'Update reference site';
 }

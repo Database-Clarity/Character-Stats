@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { locale as baseLocale, type Stat } from './data';
+import { resolveLocale, type LocaleData } from '../core/locale';
+import type { Stat } from './data';
 import { availablePlaceholders, validateLocaleDraft, type ReferenceDraft } from './draft';
 import type { Loadout } from './loadout';
 import { renderStatLocaleEntry, type SummaryEntry, type TooltipModel } from './tooltip';
-import { resolveLocale } from '../core/locale';
 
 type ArmorVariant = 'active' | 'BaseStatTooltip' | 'EnhancedStatTooltip' | 'Overview';
 
@@ -11,6 +11,9 @@ interface SummaryEditorProps {
     model: TooltipModel;
     loadout: Loadout;
     draft: ReferenceDraft;
+    /** Live `locale/en.json` synced from GitHub/repo. Null until synced (disables string editing). */
+    liveLocale: LocaleData | null;
+    syncing: boolean;
     renderParagraph: (text: string) => ReactNode;
     onChangeLocale: (localeId: string, value: string) => void;
     onResetLocale: (localeId: string) => void;
@@ -74,7 +77,7 @@ function EntryEditor({
                         <button
                             type="button"
                             className="mini"
-                            title="Reset to locale/en.json"
+                            title="Revert to live locale/en.json"
                             onClick={onReset}
                         >
                             Reset
@@ -121,13 +124,15 @@ function EntryEditor({
 }
 
 /**
- * WYSIWYG-lite locale text editor attached to a tooltip card in edit mode. Shows the live
- * rendered preview right above the raw `locale/en.json` template with placeholder validation.
+ * Live-synced `locale/en.json` editor attached to a tooltip card in owner edit mode. String
+ * editing is only active once live strings have been loaded from the repository.
  */
 export function SummaryEditor({
     model,
     loadout,
     draft,
+    liveLocale,
+    syncing,
     renderParagraph,
     onChangeLocale,
     onResetLocale,
@@ -135,9 +140,30 @@ export function SummaryEditor({
     const [variant, setVariant] = useState<ArmorVariant>('active');
     const isArmor = model.stat !== 'Mobility';
 
+    if (!liveLocale) {
+        return (
+            <section className="tip-summary editing" aria-label={model.stat + ' tooltip text'}>
+                <h4 className="label">
+                    Tooltip text <small>locale/en.json</small>
+                </h4>
+                <small className="summary-sync-note">
+                    {syncing
+                        ? 'Syncing live locale/en.json…'
+                        : 'Live string sync unavailable — reload live data before editing strings.'}
+                </small>
+            </section>
+        );
+    }
+
     const entries: SummaryEntry[] = (() => {
         if (!isArmor || variant === 'active') return model.summaryEntries;
-        const single = renderStatLocaleEntry(loadout, model.stat as Stat, variant, draft.locale);
+        const single = renderStatLocaleEntry(
+            loadout,
+            model.stat as Stat,
+            variant,
+            draft.locale,
+            liveLocale,
+        );
         return single ? [single] : [];
     })();
 
@@ -145,7 +171,7 @@ export function SummaryEditor({
         <section className="tip-summary editing" aria-label={model.stat + ' tooltip text editor'}>
             <div className="summary-edit-head">
                 <h4 className="label">
-                    Tooltip text <small>locale/en.json</small>
+                    Tooltip text <small>live locale/en.json</small>
                 </h4>
                 {isArmor && (
                     <div className="seg mini" role="group" aria-label="Tooltip text variant">
@@ -170,7 +196,7 @@ export function SummaryEditor({
                 )}
             </div>
             {entries.map((entry) => {
-                const original = resolveLocale(baseLocale, entry.localeId);
+                const original = resolveLocale(liveLocale, entry.localeId);
                 const modified =
                     Object.hasOwn(draft.locale, entry.localeId) &&
                     draft.locale[entry.localeId] !== original;

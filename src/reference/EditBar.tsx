@@ -1,159 +1,162 @@
-import { useMemo, useState } from 'react';
-import { locale } from './data';
-import {
-    buildMergedLocale,
-    buildReviewMarkdown,
-    countDraftEdits,
-    exportDraftJson,
-    parseDraftJson,
-    type ReferenceDraft,
-} from './draft';
-
-type ExportTab = 'locale' | 'summary' | 'draft';
+import { useEffect, useState } from 'react';
+import { defaultCommitMessage, LAYOUT_FILE, LOCALE_FILE, type SavePayload } from './draft';
+import type { LiveSnapshot, ReferenceBackend, SaveResult } from './liveSync';
 
 interface EditBarProps {
-    draft: ReferenceDraft;
-    onImport: (next: ReferenceDraft) => void;
-    onResetAll: () => void;
+    backend: ReferenceBackend;
+    snapshot: LiveSnapshot | null;
+    syncing: boolean;
+    syncError: string | null;
+    saving: boolean;
+    saveError: string | null;
+    staleHead: boolean;
+    lastSave: SaveResult | null;
+    payload: SavePayload | null;
+    onSelectBranch: (branch: string) => void;
+    onReload: () => void;
+    onSave: (options: { message: string; newBranch?: string; createPr?: boolean }) => void;
+    onDiscard: () => void;
     onDone: () => void;
 }
 
-function downloadFile(filename: string, content: string, mime: string) {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-}
-
 /**
- * Compact flat toolbar shown while WYSIWYG-lite edit mode is active, with an inline export/import
- * drawer for `locale/en.json`, a Markdown summary of display changes, and lossless draft JSON.
+ * Owner-only live-sync toolbar shown in edit mode. Syncs against live `src/reference/layout.json`
+ * and `locale/en.json` and commits changes straight to GitHub (or local repo files in dev).
  */
-export function EditBar({ draft, onImport, onResetAll, onDone }: EditBarProps) {
-    const [drawerOpen, setDrawerOpen] = useState(false);
-    const [tab, setTab] = useState<ExportTab>('locale');
-    const [copied, setCopied] = useState(false);
-    const [confirmReset, setConfirmReset] = useState(false);
-    const [importOpen, setImportOpen] = useState(false);
-    const [importText, setImportText] = useState('');
-    const [importError, setImportError] = useState<string | null>(null);
+export function EditBar({
+    backend,
+    snapshot,
+    syncing,
+    syncError,
+    saving,
+    saveError,
+    staleHead,
+    lastSave,
+    payload,
+    onSelectBranch,
+    onReload,
+    onSave,
+    onDiscard,
+    onDone,
+}: EditBarProps) {
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const [customMessage, setCustomMessage] = useState('');
+    const [useNewBranch, setUseNewBranch] = useState(false);
+    const [newBranchName, setNewBranchName] = useState('');
+    const [createPr, setCreatePr] = useState(true);
 
-    const editCount = countDraftEdits(draft);
-    const localeCount = Object.keys(draft.locale).length;
-    const displayCount = Object.keys(draft.lines).length + Object.keys(draft.order).length;
+    const layoutChanged = Boolean(payload?.layoutChanged);
+    const localeChanges = payload?.localeChanges ?? 0;
+    const hasChanges = layoutChanged || localeChanges > 0;
+    const validationErrors = payload?.validationErrors ?? [];
+    const suggestedMessage = defaultCommitMessage(layoutChanged, localeChanges);
 
-    const mergedLocale = useMemo(() => buildMergedLocale(draft, locale), [draft]);
-    const reviewMarkdown = useMemo(() => buildReviewMarkdown(draft, locale), [draft]);
-    const draftJson = useMemo(() => exportDraftJson(draft), [draft]);
-
-    const activeExport =
-        tab === 'locale'
-            ? {
-                  content: mergedLocale.json,
-                  filename: 'en.json',
-                  mime: 'application/json',
-                  note:
-                      mergedLocale.changes.length > 0
-                          ? `${mergedLocale.changes.length} locale ${mergedLocale.changes.length === 1 ? 'key' : 'keys'} modified — ready to drop into locale/en.json`
-                          : 'No locale text edits yet — matches locale/en.json',
-              }
-            : tab === 'summary'
-              ? {
-                    content: reviewMarkdown,
-                    filename: 'reference-tooltip-edits.md',
-                    mime: 'text/markdown',
-                    note: 'Concise list of every renamed label, hint, hidden/reordered row, and locale change',
-                }
-              : {
-                    content: draftJson,
-                    filename: 'reference-draft.json',
-                    mime: 'application/json',
-                    note: 'Full draft state — import this later to resume editing',
-                };
-
-    const handleCopy = async () => {
-        try {
-            await navigator.clipboard.writeText(activeExport.content);
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1800);
-        } catch {
-            // Fallback: user can still copy directly from the readonly textarea.
+    useEffect(() => {
+        if (!hasChanges) {
+            setCustomMessage('');
+            setConfirmDiscard(false);
         }
-    };
+    }, [hasChanges]);
 
-    const handleImport = () => {
-        const parsed = parseDraftJson(importText);
-        if (!parsed) {
-            setImportError('Invalid draft JSON. Paste a file exported from the Draft JSON tab.');
-            return;
-        }
-        setImportError(null);
-        setImportOpen(false);
-        setImportText('');
-        onImport(parsed);
+    const changedFiles: string[] = [];
+    if (layoutChanged) changedFiles.push(LAYOUT_FILE);
+    if (localeChanges > 0) {
+        changedFiles.push(
+            `${LOCALE_FILE} (${localeChanges} ${localeChanges === 1 ? 'string' : 'strings'})`,
+        );
+    }
+
+    const canSave =
+        Boolean(snapshot) &&
+        hasChanges &&
+        !syncing &&
+        !saving &&
+        validationErrors.length === 0 &&
+        (!useNewBranch || newBranchName.trim().length > 0);
+
+    const handleSaveSubmit = () => {
+        if (!canSave) return;
+        const message = customMessage.trim() || suggestedMessage;
+        onSave({
+            message,
+            ...(useNewBranch && newBranchName.trim()
+                ? { newBranch: newBranchName.trim(), createPr }
+                : {}),
+        });
     };
 
     return (
-        <section className="edit-bar" aria-label="WYSIWYG-lite editing controls">
+        <section className="edit-bar" aria-label="Live default layout and string editor">
             <div className="edit-bar-row">
                 <div className="edit-bar-info">
-                    <strong className="edit-bar-title">Edit mode</strong>
+                    <span
+                        className="sync-pill"
+                        data-state={
+                            syncError ? 'error' : syncing ? 'syncing' : snapshot ? 'live' : 'idle'
+                        }
+                    >
+                        {syncError
+                            ? 'Sync failed'
+                            : syncing
+                              ? 'Syncing…'
+                              : snapshot
+                                ? 'Live synced'
+                                : 'Connecting…'}
+                    </span>
+                    {snapshot && (
+                        <span className="edit-bar-target">
+                            <strong>{snapshot.targetLabel}</strong>
+                            {backend.mode === 'github' && snapshot.branches ? (
+                                <select
+                                    className="edit-branch-select"
+                                    aria-label="Target branch"
+                                    disabled={syncing || saving}
+                                    value={snapshot.branch}
+                                    onChange={(event) => onSelectBranch(event.target.value)}
+                                >
+                                    {snapshot.branches.map((branch) => (
+                                        <option key={branch} value={branch}>
+                                            {branch}
+                                        </option>
+                                    ))}
+                                </select>
+                            ) : (
+                                <small>{snapshot.branch}</small>
+                            )}
+                        </span>
+                    )}
+                    {backend.user && <small className="edit-user">@{backend.user.login}</small>}
                     <span className="edit-bar-hint">
-                        Click any label, hint, heading, or tooltip text to edit live. Use{' '}
-                        <span className="edit-glyph-hint" aria-hidden>
-                            ≡
-                        </span>{' '}
-                        on a row to move or hide it.
+                        Click any label, hint, heading, or live string to edit defaults.
                     </span>
                 </div>
                 <div className="edit-bar-actions">
-                    <span className="edit-count" data-dirty={editCount > 0}>
-                        {editCount === 0
-                            ? 'No edits'
-                            : `${editCount} ${editCount === 1 ? 'edit' : 'edits'}` +
-                              (displayCount > 0 && localeCount > 0
-                                  ? ` (${displayCount} display · ${localeCount} text)`
-                                  : '')}
-                    </span>
-                    <button
-                        type="button"
-                        aria-expanded={drawerOpen}
-                        aria-pressed={drawerOpen}
-                        onClick={() => {
-                            setDrawerOpen(!drawerOpen);
-                            setConfirmReset(false);
-                        }}
-                    >
-                        Export / Import
+                    <button type="button" disabled={syncing || saving} onClick={onReload}>
+                        Reload live
                     </button>
-                    {confirmReset ? (
-                        <span className="edit-confirm" role="group" aria-label="Confirm reset">
+                    {confirmDiscard ? (
+                        <span className="edit-confirm" role="group" aria-label="Confirm discard">
                             <button
                                 type="button"
                                 className="danger"
                                 onClick={() => {
-                                    onResetAll();
-                                    setConfirmReset(false);
+                                    onDiscard();
+                                    setConfirmDiscard(false);
                                 }}
                             >
-                                Confirm reset
+                                Confirm discard
                             </button>
-                            <button type="button" onClick={() => setConfirmReset(false)}>
+                            <button type="button" onClick={() => setConfirmDiscard(false)}>
                                 Cancel
                             </button>
                         </span>
                     ) : (
                         <button
                             type="button"
-                            disabled={editCount === 0}
-                            onClick={() => setConfirmReset(true)}
+                            disabled={!hasChanges || saving}
+                            onClick={() => setConfirmDiscard(true)}
                         >
-                            Reset all
+                            Discard
                         </button>
                     )}
                     <button type="button" className="edit-done" onClick={onDone}>
@@ -162,115 +165,128 @@ export function EditBar({ draft, onImport, onResetAll, onDone }: EditBarProps) {
                 </div>
             </div>
 
-            {drawerOpen && (
-                <div className="edit-drawer">
-                    <div className="edit-drawer-head">
-                        <div className="seg" role="tablist" aria-label="Export format">
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === 'locale'}
-                                aria-pressed={tab === 'locale'}
-                                onClick={() => {
-                                    setTab('locale');
-                                    setImportOpen(false);
-                                }}
-                            >
-                                locale/en.json ({localeCount})
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === 'summary'}
-                                aria-pressed={tab === 'summary'}
-                                onClick={() => {
-                                    setTab('summary');
-                                    setImportOpen(false);
-                                }}
-                            >
-                                Summary (MD)
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === 'draft'}
-                                aria-pressed={tab === 'draft'}
-                                onClick={() => setTab('draft')}
-                            >
-                                Draft JSON
+            {(hasChanges || syncError || saveError || lastSave) && (
+                <div className="edit-save-row">
+                    {syncError && (
+                        <div className="edit-status error" role="alert">
+                            <span>{syncError}</span>
+                            <button type="button" onClick={onReload}>
+                                Retry sync
                             </button>
                         </div>
-                        <div className="edit-drawer-tools">
-                            <button type="button" onClick={handleCopy}>
-                                {copied ? 'Copied' : 'Copy'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    downloadFile(
-                                        activeExport.filename,
-                                        activeExport.content,
-                                        activeExport.mime,
-                                    )
-                                }
-                            >
-                                Download {activeExport.filename}
-                            </button>
-                            <button
-                                type="button"
-                                aria-pressed={importOpen}
-                                onClick={() => {
-                                    setImportOpen(!importOpen);
-                                    setImportError(null);
-                                }}
-                            >
-                                Import JSON
-                            </button>
-                        </div>
-                    </div>
-                    <small className="edit-drawer-note">{activeExport.note}</small>
-                    {importOpen ? (
-                        <div className="edit-import">
-                            <textarea
-                                className="edit-code"
-                                rows={7}
-                                aria-label="Paste draft JSON to import"
-                                placeholder='Paste exported draft JSON here ({"locale": {...}, "lines": {...}, "order": {...}})'
-                                value={importText}
-                                onChange={(event) => {
-                                    setImportText(event.target.value);
-                                    setImportError(null);
-                                }}
-                            />
-                            {importError && <p className="edit-error">{importError}</p>}
-                            <div className="edit-import-actions">
-                                <button
-                                    type="button"
-                                    disabled={!importText.trim()}
-                                    onClick={handleImport}
-                                >
-                                    Apply imported draft
+                    )}
+                    {saveError && (
+                        <div className="edit-status error" role="alert">
+                            <span>{saveError}</span>
+                            {staleHead && (
+                                <button type="button" onClick={onReload}>
+                                    Reload live
                                 </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setImportOpen(false);
-                                        setImportError(null);
-                                    }}
-                                >
-                                    Cancel
-                                </button>
-                            </div>
+                            )}
                         </div>
-                    ) : (
-                        <textarea
-                            className="edit-code"
-                            rows={10}
-                            readOnly
-                            aria-label={`Exported ${activeExport.filename}`}
-                            value={activeExport.content}
-                            onFocus={(event) => event.currentTarget.select()}
-                        />
+                    )}
+                    {lastSave && !hasChanges && !saveError && (
+                        <div className="edit-status ok" role="status">
+                            <span>
+                                {backend.mode === 'github'
+                                    ? `Saved ${lastSave.sha.slice(0, 7)} to ${lastSave.branch}`
+                                    : 'Saved directly to local repository files'}
+                            </span>
+                            {lastSave.commitUrl && (
+                                <a href={lastSave.commitUrl} target="_blank" rel="noreferrer">
+                                    View commit
+                                </a>
+                            )}
+                            {lastSave.prUrl && (
+                                <a href={lastSave.prUrl} target="_blank" rel="noreferrer">
+                                    View PR
+                                </a>
+                            )}
+                        </div>
+                    )}
+                    {validationErrors.length > 0 && (
+                        <div className="edit-status error" role="alert">
+                            <span>
+                                Fix placeholder errors before saving:{' '}
+                                {validationErrors
+                                    .map((issue) => `${issue.path}: ${issue.message}`)
+                                    .join(' · ')}
+                            </span>
+                        </div>
+                    )}
+                    {hasChanges && (
+                        <div className="edit-commit-bar">
+                            <span className="edit-files">
+                                Pending: <code>{changedFiles.join(', ')}</code>
+                            </span>
+                            {backend.mode === 'github' && (
+                                <>
+                                    <input
+                                        type="text"
+                                        className="edit-commit-input"
+                                        aria-label="Commit message"
+                                        placeholder={suggestedMessage}
+                                        value={customMessage}
+                                        disabled={saving}
+                                        onChange={(event) => setCustomMessage(event.target.value)}
+                                        onKeyDown={(event) => {
+                                            if (event.key === 'Enter') handleSaveSubmit();
+                                        }}
+                                    />
+                                    <label className="edit-branch-toggle">
+                                        <input
+                                            type="checkbox"
+                                            checked={useNewBranch}
+                                            disabled={saving}
+                                            onChange={(event) =>
+                                                setUseNewBranch(event.target.checked)
+                                            }
+                                        />
+                                        New branch
+                                    </label>
+                                    {useNewBranch && (
+                                        <>
+                                            <input
+                                                type="text"
+                                                className="edit-branch-input"
+                                                aria-label="New branch name"
+                                                placeholder="feat/reference-copy"
+                                                value={newBranchName}
+                                                disabled={saving}
+                                                onChange={(event) =>
+                                                    setNewBranchName(event.target.value)
+                                                }
+                                            />
+                                            <label className="edit-branch-toggle">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={createPr}
+                                                    disabled={saving}
+                                                    onChange={(event) =>
+                                                        setCreatePr(event.target.checked)
+                                                    }
+                                                />
+                                                Open PR
+                                            </label>
+                                        </>
+                                    )}
+                                </>
+                            )}
+                            <button
+                                type="button"
+                                className="edit-save-btn"
+                                disabled={!canSave}
+                                onClick={handleSaveSubmit}
+                            >
+                                {saving
+                                    ? 'Saving…'
+                                    : backend.mode === 'github'
+                                      ? useNewBranch
+                                          ? 'Save to branch'
+                                          : `Save to ${snapshot?.branch ?? 'master'}`
+                                      : 'Save to repo'}
+                            </button>
+                        </div>
                     )}
                 </div>
             )}

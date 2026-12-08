@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { FORMATTING_TOKENS } from '../core/locale';
+import { FORMATTING_TOKENS, type LocaleData } from '../core/locale';
 import { statIcons, type StatId } from './data';
 import type { DisplayLineMeta, LineDefaults, LineOverride, ReferenceDraft } from './draft';
 import { GameIcon } from './GameIcon';
@@ -91,6 +91,8 @@ function effectLines(effects: Effect[]) {
 export interface TooltipEditorProps {
     loadout: Loadout;
     draft: ReferenceDraft;
+    liveLocale: LocaleData | null;
+    syncing: boolean;
     lineMeta: (DisplayLineMeta | undefined)[];
     editCount: number;
     onUpdateLine: (lineId: string, patch: Partial<LineOverride>, defaults: LineDefaults) => void;
@@ -635,6 +637,8 @@ export function StatTooltipCard({
                     model={model}
                     loadout={editor.loadout}
                     draft={editor.draft}
+                    liveLocale={editor.liveLocale}
+                    syncing={editor.syncing}
                     renderParagraph={paragraph}
                     onChangeLocale={editor.onChangeLocale}
                     onResetLocale={editor.onResetLocale}
