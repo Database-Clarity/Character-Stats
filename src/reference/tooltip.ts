@@ -7,16 +7,18 @@ import {
     matchesRule,
     movementJumpHeight,
     movementSpeed,
+    type ActivityMode,
 } from '../core/calc';
 import type {
     Ability,
     MovementEffectType,
-    MovementPosture,
     Override,
     SuperAbility,
     SuperOverride,
 } from '../core/entities';
+import { cleanNumber, formatDecimal, formatMovementSpeed, trimDecimal } from '../core/format';
 import { resolveLocale } from '../core/locale';
+import { isSubclassHash } from '../core/subclasses';
 import { MAX_STAT, fieldValue, locale, movement, stats, type Stat, type StatId } from './data';
 import {
     appliedOverrides,
@@ -29,7 +31,7 @@ import {
     type Loadout,
 } from './loadout';
 
-/** `gold` marks an active enhanced value; `off` marks one that does not apply yet. */
+/** `gold` marks an active enhanced value; `off` marks one that does not apply at this stat. */
 export type Tone = 'on' | 'gold' | 'off';
 /** `stat` rows hold previous, current, and next stat values; `pair` rows hold two postures. */
 export type Layout = 'stat' | 'pair' | 'wide';
@@ -37,9 +39,11 @@ export type Layout = 'stat' | 'pair' | 'wide';
 export interface Cell {
     text: string;
     tone: Tone;
-    /** The unrounded value, when the text rounds it. */
+    /** The unrounded value, when the text rounds it. A desktop extra: it never carries meaning. */
     exact?: string;
     capped?: boolean;
+    /** A neighbor equal to the current value. Shown as a dash so that real changes stand out. */
+    same?: boolean;
 }
 
 export type Line =
@@ -48,15 +52,26 @@ export type Line =
           kind: 'row';
           label: string;
           hint?: string;
+          /** The activity this row's value is for. */
           tag?: string;
           strong?: boolean;
           total?: boolean;
-          /** The row belongs to the other activity. */
+          /** Part of the group named by the row above it. */
+          indent?: boolean;
+          /** The row belongs to the other activity: shown, dimmed, and never gold. */
           muted?: boolean;
           layout: Layout;
           cells: (Cell | null)[];
       }
-    | { kind: 'mod'; label: string; plus: boolean; effect?: string; value?: string }
+    | {
+          kind: 'mod';
+          label: string;
+          plus: boolean;
+          effect?: string;
+          value?: string;
+          /** An equipped override that changes nothing in this activity. */
+          muted?: boolean;
+      }
     | { kind: 'note'; text: string; lines: number };
 
 /** Stat values compared side by side: ten points below, the current value, ten points above. */
@@ -69,16 +84,21 @@ export interface TooltipModel {
     enhanced: boolean;
     /** Mobility is not shown in game. */
     hidden: boolean;
+    /** The equipped ability, shown under the stat name. */
+    subtitle?: string;
     columns: Columns;
     lines: Line[];
 }
 
-type Unit = 'time' | 'seconds' | 'percent' | 'rate' | 'hp' | 'scalar' | 'speed';
+type Unit = 'time' | 'seconds' | 'percent' | 'rate' | 'hp' | 'scalar';
 interface Format {
     unit: Unit;
     /** Prefix every value with this sign; the values themselves are magnitudes. */
     sign?: '+' | '−';
+    /** Fixed decimals. Without it, a row uses as many as its field ever needs (see fieldDigits). */
     decimals?: number;
+    /** Identifies the function a row samples, so its precision is worked out once. */
+    field?: string;
 }
 
 const maxDecimals: Record<Unit, number> = {
@@ -88,7 +108,6 @@ const maxDecimals: Record<Unit, number> = {
     rate: 1,
     hp: 0,
     scalar: 3,
-    speed: 2,
 };
 const suffix: Record<Unit, string> = {
     time: '',
@@ -97,38 +116,54 @@ const suffix: Record<Unit, string> = {
     rate: '%/s',
     hp: ' HP',
     scalar: '',
-    speed: '',
 };
 
-const trim = (value: number, digits: number) => String(Number(value.toFixed(digits)));
+const trim = trimDecimal;
+const activityLabel = { PVE: 'PvE', PVP: 'PvP' } as const satisfies Record<ActivityMode, string>;
 
 export function formatTime(seconds: number): string {
     const total = Math.round(seconds);
     return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
 }
 
-/** Formats one row's values with a shared number of decimals so its columns line up. */
-function formatCells(values: (number | undefined)[], format: Format, tones: Tone[]) {
-    const limit = format.decimals ?? maxDecimals[format.unit];
-    const digits =
-        format.unit === 'speed'
-            ? limit
-            : Math.max(
-                  0,
-                  ...values.map((value) =>
-                      value === undefined ? 0 : (trim(value, limit).split('.')[1]?.length ?? 0),
-                  ),
-              );
-    return values.map((value, index): Cell | null => {
-        if (value === undefined) return null;
-        const tone = tones[index]!;
-        if (format.unit === 'time') return { text: formatTime(value), tone, exact: value + 's' };
-        const prefix = (format.sign ?? '') + (format.unit === 'scalar' ? '×' : '');
-        const text = prefix + value.toFixed(digits) + suffix[format.unit];
-        return Number(value.toFixed(digits)) === value
-            ? { text, tone }
-            : { text, tone, exact: prefix + value + suffix[format.unit] };
-    });
+const decimalsOf = (value: number, limit: number) => trim(value, limit).split('.')[1]?.length ?? 0;
+
+const digitCache = new Map<string, number>();
+/**
+ * The decimals a row needs anywhere from 0 to 200, so a value keeps its precision (and nearly its
+ * width) while the stat is scrubbed: `5.30s` stays `5.30s` instead of turning into `5.3s`.
+ */
+function fieldDigits(at: (statValue: number) => number, format: Format) {
+    const limit = maxDecimals[format.unit];
+    const key = format.field && format.field + '|' + format.unit;
+    const cached = key ? digitCache.get(key) : undefined;
+    if (cached !== undefined) return cached;
+    let digits = 0;
+    for (let statValue = 0; statValue <= MAX_STAT && digits < limit; statValue++) {
+        digits = Math.max(digits, decimalsOf(at(statValue), limit));
+    }
+    if (key) digitCache.set(key, digits);
+    return digits;
+}
+
+function formatValue(value: number, format: Format, digits: number, tone: Tone): Cell {
+    if (format.unit === 'time')
+        return { text: formatTime(value), tone, exact: cleanNumber(value) + 's' };
+    const prefix = (format.sign ?? '') + (format.unit === 'scalar' ? '×' : '');
+    const shown = formatDecimal(value, digits);
+    const text = prefix + shown + suffix[format.unit];
+    // Trailing zeros are precision, not rounding: 5.30s is exact for 5.3.
+    if (Number(shown) === cleanNumber(value)) return { text, tone };
+    return { text, tone, exact: prefix + cleanNumber(value) + suffix[format.unit] };
+}
+
+/** Marks neighbors that match the current value, when every shown neighbor does. */
+function markSame(cells: (Cell | null)[]): (Cell | null)[] {
+    const [prev, now, next] = cells;
+    const neighbors = [prev, next].filter((cell): cell is Cell => cell !== null);
+    if (!now || !neighbors.length) return cells;
+    const same = neighbors.every(({ text, tone }) => text === now.text && tone === now.tone);
+    return same ? cells.map((cell) => (cell && cell !== now ? { ...cell, same } : cell)) : cells;
 }
 
 const statCells = (
@@ -136,15 +171,27 @@ const statCells = (
     at: (statValue: number) => number,
     format: Format,
     tone: (statValue: number) => Tone = () => 'on',
-) =>
-    formatCells(
-        columns.map((column) => (column === null ? undefined : at(column))),
-        format,
-        columns.map((column) => (column === null ? 'on' : tone(column))),
+) => {
+    const digits = format.decimals ?? (format.unit === 'time' ? 0 : fieldDigits(at, format));
+    return markSame(
+        columns.map((column) =>
+            column === null ? null : formatValue(at(column), format, digits, tone(column)),
+        ),
     );
+};
 
-const constantCells = (value: number, format: Format, tone: Tone = 'on') =>
-    formatCells([undefined, value, undefined], format, ['on', tone, 'on']);
+const constantCells = (value: number, format: Format, tone: Tone = 'on') => [
+    null,
+    formatValue(
+        value,
+        format,
+        format.decimals ?? decimalsOf(value, maxDecimals[format.unit]),
+        tone,
+    ),
+    null,
+];
+
+const wideCell = (text: string, tone: Tone = 'on'): Cell[] => [{ text, tone }];
 
 /** Enhanced values count from 101. `baseline` rows already show a real value below that. */
 const enhancedTone =
@@ -163,10 +210,13 @@ export function neighborColumns(value: number, max: number): Columns {
 type RowOptions = Omit<Extract<Line, { kind: 'row' }>, 'kind' | 'label' | 'cells' | 'layout'> & {
     layout?: Layout;
 };
+/** A row. Gold means "active for you now", so a row for the other activity is never gold. */
 const row = (label: string, cells: (Cell | null)[], options: RowOptions = {}): Line => ({
     kind: 'row',
     label,
-    cells,
+    cells: options.muted
+        ? cells.map((cell) => (cell?.tone === 'gold' ? { ...cell, tone: 'off' } : cell))
+        : cells,
     layout: 'stat',
     ...options,
 });
@@ -181,121 +231,198 @@ const insightHead = (columns: Columns) =>
 const enhancedHead = (statValue: number) =>
     head('Enhanced', { hint: '101–200', tone: statValue > 100 ? 'gold' : 'off' });
 
-const activityLabel = { PVE: 'PvE', PVP: 'PvP' } as const;
 const time: Format = { unit: 'time' };
-const seconds: Format = { unit: 'seconds' };
-const scalar: Format = { unit: 'scalar' };
-const bonus: Format = { unit: 'percent', sign: '+' };
+
+/** One field of a stat, sampled at a stat value. */
+const field = (stat: Stat, key: string) => (statValue: number) => fieldValue(stat, key, statValue);
 
 function healthLines(loadout: Loadout, columns: Columns): Line[] {
-    const pve = loadout.activity === 'PVE';
-    const health = (key: string) => (statValue: number) => fieldValue('Health', key, statValue);
+    const { activity } = loadout;
+    const pve = activity === 'PVE';
+    const health = (key: string) => field('Health', key);
     // The enhanced curves start from the base value, which applies through 100.
     const fromBase = (key: string) => (statValue: number) =>
         fieldValue('Health', statValue > 100 ? key : 'Base' + key, statValue);
     const healthHP = fieldValue('Health', pve ? 'PVEHealthHP' : 'PVPHealthHP', 0);
     const shieldHP = fieldValue('Health', 'BaseShieldHP', 0);
-    const hp: Format = { unit: 'hp' };
+    const resistance = health('PVEDamageResistance')(0);
+    const regenDelay = health('HealthRegenDelay')(0);
+    const regenRate = health('HealthRegenSpeed')(0);
+    const bonusShield = health('PVEBonusShieldHP');
+    const hp = (key: string): Format => ({ unit: 'hp', field: 'Health.' + key });
     return [
         insightHead(columns),
-        row('Orb heal', statCells(columns, health('OrbOfPowerHealthRestore'), hp), {
-            hint: 'over 1.5s',
-        }),
+        row(
+            'Orb heal',
+            statCells(columns, health('OrbOfPowerHealthRestore'), hp('OrbOfPowerHealthRestore')),
+            { hint: 'over 1.5s' },
+        ),
         row(
             'Flinch resistance',
-            statCells(columns, health('FlinchResistance'), { unit: 'percent' }),
-            { hint: 'while ADS' },
+            statCells(columns, health('FlinchResistance'), {
+                unit: 'percent',
+                field: 'Health.FlinchResistance',
+            }),
+            { hint: 'ADS' },
+        ),
+        // PvE damage resistance belongs to PvE health, so PvP shows health alone on this line.
+        row(
+            'Health',
+            wideCell(healthHP + ' HP' + (pve ? ' · ' + trim(resistance, 2) + '% DR' : '')),
+            { layout: 'wide', tag: activityLabel[activity] },
+        ),
+        row(
+            'Health regen',
+            wideCell('after ' + trim(regenDelay, 2) + 's · ' + trim(regenRate, 1) + '%/s'),
+            { layout: 'wide' },
         ),
         enhancedHead(loadout.points.Health),
         row(
-            'Shield recharge delay',
-            statCells(columns, fromBase('ShieldRechargeDelay'), seconds, enhancedTone(true)),
+            'Shield delay',
+            statCells(
+                columns,
+                fromBase('ShieldRechargeDelay'),
+                { unit: 'seconds', field: 'Health.ShieldRechargeDelay' },
+                enhancedTone(true),
+            ),
         ),
         row(
-            'Shield recharge rate',
+            'Shield regen',
             statCells(
                 columns,
                 fromBase('ShieldRechargeSpeed'),
-                { unit: 'rate' },
+                { unit: 'rate', field: 'Health.ShieldRechargeSpeed' },
                 enhancedTone(true),
             ),
         ),
         row(
             'Bonus shield',
-            statCells(columns, health('PVEBonusShieldHP'), { ...hp, sign: '+' }, enhancedTone()),
+            statCells(
+                columns,
+                bonusShield,
+                { ...hp('PVEBonusShieldHP'), sign: '+' },
+                enhancedTone(),
+            ),
             { tag: 'PvE', muted: !pve },
         ),
-        head('Baseline', { hint: 'not stat-scaled' }),
-        row('Health', constantCells(healthHP, hp), { tag: activityLabel[loadout.activity] }),
-        row('Health regen delay', constantCells(health('HealthRegenDelay')(0), seconds)),
-        row('Health regen rate', constantCells(health('HealthRegenSpeed')(0), { unit: 'rate' })),
-        row(
-            'Health DR',
-            constantCells(health('PVEDamageResistance')(0), { unit: 'percent', decimals: 2 }),
-            { tag: 'PvE', muted: !pve },
-        ),
-        row('Shield', constantCells(shieldHP, hp)),
         row(
             'Total HP',
             statCells(
                 columns,
-                (statValue) =>
-                    healthHP + shieldHP + (pve ? health('PVEBonusShieldHP')(statValue) : 0),
-                hp,
+                (statValue) => healthHP + shieldHP + (pve ? bonusShield(statValue) : 0),
+                hp('Total.' + activity),
             ),
-            { total: true },
+            { total: true, hint: 'incl. ' + shieldHP + ' shield' },
         ),
     ];
 }
 
-/** What one equipped override does to this ability in the current activity. */
-function overrideEffects(
-    override: Override | SuperOverride,
-    ability: Ability | SuperAbility,
-    loadout: Loadout,
-) {
-    const context = ruleContext(loadout);
-    const cooldown: string[] = [];
-    let base: number | undefined;
-    let scale: number | undefined;
-    let chunk: number | undefined;
-    let regen: number | undefined;
-    for (const rule of override.Rules) {
-        if (!matchesRule(rule.Match, ability, context)) continue;
-        base = activityValue(rule.CooldownOverride, loadout.activity) ?? base;
-        const factor = activityValue(rule.Scalar, loadout.activity);
-        if (factor !== undefined) scale = (scale ?? 1) * factor;
-        if ('ChunkEnergyOverride' in rule)
-            chunk = activityValue(rule.ChunkEnergyOverride, loadout.activity) ?? chunk;
-        if ('ActiveRegenOverride' in rule)
-            regen = activityValue(rule.ActiveRegenOverride, loadout.activity) ?? regen;
-    }
-    if (base !== undefined) cooldown.push('base ' + formatTime(base));
-    if (scale !== undefined) cooldown.push('cooldown ×' + trim(scale, 3));
-    return {
-        cooldown,
-        chunk: chunk === undefined ? [] : ['chunk ×' + trim(chunk, 3)],
-        regen: regen === undefined ? [] : ['base ×' + trim(regen, 3)],
-    };
+const classHashes = new Set(movement.Classes.map(({ ClassHash }) => ClassHash));
+
+/** Names an override the way the deck does, saying when it comes with the class or subclass. */
+const overrideLabel = ({ Hash, Name }: Override | SuperOverride) =>
+    displayName(Name) +
+    (classHashes.has(Hash) ? ' class' : isSubclassHash(Hash) ? ' subclass' : '');
+
+interface OverrideEffect {
+    override: Override | SuperOverride;
+    cooldown: string[];
+    chunk: string[];
+    regen: string[];
+    /** The override matches this ability's active regen, even if it changes nothing. */
+    regenRule: boolean;
 }
 
-const mod = (override: Override | SuperOverride, effects: string[]): Line => ({
-    kind: 'mod',
-    plus: true,
-    label: displayName(override.Name),
-    effect: effects.join(' · '),
-});
+/**
+ * What each applied override does to this ability in the current activity, in the order the core
+ * applies them: replacements show the value they replace, and replacements or scalars that
+ * change nothing are left out.
+ */
+function overrideEffects(
+    ability: Ability | SuperAbility,
+    stat: 'Melee' | 'Grenade' | 'Super' | 'Class',
+    loadout: Loadout,
+): { effects: OverrideEffect[]; regen: number } {
+    const { activity } = loadout;
+    const context = ruleContext(loadout);
+    let base = activityValue(ability.BaseCooldown, activity);
+    let chunk =
+        'ChunkEnergyScalar' in ability ? activityValue(ability.ChunkEnergyScalar, activity) : 0;
+    let regen =
+        'ActiveRegenScalar' in ability ? activityValue(ability.ActiveRegenScalar, activity) : 0;
+    const effects = appliedOverrides(loadout, stat).map((override) => {
+        const effect: OverrideEffect = {
+            override,
+            cooldown: [],
+            chunk: [],
+            regen: [],
+            regenRule: false,
+        };
+        let scale = 1;
+        for (const rule of override.Rules) {
+            if (!matchesRule(rule.Match, ability, context)) continue;
+            const replacement = activityValue(rule.CooldownOverride, activity);
+            if (replacement !== undefined && replacement !== base) {
+                effect.cooldown = ['base ' + formatTime(base) + ' → ' + formatTime(replacement)];
+                base = replacement;
+            }
+            scale *= activityValue(rule.Scalar, activity) ?? 1;
+            const chunkOverride =
+                'ChunkEnergyOverride' in rule
+                    ? activityValue(rule.ChunkEnergyOverride, activity)
+                    : undefined;
+            if (chunkOverride !== undefined && chunkOverride !== chunk) {
+                effect.chunk = ['chunk ×' + trim(chunkOverride, 3)];
+                chunk = chunkOverride;
+            }
+            const regenOverride =
+                'ActiveRegenOverride' in rule
+                    ? activityValue(rule.ActiveRegenOverride, activity)
+                    : undefined;
+            effect.regenRule ||= regenOverride !== undefined;
+            if (regenOverride !== undefined && regenOverride !== regen) {
+                effect.regen = ['base ×' + trim(regen, 3) + ' → ×' + trim(regenOverride, 3)];
+                regen = regenOverride;
+            }
+        }
+        if (scale !== 1) effect.cooldown.push('cooldown ×' + trim(scale, 3));
+        return effect;
+    });
+    // The last replacement wins, as in the core, so `regen` is now the effective base.
+    return { effects, regen };
+}
+
+const mod = (
+    override: Override | SuperOverride,
+    effects: string[],
+    activity: ActivityMode,
+): Line =>
+    effects.length
+        ? { kind: 'mod', plus: true, label: overrideLabel(override), effect: effects.join(' · ') }
+        : {
+              kind: 'mod',
+              plus: true,
+              label: overrideLabel(override),
+              effect: 'no change in ' + activityLabel[activity],
+              muted: true,
+          };
 
 // The Grenade locale text holds the only published figure for Grapple's boss-melee bonus.
 const grappleCap = /Grapple melee caps at (\+?[\d.]+%)/.exec(
     resolveLocale(locale, 'Grenade.EnhancedStatTooltip') ?? '',
 )?.[1];
 
-const damageFields = {
-    Melee: 'MeleeDamageIncrease',
-    Grenade: 'GrenadeDamageIncrease',
-    Class: 'ClassAbilityDamageIncrease',
+const damageRows = {
+    Melee: ['Melee damage', 'MeleeDamageIncrease'],
+    Grenade: ['Grenade damage', 'GrenadeDamageIncrease'],
+    Class: ['Ability damage', 'ClassAbilityDamageIncrease'],
 } as const;
+
+/** The cooldown row's hint: how many charges the ability stores, when it stores more than one. */
+function chargeHint(charges: readonly number[]) {
+    if (charges.length < 2) return undefined;
+    return charges.every((rate) => rate === charges[0]) ? charges.length + ' charges' : '0 stored';
+}
 
 function abilityLines(
     loadout: Loadout,
@@ -310,7 +437,7 @@ function abilityLines(
     const options = loadoutOptions(loadout);
     const cooldown = (statValue: number) =>
         loadoutCooldown(source, ability, statValue, options).cooldown;
-    const gain = (statValue: number) => fieldValue(stat, 'EnergyGainScalar', statValue);
+    const gain = field(stat, 'EnergyGainScalar');
     const chunk = calculateChunkEnergy(
         ability,
         equippedOverrides(loadout, stat),
@@ -318,62 +445,70 @@ function abilityLines(
         ruleContext(loadout),
     );
     const charges = ability.ChargeBasedScaling ?? [];
+    // Charges that recharge at one rate change nothing per stored charge, so the hint covers them.
+    const chargeRows = charges.every((rate) => rate === charges[0]) ? [] : charges.slice(1);
     const tag = activityLabel[activity];
+    const hint = chargeHint(charges);
+    const [damageLabel, damageField] = damageRows[stat];
     const lines: Line[] = [
         insightHead(columns),
-        row(displayName(ability.Name), statCells(columns, cooldown, time), {
+        row('Cooldown', statCells(columns, cooldown, time), {
             strong: true,
-            hint: charges.length ? '0 stored' : 'cooldown',
+            ...(hint ? { hint } : {}),
         }),
-        ...appliedOverrides(loadout, stat).map((override) => {
-            const effects = overrideEffects(override, ability, loadout);
-            return mod(override, [...effects.cooldown, ...effects.chunk]);
-        }),
-        ...charges.slice(1).map((rate, index) =>
+        ...overrideEffects(ability, stat, loadout).effects.map(({ override, cooldown, chunk }) =>
+            mod(override, [...cooldown, ...chunk], activity),
+        ),
+        ...chargeRows.map((rate, index) =>
             row(
-                index + 1 + (index ? ' charges stored' : ' charge stored'),
+                index + 1 + ' stored',
                 statCells(columns, (statValue) => cooldown(statValue) / rate, time),
-                { hint: rate === 1 ? 'same rate' : '+' + trim((rate - 1) * 100, 1) + '% rate' },
+                { hint: '+' + trim((rate - 1) * 100, 1) + '% rate' },
             ),
         ),
         row(
             'Chunk energy',
-            statCells(columns, (statValue) => chunk * gain(statValue), scalar),
+            statCells(columns, (statValue) => chunk * gain(statValue), {
+                unit: 'scalar',
+                field: stat + '.Chunk.' + chunk,
+            }),
             { hint: '×' + trim(chunk, 3) + ' base' },
         ),
-        row('Energy gain', statCells(columns, gain, scalar), { hint: 'external sources' }),
+        row(
+            'Energy gain',
+            statCells(columns, gain, { unit: 'scalar', field: stat + '.EnergyGainScalar' }),
+            { hint: 'external' },
+        ),
         enhancedHead(points),
     ];
     if (stat === 'Class') {
+        const overshield = activity + 'OvershieldHP';
         lines.push(
             row(
                 'Overshield',
                 statCells(
                     columns,
-                    (statValue) => fieldValue(stat, activity + 'OvershieldHP', statValue),
-                    { unit: 'hp', sign: '+' },
+                    field(stat, overshield),
+                    { unit: 'hp', sign: '+', field: 'Class.' + overshield },
                     enhancedTone(),
                 ),
-                { hint: 'on cast', tag },
-            ),
-            row(
-                'Overshield DR',
-                constantCells(
-                    fieldValue(stat, activity + 'OvershieldDamageResistance', 0),
-                    { unit: 'percent' },
-                    enhancedTone()(points),
-                ),
-                { tag },
+                {
+                    tag,
+                    hint:
+                        trim(fieldValue(stat, activity + 'OvershieldDamageResistance', 0), 2) +
+                        '% DR',
+                },
             ),
         );
     }
+    const damage = activity + damageField;
     lines.push(
         row(
-            stat === 'Class' ? 'Class ability damage' : stat + ' damage',
+            damageLabel,
             statCells(
                 columns,
-                (statValue) => fieldValue(stat, activity + damageFields[stat], statValue),
-                bonus,
+                field(stat, damage),
+                { unit: 'percent', sign: '+', field: stat + '.' + damage },
                 enhancedTone(),
             ),
             { tag },
@@ -383,8 +518,12 @@ function abilityLines(
         lines.push(
             row(
                 'Grapple melee vs bosses',
-                [{ text: 'up to ' + grappleCap, tone: enhancedTone()(points) }],
-                { layout: 'wide', muted: !pve },
+                wideCell('up to ' + grappleCap, enhancedTone()(points)),
+                {
+                    layout: 'wide',
+                    tag: 'PvE',
+                    muted: !pve,
+                },
             ),
         );
     }
@@ -398,52 +537,49 @@ function superLines(loadout: Loadout, columns: Columns): Line[] {
     const points = loadout.points.Super;
     const ability = selectedAbility(loadout, 'Super') as SuperAbility;
     const options = loadoutOptions(loadout);
-    const applied = appliedOverrides(loadout, 'Super').map((override) => ({
-        override,
-        effects: overrideEffects(override, ability, loadout),
-    }));
+    const { effects, regen: regenBase } = overrideEffects(ability, 'Super', loadout);
+    // An override that changes nothing sits under the value it would have changed.
+    const regenMods = effects.filter(
+        ({ cooldown, regen, regenRule }) => regen.length || (regenRule && !cooldown.length),
+    );
+    const cooldownMods = effects.filter((effect) => !regenMods.includes(effect));
     const tag = activityLabel[activity];
+    const gainField = (pvp ? 'PVP' : '') + 'EnergyGainScalar';
+    const damageField = (pvp ? 'PVP' : '') + 'SuperDamageIncrease';
     const lines: Line[] = [
         insightHead(columns),
         // The Super stat does not change passive cooldown, so there is nothing to compare.
         row(
-            displayName(ability.Name),
+            'Cooldown',
             constantCells(loadoutCooldown(source, ability, points, options).cooldown, time),
-            { strong: true, hint: 'cooldown' },
+            { strong: true, hint: 'not stat-scaled' },
         ),
-        ...applied
-            .filter(({ effects }) => effects.cooldown.length)
-            .map(({ override, effects }) => mod(override, effects.cooldown)),
+        ...cooldownMods.map(({ override, cooldown }) => mod(override, cooldown, activity)),
         row(
             'Active regen',
             statCells(
                 columns,
                 (statValue) => loadoutActiveRegen(source, ability, statValue, options),
-                scalar,
+                { unit: 'scalar', field: 'Super.Regen.' + activity + '.' + regenBase },
             ),
-            { hint: '×' + trim(activityValue(ability.ActiveRegenScalar, activity), 3) + ' base' },
+            { hint: '×' + trim(regenBase, 3) + ' base' },
         ),
-        ...applied
-            .filter(({ effects }) => effects.regen.length)
-            .map(({ override, effects }) => mod(override, effects.regen)),
+        ...regenMods.map(({ override, regen }) => mod(override, regen, activity)),
         row(
             'Energy gain',
-            statCells(
-                columns,
-                (statValue) =>
-                    fieldValue('Super', (pvp ? 'PVP' : '') + 'EnergyGainScalar', statValue),
-                scalar,
-            ),
-            { hint: 'orbs, damage, perks', tag },
+            statCells(columns, field('Super', gainField), {
+                unit: 'scalar',
+                field: 'Super.' + gainField,
+            }),
+            { hint: 'external', tag },
         ),
         enhancedHead(points),
         row(
             'Super damage',
             statCells(
                 columns,
-                (statValue) =>
-                    fieldValue('Super', (pvp ? 'PVP' : '') + 'SuperDamageIncrease', statValue),
-                bonus,
+                field('Super', damageField),
+                { unit: 'percent', sign: '+', field: 'Super.' + damageField },
                 enhancedTone(),
             ),
             { tag },
@@ -456,57 +592,67 @@ function superLines(loadout: Loadout, columns: Columns): Line[] {
                 statCells(
                     columns,
                     (statValue) => effectiveSuperDuration(source, ability, statValue)!,
-                    seconds,
+                    { unit: 'seconds', decimals: 1 },
                     enhancedTone(true),
                 ),
                 { hint: 'base ' + ability.BaseDuration + 's' },
             ),
         );
-        // Everything after the templated first sentence is the caveat about the damage bonus.
-        const caveat = resolveLocale(locale, ability.EnhancedDurationTooltip ?? '')
-            ?.split('. ')
-            .slice(1)
-            .join('. ');
-        if (caveat && !caveat.includes('{{')) lines.push({ kind: 'note', text: caveat, lines: 2 });
+        const caveat = durationCaveat(ability);
+        if (caveat) lines.push({ kind: 'note', text: caveat, lines: 2 });
     }
     return lines;
 }
 
+/** Everything after the templated first sentence of a timed Super's duration text. */
+export function durationCaveat(ability: SuperAbility): string | undefined {
+    const text = resolveLocale(locale, ability.EnhancedDurationTooltip ?? '');
+    const caveat = text?.split('. ').slice(1).join('. ');
+    return caveat && !caveat.includes('{{') ? caveat : undefined;
+}
+
 function weaponsLines(loadout: Loadout, columns: Columns): Line[] {
     const pve = loadout.activity === 'PVE';
-    const weapons = (key: string) => (statValue: number) => fieldValue('Weapons', key, statValue);
-    const reduction: Format = { unit: 'percent', sign: '−' };
+    const weapons = (key: string) => field('Weapons', key);
+    const percent = (key: string, sign?: '+' | '−'): Format => ({
+        unit: 'percent',
+        field: 'Weapons.' + key,
+        ...(sign ? { sign } : {}),
+    });
+    const bonus = (key: string, tone?: (statValue: number) => Tone) =>
+        statCells(columns, weapons(key), percent(key, '+'), tone);
     return [
         insightHead(columns),
-        row('Reload duration', statCells(columns, weapons('ReloadSpeed'), reduction)),
-        row('Handling duration', statCells(columns, weapons('Handling'), reduction)),
         row(
-            'Damage vs Minors/Elites',
-            statCells(columns, weapons('NonBossDamageIncrease'), bonus),
-            { muted: !pve },
+            'Reload duration',
+            statCells(columns, weapons('ReloadSpeed'), percent('ReloadSpeed', '−')),
         ),
+        row('Handling duration', statCells(columns, weapons('Handling'), percent('Handling', '−'))),
+        row('Minor/Elite damage', bonus('NonBossDamageIncrease'), { tag: 'PvE', muted: !pve }),
         enhancedHead(loadout.points.Weapons),
+        // The two boss rows share the group's tag and its activity.
+        row('Damage vs bosses', [], {
+            layout: 'wide',
+            tag: 'PvE',
+            muted: !pve,
+            hint: 'incl. champions',
+        }),
+        row('Primary/Special', bonus('SpecialDamageIncrease', enhancedTone()), {
+            indent: true,
+            muted: !pve,
+        }),
+        row('Power', bonus('PowerDamageIncrease', enhancedTone()), { indent: true, muted: !pve }),
+        row('Guardian damage', bonus('PVPDamageIncrease', enhancedTone()), {
+            tag: 'PvP',
+            muted: pve,
+        }),
+        // The data does not scope ammo bricks to an activity, so neither does the tooltip.
         row(
-            'Primary/Special vs bosses',
-            statCells(columns, weapons('SpecialDamageIncrease'), bonus, enhancedTone()),
-            { muted: !pve },
-        ),
-        row(
-            'Power vs bosses',
-            statCells(columns, weapons('PowerDamageIncrease'), bonus, enhancedTone()),
-            { muted: !pve },
-        ),
-        row(
-            'Damage vs Guardians',
-            statCells(columns, weapons('PVPDamageIncrease'), bonus, enhancedTone()),
-            { muted: pve },
-        ),
-        row(
-            'Bonus ammo brick chance',
+            'Bonus ammo chance',
             statCells(
                 columns,
                 weapons('LargeAmmoBrickChance'),
-                { unit: 'percent' },
+                percent('LargeAmmoBrickChance'),
                 enhancedTone(),
             ),
         ),
@@ -526,21 +672,30 @@ const effectScope: Record<Exclude<MovementEffectType, 'Mobility' | 'SprintBoost'
     CrouchAdditive: 'crouch',
 };
 
-/** A short label for one non-Mobility effect, or nothing when the value changes nothing. */
+const signed = (value: number, decimals: number) =>
+    (value < 0 ? '−' : '+') + trim(Math.abs(value), decimals);
+
+/**
+ * A short label for one non-Mobility effect, with its unit, or nothing when the value changes
+ * nothing. Multipliers read as percentages; the speed table shows which postures they reach.
+ */
 function effectText(
     type: Exclude<MovementEffectType, 'Mobility'>,
     value: number,
-    posture?: MovementPosture,
+    baseSprint: number,
 ): string | undefined {
-    if (type === 'SprintBoost') return 'sprint ≥' + value;
+    if (type === 'SprintBoost') {
+        return 'sprint ≥' + value + ' m/s' + (value <= baseSprint ? ' (no gain)' : '');
+    }
     const additive = type === 'StrafeAdditive' || type === 'CrouchAdditive';
     if (value === (additive ? 0 : 1)) return undefined;
-    const amount = additive ? (value > 0 ? '+' : '−') + Math.abs(value) : '×' + trim(value, 3);
-    return amount + ' ' + (posture ? posture.toLowerCase() + ' ' : '') + effectScope[type];
+    const amount = additive ? signed(value, 2) + ' m/s' : signed((value - 1) * 100, 2) + '%';
+    return amount + ' ' + effectScope[type];
 }
 
 /** Active movement sources with their Mobility and the other effects they bring. */
 export function mobilitySources(loadout: Loadout) {
+    const character = movement.Classes.find(({ Name }) => Name === loadout.guardian)!;
     return loadout.movement.flatMap((active) => {
         const entry = movement.Sources.find(({ Hash }) => Hash === active.hash)!;
         const { RequiredPieces } = entry;
@@ -561,13 +716,14 @@ export function mobilitySources(loadout: Loadout) {
                 mobility += value;
                 continue;
             }
-            const text = effectText(effect.Type, value, effect.Posture);
+            const text = effectText(effect.Type, value, character.BaseSprintSpeed);
             if (text) effects.push(text);
         }
         const label =
             sourceName(entry.Name).name +
             (stacks > 1 ? ' ×' + stacks : '') +
-            (RequiredPieces === undefined ? '' : ' ' + RequiredPieces + 'pc');
+            (RequiredPieces === undefined ? '' : ' ' + RequiredPieces + 'pc') +
+            (boosted ? ' (paired)' : '');
         return [{ label, mobility, effects }];
     });
 }
@@ -583,18 +739,17 @@ function mobilityModel(loadout: Loadout): TooltipModel {
     const uncapped = sources.reduce((total, { mobility }) => total + mobility, base);
     const speed = (
         direction: 'Forward' | 'Backward' | 'Sideways',
-        posture: MovementPosture,
+        posture: 'Standing' | 'Crouched',
         sprint = false,
     ): Cell => {
         const result = movementSpeed({ ...input, direction, posture, sprint }, movement);
         return {
-            text: result.speed.toFixed(2),
+            text: formatMovementSpeed(result.speed),
             tone: 'on',
             ...(result.cappedBy ? { capped: true } : {}),
         };
     };
-    const meters = (value: number) => value.toFixed(2);
-    const wide = (text: string): Cell[] => [{ text, tone: 'on' }];
+    const meters = formatMovementSpeed;
     const lines: Line[] = [
         head('Community Insight', { layout: 'wide' }),
         {
@@ -614,16 +769,12 @@ function mobilityModel(loadout: Loadout): TooltipModel {
             effect: effects.join(' · '),
             ...(mobility ? { value: '+' + mobility } : {}),
         })),
-        row('Mobility', wide(jump.mobility + ' / ' + Rules.MaxMobility), {
+        row('Mobility', wideCell(jump.mobility + ' / ' + Rules.MaxMobility), {
             layout: 'wide',
             total: true,
             ...(uncapped > Rules.MaxMobility ? { hint: uncapped + ' before the cap' } : {}),
         }),
-        head('Speed', {
-            hint: 'm/s',
-            layout: 'pair',
-            columns: ['Standing', 'Crouched'],
-        }),
+        head('Speed', { hint: 'm/s', layout: 'pair', columns: ['Standing', 'Crouched'] }),
         ...(['Forward', 'Backward', 'Sideways'] as const).map((direction) =>
             row(direction, [speed(direction, 'Standing'), speed(direction, 'Crouched')], {
                 layout: 'pair',
@@ -632,12 +783,15 @@ function mobilityModel(loadout: Loadout): TooltipModel {
         row('Sprint', [speed('Forward', 'Standing', true), { text: '—', tone: 'off' }], {
             layout: 'pair',
         }),
-        head('Ground jump', { hint: 'apex height', layout: 'wide' }),
-        row('Tap', wide(meters(jump.tap) + ' m'), { layout: 'wide' }),
-        row('Hold', wide(meters(jump.holdMin) + '–' + meters(jump.holdMax) + ' m'), {
-            layout: 'wide',
-            hint: '30 FPS to uncapped',
-        }),
+        head('Ground jump', { hint: 'm', layout: 'pair', columns: ['Tap', 'Hold'] }),
+        row(
+            'Apex',
+            [
+                { text: meters(jump.tap), tone: 'on' },
+                { text: meters(jump.holdMin) + '–' + meters(jump.holdMax), tone: 'on' },
+            ],
+            { layout: 'pair', hint: 'hold: 30 fps–uncapped' },
+        ),
     ];
     return {
         stat: 'Mobility',
@@ -668,12 +822,15 @@ export function buildTooltip(loadout: Loadout, stat: StatId): TooltipModel {
     if (stat === 'Mobility') return mobilityModel(loadout);
     const value = loadout.points[stat];
     const columns = neighborColumns(value, MAX_STAT);
+    const ability =
+        stat === 'Health' || stat === 'Weapons' ? undefined : selectedAbility(loadout, stat);
     return {
         stat,
         value,
         max: MAX_STAT,
         enhanced: value > 100,
         hidden: false,
+        ...(ability ? { subtitle: displayName(ability.Name) } : {}),
         columns,
         lines: armorLines(loadout, stat, columns),
     };
@@ -688,11 +845,11 @@ export const lineCount = (model: TooltipModel) =>
  * so that changing the loadout never moves a neighboring tooltip.
  */
 export const RESERVED_LINES: Record<StatId, number> = {
-    Health: 14,
+    Health: 10,
     Melee: 9,
     Grenade: 8,
     Super: 9,
-    Class: 12,
-    Weapons: 9,
-    Mobility: 16,
+    Class: 11,
+    Weapons: 10,
+    Mobility: 15,
 };

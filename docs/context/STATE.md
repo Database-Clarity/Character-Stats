@@ -27,6 +27,13 @@ _Last updated: 2026-12-08_
   Clarity tooltip: one compact tooltip per stat (six armor stats plus hidden Mobility) for an
   editable loadout. It replaces the earlier explorer, sandbox, build-pattern, and partner-spec
   views. Not yet merged to `master`.
+- Round 2 of the reference (branch `t3/reference-site-round-2-polish`) fixes the review's data
+  and display bugs (shared epsilon rounding, effective Super regen base, no-op overrides shown
+  muted, no gold or untagged rows for the other activity), moves ability names into the card
+  header, compacts Health, Class, Weapons, and Mobility, merges the deck's override and
+  movement lists into one Modifiers grid, and adds a legend card, a docked phone stat bar, a
+  custom stat slider, and a popover-to-grid spotlight. The Grapple boss-melee figure is still
+  read from locale text: see [OQ-15](OPEN_QUESTIONS.md).
 
 ## Paused additive regeneration proposal
 

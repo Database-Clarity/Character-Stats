@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { subclassHashes } from '../core/subclasses';
 import { abilityStats, movement, stats } from './data';
 import {
+    MODIFIER_CELLS,
     appliedOverrides,
     classHash,
     configureLoadout,
@@ -12,6 +13,7 @@ import {
     equippableOverrides,
     equippedHashes,
     guardians,
+    modifierCells,
     presets,
     selectedAbility,
     sourceName,
@@ -74,7 +76,8 @@ describe('reference loadout', () => {
             abilityStats.map((stat) => displayName(selectedAbility(warlock, stat).Name)),
         ).toEqual(['Incinerator Snap', 'Fusion Grenade', 'Well of Radiance', 'Healing Rift']);
         expect(hunter).toMatchObject({ guardian: 'Hunter', element: 'Prismatic', activity: 'PVP' });
-        expect(selectedAbility(hunter, 'Class').Name).toBe("Acrobat's Dodge - Prismatic");
+        expect(selectedAbility(hunter, 'Class').Name).toBe("Gambler's Dodge - Prismatic");
+        expect(names(appliedOverrides(hunter, 'Class'))).toEqual(['Threaded Specter - Prismatic']);
         expect(hunter.movement).toEqual([{ hash: sourceHash('Lightweight Frame') }]);
         expect(selectedAbility(voidTitan, 'Super').Name).toBe('Ward of Dawn');
         expect(names(appliedOverrides(voidTitan, 'Class'))).toEqual(['Bastion - Void Aspect']);
@@ -127,8 +130,6 @@ describe('reference loadout', () => {
         for (const guardian of guardians) {
             for (const element of elements) {
                 const offered = equippableOverrides(guardian, element);
-                // The deck lists these in a fixed six-row column.
-                expect(offered.length).toBeLessThanOrEqual(6);
                 for (const { override } of offered) {
                     expect(override.Hash).not.toBe(classHash(guardian));
                     expect(override.Hash).not.toBe(subclassHashes[guardian][element]);
@@ -192,7 +193,6 @@ describe('reference loadout', () => {
                 const sources = equippableMovement(guardian, element);
                 expect(names(sources).slice(0, 8)).toEqual(shared);
                 expect(new Set(sources).size).toBe(sources.length);
-                expect(sources.length).toBeLessThanOrEqual(12);
                 expect(names(sources).includes('Echo of Dilation')).toBe(element === 'Void');
             }
         }
@@ -201,6 +201,28 @@ describe('reference loadout', () => {
         );
         expect(names(equippableMovement('Titan', 'Solar'))).not.toContain(
             'Strange Protractor (Transversive Steps)',
+        );
+    });
+
+    it('fits every subclass in the Modifiers grid the deck reserves', () => {
+        // Desktop lays the grid out as three columns of six rows; phones stack MODIFIER_CELLS
+        // rows. One more override or movement source past 18 cells would grow the deck on a
+        // subclass switch, which this test catches first.
+        expect(MODIFIER_CELLS).toBeLessThanOrEqual(3 * 6);
+        for (const guardian of guardians) {
+            for (const element of elements) {
+                const cells = modifierCells(guardian, element);
+                expect(cells).toBe(
+                    Math.max(1, equippableOverrides(guardian, element).length) +
+                        1 +
+                        equippableMovement(guardian, element).length,
+                );
+                expect(cells, guardian + ' ' + element).toBeLessThanOrEqual(MODIFIER_CELLS);
+            }
+        }
+        expect(modifierCells('Hunter', 'Void')).toBe(1 + 1 + 12);
+        expect(MODIFIER_CELLS).toBe(
+            Math.max(...guardians.flatMap((g) => elements.map((e) => modifierCells(g, e)))),
         );
     });
 

@@ -10,14 +10,30 @@
     border-top-color: var(--gold);
 }
 
+/* Icon, stat name over the equipped ability, then the value. Always 36px tall. */
 .tip-head {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     height: 36px;
     padding: 0 10px;
     background: #15171e;
     color: #fff;
+}
+
+.tip-title {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.tip-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 16px;
 }
 
 .tip-head h3 {
@@ -26,15 +42,40 @@
     text-transform: uppercase;
 }
 
+.tip-sub {
+    overflow: hidden;
+    line-height: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .tip-value {
-    flex: 1;
+    flex: none;
     font-size: 14px;
     text-align: right;
+}
+
+/* Only the touch sheet shows it, in a header made 44px tall for it. */
+.tip-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: none;
 }
 
 .stat-icon {
     flex: none;
     vertical-align: middle;
+}
+
+/* The solid Mobility disc is heavier than the line-style Bungie icons. */
+.stat-icon[data-stat='Mobility'] {
+    opacity: 0.85;
 }
 
 /* The letter that stands in when an icon fails to load. */
@@ -51,8 +92,8 @@ span.stat-icon {
     flex: none;
     padding: 0 3px;
     border: 1px solid var(--line);
-    color: var(--dim);
-    font-size: 9px;
+    color: var(--dim2);
+    font-size: 10px;
     font-style: normal;
     letter-spacing: 0.04em;
     line-height: 12px;
@@ -88,17 +129,74 @@ span.stat-icon {
 }
 
 .pair {
-    grid-template-columns: minmax(0, 1fr) repeat(2, 76px);
+    grid-template-columns: minmax(0, 1fr) repeat(2, 70px);
 }
 
-/* A wide line's single value lies over the free end of its label. */
-.wide > * {
-    grid-area: 1 / 1;
+/* The narrowest phones: slimmer value columns keep the labels nearly their desktop room. */
+@media (max-width: 359px) {
+    .stat {
+        grid-template-columns: minmax(0, 1fr) repeat(3, 46px);
+    }
+
+    .pair {
+        grid-template-columns: minmax(0, 1fr) repeat(2, 64px);
+    }
 }
 
-/* The comparison columns hide in place; the current column stays where it is. */
+/* Without the ±10 columns, the label takes their room. The card keeps its width. */
 [data-compare='false'] :is(.c-prev, .c-next) {
-    visibility: hidden;
+    display: none;
+}
+
+[data-compare='false'] .stat {
+    grid-template-columns: minmax(0, 1fr) 64px;
+}
+
+/*
+ * A wide line puts its label and its value side by side. A modifier's name keeps its room and
+ * its effect ellipsizes, so a long line in a wide font clips instead of overlapping.
+ */
+.wide {
+    display: flex;
+    gap: 8px;
+}
+
+.wide > .lbl {
+    flex: 1 1 auto;
+}
+
+.wide > .cell {
+    flex: none;
+}
+
+.wide.mod > .lbl,
+.wide.base > .lbl {
+    flex: 0 0 auto;
+    max-width: 100%;
+}
+
+.eff {
+    display: flex;
+    flex: 1 1 0;
+    justify-content: flex-end;
+    gap: 0.5em;
+    min-width: 0;
+}
+
+.eff small {
+    min-width: 0;
+    overflow: hidden;
+    color: inherit;
+    text-overflow: ellipsis;
+}
+
+.mod .eff small {
+    color: var(--dim);
+}
+
+.eff b {
+    flex: none;
+    font-weight: inherit;
 }
 
 /* A hint that does not fit wraps onto a clipped second line: it shows whole or not at all. */
@@ -113,7 +211,7 @@ span.stat-icon {
     overflow: hidden;
 }
 
-/* A name that runs out of room is cut short before its PvE or PvP tag is. */
+/* Names fit by a tested character budget; the ellipsis is only a last resort. */
 .lbl .name {
     display: flex;
     align-items: center;
@@ -127,21 +225,37 @@ span.stat-icon {
     text-overflow: ellipsis;
 }
 
+.indent .lbl {
+    padding-left: 10px;
+}
+
 .cell {
     text-align: right;
 }
 
+/* Neighbor columns: dimmer than the current value, with their own colors rather than opacity. */
 :is(.c-prev, .c-next) {
-    opacity: 0.5;
+    color: var(--dim2);
+}
+
+:is(.c-prev, .c-next).gold {
+    color: var(--gold-dim);
+}
+
+.cell.same {
+    color: var(--dim2);
 }
 
 /* Not in effect: an enhanced value at 100 or below, or a row for the other activity. */
-:is(.off, .muted) {
-    opacity: 0.45;
+.ln .off,
+.ln.muted,
+.ln.muted :is(.cell, small, .tag, .name) {
+    color: var(--off);
 }
 
-.muted .off {
-    opacity: 1;
+/* A row for the other activity is never gold, even if a partner's model marks it. */
+.ln.muted .gold {
+    color: var(--off);
 }
 
 .strong .name {
@@ -170,6 +284,10 @@ span.stat-icon {
     font-weight: 600;
 }
 
+.head.off {
+    color: var(--off);
+}
+
 .gold {
     color: var(--gold);
 }
@@ -184,4 +302,43 @@ span.stat-icon {
     height: calc(var(--lines) * var(--row));
     overflow: hidden;
     white-space: normal;
+}
+
+/* Legend: one sample per line beside what it means. */
+.legend-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+    column-gap: 10px;
+}
+
+.legend-row .cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.legend-row .cell .tag {
+    margin: 0;
+}
+
+.legend-row .muted {
+    color: var(--off);
+}
+
+.legend-row .muted .tag {
+    color: var(--off);
+}
+
+.legend-row .lbl {
+    color: var(--dim2);
+}
+
+.legend-mod {
+    font-size: 11px;
+}
+
+.legend-bar {
+    width: 3px;
+    height: 14px;
+    background: var(--blue);
 }

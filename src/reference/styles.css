@@ -7,6 +7,10 @@
     --line: rgb(255 255 255 / 0.14);
     --text: #dadaea;
     --dim: rgb(218 218 234 / 0.58);
+    /* Explicit de-emphasis colors, never stacked opacity, so dim text keeps its contrast. */
+    --dim2: #9a9bab;
+    --off: #777a8c;
+    --gold-dim: #aa8741;
     --blue: #6297ef;
     --gold: #e5b34b;
     /* Every tooltip line is one row tall, so a tooltip's height is a line count. */
@@ -14,6 +18,7 @@
     --ctl: 24px;
     --mini: 18px;
     --bar: 37px;
+    --dock: 0px;
     --tip-w: 320px;
     --page-w: 1316px;
     color-scheme: dark;
@@ -28,6 +33,7 @@
 
 body {
     margin: 0;
+    background: var(--canvas);
     color: var(--text);
     font-family: 'Segoe UI', system-ui, sans-serif;
     font-size: 12px;
@@ -56,6 +62,15 @@ a {
     outline-offset: 1px;
 }
 
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 :where(button, select, [type='number']) {
     height: var(--ctl);
     padding: 0 7px;
@@ -72,10 +87,6 @@ button {
     white-space: nowrap;
 }
 
-button:disabled {
-    opacity: 0.4;
-}
-
 [aria-pressed='true'] {
     position: relative;
     border-color: rgb(255 255 255 / 0.45);
@@ -84,7 +95,7 @@ button:disabled {
 }
 
 @media (hover: hover) {
-    :is(button, select):hover:not(:disabled, [aria-pressed='true']) {
+    :is(button, select):hover:not([aria-pressed='true']) {
         background-color: var(--hover);
     }
 }
@@ -115,9 +126,25 @@ button:disabled {
     margin-left: -1px;
 }
 
-.seg img {
+/* The pressed subclass carries its element's color along its bottom edge. */
+.seg [aria-pressed='true'][style*='--accent']::after {
+    position: absolute;
+    inset: auto -1px -1px;
+    height: 2px;
+    background: var(--accent);
+    content: '';
+}
+
+/* Class icons are masks filled with the text color, so they read on dark and dim with it. */
+.cls {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
     margin-right: 5px;
+    background: currentColor;
     vertical-align: -2px;
+    -webkit-mask: var(--src) center / contain no-repeat;
+    mask: var(--src) center / contain no-repeat;
 }
 
 .mini {
@@ -172,17 +199,18 @@ main > * {
     background: var(--chrome);
 }
 
-/* Loadout deck: presets, then four groups of six fixed rows. */
+/* Loadout deck: presets, then three groups of six fixed rows. */
 .presets {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 4px 6px;
     padding: 8px 10px;
     border-bottom: 1px solid var(--line);
 }
 
 .presets .label {
-    flex-basis: 100%;
+    margin-right: 4px;
 }
 
 .presets button {
@@ -192,7 +220,7 @@ main > * {
 
 .deck-groups {
     display: grid;
-    grid-template-columns: 272px 264px 230px minmax(0, 1fr);
+    grid-template-columns: 284px 268px minmax(0, 1fr);
     gap: 1px;
     background: var(--line);
 }
@@ -210,9 +238,22 @@ main > * {
     margin-top: 4px;
 }
 
-.sources {
-    grid-auto-columns: minmax(0, 1fr);
+/* Overrides, the movement caption, then movement sources fill three columns of six cells. */
+.mods {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-flow: column;
+}
+
+:is(.mods-empty, .mods-caption) {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.mods-caption small {
+    margin-left: 6px;
 }
 
 :is(.field, .stat-row, .check, .source) {
@@ -224,7 +265,7 @@ main > * {
 
 :is(.field span, .stat-row label) {
     flex: none;
-    width: 50px;
+    width: 56px;
     color: var(--dim);
 }
 
@@ -249,12 +290,80 @@ select {
     display: none;
 }
 
-[type='range'] {
+/*
+ * Stat slider: a 3px track that fills white up to 100 and gold beyond it, a tick at 100, and a
+ * square thumb that turns gold once the stat is enhanced. --lo and --hi come from the value.
+ */
+.slider {
+    --thumb-w: 6px;
+    --thumb-h: 16px;
+    --track:
+        linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.55)) 50% 50% / 1px 100%
+            no-repeat,
+        linear-gradient(
+                90deg,
+                var(--text) 0 var(--lo),
+                var(--gold) var(--lo) var(--hi),
+                rgb(255 255 255 / 0.18) var(--hi)
+            )
+            0 50% / 100% 3px no-repeat;
     flex: 1;
     min-width: 0;
     height: var(--ctl);
     margin: 0;
-    accent-color: var(--text);
+    background: none;
+    cursor: pointer;
+    appearance: none;
+}
+
+.slider::-webkit-slider-runnable-track {
+    height: 12px;
+    background: var(--track);
+}
+
+.slider::-moz-range-track {
+    height: 12px;
+    background: var(--track);
+}
+
+.slider::-webkit-slider-thumb {
+    width: var(--thumb-w);
+    height: var(--thumb-h);
+    margin-top: calc((12px - var(--thumb-h)) / 2);
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+    appearance: none;
+}
+
+.slider::-moz-range-thumb {
+    width: var(--thumb-w);
+    height: var(--thumb-h);
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+
+.slider[data-enhanced='true']::-webkit-slider-thumb {
+    background: var(--gold);
+}
+
+.slider[data-enhanced='true']::-moz-range-thumb {
+    background: var(--gold);
+}
+
+.slider:focus-visible {
+    outline: none;
+}
+
+.slider:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 2px var(--blue);
+}
+
+.slider:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 2px var(--blue);
 }
 
 .check {
@@ -263,19 +372,35 @@ select {
     cursor: pointer;
 }
 
+/* Square checkboxes in the deck's flat style: a blue fill and a check mark when checked. */
 [type='checkbox'] {
     flex: none;
-    width: calc(var(--ctl) / 2 + 2px);
-    height: calc(var(--ctl) / 2 + 2px);
+    width: 14px;
+    height: 14px;
     margin: 0;
-    accent-color: var(--blue);
+    border: 1px solid rgb(255 255 255 / 0.35);
+    background: var(--control);
+    cursor: pointer;
+    appearance: none;
 }
 
-.check :is(span, small) {
+[type='checkbox']:checked {
+    border-color: var(--blue);
+    background: var(--blue)
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8'%3E%3Cpath d='M1 4l3 3 5-6' fill='none' stroke='%23fff' stroke-width='1.8'/%3E%3C/svg%3E")
+        no-repeat center;
+}
+
+/* Name and note share one line, so the ellipsis cuts the note before the name. */
+.check-text {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.check-text small {
+    margin-left: 2px;
 }
 
 /* Stat strip. Its tooltip is an overlay, so opening or switching it never moves the page. */
@@ -303,32 +428,28 @@ select {
     white-space: nowrap;
 }
 
-/* Stat buttons, in the strip and in the sheet's tab bar. A blue underline marks the pinned one. */
-:is(.strip-stat, .sheet-bar button) {
-    height: 100%;
-    border-width: 0 0 2px;
-    border-color: transparent;
-    background: none;
-}
-
-:is(.strip-stat, .sheet-bar button)[aria-pressed='true'] {
-    border-color: var(--blue);
-    background: var(--hover);
-}
-
+/* A blue underline marks the pinned stat. */
 .strip-stat {
     display: grid;
     grid-template: 18px 12px / 20px 1fr;
     align-content: center;
     column-gap: 7px;
     width: 100%;
+    height: 100%;
     padding: 0 0 0 10px;
+    border-width: 0 0 2px;
+    border-color: transparent;
+    background: none;
     color: #fff;
     text-align: left;
 }
 
-.strip-stat[data-open='true'] {
+.strip-stat:is([aria-pressed='true'], [data-open='true']) {
     background: var(--hover);
+}
+
+.strip-stat[aria-pressed='true'] {
+    border-color: var(--blue);
 }
 
 .strip-stat .stat-icon {
@@ -344,12 +465,35 @@ select {
     line-height: 12px;
 }
 
+/* The popover floats: a caret points at its stat and a lighter border sets it apart. */
 .popover {
     position: absolute;
-    top: calc(100% + 5px);
+    top: calc(100% + 8px);
     left: 0;
     box-shadow: 0 10px 28px rgb(0 0 0 / 0.7);
     pointer-events: none;
+}
+
+.popover .tip {
+    border-color: rgb(255 255 255 / 0.35);
+}
+
+.popover::before {
+    position: absolute;
+    top: -5px;
+    left: 41px;
+    z-index: 1;
+    width: 10px;
+    height: 10px;
+    border: solid rgb(255 255 255 / 0.35);
+    border-width: 1px 0 0 1px;
+    background: #15171e;
+    content: '';
+    transform: rotate(45deg);
+}
+
+.popover[data-enhanced='true']::before {
+    border-color: var(--gold);
 }
 
 .strip-slot:nth-child(n + 5) .popover {
@@ -357,7 +501,12 @@ select {
     left: auto;
 }
 
-/* All seven tooltips. Each slot reserves its stat's tallest tooltip: 51px of frame plus lines. */
+.strip-slot:nth-child(n + 5) .popover::before {
+    right: 41px;
+    left: auto;
+}
+
+/* All seven tooltips and the legend. Each slot reserves its tallest tooltip: 51px plus lines. */
 .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, var(--tip-w));
@@ -368,6 +517,23 @@ select {
 
 .slot {
     min-height: calc(51px + var(--lines) * var(--row));
+    transition: opacity 120ms;
+}
+
+/* While a popover is open, its card stands out here. Opacity and outline never move anything. */
+.grid[data-dim='true'] .slot:not([data-linked='true']) {
+    opacity: 0.35;
+}
+
+.slot[data-linked='true'] .tip {
+    outline: 1px solid var(--blue);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slot {
+        transition: none;
+    }
 }
 
 .integration {
@@ -410,12 +576,20 @@ select {
     line-height: 16px;
 }
 
-/* Bottom sheet: the pinned tooltip on a phone. Its height is fixed so switching stats is still. */
+/*
+ * Bottom sheet: the pinned tooltip on a phone, docked above the stat bar. It is as tall as the
+ * tallest tooltip (--sheet-lines), so switching stats never changes its size: 44px header, 15px
+ * of card frame and 16px of padding.
+ */
+:is(main, .sheet) {
+    --sheet-h: min(calc(75px + var(--sheet-lines) * var(--row)), 62dvh);
+}
+
 .sheet {
     position: fixed;
-    inset: auto 0 0;
+    inset: auto 0 calc(var(--dock) + env(safe-area-inset-bottom));
     z-index: 4;
-    height: min(416px, 80dvh);
+    height: var(--sheet-h);
     overflow-y: auto;
     border-top: 1px solid rgb(255 255 255 / 0.3);
     background: var(--chrome);
@@ -423,40 +597,57 @@ select {
     overscroll-behavior: contain;
 }
 
-.sheet-bar {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    height: 48px;
-}
-
 .sheet-body {
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    min-height: 100%;
+    padding: 8px;
 }
 
-/* Three tooltips across: the deck becomes two rows of two groups. */
+/* The card fills the sheet, so a shorter tooltip leaves room inside the card, not below it. */
+.sheet .tip {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(var(--sheet-h) - 16px);
+}
+
+.sheet .tip-body {
+    flex: 1;
+}
+
+.sheet .tip-head {
+    height: 44px;
+    padding-right: 0;
+}
+
+/* Three tooltips across: Subclass and Stats side by side, Modifiers below at full width. */
 @media (max-width: 1365px) {
     :root {
         --page-w: 984px;
     }
 
     .deck-groups {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        grid-template-columns: minmax(284px, 2fr) minmax(0, 3fr);
+    }
+
+    .modifiers {
+        grid-column: 1 / -1;
     }
 }
 
-/* Two tooltips across: the two option lists take the full width. */
+/* Two tooltips across. */
 @media (max-width: 1039px) {
     :root {
         --page-w: 652px;
     }
 
-    .group:nth-child(n + 3) {
-        grid-column: 1 / -1;
+    .strip > small,
+    .compare-word {
+        display: none;
     }
 
-    .strip > small {
-        display: none;
+    /* Two wider Modifiers columns keep source names whole. */
+    .mods {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(9, var(--ctl));
     }
 
     .integration-body {
@@ -479,50 +670,105 @@ select {
     :is(select, [type='number']) {
         font-size: 16px;
     }
+
+    [type='checkbox'] {
+        width: 18px;
+        height: 18px;
+    }
+
+    .cls {
+        width: 16px;
+        height: 16px;
+        vertical-align: -3px;
+    }
+
+    .slider {
+        --thumb-w: 10px;
+        --thumb-h: 28px;
+    }
 }
 
-/* Phone: the strip pins under the bar and opens the sheet; everything else stacks. */
+/* Touch tablets and laptops: room for 44px subclass buttons, and two wider Modifiers columns. */
+@media (pointer: coarse) and (min-width: 720px) {
+    .deck-groups {
+        grid-template-columns: 316px 284px minmax(0, 1fr);
+    }
+
+    .mods {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(9, var(--ctl));
+    }
+}
+
+@media (pointer: coarse) and (min-width: 720px) and (max-width: 1365px) {
+    .deck-groups {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Phone: the strip docks at the bottom within thumb reach and opens the sheet above it. */
 @media (max-width: 719px) {
     :root {
         --page-w: 100%;
         --tip-w: 100%;
+        --dock: 56px;
     }
 
     main {
         display: flex;
         flex-direction: column;
+        /* Static room for the dock, so nothing ever jumps to make space for it. */
+        padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom));
     }
 
     main[data-sheet='true'] {
-        padding-bottom: 416px;
+        padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom) + var(--sheet-h));
+    }
+
+    /* A focused field scrolls clear of the sheet and dock as the keyboard opens. */
+    main[data-sheet='true'] .deck :is(input, select) {
+        scroll-margin-bottom: calc(var(--dock) + var(--sheet-h) + 16px);
+    }
+
+    /* Each group has the full width here, so control text can grow to 14px. */
+    :is(.deck, .bar .seg) :is(button, .check, .field span, .stat-row label, .mods-empty) {
+        font-size: 14px;
+    }
+
+    :is(.field span, .stat-row label) {
+        width: 64px;
     }
 
     .deck-groups {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .sources {
+    .mods {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: repeat(var(--cells), var(--ctl));
         grid-auto-flow: row;
-        grid-template-rows: repeat(12, var(--ctl));
     }
 
     .strip {
-        position: sticky;
-        top: var(--bar);
-        order: -1;
-        height: 56px;
-        margin: 0 -16px;
-        border-width: 0 0 1px;
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 5;
+        height: calc(var(--dock) + env(safe-area-inset-bottom));
+        margin: 0;
+        padding-bottom: env(safe-area-inset-bottom);
+        border-width: 1px 0 0;
     }
 
     .strip-slot {
         flex: 1;
+        min-width: 0;
     }
 
     .strip-stat {
         grid-template: 22px 16px / 1fr;
         justify-items: center;
         padding: 0;
+        border-width: 2px 0 0;
     }
 
     .strip-stat .stat-icon {
@@ -531,5 +777,46 @@ select {
 
     .strip-stat .label {
         display: none;
+    }
+}
+
+/*
+ * The narrowest phones: 8px gutters (and 46px value columns, in tooltip.css) give a tooltip's
+ * labels nearly the room they have on desktop. Six 44px subclass buttons fit in two rows.
+ */
+@media (max-width: 359px) {
+    main {
+        width: calc(100% - 16px);
+    }
+
+    .bar {
+        padding-inline: 8px;
+    }
+
+    :is(.deck, .bar .seg) :is(button, .check, .field span, .stat-row label, .mods-empty) {
+        font-size: 13px;
+    }
+
+    .subclass .group-rows {
+        grid-template-rows: repeat(7, var(--ctl));
+    }
+
+    .seg.wrap {
+        display: grid;
+        grid-row: span 2;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-content: start;
+    }
+
+    .seg.wrap button {
+        margin: 0 0 0 -1px;
+    }
+
+    .seg.wrap button:nth-child(3n + 1) {
+        margin-left: 0;
+    }
+
+    .seg.wrap button:nth-child(n + 4) {
+        margin-top: -1px;
     }
 }

@@ -1,9 +1,10 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from 'react';
 import hunterIcon from '../editor/assets/class-hunter.svg';
 import titanIcon from '../editor/assets/class-titan.svg';
 import warlockIcon from '../editor/assets/class-warlock.svg';
 import { MAX_STAT, abilityStats, statNames, type Stat } from './data';
 import {
+    MODIFIER_CELLS,
     appliedOverrides,
     configureLoadout,
     displayName,
@@ -17,11 +18,22 @@ import {
     sourceName,
     toggleMovement,
     type ActiveSource,
+    type Element,
     type Loadout,
 } from './loadout';
 import { StatIcon } from './StatTooltipCard';
 
 const guardianIcons = { Hunter: hunterIcon, Titan: titanIcon, Warlock: warlockIcon };
+
+/** Each subclass's color, as a 2px underline on the pressed subclass button. */
+const elementAccents: Record<Element, string> = {
+    Arc: '#7aecf3',
+    Solar: '#f0631e',
+    Void: '#b185df',
+    Stasis: '#4d88ff',
+    Strand: '#35e366',
+    Prismatic: 'linear-gradient(90deg, #7aecf3, #f0631e, #b185df, #4d88ff, #35e366)',
+};
 
 interface SegmentedProps<T extends string> {
     label: string;
@@ -29,18 +41,21 @@ interface SegmentedProps<T extends string> {
     value: T;
     onChange: (value: T) => void;
     render?: (option: T) => ReactNode;
+    accent?: (option: T) => string;
+    className?: string;
 }
 
 export function Segmented<T extends string>(props: SegmentedProps<T>) {
-    const { label, options, value, onChange, render } = props;
+    const { label, options, value, onChange, render, accent, className } = props;
     return (
-        <div className="seg" role="group" aria-label={label}>
+        <div className={'seg' + (className ? ' ' + className : '')} role="group" aria-label={label}>
             {options.map((option) => (
                 <button
                     key={option}
                     type="button"
                     aria-pressed={option === value}
                     onClick={() => onChange(option)}
+                    {...(accent ? { style: { '--accent': accent(option) } as CSSProperties } : {})}
                 >
                     {render ? render(option) : option}
                 </button>
@@ -63,22 +78,33 @@ function StatInput({
     value: number;
     onChange: (value: number) => void;
 }) {
+    const percent = (value / MAX_STAT) * 100;
     return (
         <div className="stat-row">
             <StatIcon stat={stat} size={16} />
             <label htmlFor={'points-' + stat}>{stat}</label>
+            {/* The track marks 100, fills white up to it and gold beyond it. */}
             <input
                 type="range"
+                className="slider"
                 min={0}
                 max={MAX_STAT}
                 value={value}
                 aria-label={stat + ' slider'}
+                data-enhanced={value > 100}
+                style={
+                    {
+                        '--lo': Math.min(percent, 50) + '%',
+                        '--hi': percent + '%',
+                    } as CSSProperties
+                }
                 onChange={(event) => onChange(event.target.valueAsNumber)}
             />
             <input
                 id={'points-' + stat}
                 type="number"
                 inputMode="numeric"
+                enterKeyHint="done"
                 min={0}
                 max={MAX_STAT}
                 value={value}
@@ -102,17 +128,26 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
     const { guardian, element } = loadout;
     const overrides = equippableOverrides(guardian, element);
     const sources = equippableMovement(guardian, element);
-    const updateSource = (hash: number, changes: Partial<ActiveSource>) =>
-        setLoadout((current) => ({
-            ...current,
-            movement: current.movement.map((entry) =>
-                entry.hash === hash ? { ...entry, ...changes } : entry,
-            ),
-        }));
+    /** Changes a source's count or boost, equipping it first: one click, never a disabled control. */
+    const setSource = (hash: number, changes: (active?: ActiveSource) => Partial<ActiveSource>) =>
+        setLoadout((current) => {
+            const active = current.movement.find((entry) => entry.hash === hash);
+            const movement = active
+                ? current.movement
+                : toggleMovement(current.movement, hash, true);
+            return {
+                ...current,
+                movement: movement.map((entry) =>
+                    entry.hash === hash ? { ...entry, ...changes(active) } : entry,
+                ),
+            };
+        });
     return (
         <section className="deck" aria-label="Loadout">
-            <div className="presets" role="group" aria-label="Preset loadouts">
-                <h2 className="label">Presets</h2>
+            <div className="presets" role="group" aria-labelledby="presets-label">
+                <h2 className="label" id="presets-label">
+                    Presets
+                </h2>
                 {presets.map((preset) => (
                     <button
                         key={preset.name}
@@ -125,7 +160,7 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                 ))}
             </div>
             <div className="deck-groups">
-                <div className="group">
+                <div className="group subclass">
                     <h2 className="label">Subclass</h2>
                     <div className="group-rows">
                         <Segmented
@@ -139,11 +174,15 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                             }
                             render={(option) => (
                                 <>
-                                    <img
-                                        src={guardianIcons[option]}
-                                        width={14}
-                                        height={14}
-                                        alt=""
+                                    {/* A mask, so the icon takes the button's text color. */}
+                                    <span
+                                        className="cls"
+                                        aria-hidden
+                                        style={
+                                            {
+                                                '--src': `url("${guardianIcons[option]}")`,
+                                            } as CSSProperties
+                                        }
                                     />
                                     {option}
                                 </>
@@ -151,8 +190,10 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                         />
                         <Segmented
                             label="Subclass"
+                            className="wrap"
                             options={elements}
                             value={element}
+                            accent={(option) => elementAccents[option]}
                             onChange={(next) =>
                                 setLoadout((current) =>
                                     configureLoadout(current, current.guardian, next),
@@ -204,27 +245,28 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                         ))}
                     </div>
                 </div>
-                <div className="group">
-                    <h2 className="label">Aspects &amp; Exotics</h2>
-                    <div className="group-rows" key={guardian + element}>
+                <div className="group modifiers">
+                    <h2 className="label">
+                        Modifiers <small>aspects and Exotics, then movement</small>
+                    </h2>
+                    {/* One grid of fixed cells, filled in order, so no subclass leaves a gap. */}
+                    <div
+                        className="group-rows mods"
+                        key={guardian + element}
+                        style={{ '--cells': MODIFIER_CELLS } as CSSProperties}
+                    >
                         {overrides.length === 0 && (
-                            <small>None change cooldowns on this subclass.</small>
+                            <small className="mods-empty">
+                                No Clarity overrides for {guardian} {element} yet.
+                            </small>
                         )}
                         {overrides.map(({ stat, override }) => {
                             const equipped = loadout.overrides.includes(override.Hash);
                             const idle =
                                 equipped && !appliedOverrides(loadout, stat).includes(override);
+                            const ability = displayName(selectedAbility(loadout, stat).Name);
                             return (
-                                <label
-                                    className="check"
-                                    key={override.Hash}
-                                    title={
-                                        idle
-                                            ? 'No rule matches ' +
-                                              displayName(selectedAbility(loadout, stat).Name)
-                                            : undefined
-                                    }
-                                >
+                                <label className="check" key={override.Hash}>
                                     <input
                                         type="checkbox"
                                         checked={equipped}
@@ -240,18 +282,19 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                             }));
                                         }}
                                     />
-                                    <span className="check-name">{displayName(override.Name)}</span>
-                                    <small>{idle ? stat + ' · no effect' : stat}</small>
+                                    {/* One line of text: its end, the note, is what an ellipsis cuts. */}
+                                    <span className="check-text">
+                                        <span className="check-name">
+                                            {displayName(override.Name)}
+                                        </span>{' '}
+                                        <small>{idle ? `${stat} · not on ${ability}` : stat}</small>
+                                    </span>
                                 </label>
                             );
                         })}
-                    </div>
-                </div>
-                <div className="group">
-                    <h2 className="label">
-                        Movement <small>feeds hidden Mobility</small>
-                    </h2>
-                    <div className="group-rows sources" key={guardian + element}>
+                        <h3 className="label mods-caption">
+                            Movement <small>feeds hidden Mobility</small>
+                        </h3>
                         {sources.map((source) => {
                             const active = loadout.movement.find(
                                 ({ hash }) => hash === source.Hash,
@@ -278,12 +321,14 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                                 }));
                                             }}
                                         />
-                                        <span className="check-name">{name}</span>
-                                        <small>
-                                            {[item, source.Activation === 'WhileHeld' && 'held']
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </small>
+                                        <span className="check-text">
+                                            <span className="check-name">{name}</span>{' '}
+                                            <small>
+                                                {[item, source.Activation === 'WhileHeld' && 'held']
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </small>
+                                        </span>
                                     </label>
                                     {stacks > 1 && (
                                         <div
@@ -295,14 +340,14 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                                 <button
                                                     key={index}
                                                     type="button"
-                                                    disabled={!active}
                                                     aria-pressed={
-                                                        (active?.stacks ?? 1) === index + 1
+                                                        active !== undefined &&
+                                                        (active.stacks ?? 1) === index + 1
                                                     }
                                                     onClick={() =>
-                                                        updateSource(source.Hash, {
+                                                        setSource(source.Hash, () => ({
                                                             stacks: index + 1,
-                                                        })
+                                                        }))
                                                     }
                                                 >
                                                     {index + 1}
@@ -314,16 +359,15 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                         <button
                                             type="button"
                                             className="mini"
-                                            disabled={!active}
                                             aria-pressed={active?.boosted ?? false}
-                                            title="Every BoostRequiresAll item is equipped"
+                                            aria-label="Paired weapon equipped"
                                             onClick={() =>
-                                                updateSource(source.Hash, {
-                                                    boosted: !active?.boosted,
-                                                })
+                                                setSource(source.Hash, (current) => ({
+                                                    boosted: !current?.boosted,
+                                                }))
                                             }
                                         >
-                                            Boost
+                                            Paired
                                         </button>
                                     )}
                                 </div>

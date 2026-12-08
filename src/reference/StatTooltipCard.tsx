@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { statIcons, type StatId } from './data';
 import type { Cell, Layout, Line, Tone, TooltipModel } from './tooltip';
 import './tooltip.css';
@@ -19,6 +19,7 @@ export function StatIcon({ stat, size }: { stat: StatId; size: number }) {
     return (
         <img
             className="stat-icon"
+            data-stat={stat}
             src={statIcons[stat]}
             width={size}
             height={size}
@@ -37,15 +38,20 @@ const columnClass = (layout: Layout, index: number) =>
 const toneClass = (tone: Tone) => (tone === 'on' ? '' : ' ' + tone);
 
 /**
- * A value, right-aligned in a box of fixed size. Callers key it by its text: a new value then
- * replaces the node, which the browser does not count as text shifting sideways.
+ * A value, right-aligned in a box of fixed size. A neighbor equal to the current value shows as
+ * a dash. The unrounded value is a desktop-only `title`: nothing depends on reading it.
  */
 function ValueCell({ cell, column }: { cell: Cell | null; column: string }) {
     if (!cell) return <span className={'cell' + column} role="cell" />;
     return (
-        <span className={'cell' + toneClass(cell.tone) + column} role="cell" title={cell.exact}>
+        <span
+            className={'cell' + toneClass(cell.tone) + column + (cell.same ? ' same' : '')}
+            role="cell"
+            title={cell.exact}
+            {...(cell.same ? { 'aria-label': cell.text } : {})}
+        >
             {cell.capped && <i className="tag">cap</i>}
-            {cell.text}
+            {cell.same ? '–' : cell.text}
         </span>
     );
 }
@@ -77,13 +83,14 @@ function TipLine({ line }: { line: Line }) {
                         `ln row ${line.layout}` +
                         (line.strong ? ' strong' : '') +
                         (line.total ? ' total' : '') +
+                        (line.indent ? ' indent' : '') +
                         (line.muted ? ' muted' : '')
                     }
                     role="row"
                 >
                     <span className="lbl" role="rowheader">
                         <span className="name">
-                            <span title={line.label}>{line.label}</span>
+                            <span>{line.label}</span>
                             {line.tag && <i className="tag">{line.tag}</i>}
                         </span>
                         {/* Keyed like a value: a new hint may fit where the old one did not. */}
@@ -91,7 +98,7 @@ function TipLine({ line }: { line: Line }) {
                     </span>
                     {line.cells.map((cell, index) => (
                         <ValueCell
-                            key={index + (cell?.text ?? '')}
+                            key={index + (cell?.same ? '=' : '') + (cell?.text ?? '')}
                             cell={cell}
                             column={columnClass(line.layout, index)}
                         />
@@ -100,16 +107,21 @@ function TipLine({ line }: { line: Line }) {
             );
         case 'mod':
             return (
-                <div className={'ln wide ' + (line.plus ? 'mod' : 'row')} role="row">
+                <div
+                    className={
+                        'ln wide ' + (line.plus ? 'mod' : 'row base') + (line.muted ? ' muted' : '')
+                    }
+                    role="row"
+                >
                     <span className="lbl" role="rowheader">
                         <span className="name">
                             <span>{(line.plus ? '+ ' : '') + line.label}</span>
                         </span>
                     </span>
-                    <span className="cell" role="cell" key={`${line.effect} ${line.value}`}>
+                    {/* The effect gives way to the name: it ellipsizes rather than overlap. */}
+                    <span className="eff" role="cell" key={`${line.effect} ${line.value}`}>
                         {line.effect && <small>{line.effect}</small>}
-                        {/* An en space sets the Mobility change apart from the other effects. */}
-                        {line.value && '\u2002' + line.value}
+                        {line.value && <b>{line.value}</b>}
                     </span>
                 </div>
             );
@@ -126,8 +138,23 @@ function TipLine({ line }: { line: Line }) {
     }
 }
 
+function CloseIcon() {
+    return (
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden focusable="false">
+            <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.6" />
+        </svg>
+    );
+}
+
+interface CardProps {
+    model: TooltipModel;
+    compare: boolean;
+    /** Shows a close button in the header. The touch sheet passes it. */
+    onClose?: () => void;
+}
+
 /** One stat's tooltip. The strip popover, the touch sheet, and the grid all render this. */
-export function StatTooltipCard({ model, compare }: { model: TooltipModel; compare: boolean }) {
+export function StatTooltipCard({ model, compare, onClose }: CardProps) {
     return (
         <article
             className="tip"
@@ -138,12 +165,27 @@ export function StatTooltipCard({ model, compare }: { model: TooltipModel; compa
         >
             <header className="tip-head">
                 <StatIcon stat={model.stat} size={24} />
-                <h3>{model.stat}</h3>
-                {model.hidden && <i className="tag">Hidden</i>}
+                <span className="tip-title">
+                    <span className="tip-name">
+                        <h3>{model.stat}</h3>
+                        {model.hidden && <i className="tag">Hidden</i>}
+                    </span>
+                    {model.subtitle && <small className="tip-sub">{model.subtitle}</small>}
+                </span>
                 <span className="tip-value" key={model.value}>
                     <b className={model.enhanced ? 'gold' : undefined}>{model.value}</b>
                     <small> / {model.max}</small>
                 </span>
+                {onClose && (
+                    <button
+                        type="button"
+                        className="tip-close"
+                        aria-label="Close tooltip"
+                        onClick={onClose}
+                    >
+                        <CloseIcon />
+                    </button>
+                )}
             </header>
             <div className="tip-body" role="table" aria-label={model.stat + ' effects'}>
                 {/* A line that changes its label is a new line, not the old one with new text. */}
@@ -153,6 +195,60 @@ export function StatTooltipCard({ model, compare }: { model: TooltipModel; compa
                         line={line}
                     />
                 ))}
+            </div>
+        </article>
+    );
+}
+
+/** Lines the legend card holds. The grid reserves them like a tooltip's. */
+export const LEGEND_LINES = 8;
+
+/** How to read the tooltips: the visual grammar a partner app would copy. */
+export function LegendCard() {
+    const entry = (sample: ReactNode, text: string, sampleClass = '') => (
+        <div className="ln legend-row" role="row">
+            <span className={'cell' + sampleClass} role="cell">
+                {sample}
+            </span>
+            <span className="lbl" role="cell">
+                {text}
+            </span>
+        </div>
+    );
+    return (
+        <article className="tip legend" aria-label="Legend">
+            <header className="tip-head">
+                <span className="tip-title">
+                    <span className="tip-name">
+                        <h3>Legend</h3>
+                    </span>
+                    <small className="tip-sub">How to read these tooltips</small>
+                </span>
+            </header>
+            <div className="tip-body" role="table" aria-label="Legend entries">
+                {entry(<span className="gold">+32.5%</span>, 'Enhanced bonus, active above 100')}
+                {entry(<span className="off">+0.0%</span>, 'Not in effect at this stat value')}
+                {entry(
+                    <>
+                        <i className="tag">PvE</i>
+                        <span>+15%</span>
+                    </>,
+                    'Applies in the other activity only',
+                    ' muted',
+                )}
+                {entry(<span className="same">–</span>, 'Same as the current value')}
+                {entry(
+                    <>
+                        <i className="tag">cap</i>6.00
+                    </>,
+                    'Held at a movement speed cap',
+                )}
+                {entry(<span className="legend-mod">+ Name</span>, 'Equipped override or source')}
+                {entry(<i className="tag">Hidden</i>, 'Not shown in game')}
+                {entry(
+                    <span className="legend-bar" aria-hidden />,
+                    'Clarity community data, not in game',
+                )}
             </div>
         </article>
     );

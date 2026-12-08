@@ -257,6 +257,20 @@ export function equippableMovement(guardian: Guardian, element: Element): Moveme
     ];
 }
 
+/**
+ * Cells the deck's Modifiers grid fills for this class and subclass: its overrides (or one line
+ * saying it has none), the movement caption, then its movement sources.
+ */
+export const modifierCells = (guardian: Guardian, element: Element) =>
+    Math.max(1, equippableOverrides(guardian, element).length) +
+    1 +
+    equippableMovement(guardian, element).length;
+
+/** The most cells any class and subclass fills. The deck reserves this many, so none jumps. */
+export const MODIFIER_CELLS = Math.max(
+    ...guardians.flatMap((guardian) => elements.map((element) => modifierCells(guardian, element))),
+);
+
 /** A Guardian wears one Exotic armor piece and holds one weapon; other sources stack freely. */
 export function toggleMovement(
     active: ActiveSource[],
@@ -365,7 +379,8 @@ export const presets: { name: string; loadout: Loadout }[] = [
                     Melee: 'Withering Blade',
                     Grenade: 'Grapple',
                     Super: 'Golden Gun: Marksman',
-                    Class: "Acrobat's Dodge",
+                    // Threaded Specter lengthens this dodge, so the preset shows a real penalty.
+                    Class: "Gambler's Dodge",
                 },
                 overrides: ['Threaded Specter - Prismatic', 'Hawkeye Hack'],
                 movement: [{ name: 'Lightweight Frame' }],
