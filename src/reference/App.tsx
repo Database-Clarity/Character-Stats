@@ -1,98 +1,97 @@
-import { useRef, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import logo from '../editor/assets/clarity-logo.svg';
-import { CombatSummary, MovementCard, StatStrip } from './BuildPatterns';
-import { Explorer } from './Explorer';
-import { PartnerSpec } from './PartnerSpec';
-import { Sandbox, activityName, guardianIcons } from './Sandbox';
+import { statIds, type StatId } from './data';
+import { IntegrationNote } from './IntegrationNote';
+import { LoadoutDeck, Segmented } from './LoadoutDeck';
 import { presets, type Loadout } from './loadout';
-import type { Stat } from './data';
+import { StatStrip, TooltipSheet } from './StatStrip';
+import { StatTooltipCard } from './StatTooltipCard';
+import { RESERVED_LINES, buildTooltip, type TooltipModel } from './tooltip';
+
+const narrow = '(max-width: 719px)';
+const watchNarrow = (notify: () => void) => {
+    const query = window.matchMedia(narrow);
+    query.addEventListener('change', notify);
+    return () => query.removeEventListener('change', notify);
+};
+
+const activities = ['PvE', 'PvP'] as const;
 
 export default function App() {
     const [loadout, setLoadout] = useState<Loadout>(presets[0]!.loadout);
-    const specDrawer = useRef<HTMLDetailsElement>(null);
-    const onPoints = (stat: Stat, value: number) =>
-        setLoadout((current) => ({ ...current, points: { ...current.points, [stat]: value } }));
+    const [compare, setCompare] = useState(true);
+    const [pinned, setPinned] = useState<StatId | null>(null);
+    const sheet = useSyncExternalStore(watchNarrow, () => window.matchMedia(narrow).matches);
+    const models = useMemo(
+        () =>
+            Object.fromEntries(
+                statIds.map((stat) => [stat, buildTooltip(loadout, stat)]),
+            ) as Record<StatId, TooltipModel>,
+        [loadout],
+    );
+    const sheetStat = sheet ? pinned : null;
     return (
         <>
-            <a className="skip" href="#sandbox">
-                Skip to loadout controls
-            </a>
-            <header className="site-header">
-                <div className="site-header-inner">
-                    <a className="brand" href="#top">
-                        <img src={logo} alt="" />
-                        <span>
-                            Clarity <small>Character Stats</small>
-                        </span>
-                    </a>
-                    <nav aria-label="Reference sections">
-                        <a href="#stat-strip">Tooltips</a>
-                        <a href="#combat">Combat</a>
-                        <a href="#movement">Movement</a>
-                        <a href="#breakpoints">Breakpoints</a>
-                    </nav>
-                    <a
-                        className="wiring-link"
-                        href="#partner-spec"
-                        onClick={() => {
-                            const drawer = specDrawer.current;
-                            if (!drawer) return;
-                            drawer.open = true;
-                            requestAnimationFrame(() =>
-                                drawer.querySelector('summary')?.focus({ preventScroll: true }),
-                            );
-                        }}
-                    >
-                        Integration <span aria-hidden="true">↘</span>
-                    </a>
-                </div>
+            <header className="bar">
+                <img src={logo} width={18} height={18} alt="" />
+                <h1>
+                    Character Stats <small>stat tooltips</small>
+                </h1>
+                <Segmented
+                    label="Activity"
+                    options={activities}
+                    value={loadout.activity === 'PVE' ? 'PvE' : 'PvP'}
+                    onChange={(next) =>
+                        setLoadout((current) => ({
+                            ...current,
+                            activity: next === 'PvE' ? 'PVE' : 'PVP',
+                        }))
+                    }
+                />
+                <button
+                    type="button"
+                    aria-pressed={compare}
+                    title="Compare each value ten points below and above the current stat"
+                    onClick={() => setCompare(!compare)}
+                >
+                    ±10
+                </button>
             </header>
-            <main className="page" id="top">
-                <section className="hero" aria-labelledby="page-title">
-                    <div className="hero-copy">
-                        <h1 id="page-title">Partner Reference</h1>
-                        <p>
-                            Explore how loadout tools can show what a Guardian’s stats, abilities,
-                            and equipment do.
-                        </p>
-                        <div className="presets" role="group" aria-label="Example loadouts">
-                            {presets.map(({ name, loadout: example }) => (
-                                <button
-                                    key={name}
-                                    type="button"
-                                    aria-pressed={loadout === example}
-                                    onClick={() => setLoadout(example)}
-                                >
-                                    {name}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="hero-readout" data-element={loadout.element}>
-                        <div className="hero-emblem" aria-hidden="true">
-                            <img src={guardianIcons[loadout.guardian]} alt="" />
-                        </div>
-                        <div className="hero-build">
-                            <strong>
-                                {loadout.element} {loadout.guardian}
-                            </strong>
-                            <span>{activityName[loadout.activity]} loadout</span>
-                        </div>
+            <main data-sheet={sheetStat !== null}>
+                <LoadoutDeck loadout={loadout} setLoadout={setLoadout} />
+                <StatStrip
+                    models={models}
+                    compare={compare}
+                    pinned={pinned}
+                    onPin={setPinned}
+                    sheet={sheet}
+                />
+                <section aria-labelledby="all-tooltips">
+                    <h2 className="label" id="all-tooltips">
+                        All 7 tooltips <small>the component above, for this loadout</small>
+                    </h2>
+                    <div className="grid">
+                        {statIds.map((stat) => (
+                            <div
+                                className="slot"
+                                key={stat}
+                                style={{ '--lines': RESERVED_LINES[stat] } as CSSProperties}
+                            >
+                                <StatTooltipCard model={models[stat]} compare={compare} />
+                            </div>
+                        ))}
                     </div>
                 </section>
-                <div className="workspace">
-                    <Sandbox loadout={loadout} setLoadout={setLoadout} onPoints={onPoints} />
-                    <div className="gallery">
-                        <StatStrip loadout={loadout} />
-                        <div className="comparison-patterns">
-                            <CombatSummary loadout={loadout} />
-                            <MovementCard loadout={loadout} />
-                        </div>
-                        <Explorer loadout={loadout} onPoints={onPoints} />
-                        <PartnerSpec ref={specDrawer} />
-                    </div>
-                </div>
+                <IntegrationNote />
             </main>
+            {sheetStat && (
+                <TooltipSheet
+                    models={models}
+                    compare={compare}
+                    stat={sheetStat}
+                    onPin={setPinned}
+                />
+            )}
         </>
     );
 }

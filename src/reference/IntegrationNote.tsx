@@ -1,0 +1,90 @@
+import { stats } from './data';
+
+const site = 'https://character-stats.d2clarity.com/';
+const repo = 'https://github.com/Database-Clarity/Character-Stats/blob/master/';
+const endpoints = [
+    ['update.json', 'lastUpdate and schemaVersion. Poll this, then refetch when it changes.'],
+    ['versions/2/CharacterStatInfo-NI.json', 'The data, minified. Drop -NI for the indented copy.'],
+    ['locale/en.json', 'Text for every locale ID. Other languages sit beside it.'],
+    ['character-stats.d.ts', 'CharacterStatInfo and UpdateInfo types, generated from the schema.'],
+] as const;
+
+const recipe = `import type { CharacterStatInfo } from './character-stats';
+
+declare const data: CharacterStatInfo; // the fetched versions/2 file
+declare const equipped: Set<number>; // class, subclass, abilities, aspects, Exotic perks
+declare const pvp: boolean, points: number;
+declare const grenadeHash: number, subclassHash: number, superHash: number;
+
+const grenade = data['${stats.Grenade.source.Hash}']; // keys are Manifest stat hashes
+const pick = (v?: { pve?: number; pvp?: number }) => (pvp ? (v?.pvp ?? v?.pve) : v?.pve);
+const base = Math.max(0, Math.min(100, Math.trunc(points))); // 0–100 curves
+const enhanced = Math.max(100, Math.min(200, Math.trunc(points))) - 100; // 101–200 curves
+
+const ability = grenade.Abilities.find((entry) => entry.Hash === grenadeHash)!;
+const rules = grenade.Overrides
+    .filter((o) => equipped.has(o.Hash) || o.AlsoMatches?.some((hash) => equipped.has(hash)))
+    .flatMap((o) => o.Rules)
+    .filter(({ Match }) =>
+        (Match.Ability === undefined || Match.Ability === ability.Hash) &&
+        (Match.Subclass === undefined || Match.Subclass === subclassHash) &&
+        (Match.Super === undefined || Match.Super === superHash));
+
+let seconds = pick(ability.BaseCooldown)!;
+let chunk = pick(ability.ChunkEnergyScalar)!;
+for (const rule of rules) seconds = pick(rule.CooldownOverride) ?? seconds; // last one wins
+for (const rule of rules) seconds *= pick(rule.Scalar) ?? 1; // every scalar multiplies
+for (const rule of rules) chunk = pick(rule.ChunkEnergyOverride) ?? chunk;
+
+const cooldown = Number((seconds * grenade.CooldownScalars[base]!).toFixed(3));
+const chunkEnergy = chunk * grenade.EnergyGainScalar[base]!;
+const charges = ability.ChargeBasedScaling?.map((rate) => cooldown / rate);
+const damage = (pvp ? grenade.PVPGrenadeDamageIncrease : grenade.PVEGrenadeDamageIncrease)[enhanced]!;`;
+
+/** How a partner app gets the data behind these tooltips. Collapsed until asked for. */
+export function IntegrationNote() {
+    return (
+        <details className="integration">
+            <summary>Integration · v2 endpoints and TypeScript</summary>
+            <div className="integration-body">
+                <div>
+                    <dl>
+                        {endpoints.map(([path, description]) => (
+                            <div key={path}>
+                                <dt>
+                                    <code>{site + path}</code>
+                                </dt>
+                                <dd>{description}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <p>
+                        The directory is the major number of <code>schemaVersion</code>.{' '}
+                        <code>versions/2/</code> appears once v2 is published.
+                    </p>
+                    <p>
+                        Supers use the same rules with <code>ActiveRegenOverride</code>, and their
+                        passive cooldown ignores the Super stat. Movement lives under{' '}
+                        <code>data.Movement</code>: sum the class base and active{' '}
+                        <code>Mobility</code> effects, clamp to <code>MaxMobility</code>, then read{' '}
+                        <code>WalkSpeed</code> and the jump curves at that index.
+                    </p>
+                    <p>
+                        <a href={repo + 'README.md'}>README</a>
+                        {' · '}
+                        <a href={repo + 'schema.json'}>schema.json</a>
+                        {' · '}
+                        <a href={repo + 'docs/DEVELOPMENT.md#movement-data-and-calculations'}>
+                            movement formulas
+                        </a>
+                        {' · '}
+                        <a href={repo + 'src/reference/tooltip.ts'}>this page’s tooltip model</a>
+                    </p>
+                </div>
+                <pre tabIndex={0} aria-label="Grenade tooltip values in TypeScript">
+                    <code>{recipe}</code>
+                </pre>
+            </div>
+        </details>
+    );
+}

@@ -36,10 +36,20 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 With npm, pass optional script arguments after `--`, for example
 `npm run build:data -- --release-notes "Adjusted grenade data" --out-dir build-output`.
 
-The partner reference reads the checked-in source data and English locale at build time.
-Keep its curated class and subclass selector lists in `src/reference/loadout.ts` in sync when
-ability eligibility changes. The integration examples describe the published JSON layout and its
-expanded curve arrays.
+The partner reference reads the checked-in source data and English locale at build time. It
+shows one tooltip per character stat (the six armor stats and hidden Mobility) for a loadout
+you can edit in place: what a partner app would attach to each stat.
+
+- `src/reference/tooltip.ts` builds each tooltip as a list of lines and has no React or DOM
+  dependency. Every line renders at the same height, so a tooltip's height is its line count.
+  `RESERVED_LINES` holds the tallest tooltip each stat can produce, and the page reserves that
+  much room so a loadout change never moves a neighboring tooltip. A test recomputes it over
+  every class, subclass, ability, override, and movement source: update the constant when that
+  test reports a new maximum.
+- `src/reference/loadout.ts` holds the curated class and subclass selector lists. Keep them in
+  sync when ability eligibility changes.
+- The collapsed integration note at the bottom of the page describes the published JSON layout
+  and its expanded curve arrays.
 There is no manual schema-version argument. The version baseline is
 `defaultConfig.schemaVersion` in [`src/core/config.ts`](../src/core/config.ts)
 (currently `2.0.0`); its patch component must remain `0`. Maintainers bump the

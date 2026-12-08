@@ -1,6 +1,6 @@
 # Current Project State
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-08_
 
 ## Recent merged milestones on `master`
 
@@ -22,6 +22,11 @@ _Last updated: 2026-12-02_
   a perk hash, and an equipped-piece threshold.
 - The editor and partner reference use the same calculators. Consumer contracts are generated
   from the registries. See [DECISIONS.md](DECISIONS.md) and [MECHANICS_SPEC.md](MECHANICS_SPEC.md).
+- The partner reference (`src/reference/`) was rebuilt on branch
+  `t3/rebuild-reference-stat-tooltips` as a stat-tooltip reference modeled on DIM's v1
+  Clarity tooltip: one compact tooltip per stat (six armor stats plus hidden Mobility) for an
+  editable loadout. It replaces the earlier explorer, sandbox, build-pattern, and partner-spec
+  views. Not yet merged to `master`.
 
 ## Paused additive regeneration proposal
 

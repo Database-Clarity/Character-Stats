@@ -1,0 +1,187 @@
+/* The stat tooltip: everything StatTooltipCard renders. Colors and --row come from styles.css. */
+.tip {
+    width: var(--tip-w);
+    border: 1px solid var(--line);
+    border-top: 2px solid rgb(255 255 255 / 0.3);
+    background: #1f212b;
+}
+
+.tip[data-enhanced='true'] {
+    border-top-color: var(--gold);
+}
+
+.tip-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 10px;
+    background: #15171e;
+    color: #fff;
+}
+
+.tip-head h3 {
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.tip-value {
+    flex: 1;
+    font-size: 14px;
+    text-align: right;
+}
+
+.stat-icon {
+    flex: none;
+    vertical-align: middle;
+}
+
+/* The letter that stands in when an icon fails to load. */
+span.stat-icon {
+    display: inline-block;
+    border: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 10px;
+    text-align: center;
+}
+
+.tag {
+    display: inline-block;
+    flex: none;
+    padding: 0 3px;
+    border: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 9px;
+    font-style: normal;
+    letter-spacing: 0.04em;
+    line-height: 12px;
+    text-transform: uppercase;
+}
+
+.cell .tag {
+    margin-right: 4px;
+    vertical-align: 1px;
+}
+
+/* Clarity's community data sits on its blue, as in DIM. */
+.tip-body {
+    padding: 5px 9px 7px 8px;
+    border-left: 3px solid var(--blue);
+    background: rgb(98 151 239 / 0.05);
+}
+
+/*
+ * One line: a label, then its value columns. Every line is one --row tall and every box in it
+ * has a fixed size, so new text never moves anything.
+ */
+.ln {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    height: var(--row);
+    white-space: nowrap;
+}
+
+.stat {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 50px);
+}
+
+.pair {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 76px);
+}
+
+/* A wide line's single value lies over the free end of its label. */
+.wide > * {
+    grid-area: 1 / 1;
+}
+
+/* The comparison columns hide in place; the current column stays where it is. */
+[data-compare='false'] :is(.c-prev, .c-next) {
+    visibility: hidden;
+}
+
+/* A hint that does not fit wraps onto a clipped second line: it shows whole or not at all. */
+.lbl {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    align-self: stretch;
+    column-gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* A name that runs out of room is cut short before its PvE or PvP tag is. */
+.lbl .name {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+}
+
+.name span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cell {
+    text-align: right;
+}
+
+:is(.c-prev, .c-next) {
+    opacity: 0.5;
+}
+
+/* Not in effect: an enhanced value at 100 or below, or a row for the other activity. */
+:is(.off, .muted) {
+    opacity: 0.45;
+}
+
+.muted .off {
+    opacity: 1;
+}
+
+.strong .name {
+    color: #fff;
+    font-weight: 600;
+}
+
+.ln + :is(.total, .head) {
+    border-top: 1px solid var(--line);
+}
+
+.head {
+    color: var(--dim);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.head :is(small, .cell) {
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.head .c-now {
+    color: #fff;
+    font-weight: 600;
+}
+
+.gold {
+    color: var(--gold);
+}
+
+.mod {
+    padding-left: 10px;
+    font-size: 11px;
+}
+
+.note {
+    display: block;
+    height: calc(var(--lines) * var(--row));
+    overflow: hidden;
+    white-space: normal;
+}
