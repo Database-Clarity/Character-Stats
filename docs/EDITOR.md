@@ -21,30 +21,44 @@ in. The ☰ repository menu shows **Local dev**. Save and Publish are disabled i
 
 The editor is a compact full-height workbench. The left sidebar lists **Health**,
 **Melee**, **Grenade**, **Super**, **Class**, **Weapons**, and **Movement**, with stat
-icons and change counts. It is one Tab stop; Up, Down, Home and End move between stats (Left and Right too in the phone strip). Tabs and list rows also indicate changes. Each pane scrolls
-independently; the page itself stays in place. Below 1280px, **Context** in the
-item header opens the cooldown panel beside the editor and hides the item list while an item is
-selected (with nothing selected the list stays). At 700px and below it opens as an overlay up to
-400px wide (full width on phones); its close button closes it.
-Movement uses the same panel for its speed preview; open it with **Speed preview**.
-On phones (600px and below) a collection shows either its list or the selected item;
-use **← List** or browser Back to return to the list. Phones and landscape phones swap the
-sidebar for a stat strip and drop the page title row. Their toolbar keeps Changes, Save and
-the manifest badge; **Jump...**, **Publish** and the previous and next change arrows live
-in the **☰** repository menu.
+icons and change counts (capped at **99+**). It is one Tab stop; Up, Down, Home and End move between stats (Left and Right too in the phone strip). Tabs show a dot when they hold changes, and list rows mark changed items. Each pane scrolls
+independently; the page itself stays in place.
 
-Expand the validation bar to list every error and warning. Each issue names its location
-with readable labels, for example *Grenade › Abilities › Flux Grenade › Name*; hover it for the
-raw source path. **Go to** opens the stat, tab and item that holds the value, focuses the
-closest field and collapses the list. The list shows about three issues and scrolls. Curve
+Nothing on screen moves unless you asked for it: status messages, counts, validation and
+notices appear in fixed slots or in overlays, never by pushing the page down. The layout has one
+fixed shape per screen width:
+
+- **1280px and wider:** sidebar, item list, editor and a docked context column.
+- **1024–1279px:** a narrow icon rail replaces the sidebar; the context column stays docked.
+- **700–1023px:** rail, list and editor. The editor header's second line shows a one-line context
+  result (for example *PvE · Class 100 · 42.21 s · 3 overrides*); select it to open the full context
+  as a sheet at the bottom of the screen, and close the sheet with its × or Esc.
+- **Phones and landscape phones:** one column. The stat strip and tabs scroll away with the page;
+  only the item header (with **‹ List**, the name and the context result) stays at the top. A
+  collection shows either its list or the selected item; use **‹ List** or browser Back to return.
+  **Jump...**, the validation status, **Changes** and **Save** sit in a bottom bar that hides while
+  you type, so it never covers the on-screen keyboard. **Publish** and the previous and next change
+  arrows live in the **☰** repository menu.
+
+The validation status sits in the top bar: **✓ Valid**, **✕ n** errors or **▲ n** warnings (and
+**⚠** when local recovery has a problem). Select it to open the issue list over the context
+column (a sheet below 1024px); it stays open while you work through the issues and closes with ×
+or Esc. Each issue names its location with readable labels, for example *Grenade › Abilities ›
+Flux Grenade › Name*, followed by the raw source path. **Go to** opens the stat, tab and item that
+holds the value and focuses the closest field. **F8** and **Shift+F8**, or the chip's **‹ ›**
+halves, go to the next or previous issue. Recovery notices and errors appear in the same list. Curve
 coverage problems are merged into ranges (*Uncovered x 51-70*, *Overlapping x 69-70*), one issue
 per gap or overlap. Previous/next change (**Alt+Up / Alt+Down**) and **Go to** in the Changes dock on a curve focus the
 segment or value input that differs from the saved curve.
 
 Use **Jump...** or **Ctrl+K** (Command+K on macOS) to search stats, tabs, item names, or hashes.
 Press **/** outside an input to focus the current collection filter (or open Jump).
-Keyboard hints (shortcut list, **Ctrl K**, plot hover text) are hidden on touch screens,
-which also hide the number steppers and enlarge buttons and inputs to 32px.
+Keyboard hints (shortcut list, **Ctrl K**, plot hover text) are hidden on touch screens. Touch
+screens also hide the number steppers, make every button, input, row and tab at least 44px with
+8px between neighbours, use 16px text in inputs (so the page does not zoom on focus), and let
+vertical drags on sliders and plots scroll the page. Numeric fields open a keypad matching their
+range: fields that can be negative, such as Movement effect values, keep a keyboard with a minus
+key.
 Use arrow keys in tab lists, quick-jump results, and item action menus; **Esc** closes
 menus and dialogs. The item list is one Tab stop: Up and Down move between rows and, in grouped lists, cooldown
 group headers and **Edit group** buttons; Home and End jump to the first and last; Enter or Space
@@ -55,7 +69,7 @@ Dialogs return focus to their opener when it is still on the page;
 confirmation dialogs open with **Cancel** focused. Quick jump lands focus on the item heading
 (or the selected tab for a stat or tab jump), selecting an item on a phone focuses its heading,
 and **+** focuses the new draft's first field. Number stepper buttons are not Tab stops; use
-ArrowUp and ArrowDown in the input. Every input has a label and keyboard focus ring. Field labels are readable names; the source key appears beside each one in dimmed monospace text. Fields are required unless tagged *optional*. Select or tap a field's **ⓘ** button for guidance on what to enter; Escape or a click elsewhere closes it.
+ArrowUp and ArrowDown in the input. Every input has a label and keyboard focus ring. Field labels are readable names; the line under each label shows the source key (and *optional*), or the field's current issue, or *Saved: …* when it differs from the saved value. Select or tap a field's **ⓘ** button for guidance on what to enter, including what each choice of a list means; Escape or a click elsewhere closes it.
 Hold **Ctrl+Alt** and scroll anywhere in the editor to navigate the character stats:
 wheel up selects the previous section and wheel down selects the next, stopping at
 either end. The whole stats sidebar highlights while the exact modifiers are held;
@@ -93,27 +107,34 @@ confirmation before leaving.
 
 ### Fields and curves
 
-Forms are generated from the shared core specs. Labels sit beside inputs; hover
+Forms are generated from the shared core specs. Labels sit beside inputs; select
 the information symbol for the field description. Modified fields have a cyan
-edge, dot, and **Revert** (curved arrow) button whose tooltip shows the saved value.
+edge, dot, and **Revert** (curved arrow) button; the line under the label shows the saved value.
 
-Fields and Text have an **On this page** outline. Select a section to jump to it;
-the outline tracks scrolling and can be collapsed. Up to 1365px it starts
-collapsed as a slim **On this page** bar above the fields when it has six or fewer entries;
-below 1100px it always starts collapsed, and wider screens keep it open. Your own open or close
-choice survives crossing 1365px and moving between pages (it is remembered for the session, per
-page type), but crossing 1100px resets it. The bar's entries drop down when
-opened; collapsed, it is always that bar. Long names are ellipsized
-with their full text available on hover. Sections, segments, locale entries, and change
-groups collapse using their summary row. **Collapse all / Expand all** helps with
-long pages. Collapse preferences are remembered in localStorage, independently of
+**Empty means unset.** An optional value is an always-present input: leave it empty to omit it,
+type to set it, and use its **×** to clear it. The × appears only while the field holds a value,
+so a stored **0** shows × and an unset field does not. Typing text that is not a number (or
+emptying a required field) keeps your text but stores nothing; the line under the label says
+*Enter a number · Esc restores …*, and Esc brings the stored value back. Optional lists such as
+**Also matches** or **Boosted values** have no Enabled checkbox: **+ Add value** (or
+**+ Boosted values**, which starts from a copy of **Values**) creates the list and focuses its
+first input, **Remove …** unsets it, and removing the last entry unsets the list rather than
+leaving it empty. A required list keeps at least its minimum number of entries.
+
+Fields and Text have an **On this page** outline. At 1280px and wider it is a fixed column beside
+the page; narrower, **Outline ▾** in the tab row opens it as a popover over the page. Select a
+section to jump to it; the outline tracks scrolling. Long names wrap. Sections, segments, locale
+entries, and change groups collapse using their summary row. **Collapse all / Expand all** helps
+with long pages and keeps the section you were reading where it was on screen. Collapse preferences are remembered in localStorage, independently of
 unsaved data; edits themselves are not persisted.
 
 Curves use an interactive SVG plot with an x/y hover crosshair, optional **Compare with
 saved** overlay (including the signed delta on hover), and drag-to-zoom on the X-axis
-(drag horizontally across the graph to zoom into a sub-range, or double-click to reset).
-Select **View** under a plot to adjust it inline while editing, or **Enlarge** to open a
-wide inspection modal. Both offer **X width** (25–100%, squishing the X-axis without
+(drag horizontally across the graph to zoom into a sub-range; **Reset zoom** under the plot,
+greyed out until you zoom, returns to the full range). The value axis always spans the saved
+values too, so turning the saved overlay on or off never rescales the line, and the axis gutter
+does not move while zooming. Select **View** under a plot to open its settings in a popover over
+the plot, or **Enlarge** to open a wide inspection modal. Both offer **X width** (25–100%, squishing the X-axis without
 distorting tick labels), **Height**, **X range** start/end with zoom (`−`/`+`) and pan
 (`◀`/`▶`) controls, **Y from 0** to anchor the value axis at zero, **Points** to show
 individual integer samples, **Segments** to mark piecewise segment boundaries, **Set as
@@ -125,7 +146,8 @@ Bounds, values, and rounding use numeric inputs; Linear points use individual x/
 inputs. Add, reorder, collapse, and remove segments with their inline controls.
 **Values** edits each integer-domain value numerically. Converting Values to
 Segments preserves every evaluated value exactly; the conversion is checked
-against the expanded array before it is applied. The **Segments** and **Values** buttons change
+against the expanded array before it is applied. A status line under each curve shows its
+coverage, or the first curve issue while an edit is half done. The **Segments** and **Values** buttons change
 the stored format; switching back without edits restores the original curve, including its
 rounding, because the previous or saved curve is reused when it expands to the same values.
 **View JSON** is read-only
@@ -138,14 +160,11 @@ precision remains unrestricted. Hold **Shift** and wheel over a numeric input to
 step its hovered value by the configured step, respecting bounds and preserving
 the value's typed precision. The ordinary wheel remains scrolling without **Shift**.
 
-Enum fields use compact selects with sentence-case option names (for example
-*While held*); hover an option for its stored value and description. Object fields
-expand into inline spec-driven groups. Use **Add rule** or **Add effect** for a new row
-and ↑ / ↓ / × to reorder or remove it. In an activity field, enable **Override** beside
-PvP to enter a separate value. Turning it off restores the PvE fallback. If an effect
-has only a PvP value, turning the override off removes that effect from the rule.
-Nested fields have their own validation, modified marker, and revert button.
-Changes **Go to** expands the containing groups and focuses the nested field.
+Enum fields with up to four choices (including *Not set* for optional ones) are one-click
+segmented controls when they fit, and compact selects otherwise; option names are sentence case
+(for example *While held*) and each option's meaning is in the field's **ⓘ** help. Object fields
+are one indented group under their label, without nested boxes. Rules and Movement effects are
+row tables (see below). Changes **Go to** focuses the exact cell.
 Adding/removing rows is a parent-array change; reordering rows is meaningful.
 An inline **unpublished** tag beside the field name means the field is kept in sources but not exported.
 
@@ -156,8 +175,13 @@ manifest name, or hash. Select an item to edit it. Editing its **Hash** keeps th
 item selected and focused; selection follows the item through identity changes.
 Right-click a row or use its three-dot menu (faintly visible, fully opaque on hover, focus or selection); the editor
 header has the same menu. **Duplicate** opens an isolated draft. **Delete** marks
-saved items as deleted with a strikethrough and a **Restore item** action. Use
-**Undo delete** to bring back the last deleted item with the values it had when deleted.
+saved items as deleted with a strikethrough and a **Restore item** action. The list footer then
+offers **Undo** to bring back the last deleted item with the values it had when deleted; at
+other times the footer shows the item count (and how many match the filter).
+
+Editing never moves a list row. If you change a value the list is grouped by (such as a
+cooldown) or a name it is sorted by, the row stays where it is, grouped rows show **↷**, and the
+footer offers **Regroup** (or **Re-sort**). The list also regroups the next time you open the tab.
 **Revert changes** restores one item (or removes an added item); it asks first when more than
 one field changed or the item is unsaved. No global
 Duplicate/Delete toolbar is used.
@@ -172,7 +196,7 @@ that differ within the group and optional values. A normal click also shows the
 tooltip; **Shift-click** or **double-click** a member card or context icon to open
 that member's individual editor in the current page. Clicking a member card, or pressing Enter or Space on it, pins its details as a small dialog whose
 **Open** button is reachable by keyboard (Esc closes it and returns focus to the card); the
-**Open** button also works with the mouse while hovering (32px on touch screens). A single touch
+**Open** button also works with the mouse while hovering (44px on touch screens). A single touch
 tap opens the member directly. **Ctrl-click** does not
 trigger current-page navigation; browser modifier behavior is preserved.
 Overrides remain a separate editing surface. A group editor can
@@ -180,11 +204,11 @@ batch-edit any field that has the same value across every group member. Group
 edits preserve each entry's **Hash**. Existing validation, individual editing,
 drafts, change review, and export workflows continue to apply.
 
-The list-header **+** creates a draft pinned above the sorted list. It is marked
-**DRAFT** and is **not a pending change**. Duplicates also start with empty identity
+The list-header **+** creates a draft as the first row of the list. It is marked
+**DRAFT** and is **not a pending change**; **Add to list** and **Discard** sit in the editor header. Duplicates also start with empty identity
 fields while retaining the copied numeric values and other properties. Drafts survive navigation within the
 workspace. A new draft shows no field errors until a field is left or **Add to list** is tried;
-the *n validation errors* count beside the button is always visible. **Add to list** with errors
+the *n validation errors* count shows under the draft's name in the header. **Add to list** with errors
 reveals them all and focuses the first. It is disabled while the identity hash is a duplicate.
 Adding sorts and selects the item; **Discard** asks first only when the draft differs from the
 value it started with, then drops the draft. Override drafts start with a single empty match selector. Set an effect before adding the draft. There is one draft per collection; finish/discard it before adding from
@@ -203,23 +227,44 @@ properties still use the spec defaults and validation.
 
 ### Override rules and activity values
 
-Each override contains ordered **Rules**. Use **Match** to choose an ability from this stat,
-a subclass from the Manifest, or a Super from the Super stat. Pick more than one selector
-to require them together. Leave all selectors blank to match every loadout. Use ↑ and ↓
-to change precedence and × to remove a rule. The last matching replacement wins.
+Each override contains ordered **Rules**, shown as a table. A rule is three lines: its selectors
+(**Ability**, **Subclass**, **Equipped Super**), then a **PvE** and a **PvP** line with one cell per
+effect (**Cooldown override**, **Cooldown scalar**, and the chunk-energy or active-regeneration
+override). Column names and their **ⓘ** help sit in the table header, which stays at the top while
+you scroll; so do **+ Rule** and a status line. In narrow panes each effect gets its own line with
+PvE and PvP cells instead. Every stored value is shown in full.
 
-Ability baselines, rule effects and base Mobility have compact **PvE** and **PvP** inputs.
-An empty PvP input uses the PvE value. For a PvP-only effect, enter a PvP value and
-leave PvE blank. Enter 0 explicitly when an effect sets a value to zero.
+The selectors offer only valid choices: the abilities registered in this stat, the Supers
+registered in the Super stat, and the playable subclasses (the full list opens at once). Type to
+filter, or paste a hash; a hash that is not registered stays unsaved and the status line says so
+(Esc restores the previous choice). An empty selector reads *Any ability* (or subclass, Super) and
+matches everything; Backspace on a selector clears it to *Any*. On touch screens the choices open
+in a sheet at the top of the screen with its own search field.
+
+The rule number (**1 ▾**) opens **Move to top / up / down / bottom**; the last matching replacement
+wins, so order matters. **⋯** offers **Duplicate rule** (inserted below, with its first selector
+focused), **Revert rule** and **Delete rule**; the status line then offers **Undo** for a few
+seconds. **+ Rule** inserts after the rule you were last working in (or at the end) and focuses
+its first selector. Changed cells show a cyan edge; a rule with an error shows a red edge and the
+status line names the first issue (all of them are in the validation list).
+
+Ability baselines and base Mobility show **PvE** and **PvP** side by side on one line.
+An empty PvP input shows the PvE value it inherits (for example **= 42**) and stores nothing;
+arrow keys and the steppers start from that inherited value. Type a PvP value to override it and
+clear it with **×** to inherit again. For a PvP-only rule effect, enter PvP and leave PvE empty
+(its placeholder reads **—**: no PvE effect). Enter 0 explicitly when an effect sets a value to zero.
 
 **Also matches** and **Boost requires all** use removable hash chips and a Manifest
 picker. Manual hash entry works without the Manifest. Quick jump finds override aliases
-as well as primary hashes. Numeric arrays show an input for each value, such as a recharge
+as well as primary hashes. A **Manifest hash** field shows the hash, **Pick item** and the
+resolved name in fixed positions, so the form does not move when the Manifest finishes loading.
+When the source **Name** differs from the Manifest name, the line under the label shows the
+Manifest name and **Use manifest name** beside the input copies it (it is greyed out otherwise). Numeric arrays show an input for each value, such as a recharge
 multiplier at **Charges stored: 0**.
 
 ### Cooldown context
 
-The **Activity** selector switches cooldowns and override comparisons between PvE and PvP.
+The **PvE | PvP** switch changes cooldowns and override comparisons between activities.
 PvP uses activity-specific values where available. The stat slider (labelled with the stat,
 for example *Grenade value*) and adjacent numeric input stay pinned above the scrolling
 content. An ability selection shows its cooldown at the selected stat and one before-to-after
@@ -240,7 +285,9 @@ Scaled results are always labeled **Cooldown at &lt;value&gt; &lt;Stat name&gt;*
 default 100.
 Stats without cooldown scaling, including Super, show **Base cooldown** and
 their fixed cooldown without a cooldown-stat slider.
-Use the **Subclass hash** or **Equipped Super** preview controls when an override has a loadout selector. Large tables scroll below their sticky header.
+**Subclass** and **Equipped Super** set the loadout used for rules with those selectors; they are
+always shown for stats whose overrides can match them. Large tables scroll below their sticky
+header. Below 1024px the context opens as a sheet from the one-line result in the item header.
 
 ### Movement
 
@@ -250,13 +297,16 @@ the shared curves (`WalkSpeed`, `TapJumpHeight`, `HoldJumpHeightMin`,
 draft, editor, and context layout. Source **RefType** chooses items, item categories, or armor sets for hash lookup and picking. **AlsoMatches** appears
 immediately after **Hash** and **RefType** in the source form. **Add from manifest**
 offers a definition table selector and sets RefType to match the result. For an armor set, fill in **Required pieces** and **Set perk hash**.
-Source Effects are spec-driven rows. **Values** and optional **BoostedValues**
-are small numeric inputs labelled by stack count starting at 1; core checks their
-lengths and effect-type uniqueness.
+Source **Effects** are a row table: each effect has its **Type** and **Posture** on one line,
+then **Values** (one input per stack count, starting at 1, with **+ Stack**) and optional
+**Boosted values** directly below. **+ Effect** picks the first effect type the source does not
+use yet. Core checks their lengths and effect-type uniqueness.
 
 The speed preview uses the current validated Movement data and core
-`movementSpeed` / `movementJumpHeight`. Pick a class and PvE/PvP to compare Mobility, Sprint, all three directions in both postures, Tap jump, and the frame-rate-dependent Hold jump range.
-Activate sources explicitly and set their stack counts. For armor sets, use **Equipped pieces** to preview whether the bonus activates. **Boosted** marks the source's prerequisite equipment as equipped. Loadout
+`movementSpeed` / `movementJumpHeight`. Pick a class and PvE/PvP (one-click switches) to compare Mobility, Sprint, all three directions in both postures, Tap jump, and the frame-rate-dependent Hold jump range.
+Activate sources explicitly and set their stack counts. Every source row shows its piece count,
+stack and **Boosted** controls at all times, greyed out until the source is active, so ticking a
+source never changes the list. For armor sets, use **Equipped pieces** to preview whether the bonus activates. **Boosted** marks the source's prerequisite equipment as equipped. Loadout
 compatibility is not inferred: select only applicable sources, not both
 Lightweight Frame and MIDA Synergy for the same weapon.
 
@@ -265,11 +315,10 @@ to two decimal places. The **Δ vs no sources** heading gives each speed's signe
 same class and activity with no active optional sources. A stat row shows **Capped: Forward** (or
 Strafe or Crouch) only when a cap actually limits that speed.
 The open preview and its class, activity, and source selections follow you between **Rules**,
-**Classes**, and **Sources**. On phones, open **Speed preview** from either the list or
-the selected item. Validation errors pause the preview and keep those selections.
-On taller screens the active-source controls scroll below the summary. On short screens
-the whole preview scrolls and the close button stays visible. Closing the preview returns
-focus to **Speed preview**.
+**Classes**, and **Sources**. Below 1024px the header shows a one-line result
+(*Hunter · PvE · Mobility 70 · Walk 7.00 m/s*); select it to open the preview as a sheet, which
+scrolls as one pane. Validation errors pause the preview and keep those selections.
+Closing the sheet returns focus to the result line.
 
 ### English text
 
@@ -278,7 +327,8 @@ input, and ability selector remain pinned, except at 600px and below, where they
 names (*Base stat tooltip*) with the locale ID beside them in dimmed monospace text. Each collapsible locale row has its textarea and
 live preview side by side at desktop widths. The preview uses the selected ability's
 base data only and does not apply overrides. Placeholder validation and rendering
-use core; unknown/unavailable placeholders remain visible in the preview. Text
+use core; unknown/unavailable placeholders remain visible in the preview. The line under each
+textarea shows how many placeholders the text uses, or the first placeholder problem. Text
 values associated with a specific entry can also be edited from that entry's own
 tab. Where an associated entry's name can be resolved, the Text tab shows the name
 while keeping its identifier or fallback visible. Unassociated entries retain

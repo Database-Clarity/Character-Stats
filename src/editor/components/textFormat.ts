@@ -29,3 +29,8 @@ export function sentenceCase(key: string): string {
 export function singular(label: string): string {
     return /ies$/i.test(label) ? label.replace(/ies$/i, 'y') : label.replace(/(?<!s)s$/i, '');
 }
+
+/** Counter text for fixed-width badges: at most three characters (`99+`). */
+export function badgeCount(count: number): string {
+    return count > 99 ? '99+' : String(count);
+}

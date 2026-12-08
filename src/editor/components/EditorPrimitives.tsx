@@ -1,26 +1,43 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useId,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { equal } from '../state/editing';
 import { NumberInput } from './NumberInput';
-import {
-    OUTLINE_FLOATING_MAX,
-    OUTLINE_SHORT_MAX,
-    initialOutlineOpen,
-    outlineDefaultOpen,
-} from './outlineDefault';
 
-export function useDockedContext(): boolean {
-    const [docked, setDocked] = useState(
-        () => typeof window === 'undefined' || window.matchMedia('(min-width: 1280px)').matches,
+/** Context (cooldown context, Speed preview) is a docked column from 1024px up (classes XL, L). */
+export const DOCKED_CONTEXT_QUERY = '(min-width: 1024px)';
+/** The outline is a fixed rail at XL; below that it opens as a popover from the tab row. */
+export const OUTLINE_RAIL_QUERY = '(min-width: 1280px)';
+/** Layout class S: one drill-in column that scrolls as a whole. Keep in sync with styles.css. */
+export const PHONE_LAYOUT_QUERY = '(max-width: 699px), (max-height: 500px)';
+
+export function useMediaMatch(query: string): boolean {
+    const [matches, setMatches] = useState(
+        () => typeof window === 'undefined' || window.matchMedia(query).matches,
     );
     useEffect(() => {
-        const query = window.matchMedia('(min-width: 1280px)');
-        const update = () => setDocked(query.matches);
-        query.addEventListener('change', update);
+        const media = window.matchMedia(query);
+        const update = () => setMatches(media.matches);
+        media.addEventListener('change', update);
         update();
-        return () => query.removeEventListener('change', update);
-    }, []);
-    return docked;
+        return () => media.removeEventListener('change', update);
+    }, [query]);
+    return matches;
 }
+
+export function useDockedContext(): boolean {
+    return useMediaMatch(DOCKED_CONTEXT_QUERY);
+}
+
+/** Where a page can place controls in the stat's tab row (the outline popover trigger). */
+export const TabRowSlotContext = createContext<HTMLElement | null>(null);
 
 export function Collapse({
     storageKey,
@@ -125,6 +142,7 @@ export function StatControl({
                 />
                 <NumberInput
                     aria-label={`${label} number`}
+                    inputMode="numeric"
                     step={1}
                     constraints={{ min: 0, max: 200 }}
                     value={value}
@@ -134,9 +152,6 @@ export function StatControl({
         </div>
     );
 }
-/** Explicit outline open/closed choices by page label, kept for the session. */
-const outlineChoices = new Map<string, boolean>();
-
 /** The nearest element (itself included) that scrolls vertically; null means the viewport. */
 function scrollingAncestor(element: HTMLElement | null): HTMLElement | null {
     for (let node = element; node; node = node.parentElement) {
@@ -144,6 +159,25 @@ function scrollingAncestor(element: HTMLElement | null): HTMLElement | null {
         if (overflow === 'auto' || overflow === 'scroll') return node;
     }
     return null;
+}
+
+/**
+ * Opens or closes every section while keeping the first visible section at the same viewport
+ * offset, so Collapse all / Expand all never throw away the reading position.
+ */
+export function toggleSectionsKeepingAnchor(page: HTMLElement, open: boolean): void {
+    const scroller = scrollingAncestor(page) ?? document.scrollingElement;
+    const viewTop =
+        scroller instanceof HTMLElement && scroller !== document.scrollingElement
+            ? scroller.getBoundingClientRect().top
+            : 0;
+    const anchor = Array.from(page.querySelectorAll<HTMLElement>('[data-outline]')).find(
+        (section) => section.getBoundingClientRect().bottom > viewTop + 1,
+    );
+    const before = anchor?.getBoundingClientRect().top;
+    page.querySelectorAll('details').forEach((details) => (details.open = open));
+    if (!anchor || before === undefined || !scroller) return;
+    scroller.scrollTop += anchor.getBoundingClientRect().top - before;
 }
 
 export function LongPage({
@@ -157,43 +191,12 @@ export function LongPage({
 }) {
     const root = useRef<HTMLDivElement>(null);
     const [active, setActive] = useState(items[0]?.id);
-    const [outlineOpen, setOutlineOpen] = useState(() =>
-        initialOutlineOpen(
-            typeof window === 'undefined' ? 0 : window.innerWidth,
-            items.length,
-            outlineChoices.get(label),
-        ),
-    );
-    // Whether the layout scrolls `.long-content` or an ancestor (phones); bumps to re-observe.
-    const [layout, setLayout] = useState(0);
-    // An explicit toggle survives the short-outline breakpoint and page changes (above the
-    // floating breakpoint); the floating outline always resets.
-    const chose = useRef(outlineChoices.has(label)),
-        entries = useRef(items.length);
-    entries.current = items.length;
-    useEffect(() => {
-        const reset = () => setOutlineOpen(outlineDefaultOpen(window.innerWidth, entries.current));
-        const floating = window.matchMedia(`(max-width: ${OUTLINE_FLOATING_MAX}px)`),
-            short = window.matchMedia(`(max-width: ${OUTLINE_SHORT_MAX}px)`),
-            phone = window.matchMedia('(max-width: 600px)');
-        const onFloating = () => {
-            chose.current = false;
-            outlineChoices.delete(label);
-            reset();
-        };
-        const onPhone = () => setLayout((n) => n + 1);
-        const onShort = () => {
-            if (!chose.current) reset();
-        };
-        floating.addEventListener('change', onFloating);
-        short.addEventListener('change', onShort);
-        phone.addEventListener('change', onPhone);
-        return () => {
-            floating.removeEventListener('change', onFloating);
-            short.removeEventListener('change', onShort);
-            phone.removeEventListener('change', onPhone);
-        };
-    }, [label]);
+    const rail = useMediaMatch(OUTLINE_RAIL_QUERY);
+    const phone = useMediaMatch(PHONE_LAYOUT_QUERY);
+    const slot = useContext(TabRowSlotContext);
+    const [popoverOpen, setPopoverOpen] = useState(false);
+    const popoverId = useId();
+    const popoverRoot = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const observer = new IntersectionObserver(
             (entries) => {
@@ -206,71 +209,109 @@ export function LongPage({
         );
         root.current?.querySelectorAll('[data-outline]').forEach((el) => observer.observe(el));
         return () => observer.disconnect();
-    }, [items.map((i) => i.id).join('|'), layout]);
-    function toggle(open: boolean) {
-        root.current?.querySelectorAll('details').forEach((d) => (d.open = open));
+    }, [items.map((i) => i.id).join('|'), phone]);
+    useEffect(() => {
+        if (!popoverOpen) return;
+        const close = (event: PointerEvent) => {
+            if (!popoverRoot.current?.contains(event.target as Node)) setPopoverOpen(false);
+        };
+        document.addEventListener('pointerdown', close);
+        return () => document.removeEventListener('pointerdown', close);
+    }, [popoverOpen]);
+    useEffect(() => {
+        if (rail) setPopoverOpen(false);
+    }, [rail]);
+    function goTo(id: string) {
+        const el = Array.from(
+            root.current?.querySelectorAll<HTMLElement>('[data-outline]') ?? [],
+        ).find((e) => e.dataset.outline === id);
+        if (!el) return;
+        el.querySelector('details')?.setAttribute('open', '');
+        el.scrollIntoView({
+            block: 'start',
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? 'instant'
+                : 'smooth',
+        });
+        if (!rail) {
+            setPopoverOpen(false);
+            const target =
+                el.querySelector<HTMLElement>('summary') ??
+                el.querySelector<HTMLElement>('input, select, textarea, button:not(.revert-field)');
+            if (target) target.focus({ preventScroll: true });
+            else {
+                el.tabIndex = -1;
+                el.focus({ preventScroll: true });
+            }
+        }
     }
-    return (
-        <div className="long-page">
-            <details
-                className="outline-shell"
-                open={outlineOpen}
-                onToggle={(event) => setOutlineOpen(event.currentTarget.open)}
-            >
-                <summary
-                    className="outline-heading"
-                    onClick={() => {
-                        chose.current = true;
-                        if (window.innerWidth > OUTLINE_FLOATING_MAX)
-                            outlineChoices.set(label, !outlineOpen);
-                    }}
+    const nav = (
+        <nav className="outline" aria-label={`${label} outline`}>
+            {items.map((item) => (
+                <button
+                    key={item.id}
+                    aria-current={active === item.id ? 'location' : undefined}
+                    onClick={() => goTo(item.id)}
                 >
-                    On this page
-                </summary>
-                <nav className="outline" aria-label={`${label} outline`}>
-                    {items.map((item) => (
+                    {item.label}
+                </button>
+            ))}
+            <div className="outline-actions">
+                <button
+                    onClick={() => root.current && toggleSectionsKeepingAnchor(root.current, false)}
+                >
+                    Collapse all
+                </button>
+                <button
+                    onClick={() => root.current && toggleSectionsKeepingAnchor(root.current, true)}
+                >
+                    Expand all
+                </button>
+            </div>
+        </nav>
+    );
+    return (
+        <div className={`long-page${rail ? ' has-outline-rail' : ''}`}>
+            {rail ? (
+                <aside className="outline-shell">
+                    <h2 className="outline-heading">On this page</h2>
+                    {nav}
+                </aside>
+            ) : (
+                slot &&
+                createPortal(
+                    <div className="outline-popover-root" ref={popoverRoot}>
                         <button
-                            key={item.id}
-                            title={item.title ?? item.label}
-                            aria-current={active === item.id ? 'location' : undefined}
-                            onClick={() => {
-                                const el = Array.from(
-                                    root.current?.querySelectorAll<HTMLElement>('[data-outline]') ??
-                                        [],
-                                ).find((e) => e.dataset.outline === item.id);
-                                if (!el) return;
-                                el.querySelector('details')?.setAttribute('open', '');
-                                el.scrollIntoView({
-                                    block: 'start',
-                                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
-                                        .matches
-                                        ? 'instant'
-                                        : 'smooth',
-                                });
-                                if (window.matchMedia('(max-width: 1100px)').matches) {
-                                    setOutlineOpen(false);
-                                    const target =
-                                        el.querySelector<HTMLElement>('summary') ??
-                                        el.querySelector<HTMLElement>(
-                                            'input, select, textarea, button:not(.revert-field)',
-                                        );
-                                    if (target) target.focus({ preventScroll: true });
-                                    else {
-                                        el.tabIndex = -1;
-                                        el.focus({ preventScroll: true });
-                                    }
+                            type="button"
+                            className="outline-trigger"
+                            aria-expanded={popoverOpen}
+                            aria-controls={popoverId}
+                            onClick={() => setPopoverOpen(!popoverOpen)}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Escape') setPopoverOpen(false);
+                            }}
+                        >
+                            Outline <span aria-hidden="true">▾</span>
+                        </button>
+                        <div
+                            id={popoverId}
+                            className="outline-popover"
+                            hidden={!popoverOpen}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Escape') {
+                                    setPopoverOpen(false);
+                                    popoverRoot.current
+                                        ?.querySelector<HTMLElement>('.outline-trigger')
+                                        ?.focus();
                                 }
                             }}
                         >
-                            {item.label}
-                        </button>
-                    ))}
-                    <div className="outline-actions">
-                        <button onClick={() => toggle(false)}>Collapse all</button>
-                        <button onClick={() => toggle(true)}>Expand all</button>
-                    </div>
-                </nav>
-            </details>
+                            {nav}
+                        </div>
+                    </div>,
+                    slot,
+                )
+            )}
             <div className="scroll-pane long-content" ref={root}>
                 {children}
             </div>

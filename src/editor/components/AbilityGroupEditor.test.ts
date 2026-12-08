@@ -38,7 +38,6 @@ describe('cooldown group member details', () => {
                 file: 'sources/stats/grenade.json',
                 savedById: new Map(),
                 getManifestName: (hash) => (hash === 2 ? 'Manifest name' : undefined),
-                hasContext: false,
                 contextOpen: false,
                 onToggleContext: () => {},
                 onBack: () => {},

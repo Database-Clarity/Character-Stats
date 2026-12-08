@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 export interface ItemAction {
     label: string;
@@ -13,6 +13,8 @@ export function ItemMenu({
     onSignalHandled,
     tabStop = true,
     focusOnClose,
+    trigger: triggerContent = '⋯',
+    triggerClassName = 'icon-button',
 }: {
     actions: ItemAction[];
     label: string;
@@ -23,6 +25,9 @@ export function ItemMenu({
     tabStop?: boolean;
     /** Where focus goes when the menu closes; defaults to the trigger. */
     focusOnClose?: () => HTMLElement | null | undefined;
+    /** Visible trigger content; the accessible name is always `label`. */
+    trigger?: ReactNode;
+    triggerClassName?: string;
 }) {
     const menuId = useId();
     const [open, setOpen] = useState(false);
@@ -106,7 +111,7 @@ export function ItemMenu({
         >
             <button
                 ref={trigger}
-                className="icon-button menu-trigger"
+                className={`${triggerClassName} menu-trigger`}
                 aria-label={label}
                 tabIndex={tabStop ? undefined : -1}
                 aria-haspopup="menu"
@@ -114,7 +119,7 @@ export function ItemMenu({
                 aria-controls={open ? menuId : undefined}
                 onClick={() => setOpen(!open)}
             >
-                ⋯
+                {triggerContent}
             </button>
             {open &&
                 createPortal(

@@ -6,6 +6,7 @@ import { Collapse } from './EditorPrimitives';
 import { numberStep } from './numberStep';
 import { NumberInput } from './NumberInput';
 import { changedSegmentKeys } from './curveChanges';
+import { numericInputMode } from './valueState';
 
 export default function SegmentRow({
     file,
@@ -109,6 +110,7 @@ export default function SegmentRow({
                                 <NumberInput
                                     data-changed={changed.has('Value') || undefined}
                                     aria-label={`${fieldLabel} segment ${index + 1} Value`}
+                                    inputMode={numericInputMode(itemConstraints, false)}
                                     step={numberStep(segment.Value, { precision })}
                                     constraints={itemConstraints}
                                     value={Number.isFinite(segment.Value) ? segment.Value : ''}
@@ -186,6 +188,11 @@ export default function SegmentRow({
                                             ) || undefined
                                         }
                                         aria-label={`${fieldLabel} segment ${index + 1} point ${pointIndex} ${axis === 0 ? 'stat value' : 'Value'}`}
+                                        inputMode={
+                                            axis === 0
+                                                ? numericInputMode({ min: domain[0] }, true)
+                                                : numericInputMode(itemConstraints, false)
+                                        }
                                         step={numberStep(point[axis], { precision }, axis === 0)}
                                         constraints={
                                             axis === 0

@@ -40,10 +40,18 @@ import {
     type NavigationMode,
 } from './components/navigationHistory';
 import { RepositoryMenu } from './components/RepositoryMenu';
-import { ValidationPanel } from './components/ValidationPanel';
+import { ValidationStatus, navigableIssues } from './components/ValidationPanel';
+import { ReasonButton } from './components/ReasonButton';
+import { useVisualViewport } from './components/useVisualViewport';
+import { badgeCount } from './components/textFormat';
 
-/** Narrow or short viewports use the compact shell; keep in sync with the CSS media query. */
-const compactShellQuery = '(max-width: 800px), (max-height: 500px)';
+/**
+ * Phones and landscape phones (layout class S) use the drill-in shell with the stat strip and a
+ * bottom action bar; keep in sync with the CSS media queries in `styles.css`.
+ */
+const compactShellQuery = '(max-width: 699px), (max-height: 500px)';
+/** Below this width the validation list is a sheet over the editor rather than the context column. */
+const sheetQuery = '(max-width: 1023px)';
 function useMediaQuery(query: string) {
     const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
     useEffect(() => {
@@ -116,9 +124,10 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             Object.keys(state.itemDrafts).length > 0 ||
             Object.keys(state.drafts).length > 0,
     );
-    const recoveryError = useEditorSelector((state) => state.recovery.error);
-    const recoveryNotice = useEditorSelector((state) => state.recovery.notice);
-    const dismissRecoveryNotice = useEditorSelector((state) => state.recovery.dismissNotice);
+    const issues = useEditorSelector((state) => state.issues);
+    const sources = useEditorSelector((state) => state.sources);
+    const [statusOpen, setStatusOpen] = useState(false);
+    const issueCursor = useRef(-1);
     const [navigationSelection, setNavigationSelection] = useState<EditorNavigationSelection>(
             initialNavigationSelection,
         ),
@@ -226,6 +235,24 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         setRequest({ ...target, sequence: Date.now() });
         setDialog(null);
     }
+    /** F8 / Shift+F8 and the status chip halves: go to the next or previous validation issue. */
+    function stepIssue(direction: 1 | -1) {
+        const list = navigableIssues(issues, sources);
+        if (!list.length) return;
+        const current = Math.min(issueCursor.current, list.length - 1);
+        const index =
+            current < 0
+                ? direction > 0
+                    ? 0
+                    : list.length - 1
+                : (current + direction + list.length) % list.length;
+        issueCursor.current = index;
+        go(list[index]!.target);
+    }
+    function goIssue(target: ChangeTarget) {
+        if (window.matchMedia(sheetQuery).matches) setStatusOpen(false);
+        go(target);
+    }
     function goChange(change: EditorChange) {
         setCurrentChange(change.id);
         go(change);
@@ -265,8 +292,8 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         if (hasUnsavedWork) window.addEventListener('beforeunload', listener);
         return () => window.removeEventListener('beforeunload', listener);
     }, [hasUnsavedWork]);
-    const latest = useRef({ next, selectStat, dialog, disconnecting });
-    latest.current = { next, selectStat, dialog, disconnecting };
+    const latest = useRef({ next, selectStat, stepIssue, dialog, disconnecting });
+    latest.current = { next, selectStat, stepIssue, dialog, disconnecting };
     useEffect(() => {
         const workspace = workspaceRef.current;
         if (!workspace) return;
@@ -289,6 +316,9 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
                 event.preventDefault();
                 setDialog('jump');
+            } else if (event.key === 'F8' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+                event.preventDefault();
+                latest.current.stepIssue(event.shiftKey ? -1 : 1);
             } else if (event.altKey && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
                 event.preventDefault();
                 latest.current.next(event.key === 'ArrowDown' ? 1 : -1);
@@ -394,15 +424,21 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                     <strong>Clarity</strong>
                     <span>data editor</span>
                 </div>
-                <button
-                    className="quick-jump-button"
-                    onClick={() => setDialog('jump')}
-                    title="Quick jump (Ctrl+K)"
-                    aria-keyshortcuts="Control+K"
-                >
-                    Jump… <kbd>Ctrl K</kbd>
-                </button>
-                <div className="toolbar">
+                {/* On phones this group becomes the bottom action bar (fixed, outside the flow). */}
+                <div className="primary-actions" role="group" aria-label="Editor actions">
+                    <button
+                        className="quick-jump-button"
+                        onClick={() => setDialog('jump')}
+                        aria-keyshortcuts="Control+K"
+                    >
+                        <span>Jump…</span> <kbd>Ctrl K</kbd>
+                    </button>
+                    <ValidationStatus
+                        open={statusOpen}
+                        onOpenChange={setStatusOpen}
+                        onGo={goIssue}
+                        onStep={stepIssue}
+                    />
                     <div className="change-controls">
                         <button
                             className={
@@ -410,55 +446,66 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                                     ? 'changes-indicator has-changes'
                                     : 'changes-indicator'
                             }
+                            aria-label={`Changes: ${changes.length}`}
                             onClick={() => setDialog('pending')}
                         >
-                            <span aria-hidden="true">◉</span> Changes{' '}
-                            <span className="count-badge">{changes.length}</span>
+                            <span aria-hidden="true">Changes</span>
+                            <span className="count-badge" aria-hidden="true">
+                                {badgeCount(changes.length)}
+                            </span>
                         </button>
                         <button
-                            className="icon-button"
+                            className="icon-button change-step"
                             aria-label="Previous change"
-                            title="Previous change (Alt+↑)"
+                            aria-keyshortcuts="Alt+ArrowUp"
                             disabled={!changes.length}
                             onClick={() => next(-1)}
                         >
-                            ↑
+                            ‹
                         </button>
                         <button
-                            className="icon-button"
+                            className="icon-button change-step"
                             aria-label="Next change"
-                            title="Next change (Alt+↓)"
+                            aria-keyshortcuts="Alt+ArrowDown"
                             disabled={!changes.length}
                             onClick={() => next(1)}
                         >
-                            ↓
+                            ›
                         </button>
                     </div>
-                    <button
-                        className="primary"
-                        disabled={source.readOnly || !hasDirtyFiles}
+                    <ReasonButton
+                        className="primary save-button"
+                        reason={
+                            source.readOnly
+                                ? 'Local dev data is read-only, so it cannot be saved.'
+                                : !hasDirtyFiles
+                                  ? 'Nothing to save: no source file differs from the branch.'
+                                  : undefined
+                        }
                         onClick={() => setDialog('save')}
-                        title="Writes source edits (sources/, locale/en.json) to the branch, or opens a PR. On master this redeploys the site and sends English text to Crowdin; the data apps download does not change."
                     >
                         Save
-                    </button>
-                    <button
-                        disabled={source.readOnly}
+                    </ReasonButton>
+                </div>
+                <div className="toolbar">
+                    <ReasonButton
+                        className="publish-button"
+                        reason={
+                            source.readOnly
+                                ? 'Local dev data is read-only, so it cannot be published.'
+                                : undefined
+                        }
                         onClick={() => setDialog('publish')}
-                        title="Regenerates the data apps download (versions/<v>/ and update.json) from committed source edits. On master it also redeploys the site."
                     >
                         Publish
-                    </button>
-                    <div className="toolbar-manifest">
-                        <ManifestStatusBadge />
-                    </div>
+                    </ReasonButton>
+                    <ManifestStatusBadge />
                     <RepositoryMenu
                         accountLabel={accountLabel}
                         sourceLabel={source.label}
                         actions={
                             compactShell
                                 ? [
-                                      { label: 'Jump…', run: () => setDialog('jump') },
                                       {
                                           label: 'Publish',
                                           disabled: source.readOnly,
@@ -536,42 +583,31 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                                 <ManifestIcon hash={item.hash} size={20} decorative />
                             )}
                             <span>{item.name}</span>
-                            {count > 0 && <span className="count-badge">{count}</span>}
+                            {count > 0 && (
+                                <span className="count-badge" aria-label={`${count} changes`}>
+                                    {badgeCount(count)}
+                                </span>
+                            )}
                         </button>
                     );
                 })}
                 <div className="sidebar-footer">
                     <span className="status-dot" />
-                    {source.readOnly ? 'Local dev data' : 'Connected to GitHub'}
+                    <span className="sidebar-source">
+                        {source.readOnly ? 'Local dev data' : 'Connected to GitHub'}
+                    </span>
                     <p className="help">
                         Ctrl K · Quick jump
                         <br />
                         Alt ↑ / ↓ · Changes
+                        <br />
+                        F8 · Next issue
                         <br />
                         Ctrl+Alt + scroll · Navigate stats
                     </p>
                 </div>
             </nav>
             <main id="main" className="main" tabIndex={-1}>
-                {recoveryError && (
-                    <p role="alert" className="error">
-                        {recoveryError}
-                    </p>
-                )}
-                {recoveryNotice && (
-                    <p role="status" className="recovery-notice">
-                        <span>{recoveryNotice}</span>
-                        <button
-                            type="button"
-                            className="icon-button"
-                            aria-label="Dismiss notice"
-                            onClick={dismissRecoveryNotice}
-                        >
-                            ×
-                        </button>
-                    </p>
-                )}
-                <ValidationPanel onGo={go} />
                 {file ? (
                     <Suspense fallback={<p role="status">Loading editor…</p>}>
                         <StatView
@@ -620,6 +656,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
     );
 }
 export default function App() {
+    useVisualViewport();
     const [session] = useState(() => new OAuthSession());
     const [signingOut, setSigningOut] = useState(false);
     const [signOutError, setSignOutError] = useState('');

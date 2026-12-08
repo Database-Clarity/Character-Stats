@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isRecord, type EntitySpec } from '../../core';
 import {
     updateEntityGroupField,
@@ -23,7 +23,7 @@ export function AbilityGroupEditor({
     file,
     savedById,
     getManifestName,
-    hasContext,
+    contextSummary,
     contextOpen,
     contextId,
     onToggleContext,
@@ -40,7 +40,7 @@ export function AbilityGroupEditor({
     file: string;
     savedById: Map<string, Record<string, unknown>>;
     getManifestName(hash: number, member: Record<string, unknown>): string | undefined;
-    hasContext: boolean;
+    contextSummary?: ReactNode;
     contextOpen: boolean;
     contextId?: string;
     onToggleContext(): void;
@@ -88,26 +88,25 @@ export function AbilityGroupEditor({
         <section className="item-editor" aria-label={`Edit ${group.name.toLowerCase()} group`}>
             <header className="pane-header editor-header">
                 <button className="list-back" type="button" onClick={onBack}>
-                    ← List
+                    ‹ List
                 </button>
-                <div className="cooldown-group-title">
+                <div className="editor-heading cooldown-group-title">
                     <strong className="editor-title" tabIndex={-1}>
                         {group.name} group
                     </strong>
-                    <span className="muted">
+                    <span className="muted editor-subline">
                         {members.length} entries · {value}
                         {group.unit && ` ${group.unit}`}
                     </span>
-                </div>
-                <div className="toolbar">
-                    {hasContext && (
+                    {contextSummary && (
                         <button
-                            className="context-toggle"
+                            type="button"
+                            className="context-summary"
                             aria-expanded={contextOpen}
                             aria-controls={contextId}
                             onClick={onToggleContext}
                         >
-                            Context
+                            {contextSummary}
                         </button>
                     )}
                 </div>

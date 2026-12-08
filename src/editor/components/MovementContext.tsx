@@ -5,6 +5,7 @@ import { structuralFileIssues } from '../state/structuralValidation';
 import { HashIdentity } from './ManifestUI';
 import { formatMovementSpeed } from './previewData';
 import { sentenceCase } from './textFormat';
+import { Segmented } from './Segmented';
 import {
     calculateMovementStats,
     formatMovementDelta,
@@ -23,6 +24,54 @@ export function useMovementScenario() {
 }
 
 type MovementScenario = ReturnType<typeof useMovementScenario>;
+
+/**
+ * The one-line Speed preview result shown in the editor header below 1024px, where the preview
+ * itself opens as a sheet. It reads the shared scenario, so it matches the open preview.
+ */
+export function movementSummaryText(value: unknown, scenario: MovementScenario): string {
+    if (
+        structuralFileIssues(MOVEMENT_FILE, value).some((issue) => issue.severity === 'error') ||
+        !isRecord(value) ||
+        !Array.isArray(value.Classes) ||
+        !Array.isArray(value.Sources)
+    )
+        return 'Speed preview paused: fix Movement errors';
+    const source = value as unknown as MovementSource;
+    const classHash = scenario.classHash ?? source.Classes[0]?.ClassHash ?? 0;
+    const active = reconcileMovementSources(scenario.activeState, source.Sources);
+    const stats = calculateMovementStats(source, classHash, scenario.activity, active);
+    const mobility = stats.find((stat) => stat.key === 'mobility')?.value;
+    const walk = stats.find((stat) => stat.key === 'walk')?.value;
+    const className =
+        source.Classes.find((entry) => entry.ClassHash === classHash)?.Name ?? 'Class';
+    const sources = Object.keys(active).length;
+    return [
+        className,
+        scenario.activity === 'PVP' ? 'PvP' : 'PvE',
+        mobility === undefined ? undefined : `Mobility ${formatMovementStat(mobility)}`,
+        walk === undefined ? undefined : `Walk ${formatMovementSpeed(walk)} m/s`,
+        sources ? `${sources} active` : undefined,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+}
+
+export function MovementSummary({
+    value,
+    scenario,
+}: {
+    value: unknown;
+    scenario: MovementScenario;
+}) {
+    const text = useMemo(() => movementSummaryText(value, scenario), [value, scenario]);
+    return (
+        <>
+            <span className="context-summary-label">Speed preview</span>
+            <span className="context-summary-text">{text}</span>
+        </>
+    );
+}
 
 export function MovementContext({
     value,
@@ -99,34 +148,25 @@ function MovementControls({
                 <h2>Speed preview</h2>
             </header>
             <section className="movement-settings" aria-label="Global movement settings">
-                <label className="inline">
-                    Class
-                    <select
-                        aria-label="Preview class"
-                        value={classHash}
-                        onChange={(e) => setClassHash(Number(e.target.value))}
-                    >
-                        {!source.Classes.some((entry) => entry.ClassHash === classHash) && (
-                            <option value={classHash}>Choose class</option>
-                        )}
-                        {source.Classes.map((entry) => (
-                            <option key={entry.ClassHash} value={entry.ClassHash}>
-                                {entry.Name}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <label className="inline">
-                    Activity
-                    <select
-                        aria-label="Activity"
-                        value={activity}
-                        onChange={(e) => setActivity(e.target.value === 'PVP' ? 'PVP' : 'PVE')}
-                    >
-                        <option value="PVE">PvE</option>
-                        <option value="PVP">PvP</option>
-                    </select>
-                </label>
+                <Segmented
+                    label="Preview class"
+                    value={String(classHash)}
+                    options={source.Classes.map((entry) => ({
+                        value: String(entry.ClassHash),
+                        label: entry.Name,
+                    }))}
+                    fallbackSelect
+                    onChange={(next) => setClassHash(Number(next))}
+                />
+                <Segmented
+                    label="Preview activity"
+                    value={activity}
+                    options={[
+                        { value: 'PVE', label: 'PvE' },
+                        { value: 'PVP', label: 'PvP' },
+                    ]}
+                    onChange={(next) => setActivity(next === 'PVP' ? 'PVP' : 'PVE')}
+                />
             </section>
             <section
                 className="movement-summary"
@@ -206,9 +246,14 @@ function MovementControls({
                 <div className="scroll-pane movement-source-list">
                     {source.Sources.map((entry) => {
                         const state = active[entry.Hash];
+                        const stackCount = movementStackCount(entry, state?.boosted ?? false);
                         return (
-                            <div className="movement-source" key={entry.Hash}>
-                                <label className="check">
+                            <div
+                                className="movement-source"
+                                data-active={state ? true : undefined}
+                                key={entry.Hash}
+                            >
+                                <label className="check movement-source-toggle">
                                     <input
                                         type="checkbox"
                                         aria-label={`Activate ${entry.Name}`}
@@ -232,86 +277,80 @@ function MovementControls({
                                         compact
                                     />
                                 </label>
-                                <small className="muted">
-                                    {entry.RequiredPieces === undefined
-                                        ? sentenceCase(entry.Activation)
-                                        : `${entry.RequiredPieces} pieces required`}
-                                </small>
-                                {state && (
-                                    <div className="movement-source-controls">
-                                        {entry.RequiredPieces !== undefined && (
-                                            <label className="inline">
-                                                Equipped pieces
-                                                <input
-                                                    type="number"
-                                                    min={0}
-                                                    step={1}
-                                                    value={state.equippedPieces ?? 0}
-                                                    onChange={(event) => {
-                                                        const pieces =
-                                                            event.currentTarget.valueAsNumber;
-                                                        if (
-                                                            Number.isSafeInteger(pieces) &&
-                                                            pieces >= 0
-                                                        )
-                                                            update(entry.Hash, {
-                                                                equippedPieces: pieces,
-                                                            });
-                                                    }}
-                                                />
-                                            </label>
-                                        )}
-                                        {movementStackCount(entry, state.boosted) > 1 && (
-                                            <div className="movement-stack-control">
-                                                <span>Stacks</span>
-                                                <div
-                                                    className="movement-stack-options"
-                                                    role="group"
-                                                    aria-label={`${entry.Name} stacks`}
-                                                >
-                                                    {Array.from(
-                                                        {
-                                                            length: movementStackCount(
-                                                                entry,
-                                                                state.boosted,
-                                                            ),
-                                                        },
-                                                        (_, index) => index + 1,
-                                                    ).map((stacks) => (
-                                                        <button
-                                                            key={stacks}
-                                                            type="button"
-                                                            aria-label={`${entry.Name}, ${stacks} stack${stacks === 1 ? '' : 's'}`}
-                                                            aria-pressed={state.stacks === stacks}
-                                                            onClick={() =>
-                                                                update(entry.Hash, { stacks })
-                                                            }
-                                                        >
-                                                            {stacks}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-                                        {!!entry.BoostRequiresAll?.length && (
-                                            <label
-                                                className="check"
-                                                title={`Requires all: ${entry.BoostRequiresAll.join(', ')}`}
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={state.boosted}
-                                                    onChange={(e) =>
+                                {/* Fixed control slots: rendered for every source and disabled
+                                    until it is active, so ticking a source never grows its row. */}
+                                <div className="movement-source-controls">
+                                    <small className="muted movement-source-activation">
+                                        {entry.RequiredPieces === undefined
+                                            ? sentenceCase(entry.Activation)
+                                            : `${entry.RequiredPieces} pieces required`}
+                                    </small>
+                                    {entry.RequiredPieces !== undefined && (
+                                        <label className="inline movement-pieces">
+                                            Pieces
+                                            <input
+                                                type="number"
+                                                inputMode="numeric"
+                                                aria-label={`${entry.Name} equipped pieces`}
+                                                min={0}
+                                                step={1}
+                                                disabled={!state}
+                                                value={state?.equippedPieces ?? 0}
+                                                onChange={(event) => {
+                                                    const pieces =
+                                                        event.currentTarget.valueAsNumber;
+                                                    if (Number.isSafeInteger(pieces) && pieces >= 0)
                                                         update(entry.Hash, {
-                                                            boosted: e.target.checked,
-                                                        })
-                                                    }
-                                                />
-                                                Boosted
-                                            </label>
-                                        )}
-                                    </div>
-                                )}
+                                                            equippedPieces: pieces,
+                                                        });
+                                                }}
+                                            />
+                                        </label>
+                                    )}
+                                    {stackCount > 1 && (
+                                        <div
+                                            className="movement-stack-options"
+                                            role="group"
+                                            aria-label={`${entry.Name} stacks`}
+                                        >
+                                            <span aria-hidden="true">Stacks</span>
+                                            {Array.from(
+                                                { length: stackCount },
+                                                (_, index) => index + 1,
+                                            ).map((stacks) => (
+                                                <button
+                                                    key={stacks}
+                                                    type="button"
+                                                    disabled={!state}
+                                                    aria-label={`${entry.Name}, ${stacks} stack${stacks === 1 ? '' : 's'}`}
+                                                    aria-pressed={state?.stacks === stacks}
+                                                    onClick={() => update(entry.Hash, { stacks })}
+                                                >
+                                                    {stacks}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {!!entry.BoostRequiresAll?.length && (
+                                        <label className="check movement-boosted">
+                                            <input
+                                                type="checkbox"
+                                                disabled={!state}
+                                                aria-describedby={`boost-${entry.Hash}`}
+                                                checked={state?.boosted ?? false}
+                                                onChange={(e) =>
+                                                    update(entry.Hash, {
+                                                        boosted: e.target.checked,
+                                                    })
+                                                }
+                                            />
+                                            Boosted
+                                            <span className="sr-only" id={`boost-${entry.Hash}`}>
+                                                Requires all: {entry.BoostRequiresAll.join(', ')}
+                                            </span>
+                                        </label>
+                                    )}
+                                </div>
                             </div>
                         );
                     })}

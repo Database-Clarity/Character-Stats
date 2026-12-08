@@ -10,15 +10,22 @@ middleware or configuration changes are needed.
 
 - `App` mounts the manifest provider and one `EditorProvider`. The compact shell
   provides stat navigation (one roving Tab stop), validation, quick jump (Ctrl/Command+K), semantic change counts,
-  previous/next change (Alt+Up/Down), Save, Publish, and sign-out.
+  previous/next change (Alt+Up/Down), previous/next issue (Shift+F8/F8), Save, Publish, and sign-out.
+  The top bar is a fixed-track grid: `primary-actions` (Jump, the `ValidationStatus` chip, Changes,
+  Save) and the toolbar (Publish, `ManifestStatusBadge`, ☰). Below 700px the `primary-actions` group
+  becomes the fixed bottom bar, hidden while a text field has focus. `ReasonButton` keeps Save and
+  Publish `aria-disabled` with their reason in a click/tap popover instead of a tooltip.
+  `useVisualViewport` publishes `--vv-h`/`--vv-top`, which size the shell and sheets on iOS (the
+  viewport meta sets `interactive-widget=resizes-content` for Android).
   Validation issues offer **Go to**: `issueTarget` in `state/editing.ts` maps core issue paths
   to a stat/tab/item/field target, and navigation falls back to the closest rendered
   ancestor `data-field` when the path points inside a control.
   `issueLocationLabel` and `fieldLabel` in `state/locationLabels.ts` turn those paths into
   readable registry labels (`Grenade › Abilities › Flux Grenade › Name`) for the issue list
   and the Changes dock.
-  `RepositoryMenu` (the ☰ account menu at the right of the top bar, with Recovery and Sign out) and `ValidationPanel` (the issues
-  list) are separate components. `App`'s keyboard/wheel listeners register once and read the latest
+  `RepositoryMenu` (the ☰ account menu at the right of the top bar, with Recovery and Sign out) and `ValidationStatus`
+  (`ValidationPanel.tsx`: the fixed-width chip, its pinned overlay list and the recovery notice/error) are
+  separate components; `navigableIssues` is the F8 order. `App`'s keyboard/wheel listeners register once and read the latest
   state through a ref.
   Clicked editor selections are recorded in browser history; Back/Forward restores
   the stat, tab, group, or item selection without changing working values. Wheel
@@ -48,18 +55,28 @@ middleware or configuration changes are needed.
   focus stable across identity changes. `ItemMenu` is a keyboard-operable menu
   portaled outside scrolling panes, so it cannot be clipped by list boundaries; its row
   triggers stay faintly visible until hover, focus or selection. Item rows, and in grouped lists the group headers and Edit group buttons, are one roving Tab stop via `rovingIndex` (`components/navigationShortcuts.ts`); the row menu opens with Shift+F10, the Menu key or Right Arrow and is off the Tab order. The list and the stat sidebar carry a visually hidden "Use arrow keys to move" hint through `aria-describedby`.
-  On widths of 701-1279px, Context opens beside the editor and the list steps aside while an
-  item is selected (with no selection the empty editor steps aside instead); below that it is an
-  overlay `min(400px, 100%)` wide. At 600px
-  and below the list and the editor take turns in one column: selecting an item or group
-  shows its editor, and **← List** (or browser Back) returns to the list. Draft **Discard**
+  Context is docked from 1024px up (`useDockedContext`, `DOCKED_CONTEXT_QUERY`). Below that the
+  editor header shows its one-line summary (`CooldownContextSummary` / `MovementSummary`, fed by the
+  same lifted state as the panel: `useCooldownContextState`, `useMovementScenario`) and the summary
+  opens the panel as a sheet anchored to the visual viewport. In layout class S the list and the
+  editor take turns in one column: selecting an item or group shows its editor, and **‹ List** (or
+  browser Back) returns to the list. `EntityRows` freezes list placement (`listPlacement`): an edit never
+  regroups or re-sorts a row; `stalePlacement` drives the row marker and the footer's **Regroup**.
+  The reserved list footer holds the count, Undo after a delete, and Regroup. Draft **Discard**
   confirms only when the draft differs from its initial value; item **Revert changes** confirms when more than
   one field changed or the item is unsaved. Quick jump and phone selection focus the item
   heading; **+** focuses the new draft's first field. **Undo delete** restores the entry
   with its last working values and selects it.
-- `FieldInput` renders ordered rule rows through the generic object-array editor
-  and activity values through the compact numeric controls. Selector pickers use
-  `itemRef` and registered ability collections. `ReferenceArrayInput` shows identity
+- `FieldInput` renders a field row whose label cell has two fixed lines: label (+ help) and a
+  reserved meta line (key at rest; then issue, numeric draft message, `FieldExtra.meta` or _Saved:_).
+  Activity values (`activityValue`) render as one PvE/PvP row. Every `objectArray` renders as a
+  `RowTable` laid out by `rowLayout(entity)` (selector line, activity matrix transposed by a container
+  query in narrow panes, array lines). Selectors over closed sets use `SelectorCombobox` with choices
+  from `selectorOptions` (`itemRef`: this stat's abilities, registered Supers, `subclassOptions`).
+  `valueState.ts` is the tested state table: `commitNumeric` (never `Number('')`), `leafState`
+  (placeholder, clear slot and inherited value from `required`/`fallbackTo`), `numericInputMode`
+  and the optional-array removal rules. `Segmented` renders 2–4 choices as native radios beside a
+  `<select>` fallback; a container query (buckets from `segmentedFit`) shows the one that fits. `ReferenceArrayInput` shows identity
   chips for item arrays. Pending Changes isolates activity leaves, and the Save
   dialog uses the rule identity and nested field labels to describe conflicts.
 - `CurveEditor` uses core expansion/validation; converting Values to Segments
@@ -86,14 +103,17 @@ middleware or configuration changes are needed.
   before/after results. Each comparison passes the individual override to core, including
   unadded drafts, and filters on `appliedOverrides`. Selector controls pass the subclass and equipped Super context to core.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
-  numeric sliders, and IntersectionObserver-based outlines with Collapse/Expand
-  all. Go-to navigation expands target ancestors, focuses and highlights fields.
+  numeric sliders, and IntersectionObserver-based outlines: a fixed 196px rail at 1280px and up,
+  otherwise an **Outline ▾** popover portaled into the stat's tab-row slot (`TabRowSlotContext`).
+  Collapse/Expand all (`toggleSectionsKeepingAnchor`) keeps the first visible section at its offset. Go-to navigation expands target ancestors, focuses and highlights fields.
 - `ManifestUI` uses only the public `manifest/` contract for status, identity
   lookup, icons, subclasses, and search. One search shows role-matched Suggested
   results followed by Other matches; disabled/unavailable manifest states explain
   why and allow creation of a blank draft. `ClassIcon` supplies accurate local
   class glyphs when a class definition has no icon URL. `QuickJump`
   searches registered stats/tabs and source item names/hashes. The UI still works without a manifest.
+- `ContextPanel` derives its loadout selectors from the override rule spec
+  (`contextSelectorFields`), not from the data, so its controls are constant per stat.
 - Movement shows Rules plus Classes/Sources collections. The Rules tab lists the
   `Rules` object's fields directly with an outline, using the same `FieldsPage` as stat
   Fields tabs. `MovementContext`
@@ -103,13 +123,13 @@ middleware or configuration changes are needed.
   with no active optional sources. `Capped:` labels appear only on rows a cap limits, and source rows show readable activation labels; caps and calculation errors remain visible.
   Active sources retain their stack and boosted controls. Set sources expose an equipped piece count;
   selecting a WhileHeld source replaces the previous one, and unchecking it clears
-  that selection without removing Always sources. The summary and
-  source selector stay together in one panel; below 1280px that panel is a toggled
-  panel opened with **Speed preview**, like Context on other stats.
+  that selection without removing Always sources. Source rows always render their control
+  slots (disabled until active), so ticking a source never grows its row. The summary and
+  source selector stay together in one panel; below 1024px it is the sheet opened from the
+  header summary, like Context on other stats.
   Rules, Classes, and Sources share the panel's open state and scenario. An invalid edit
   pauses the results while keeping the scenario available for when the data is fixed.
-  On short screens the preview scrolls as one pane and its close button stays in reach.
-  Phone layouts expose the preview in both the list and the detail header.
+  In the sheet the preview scrolls as one pane and its close button stays in reach.
   Source RefType scopes lookups, icons, and hash pickers to items, item categories,
   or equipable item sets. The set's granted perk resolves in the sandbox-perk table.
   Collection manifest drafts infer RefType from the picked definition table.
@@ -189,15 +209,16 @@ middleware or configuration changes are needed.
 - `textFormat.ts` holds count pluralization (`1 error`, `2 files`) and the display
   name for collection keys (all ability lists show as **Abilities**; Quick jump
   still matches the raw key).
-- `HashInput` is the digits-only text input for `hash` fields (no stepping, at most 10 digits); `NumberInput` sets
-  `inputMode` (decimal by default, numeric for integers). `draftValidation.ts` is a context that
+- `HashInput` is the digits-only text input for `hash` fields (no stepping, at most 10 digits); a
+  hash field is a fixed `.hash-row` (input, Pick, an identity slot that always renders). `NumberInput`
+  commits through `commitNumeric`, reserves an optional clear (×) slot, steps an empty input from its
+  `inherited` value and reports invalid drafts; callers pass `inputMode` from `numericInputMode`
+  (omitted for signed fields so iOS keeps a minus key). `draftValidation.ts` is a context that
   hides a new draft's field errors until the field blurs or Add is attempted (`ItemEditorPane` owns
   the state). `curveChanges.ts` marks segment/value inputs that differ from saved with
   `data-changed`, which `StatView` prefers over the first input only for change navigation (a request
   carrying a change `id`: Alt+Up/Down, Changes dock **Go to**), not validation or Quick jump.
-  `groupRowsByBaseCooldown` accepts a cooldown snapshot so `EntityRows` keeps rows in their group
-  while a text field in the editor has focus (`nextCooldownSnapshot`); any other value change, such as
-  a revert or restore, regroups immediately. Member cards call `memberClickAction(event, tapOpens)` in `MemberDetailIcon`, where `tapOpens` (the click's `pointerType` is `touch`) makes one tap open the member. Hover and focus previews are `role="tooltip"`; pinned details switch to a non-modal `role="dialog"` whose Open button takes focus on keyboard activation (Esc or Tab returns focus to the card). `ManifestPicker` takes
+  List placement is frozen until **Regroup** or the next visit to the tab (see `EntityRows` above). Member cards call `memberClickAction(event, tapOpens)` in `MemberDetailIcon`, where `tapOpens` (the click's `pointerType` is `touch`) makes one tap open the member. Hover and focus previews are `role="tooltip"`; pinned details switch to a non-modal `role="dialog"` whose Open button takes focus on keyboard activation (Esc or Tab returns focus to the card). `ManifestPicker` takes
   `existing` hashes (listed last, disabled); `pickedEntry` fills an empty Name on a hash pick.
 - `numberStep.ts` is the tested numeric-step helper: integer fields step by one,
   fields constrained to 0–1 by hundredths, and other values by their decimal
@@ -209,9 +230,15 @@ middleware or configuration changes are needed.
 - Any `intArray` with `itemRef` uses removable identity chips and a manifest picker.
   Resolved hash chips show the manifest name followed by the hash in muted monospace text.
   Override selectors use positive hashes and an empty match selects all loadouts.
-- The outline grows to fit its labels up to `min(30vw, 480px)` and wraps beyond that.
-  It can collapse; below 1100px it becomes a closed floating
-  disclosure, and up to 1365px it also starts closed with six or fewer entries (`outlineDefaultOpen` in `components/outlineDefault.ts`); a manual open or close survives crossing 1365px and page changes (a module-level map keyed by the `LongPage` label, read through `initialOutlineOpen`) but not 1100px. Labels wrap at word boundaries rather than truncating. The scroll observer watches the nearest scrolling ancestor (`scrollingAncestor` in `EditorPrimitives.tsx`), because at 600px and below the Text tab scrolls `.text-editor` instead of `.long-content`.
+- The outline has no collapsed state: a fixed rail at XL, a popover below. Labels wrap at word
+  boundaries rather than truncating. The scroll observer watches the nearest scrolling ancestor
+  (`scrollingAncestor` in `EditorPrimitives.tsx`), because in layout class S the whole workspace
+  scrolls instead of `.long-content`.
+- `CurvePlot` keeps its frame fixed: View settings open in a popover over the plot, **Reset zoom** and
+  **Clear default** always render (disabled when unavailable), the legend is one clipped line, the
+  sample readout is a fixed grid, the value axis always includes saved values and the y gutter is
+  sized from the whole domain. `CurveEditor` reports coverage or the first issue in a reserved status
+  line; `LocaleTextField` does the same for placeholders.
 - First manifest load blocks editing with a modal showing the current loading step
   and indexing progress. Errors (including missing API-key configuration) offer an
   explicit **Continue without manifest** action. Later refreshes stay nonblocking.
@@ -244,12 +271,24 @@ CSS inverts their black fill for the dark UI. The owner-provided
 indexes armor sets and sandbox perks alongside inventory items. The
 `reciprocalLabel` hint enables a `1/y` reciprocal plot for cooldown scalars.
 
-Plain CSS is split into base/shell, forms, collections, overlays, and a small
-responsive entry stylesheet. It uses neutral graphite surfaces, 13px base text, 4px spacing units,
-24-28px controls, hairline borders, 3px corners, and Clarity green/cyan accents.
-The compact phone shell is `(max-width: 800px), (max-height: 500px)` in `styles.css` and
-`compactShellQuery` in `App.tsx`; keep the two in sync. Touch sizing lives in one
-`@media (pointer: coarse)` block at the end of `styles.css`.
+Plain CSS is split into base/shell, forms, rows (segmented controls, selector combobox, row
+tables), collections, overlays, and the responsive entry stylesheet. It uses neutral graphite
+surfaces, 13px base text (11px floor, one `--font-mono` stack), 4px spacing units, geometry tokens
+(`--control`, `--row`, `--hit`, `--topbar`, `--pane-header`, `--rail`, `--clear-slot`, `--meta-line`),
+quiet `--line-strong` button borders with the brighter `--line-control` reserved for editable controls,
+3px corners, and Clarity green/cyan accents.
+
+**Zero-jump contract.** Nothing moves unless the user's action asked for a structural change;
+status, validation, counts and previews use reserved slots or overlays; pane geometry is constant
+per width class; programmatic focus and scroll only follow explicit navigation; inputs show the
+complete stored value; rendering never writes. `styles.css` defines one geometry per class:
+**XL** ≥1280 (sidebar 156 · list 248 · editor · context), **L** 1024–1279 (rail 64 · list 224 ·
+editor · context 320), **M** 700–1023 (rail · list · editor, context sheet) and **S** <700 or height
+<500 (drill-in column that scrolls as a whole, sticky editor header, bottom bar). Keep S in sync
+with `compactShellQuery` in `App.tsx` and `PHONE_LAYOUT_QUERY` in `EditorPrimitives.tsx`. Scroll panes and
+dialogs use `scrollbar-gutter: stable`; dialogs are top-anchored with fixed-height result lists.
+Touch sizing lives in one `@media (pointer: coarse)` block at the end of `styles.css`: 44px targets,
+8px gaps, 16px input text, `touch-action: pan-y` on sliders and plots.
 There are no UI libraries, decorative shadows, or page-level card stacks. The
 logo in `assets/` is also the favicon. Focus rings, explicit labels, native
 collapsible summaries, dialogs, and keyboard menus are retained.

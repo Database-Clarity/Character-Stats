@@ -1,7 +1,18 @@
 @import './styles/base.css';
 @import './styles/forms.css';
+@import './styles/rows.css';
 @import './styles/collections.css';
 @import './styles/overlays.css';
+
+/* ---------------------------------------------------------------------------------------------
+   Layout classes. Each width class has exactly one pane geometry (Z4): opening context, review
+   or the outline never reflows the editor.
+     XL >= 1280  sidebar 156 · list 248 · editor · context column (docked)
+     L  1024-1279  rail 64 · list 224 · editor · context 320 (docked)
+     M  700-1023  rail 64 · list 224 · editor; context is a summary line + bottom sheet
+     S  < 700 or height < 500  drill-in column that scrolls as a whole, bottom action bar
+   Keep S in sync with `compactShellQuery` in App.tsx and PHONE_LAYOUT_QUERY in EditorPrimitives.
+   --------------------------------------------------------------------------------------------- */
 
 .movement-rules-layout {
     grid-template-columns: minmax(0, 1fr) 340px;
@@ -10,34 +21,28 @@
     flex: 1;
     height: auto;
 }
-/* Only needed for the Speed preview toggle once the preview becomes an overlay. */
-.movement-rules-header {
+.movement-preview-layout {
+    grid-template-columns: var(--list) minmax(0, 1fr) 25rem;
+}
+.entity-layout.without-context {
+    grid-template-columns: var(--list) minmax(0, 1fr);
+}
+.list-back,
+.context-close {
     display: none;
 }
-.movement-rules-header .context-toggle {
-    margin-left: auto;
+.context-slot {
+    position: relative;
 }
-@media (min-width: 1280px) {
-    .movement-preview-layout {
-        grid-template-columns: 248px minmax(0, 1fr) 25rem;
-    }
-}
+
+/* Movement preview */
 .movement-settings {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
     padding: 8px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-subtle);
-}
-.movement-settings .inline {
-    grid-template-columns: 52px minmax(0, 1fr);
-    gap: 6px;
-    margin: 0;
-    font-size: var(--text-label-sm);
-}
-.movement-settings .inline select {
-    max-width: 100%;
 }
 .movement-summary {
     flex-shrink: 0;
@@ -70,7 +75,7 @@
 }
 .movement-stat {
     display: grid;
-    grid-template-columns: 56px minmax(72px, 1fr) 60px minmax(84px, 1.1fr);
+    grid-template-columns: 64px minmax(72px, 1fr) 72px minmax(84px, 1.1fr);
     align-items: center;
     gap: 2px 4px;
     min-width: 0;
@@ -135,54 +140,68 @@
 .movement-source-list {
     flex: 1;
 }
+/* Every source row has the same two lines whether it is active or not (J28): its controls are
+   always rendered and disabled until the source is ticked. */
 .movement-source {
-    padding: 6px 0;
+    display: grid;
+    gap: 2px;
+    padding: 4px 0;
     border-bottom: 1px solid var(--border);
 }
-.movement-source > small {
-    display: block;
-    margin-left: 22px;
-    font-size: var(--text-caption);
+.movement-source-toggle {
+    margin: 0;
+    min-width: 0;
 }
 .movement-source-controls {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
+    flex-wrap: nowrap;
     align-items: center;
-    margin: 4px 0 0 22px;
+    gap: 4px 12px;
+    min-height: var(--control);
+    margin-left: 21px;
+    overflow: hidden;
     font-size: var(--text-label-sm);
 }
-.movement-source-controls > label {
+.movement-source-activation {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.movement-pieces {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
     margin: 0;
 }
-.movement-stack-control {
-    display: flex;
-    flex: 1 1 100%;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
+.movement-pieces > input {
+    width: 7ch;
 }
-.movement-stack-control > span {
-    color: var(--muted);
-    font-size: var(--text-caption);
+.movement-boosted {
+    margin: 0;
 }
 .movement-stack-options {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 2px;
-    max-width: 100%;
+}
+.movement-stack-options > span {
+    margin-right: 4px;
+    color: var(--muted);
 }
 .movement-stack-options > button {
     min-width: 24px;
-    min-height: 23px;
+    min-height: 22px;
     padding: 1px 5px;
     font-size: var(--text-caption);
     line-height: 16px;
 }
+.movement-source:not([data-active]) .movement-source-controls > :not(.movement-source-activation) {
+    opacity: 0.55;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -192,58 +211,63 @@
         transition-duration: 0.01ms !important;
     }
 }
+
+/* L and M: a 64px rail (icon above an 11px label) instead of the sidebar. */
 @media (max-width: 1279px) {
-    .topbar {
-        gap: 8px;
+    :root {
+        --rail: 64px;
+        --list: 224px;
     }
-    .brand > span {
+    .brand > :not(img) {
         display: none;
     }
-    .entity-layout {
-        grid-template-columns: 224px minmax(0, 1fr);
+    .topbar > .brand {
+        justify-content: center;
+        padding-left: 0;
     }
-    .movement-rules-layout {
-        grid-template-columns: minmax(0, 1fr);
+    .sidebar {
+        padding-top: 6px;
     }
-    .context-slot {
+    .sidebar h2,
+    .sidebar-footer .help,
+    .sidebar-source {
         display: none;
     }
-    .context-toggle {
-        display: inline-block;
+    .sidebar > button {
+        position: relative;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        min-height: 52px;
+        padding: 6px 2px;
         font-size: var(--text-label-sm);
+        text-align: center;
     }
-    .context-open .context-slot {
-        display: block;
-        position: absolute;
-        right: 0;
-        top: 0;
-        bottom: 0;
-        width: min(400px, 100%);
+    .sidebar > button > span:nth-child(2) {
+        flex: none;
         max-width: 100%;
-        z-index: var(--layer-context);
-        border-left: 1px solid #687280;
-    }
-    .context-close {
-        display: block;
-        position: absolute;
-        right: 8px;
-        top: 12px;
-        z-index: var(--layer-context-controls);
-        background: var(--surface-overlay);
-    }
-    .context .pane-header {
-        padding-right: 44px;
-    }
-    .movement-rules-header {
-        display: flex;
-    }
-    .field {
-        gap: 12px;
-    }
-    .manifest-status {
-        max-width: 130px;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+    .sidebar > button > .count-badge {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        min-inline-size: calc(3ch + 4px);
+        padding: 0 2px;
+        font-size: 11px;
+        line-height: 14px;
+    }
+    .sidebar-footer {
+        padding: 8px;
+        text-align: center;
+    }
+    .entity-layout,
+    .movement-preview-layout {
+        grid-template-columns: var(--list) minmax(0, 1fr) 320px;
+    }
+    .movement-rules-layout {
+        grid-template-columns: minmax(0, 1fr) 320px;
     }
     .text-controls {
         gap: 16px;
@@ -252,112 +276,264 @@
         display: none;
     }
 }
-@media (max-width: 480px) {
-    .movement-source-selection > .help {
-        font-size: var(--text-caption);
-        line-height: 13px;
+
+/* M and S: context leaves the grid; its one-line summary sits in the editor header and opens a
+   non-modal sheet anchored to the visual viewport (above the on-screen keyboard). */
+@media (max-width: 1023px) {
+    :root {
+        --sheet-h: min(calc(var(--vv-h, 100dvh) * 0.5), 480px);
+        --sheet-bottom: 0px;
     }
-}
-@media (max-width: 1050px) {
-    .workspace {
-        grid-template-columns: 140px minmax(0, 1fr);
-    }
-    .sidebar > button {
-        padding-left: 8px;
-    }
-    .source-label {
-        font-size: var(--text-caption);
-    }
-    .quick-jump-button {
-        min-width: 0;
-        font-size: var(--text-label-sm);
-        gap: 8px;
-    }
-    .long-content {
-        padding: 8px 12px 24px;
-    }
-    .segment-row {
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-    .segment-row > label {
-        min-width: 90px;
-    }
-    .text-controls .stat-control {
-        width: 260px;
-    }
-    .text-controls .inline {
-        grid-template-columns: auto minmax(100px, 1fr);
-    }
-    .text-entry {
-        gap: 12px;
-    }
-    .page-heading {
-        padding: 0 12px;
-    }
-    .pane-header {
-        padding: 8px;
-    }
-}
-/* Narrow or short viewports (phones, portrait tablets, landscape phones) share one compact shell:
-   the stat list becomes a strip and the extra toolbar actions move into the menu. Keep the query
-   in sync with `compactShellQuery` in App.tsx. */
-@media (max-width: 800px), (max-height: 500px) {
-    .workspace {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(44px, auto) minmax(40px, auto) minmax(0, 1fr);
-    }
-    .topbar .source-label,
-    .manifest-status,
-    .quick-jump-button,
-    .brand > span,
-    .topbar .toolbar > button:not(.primary):not(.account-button) {
+    .tab-row-meta {
         display: none;
     }
-    .topbar .toolbar {
-        margin-left: auto;
-    }
-    .topbar .change-controls .icon-button {
-        display: none;
-    }
-    .toolbar-manifest .manifest-status {
-        display: inline-block;
-        max-width: 110px;
-        white-space: nowrap;
-    }
-    .sidebar {
-        flex-direction: row;
-        padding: 0;
-        border-right: 0;
-        border-bottom: 1px solid var(--border);
-        overflow: auto;
-    }
-    .sidebar h2,
-    .sidebar-footer,
-    .sidebar button > :first-child {
-        display: none;
-    }
-    .sidebar > button {
-        width: auto;
-        padding: 4px 8px;
-        font-size: var(--text-label-sm);
-        border-left: 0;
-        border-bottom: 2px solid transparent;
-    }
-    .sidebar > button[aria-current] {
-        border-bottom-color: var(--accent);
-    }
-    .entity-layout {
-        grid-template-columns: 180px minmax(0, 1fr);
+    .entity-layout,
+    .movement-preview-layout,
+    .entity-layout.without-context {
+        grid-template-columns: var(--list) minmax(0, 1fr);
     }
     .movement-rules-layout {
         grid-template-columns: minmax(0, 1fr);
     }
-    .outline {
-        padding: 8px 4px;
+    .context-slot {
+        display: none;
+    }
+    .context-open > .context-slot {
+        display: block;
+        position: fixed;
+        top: calc(var(--vv-top, 0px) + var(--vv-h, 100dvh) - var(--sheet-h) - var(--sheet-bottom));
+        right: 0;
+        left: 0;
+        z-index: var(--layer-context);
+        height: var(--sheet-h);
+        border-top: 1px solid var(--line-strong);
+        background: var(--surface-inset);
+        box-shadow: 0 -8px 24px #0008;
+    }
+    /* In the sheet the whole panel scrolls as one pane, so no inner list collapses to 0px. */
+    .context-open > .context-slot > .context,
+    .context-open > .context-slot > aside {
+        height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+    }
+    .context-open
+        > .context-slot
+        :is(.context-body, .movement-source-selection, .movement-source-list) {
+        flex: none;
+        min-height: auto;
+        overflow: visible;
+    }
+    .context-open .editor-body,
+    .context-open .long-content {
+        padding-bottom: var(--sheet-h);
+        scroll-padding-block-end: var(--sheet-h);
+    }
+    .context-close {
+        display: block;
+        position: absolute;
+        right: 8px;
+        top: 6px;
+        z-index: var(--layer-context-controls);
+        background: var(--surface-overlay);
+    }
+    .context .pane-header {
+        padding-right: 52px;
+    }
+    .context-summary {
+        display: flex;
+    }
+    .editor-heading:has(> .context-summary) > .editor-title {
+        align-self: start;
+    }
+    .editor-heading:has(> .context-summary) .identity-hash,
+    .editor-heading:has(> .context-summary) > .editor-subline {
+        visibility: hidden;
+    }
+    .status-panel {
+        top: auto;
+        right: 0;
+        bottom: var(--sheet-bottom, 0px);
+        left: 0;
+        width: auto;
+        height: var(--sheet-h);
+        border-top: 1px solid var(--line-strong);
+        border-left: 0;
+        box-shadow: 0 -8px 24px #0008;
+    }
+    .status-panel-keys {
+        display: none;
+    }
+}
+
+/* M only: the tab row and the topbar keep their desktop shape. */
+@media (min-width: 700px) and (max-width: 1023px) {
+    .quick-jump-button {
+        flex-basis: 180px;
+    }
+}
+
+/* S: phones and landscape phones. The stat strip and tabs scroll away with the content; only the
+   editor header sticks. Jump, issues, Changes and Save live in a fixed bottom bar that hides while
+   a text field has focus, so it never sits on top of the keyboard. */
+@media (max-width: 699px), (max-height: 500px) {
+    :root {
+        --sheet-bottom: calc(52px + env(safe-area-inset-bottom));
+    }
+    .workspace {
+        display: block;
+        height: var(--vv-h, 100dvh);
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-bottom: calc(52px + env(safe-area-inset-bottom));
+        scrollbar-gutter: stable;
+    }
+    .topbar {
+        display: flex;
+        height: var(--topbar);
+        gap: 4px;
+        padding: 0 8px;
+    }
+    .topbar > .brand {
+        flex: 0 0 auto;
+        justify-content: flex-start;
+    }
+    .topbar > .toolbar {
+        margin-left: auto;
+    }
+    .topbar .toolbar > .reason-button {
+        display: none;
+    }
+    .manifest-status {
+        justify-content: center;
+        inline-size: var(--hit);
+        padding: 0;
+    }
+    .manifest-status-text {
+        display: none;
+    }
+    .primary-actions {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: var(--layer-context-controls);
+        justify-content: space-around;
+        gap: 8px;
+        height: calc(52px + env(safe-area-inset-bottom));
+        padding: 4px 8px env(safe-area-inset-bottom);
+        border-top: 1px solid var(--border);
+        background: var(--surface-header);
+    }
+    .primary-actions > .status-chip {
+        margin-left: 0;
+    }
+    .quick-jump-button {
+        flex: 0 0 auto;
+    }
+    .quick-jump-button kbd,
+    .change-step {
+        display: none;
+    }
+    .workspace:has(
+            :is(
+                input:not([type='checkbox']):not([type='radio']):not([type='range']),
+                textarea,
+                select
+            ):focus
+        )
+        .primary-actions {
+        visibility: hidden;
+    }
+    .sidebar {
+        flex-direction: row;
+        padding: 0;
+        overflow-x: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+    .sidebar h2,
+    .sidebar-footer,
+    .sidebar > button > :first-child {
+        display: none;
+    }
+    .sidebar > button {
+        flex: none;
+        flex-direction: row;
+        width: auto;
+        min-height: 40px;
+        padding: 4px 10px;
+        border-left: 0;
+        border-bottom: 2px solid transparent;
+        font-size: var(--text-label);
+    }
+    .sidebar > button[aria-current] {
+        border-bottom-color: var(--accent);
+    }
+    .sidebar > button > .count-badge {
+        position: static;
+    }
+    .main,
+    .stat-view,
+    .tab-panel,
+    .entity-layout,
+    .entity-list,
+    .item-editor,
+    .long-page,
+    .text-editor,
+    .text-editor > .long-page {
+        display: block;
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+    }
+    .scroll-pane {
+        overflow: visible;
+    }
+    .tab-row {
+        flex-wrap: nowrap;
+        overflow: hidden;
+    }
+    .tab-row-title {
+        display: none;
+    }
+    .entity-layout.detail-open > .entity-list,
+    .entity-layout:has(> .entity-list):not(.detail-open) > .item-editor {
+        display: none;
+    }
+    .list-controls,
+    .editor-header {
+        position: sticky;
+        top: 0;
+        z-index: var(--layer-list);
+        background: var(--surface-header);
+    }
+    .list-controls {
+        background: var(--surface-inset);
+    }
+    .list-back {
+        display: inline-block;
+        flex: none;
+        min-width: var(--hit);
+        font-size: var(--text-label-sm);
+    }
+    /* The rule table header sticks below the sticky editor header. */
+    .rt-head {
+        top: var(--editor-header);
+    }
+    .editor-body {
+        padding: 8px;
     }
     .field {
-        gap: 8px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+        padding-right: 40px;
+    }
+    .hash-identity > :first-child {
+        width: 20px;
+        height: 20px;
     }
     .text-controls {
         flex-wrap: wrap;
@@ -369,116 +545,181 @@
     .text-entry {
         grid-template-columns: 1fr;
     }
-    .hash-identity > :first-child {
-        width: 20px;
-        height: 20px;
-    }
-    .page-heading code {
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-    }
-    .page-heading > span {
+    .context-table .identity-hash {
         display: none;
     }
 }
 
-@media (max-width: 480px) {
-    .field {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 4px;
-        padding-right: 4px;
+/* Touch: keyboard-only hints go away. */
+@media (hover: none) {
+    .sidebar-footer .help,
+    .quick-jump-button kbd,
+    .plot-hint {
+        display: none;
     }
-    /* Single column: the revert button sits in the label row, so reserve its space there on every
-       field and nothing moves when a field becomes modified. */
-    .field > .field-label {
-        padding-right: 36px;
+}
+
+/* Coarse pointers: one token set drives 44px targets, 8px gaps and 16px input text (no iOS zoom
+   on focus). Nothing is hover-only, and vertical drags on sliders and plots always scroll. */
+@media (pointer: coarse) {
+    :root {
+        --control-sm: 44px;
+        --control: 44px;
+        --control-lg: 44px;
+        --row: 44px;
+        --hit: 44px;
+        --gap: 8px;
+        --topbar: 48px;
+        --pane-header: 48px;
+        --editor-header: 56px;
+        /* 44px rather than 36px so the clear button meets the 44px target rule too. */
+        --clear-slot: 44px;
     }
-    .nested-row .field {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 4px;
+    /* !important: iOS zooms the page when a focused control has text under 16px. */
+    input,
+    select,
+    textarea {
+        font-size: 16px !important;
     }
-    .field-label {
+    :is(
+        button,
+        select,
+        summary,
+        input:not([type='checkbox']):not([type='radio']):not([type='range'])
+    ) {
+        min-height: var(--hit);
+    }
+    .icon-button,
+    .revert-field,
+    .status-chip-step,
+    .more-menu-trigger,
+    .group-member-open {
+        min-width: var(--hit);
+        height: var(--hit);
+        min-height: var(--hit);
+    }
+    input[type='checkbox'],
+    input[type='radio'] {
+        width: 22px;
+        height: 22px;
+        min-height: 22px;
+    }
+    .segment > input[type='radio'] {
+        width: 100%;
+        height: 100%;
+    }
+    label.check {
+        min-height: var(--hit);
         margin: 0;
     }
-}
-
-@media (max-width: 400px) {
-    .sidebar > button {
-        padding-right: 6px;
-        padding-left: 6px;
+    input[type='range'],
+    .plot svg {
+        min-height: var(--hit);
+        touch-action: pan-y;
     }
-}
-@media (max-width: 360px) {
-    .brand strong {
+    .toolbar,
+    .primary-actions,
+    .array-actions,
+    .rt-selectors,
+    .activity-pair,
+    .manual-hash,
+    .movement-stack-options,
+    .plot-legend-actions {
+        gap: 8px;
+    }
+    .stepped-number-controls {
         display: none;
     }
-    .topbar .toolbar {
-        gap: 2px;
+    .stepped-number-input > input[type='number'] {
+        padding-right: 6px;
     }
-    .toolbar-manifest .manifest-status {
-        max-width: 96px;
-        padding-right: 2px;
-        padding-left: 2px;
-        font-size: var(--text-caption);
+    .stepped-number-input.is-clearable > input[type='number'] {
+        padding-right: calc(var(--clear-slot) + 4px);
     }
-    .more-menu {
-        margin-left: 0;
+    .number-clear {
+        right: 2px;
     }
-}
-
-/* "On this page" is a one-line bar above the scrolling fields (never floating over them) whenever
-   it is collapsed or the pane is narrow; opened on a narrow pane its entries drop down over the
-   fields. Wide panes keep it as a side column while it is open. */
-.long-page:has(> .outline-shell:not([open])) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-}
-.outline-shell:not([open]) {
-    position: relative;
-    width: auto;
-    max-width: none;
-    overflow: visible;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-}
-.outline-shell:not([open]) > summary {
-    padding: 3px 12px;
-    font-size: var(--text-caption);
-    text-align: right;
-}
-@media (max-width: 1100px) {
-    .long-page {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
+    /* A 16px glyph with a 44px hit area that does not take 44px of layout. */
+    .field-help {
+        box-sizing: content-box;
+        /* !important: the generic 44px min-height above has higher :is() specificity. */
+        min-width: 16px !important;
+        min-height: 16px !important;
+        margin: -14px;
+        padding: 14px;
     }
-    .outline-shell,
-    .outline-shell:not([open]) {
-        position: relative;
-        z-index: var(--layer-outline);
-        width: auto;
-        min-width: 0;
-        max-width: none;
-        max-height: none;
-        overflow: visible;
-        border-right: 0;
-        border-bottom: 1px solid var(--border);
+    .segment > span {
+        min-height: calc(var(--hit) - 2px);
+        padding: 0 14px;
     }
-    .outline-shell > summary {
-        padding: 3px 12px;
-        font-size: var(--text-caption);
-        text-align: right;
+    .tabs button,
+    .sidebar > button,
+    .item-row,
+    .row-select,
+    .draft-row,
+    .outline > button,
+    .selector-option {
+        min-height: var(--hit);
     }
-    .outline-shell[open] > .outline {
-        position: absolute;
-        top: 100%;
-        right: 12px;
-        z-index: var(--layer-outline-controls);
-        width: min(260px, calc(100% - 24px));
-        max-height: min(60vh, 420px);
-        border: 1px solid var(--border);
-        border-radius: 3px;
-        box-shadow: 0 8px 24px #0008;
+    .list-footer {
+        height: var(--hit);
+    }
+    .list-footer > button,
+    .list-footer > .icon-button,
+    .rt-undo,
+    .plot-action-button,
+    .plot-mini-button,
+    .plot-reset-button,
+    .movement-stack-options > button {
+        min-width: var(--hit);
+        min-height: var(--hit);
+        height: auto;
+    }
+    .rt-status {
+        height: var(--hit);
+    }
+    .row-table {
+        --rt-index: 48px;
+        --rt-gap: 8px;
+        --rt-cell: calc(116px + var(--clear-slot) + 6px);
+    }
+    .rt-cell input[type='number'] {
+        font-size: 16px;
+    }
+    .rt-row {
+        row-gap: 8px;
+        padding-block: 1px;
+    }
+    /* Transposed rules: value and PvE/PvP labels are 14px text lines, cells stay 44px. */
+    .rt-col-label,
+    .rt-leaf-label {
+        margin-top: 0;
+        line-height: 14px;
+    }
+    .rt-cell input {
+        border-bottom-color: var(--line-control);
+    }
+    .context-summary {
+        align-self: stretch;
+        align-items: flex-end;
+        min-height: var(--hit);
+        padding-bottom: 2px;
+    }
+    .movement-source-controls {
+        min-height: var(--hit);
+        overflow-x: auto;
+    }
+    .movement-source > label.check {
+        min-height: var(--hit);
+    }
+    .manifest-status {
+        min-height: var(--hit);
+    }
+    .hash-identity-slot {
+        height: var(--hit);
+    }
+    .field-meta {
+        font-size: 12px;
     }
 }
 
@@ -487,6 +728,14 @@
     z-index: var(--layer-floating);
     right: auto;
     bottom: auto;
+}
+@media (pointer: coarse) {
+    .menu-popup {
+        width: 200px;
+    }
+    .menu-popup > button {
+        min-height: var(--hit);
+    }
 }
 span[role='img'] {
     background-color: #303640 !important;
@@ -508,252 +757,6 @@ span[role='img']::after {
 }
 .change-collapse-actions {
     margin-bottom: 12px;
-}
-
-@media (max-width: 1279px) {
-    .entity-layout.without-context {
-        grid-template-columns: 224px minmax(0, 1fr);
-    }
-}
-@media (max-width: 800px), (max-height: 500px) {
-    .entity-layout.without-context {
-        grid-template-columns: 180px minmax(0, 1fr);
-    }
-}
-
-/* Phones: the list and the selected item's editor take turns in one column (layouts without a
-   list, such as Movement rules, always show the editor). */
-.list-back {
-    display: none;
-}
-.entity-list .list-preview-toggle {
-    display: none;
-}
-@media (max-width: 600px) {
-    .entity-layout,
-    .entity-layout.without-context {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .entity-layout.detail-open > .entity-list,
-    .entity-layout:has(> .entity-list):not(.detail-open) > .item-editor {
-        display: none;
-    }
-    .list-back {
-        display: inline-block;
-        flex: none;
-        font-size: var(--text-label-sm);
-    }
-    .entity-list .list-preview-toggle {
-        display: inline-block;
-    }
-    /* Text tab: the preview controls scroll away with the fields instead of pinning a band. */
-    .text-editor {
-        display: block;
-        overflow-y: auto;
-    }
-    .text-editor > .long-page {
-        height: auto;
-    }
-    .text-editor .long-content {
-        overflow: visible;
-    }
-}
-
-/* Tablets and small laptops: while Context or Speed preview is open the panel takes the second
-   column. With an item selected the list steps aside so the field being edited never hides under
-   the panel; with nothing selected the list stays and the empty editor steps aside. Narrower
-   screens (phones) show the panel as an overlay. */
-@media (min-width: 701px) and (max-width: 1279px) {
-    .entity-layout.context-open {
-        grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
-    }
-    .entity-layout.context-open.detail-open > .entity-list,
-    .entity-layout.context-open:not(.detail-open):not(.movement-rules-layout) > .item-editor {
-        display: none;
-    }
-    .entity-layout.context-open > .context-slot {
-        position: relative;
-        width: auto;
-        min-width: 0;
-        max-width: none;
-    }
-}
-
-/* Phones and landscape phones: the page-heading row repeats what the stat strip and the tabs
-   already say, so it stays for screen readers only; the validation summary is one slim line. */
-@media (max-width: 600px), (max-height: 500px) {
-    .page-heading {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        min-height: 0;
-        margin: -1px;
-        padding: 0;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-    }
-    .validation > summary {
-        min-height: var(--control-sm);
-        padding-top: 2px;
-        padding-bottom: 2px;
-    }
-}
-@media (max-width: 700px), (max-height: 500px) {
-    .tabs {
-        overflow-x: auto;
-        scrollbar-width: thin;
-        scrollbar-color: var(--scroll-thumb) transparent;
-    }
-    .tabs > button {
-        flex: 0 0 auto;
-        white-space: nowrap;
-    }
-    .topbar {
-        flex-wrap: wrap;
-        padding-block: 4px;
-    }
-    .topbar .toolbar {
-        min-width: 0;
-        justify-content: flex-end;
-    }
-    .movement-context {
-        overflow: auto;
-        overscroll-behavior: contain;
-        scrollbar-color: var(--scroll-thumb) transparent;
-    }
-    .movement-source-selection,
-    .movement-source-list {
-        flex: none;
-        overflow: visible;
-    }
-}
-@media (max-width: 600px) {
-    .context-table .identity-hash {
-        display: none;
-    }
-    .table-scroll {
-        --scroll-bg: var(--panel);
-        background:
-            linear-gradient(to right, var(--scroll-bg) 30%, transparent) 0 0 / 24px 100% no-repeat
-                local,
-            linear-gradient(to left, var(--scroll-bg) 30%, transparent) 100% 0 / 24px 100% no-repeat
-                local,
-            linear-gradient(to right, var(--scroll-edge), transparent) 0 0 / 10px 100% no-repeat
-                scroll,
-            linear-gradient(to left, var(--scroll-edge), transparent) 100% 0 / 10px 100% no-repeat
-                scroll;
-    }
-    .context .table-scroll {
-        --scroll-bg: var(--surface-inset);
-    }
-    .editor-header {
-        min-height: 48px;
-    }
-    .editor-header .identity-hash {
-        display: none;
-    }
-}
-@media (max-width: 480px) {
-    .collapse > summary .field-key {
-        display: none;
-    }
-}
-@media (max-height: 500px) {
-    .workspace {
-        grid-template-rows: minmax(40px, auto) minmax(36px, auto) minmax(0, 1fr);
-    }
-    .sidebar > button {
-        min-height: 32px;
-        padding-top: 2px;
-        padding-bottom: 2px;
-    }
-    .tabs button {
-        padding-top: 3px;
-        padding-bottom: 3px;
-    }
-    .editor-header {
-        min-height: 40px;
-    }
-}
-
-/* Touch: keyboard-only hints go away. */
-@media (hover: none) {
-    .sidebar-footer .help,
-    .quick-jump-button kbd,
-    .plot-hint {
-        display: none;
-    }
-}
-
-/* Touch: roomy hit areas without changing the look. Fine pointers keep the compact desktop sizes. */
-@media (pointer: coarse) {
-    :is(
-        button,
-        select,
-        summary,
-        input:not([type='checkbox']):not([type='radio']):not([type='range'])
-    ) {
-        min-height: 32px;
-    }
-    .icon-button {
-        width: auto;
-        min-width: 32px;
-        height: 32px;
-    }
-    .plot-mini-button {
-        min-width: 32px;
-        height: auto;
-    }
-    .revert-field,
-    .group-member-open {
-        min-width: 32px;
-        height: 32px;
-    }
-    .stepped-number-controls {
-        display: none;
-    }
-    .stepped-number-input > input[type='number'] {
-        padding-right: 6px;
-    }
-    input[type='checkbox'] {
-        width: 18px;
-        height: 18px;
-        min-height: 18px;
-    }
-    .field-help {
-        box-sizing: content-box;
-        margin: -8px;
-        padding: 8px;
-    }
-    .movement-source > label.check {
-        min-height: 36px;
-    }
-}
-
-.plot-sample {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    font-size: var(--text-label-sm);
-}
-.plot-sample input {
-    width: min(128px, 100%);
-}
-.undo-delete {
-    position: absolute;
-    inset: auto 8px 8px 8px;
-    z-index: var(--layer-list);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 6px;
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    background: var(--surface-overlay);
 }
 .member-card {
     display: flex;
@@ -778,5 +781,22 @@ span[role='img']::after {
     background: var(--surface-overlay);
 }
 .context .pinned-controls label.inline {
-    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-columns: 112px minmax(0, 1fr);
+}
+@media (max-width: 600px) {
+    .table-scroll {
+        --scroll-bg: var(--panel);
+        background:
+            linear-gradient(to right, var(--scroll-bg) 30%, transparent) 0 0 / 24px 100% no-repeat
+                local,
+            linear-gradient(to left, var(--scroll-bg) 30%, transparent) 100% 0 / 24px 100% no-repeat
+                local,
+            linear-gradient(to right, var(--scroll-edge), transparent) 0 0 / 10px 100% no-repeat
+                scroll,
+            linear-gradient(to left, var(--scroll-edge), transparent) 100% 0 / 10px 100% no-repeat
+                scroll;
+    }
+    .context .table-scroll {
+        --scroll-bg: var(--surface-inset);
+    }
 }

@@ -14,6 +14,7 @@ import { numericDefault } from '../state/editing';
 import { numberStep } from './numberStep';
 import { NumberInput } from './NumberInput';
 import { changedValueIndices } from './curveChanges';
+import { numericInputMode } from './valueState';
 
 export function CurveEditor({
     spec,
@@ -128,7 +129,10 @@ export function CurveEditor({
                     <span className="mono muted">
                         {domain[0]}–{domain[1]}
                     </span>
-                    <FieldHelp label={spec.label ?? spec.key} text={fieldHelpText(spec)} />
+                    <FieldHelp
+                        label={spec.label ?? spec.key}
+                        text={`${fieldHelpText(spec)} Plot: drag across it to zoom the x-axis, hover for x and y, and use View for display settings.`}
+                    />
                 </>
             }
         >
@@ -195,6 +199,7 @@ export function CurveEditor({
                                 data-changed={changedValues.has(i) || undefined}
                                 step={numberStep(n, { ...spec, precision })}
                                 aria-label={`${spec.label ?? spec.key} value ${domain[0] + i}`}
+                                inputMode={numericInputMode(spec.items, false)}
                                 constraints={spec.items}
                                 aria-invalid={!Number.isFinite(n) || undefined}
                                 value={Number.isFinite(n) ? Number(n) : ''}
@@ -208,21 +213,19 @@ export function CurveEditor({
                     ))}
                 </div>
             )}
-            {message && (
-                <p className="error" role="alert">
-                    {message}
-                </p>
-            )}
-            {issues.length > 0 && (
-                <details open className="issues">
-                    <summary>{issues.length} curve issue(s)</summary>
-                    {issues.map((issue, i) => (
-                        <p key={i} className="error">
-                            {issue.message}
-                        </p>
-                    ))}
-                </details>
-            )}
+            {/* Reserved status line: a half-finished edit never inserts an issue block (J21). */}
+            <p
+                className={`curve-status ${message || issues.length ? 'error' : 'muted'}`}
+                role="status"
+                title={message || issues.map((issue) => issue.message).join(' · ') || undefined}
+            >
+                {message ||
+                    (issues.length
+                        ? `${issues[0]!.message}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`
+                        : segmented
+                          ? `Covers ${domain[0]}–${domain[1]} · ${segments.length} segment${segments.length === 1 ? '' : 's'}`
+                          : `${domain[1] - domain[0] + 1} values`)}
+            </p>
             <details className="view-json">
                 <summary>View JSON</summary>
                 <pre>{JSON.stringify(value, null, 2)}</pre>

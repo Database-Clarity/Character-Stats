@@ -25,7 +25,8 @@ import {
     replaceEntityRow,
     entityRowKey,
     issueTarget,
-    nextGroupSnapshot,
+    listPlacement,
+    stalePlacement,
     sameValue,
     selectEntityFormSession,
     sharedEntityFields,
@@ -53,24 +54,29 @@ describe('cooldown ability groups', () => {
         ).toEqual([30, 3000]);
     });
 
-    it('freezes cooldowns only while typing and refreshes on any other value change', () => {
-        const row = (cooldown: number) => ({
-            item: { Hash: 1, BaseCooldown: cooldown },
+    it('freezes list placement until the author regroups and counts rows that moved', () => {
+        const field = groupByField(abilitySpec)!;
+        const row = (hash: number, cooldown: number, sortName: string) => ({
+            item: { Hash: hash, BaseCooldown: { pve: cooldown } },
             deleted: false,
             old: undefined,
+            sortName,
         });
-        const frozen = nextGroupSnapshot(undefined, 'a', true, [row(30)], 'Hash', 'BaseCooldown');
-        expect(frozen?.values.get('1')).toBe(30);
-        // Still typing in the same selection: the snapshot is reused even though the value moved.
-        expect(nextGroupSnapshot(frozen, 'a', true, [row(3)], 'Hash', 'BaseCooldown')).toBe(frozen);
-        // A different selection or editing group starts a new snapshot.
+        const placement = listPlacement([row(1, 30, 'A'), row(2, 3, 'B')], 'Hash', 'BaseCooldown');
+        expect(placement.groups.get('1')).toEqual({ pve: 30 });
+        expect(stalePlacement([row(1, 30, 'A'), row(2, 3, 'B')], placement, 'Hash', field)).toEqual(
+            { group: 0, order: 0 },
+        );
+        // A changed cooldown is a stale group; a rename is a stale order; new rows are placed live.
         expect(
-            nextGroupSnapshot(frozen, 'b', true, [row(3)], 'Hash', 'BaseCooldown')?.values.get('1'),
-        ).toBe(3);
-        // Not typing (blur, revert, restore): no snapshot, so live values group the rows.
-        expect(
-            nextGroupSnapshot(frozen, 'a', false, [row(30)], 'Hash', 'BaseCooldown'),
-        ).toBeUndefined();
+            stalePlacement(
+                [row(1, 31, 'A'), row(2, 3, 'Z'), row(3, 9, 'C')],
+                placement,
+                'Hash',
+                field,
+            ),
+        ).toEqual({ group: 1, order: 1 });
+        expect(listPlacement([row(1, 30, 'A')], 'Hash', undefined).groups.size).toBe(0);
     });
 
     it('groups strictly by equal finite BaseCooldown values', () => {

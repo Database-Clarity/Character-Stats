@@ -101,13 +101,22 @@ function PlotSurface({
             const plotted = transformPlotPoints(plot, reciprocal);
             const xRange = clampXRange(domain, view.xRange[0], view.xRange[1]);
             const visible = visiblePlotPoints(plotted, xRange);
+            const tickCount = adaptiveTickCount(plotHeight, 28, 3, 10);
+            // The value axis always spans working and saved values (shown or not), so toggling
+            // the saved overlay never rescales the plotted line (N1).
             const { min, max, ticks, decimals } = plotValueAxis(
                 visible,
-                compare,
+                true,
                 view.includeZero,
-                adaptiveTickCount(plotHeight, 28, 3, 10),
+                tickCount,
             );
-            const left = yAxisMargin(ticks, decimals);
+            // The y gutter is sized once from the whole domain (one extra decimal of headroom),
+            // so zooming never moves the plot's left edge (J23).
+            const full = plotValueAxis(plotted, true, view.includeZero, tickCount);
+            const left = Math.max(
+                yAxisMargin(full.ticks, full.decimals + 1),
+                yAxisMargin(ticks, 0),
+            );
             const right = Math.max(left + 1, width - 16);
             const plotWidth = right - left;
             const boundaries = view.showBoundaries
@@ -432,7 +441,7 @@ function PlotSurface({
                 )}
             </div>
             <label className="plot-sample">
-                Sample at {sample}
+                <span className="plot-sample-x mono">x {sample}</span>
                 <input
                     type="range"
                     min={xRange[0]}
@@ -442,7 +451,7 @@ function PlotSurface({
                     aria-valuetext={sample + ': ' + formatPlotNumber(sampled?.current, valueFormat)}
                     onChange={(event) => setSampleX(Number(event.target.value))}
                 />
-                <output>
+                <output className="mono">
                     {reciprocal ? '1/y' : 'y'} {formatPlotNumber(sampled?.current, valueFormat)}
                     {compare && <> · saved {formatPlotNumber(sampled?.saved, valueFormat)}</>}
                 </output>
@@ -678,16 +687,15 @@ function PlotControls({
                 >
                     Set as default
                 </button>
-                {hasSavedDefault && (
-                    <button
-                        type="button"
-                        className="plot-reset-button"
-                        title="Remove saved default view settings and return to built-in defaults"
-                        onClick={onClearDefault}
-                    >
-                        Clear default
-                    </button>
-                )}
+                <button
+                    type="button"
+                    className="plot-reset-button"
+                    title="Remove saved default view settings and return to built-in defaults"
+                    disabled={!hasSavedDefault}
+                    onClick={onClearDefault}
+                >
+                    Clear default
+                </button>
                 <button
                     type="button"
                     className="plot-reset-button"
@@ -740,6 +748,7 @@ export default function CurvePlot({
         applyPlotPreferences(domain, loadPlotDefault('inline') ?? builtInInline),
     );
     const [showInlineControls, setShowInlineControls] = useState(false);
+    const viewRoot = useRef<HTMLSpanElement>(null);
     const [expanded, setExpanded] = useState(false);
     const [modalView, setModalView] = useState<PlotViewState>(() =>
         applyPlotPreferences(domain, loadPlotDefault('modal') ?? builtInModal),
@@ -824,24 +833,24 @@ export default function CurvePlot({
         savePlotDefault('modal', next);
     }
 
+    useEffect(() => {
+        if (!showInlineControls) return;
+        const close = (event: PointerEvent) => {
+            if (!viewRoot.current?.contains(event.target as Node)) setShowInlineControls(false);
+        };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setShowInlineControls(false);
+        };
+        document.addEventListener('pointerdown', close);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('pointerdown', close);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [showInlineControls]);
+
     return (
         <div className="plot">
-            {showInlineControls && (
-                <PlotControls
-                    fieldLabel={fieldLabel}
-                    {...(reciprocalLabel ? { reciprocalLabel } : {})}
-                    domain={domain}
-                    view={inlineView}
-                    defaults={inlineDefaults}
-                    hasSavedDefault={savedInlineDefault !== null}
-                    heightRange={INLINE_HEIGHT_RANGE}
-                    hasSegments={hasSegments}
-                    onChange={setInlineView}
-                    onReset={() => setInlineView(applyPlotPreferences(domain, inlineDefaults))}
-                    onSetDefault={saveInlineAsDefault}
-                    onClearDefault={() => clearPlotDefault('inline')}
-                />
-            )}
             <PlotSurface
                 plot={plot}
                 domain={domain}
@@ -856,46 +865,43 @@ export default function CurvePlot({
                 }
             />
             <div className="plot-legend">
-                <span className="success">― Working copy</span>
-                {compare && <span className="info">┄ Saved</span>}
-                {reciprocalLabel && inlineView.reciprocal && (
-                    <span className="muted mono">{reciprocalLabel}</span>
-                )}
-                {inlineZoomed && (
-                    <span className="muted mono">
-                        x {inlineView.xRange[0]}–{inlineView.xRange[1]}
+                <span className="plot-legend-items">
+                    <span className="success">― Working copy</span>
+                    <span className="info" style={compare ? undefined : { visibility: 'hidden' }}>
+                        ┄ Saved
                     </span>
-                )}
-                {inlineView.xWidthPercent < 100 && (
-                    <span className="muted mono">width {inlineView.xWidthPercent}%</span>
-                )}
-                <span className="plot-legend-actions">
-                    <span className="muted plot-hint">
-                        {domain[1] > domain[0]
-                            ? 'Drag to zoom · Hover for x / y'
-                            : 'Hover for x / y'}
-                    </span>
-                    {inlineZoomed && (
-                        <button
-                            type="button"
-                            className="plot-action-button"
-                            onClick={() =>
-                                setInlineView((prev) => ({
-                                    ...prev,
-                                    xRange: [domain[0], domain[1]],
-                                }))
-                            }
-                        >
-                            Reset zoom
-                        </button>
+                    {reciprocalLabel && inlineView.reciprocal && (
+                        <span className="muted mono">{reciprocalLabel}</span>
                     )}
+                    {inlineZoomed && (
+                        <span className="muted mono">
+                            x {inlineView.xRange[0]}–{inlineView.xRange[1]}
+                        </span>
+                    )}
+                    {inlineView.xWidthPercent < 100 && (
+                        <span className="muted mono">width {inlineView.xWidthPercent}%</span>
+                    )}
+                </span>
+                <span className="plot-legend-actions" ref={viewRoot}>
+                    <button
+                        type="button"
+                        className="plot-action-button"
+                        disabled={!inlineZoomed}
+                        onClick={() =>
+                            setInlineView((prev) => ({
+                                ...prev,
+                                xRange: [domain[0], domain[1]],
+                            }))
+                        }
+                    >
+                        Reset zoom
+                    </button>
                     {reciprocalLabel && (
                         <button
                             type="button"
                             className="plot-action-button"
                             aria-pressed={inlineView.reciprocal}
                             aria-label={`Toggle ${fieldLabel} ${reciprocalLabel}`}
-                            title={`Plot ${reciprocalLabel}`}
                             onClick={() =>
                                 setInlineView((prev) => ({
                                     ...prev,
@@ -911,7 +917,7 @@ export default function CurvePlot({
                         className="plot-action-button"
                         aria-expanded={showInlineControls}
                         aria-pressed={showInlineControls || inlineCustom}
-                        aria-label={`Toggle ${fieldLabel} plot view controls`}
+                        aria-label={`${fieldLabel} plot view settings`}
                         onClick={() => setShowInlineControls((open) => !open)}
                     >
                         View
@@ -924,6 +930,31 @@ export default function CurvePlot({
                     >
                         Enlarge
                     </button>
+                    <div
+                        className="plot-view-popover"
+                        role="group"
+                        aria-label={`${fieldLabel} plot view settings`}
+                        hidden={!showInlineControls}
+                    >
+                        {showInlineControls && (
+                            <PlotControls
+                                fieldLabel={fieldLabel}
+                                {...(reciprocalLabel ? { reciprocalLabel } : {})}
+                                domain={domain}
+                                view={inlineView}
+                                defaults={inlineDefaults}
+                                hasSavedDefault={savedInlineDefault !== null}
+                                heightRange={INLINE_HEIGHT_RANGE}
+                                hasSegments={hasSegments}
+                                onChange={setInlineView}
+                                onReset={() =>
+                                    setInlineView(applyPlotPreferences(domain, inlineDefaults))
+                                }
+                                onSetDefault={saveInlineAsDefault}
+                                onClearDefault={() => clearPlotDefault('inline')}
+                            />
+                        )}
+                    </div>
                 </span>
             </div>
             {expanded && (

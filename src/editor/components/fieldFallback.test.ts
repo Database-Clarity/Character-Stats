@@ -138,8 +138,13 @@ describe('declarative nested field controls', () => {
         expect(html).toContain('<select');
         if (spec.kind === 'objectArray') {
             expect(html).toContain('Values stacks 1');
-            expect(html).toContain('Move effect 1 down');
+            expect(html).toContain('aria-label="Move effect 1"');
             expect(html).toContain('data-field="Effects.0.Values"');
+            // BoostedValues is unset: one add action, no Enabled checkbox and no stale [].
+            expect(html).toContain('+ Boosted values');
+            expect(html).not.toContain('Enabled');
+            // Posture is optional with two values: a segmented choice that includes Not set.
+            expect(html).toMatch(/role="radiogroup" aria-label="Effect 1 Posture"/);
         }
     });
     it('renders selectors, rule ordering and PvP-only values without the Manifest', () => {
@@ -156,12 +161,17 @@ describe('declarative nested field controls', () => {
                 onChange() {},
             }),
         );
-        expect(html).toContain('Selected ability');
-        expect(html).toContain('Selected Super');
-        expect(html).toContain('Pick subclass');
-        expect(html).toContain('Move rule 1 up');
+        expect(html).toContain('value="Selected ability"');
+        expect(html).toContain('value="Selected Super"');
+        // Subclass is a closed selector over the playable subclasses, not a manifest search.
+        expect(html).toContain('placeholder="Any subclass"');
+        expect(html).not.toContain('Pick subclass');
+        expect(html).toContain('aria-label="Move rule 1"');
         expect(html).toContain('data-field="Rules.0.ChunkEnergyOverride.pvp"');
-        expect(html).toMatch(/aria-label="PvP"[^>]+value="0"/);
+        // Zero is stored and shown; the PvE cell of a PvP-only value reads as unset, not "= PvE".
+        expect(html).toMatch(/aria-label="Chunk energy override PvP"[^>]+value="0"/);
+        expect(html).toMatch(/aria-label="Chunk energy override PvE" placeholder="—"[^>]+value=""/);
+        expect(html).not.toContain('Override</label>');
     });
     it('displays nested validation paths and enum descriptions', () => {
         const spec = movementSourceSpec.fields.find((field) => field.key === 'Effects')!;
@@ -176,7 +186,7 @@ describe('declarative nested field controls', () => {
                 onChange() {},
             }),
         );
-        expect(html).toContain('Effects[0].Type');
+        expect(html).toContain('Effect 1 · Effect type: Expected one of');
         expect(html).toContain('Add hidden Mobility stat points');
         expect(html).toContain('aria-invalid="true"');
     });

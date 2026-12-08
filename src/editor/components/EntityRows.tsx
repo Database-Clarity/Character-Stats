@@ -6,7 +6,6 @@ import {
     useRef,
     useState,
     type KeyboardEvent,
-    type ReactNode,
     type RefObject,
     type SyntheticEvent,
 } from 'react';
@@ -15,8 +14,9 @@ import {
     equal,
     groupRowsByValue,
     groupValue,
-    nextGroupSnapshot,
-    type GroupSnapshot,
+    listPlacement,
+    stalePlacement,
+    type ListPlacement,
     type EntityRow,
 } from '../state/editing';
 import type { FieldSpec } from '../../core';
@@ -47,13 +47,16 @@ export const EntityRows = memo(function EntityRows({
     wheelKeys,
     groupBy,
     editingGroup,
-    headerAction,
-    typing = false,
+    undo,
 }: {
     collection: string;
     entityName: string;
     idKey: string;
-    rows: (EntityRow & { searchKey: string; table: ManifestTable | undefined })[];
+    rows: (EntityRow & {
+        searchKey: string;
+        sortName: string;
+        table: ManifestTable | undefined;
+    })[];
     draft?: Record<string, unknown> | undefined;
     selected: string | null;
     search: string;
@@ -68,9 +71,8 @@ export const EntityRows = memo(function EntityRows({
     /** Registry field (`groupBy`) whose shared values group the rows. */
     groupBy?: FieldSpec | undefined;
     editingGroup?: string[] | null;
-    headerAction?: ReactNode;
-    /** A text field in the editor has focus: rows keep their group until it ends. */
-    typing?: boolean;
+    /** A just-deleted entry the author can restore from the list footer. */
+    undo?: { label: string; onUndo(): void; onDismiss(): void } | undefined;
 }) {
     const [menu, setMenu] = useState<{ id: string; signal: number }>({ id: '', signal: 0 });
     const list = useRef<HTMLDivElement>(null);
@@ -78,30 +80,47 @@ export const EntityRows = memo(function EntityRows({
     // Roving tabindex: one Tab stop in the list, arrows/Home/End move it, collapsed groups drop out.
     const [tabKey, setTabKey] = useState<string | null>(null);
     const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-    // Rows keep their group while the grouping value is typed; any other value change regroups.
-    const snapshot = useRef<GroupSnapshot | undefined>(undefined);
-    snapshot.current = nextGroupSnapshot(
-        snapshot.current,
-        `${selected}|${editingGroup?.join(',') ?? ''}`,
-        typing,
-        rows,
-        idKey,
-        groupBy?.key ?? '',
+    // Rows keep the group and position they had when the list was last grouped: an edit never
+    // moves a row (J18). Regroup applies the live values; a new visit to the tab does too.
+    const [placement, setPlacement] = useState<ListPlacement>(() =>
+        listPlacement(rows, idKey, groupBy?.key),
     );
-    const snapshotValues = snapshot.current?.values;
     const rowKey = ({ key, item }: EntityRow) => key ?? String(item[idKey]);
+    const placedRows = useMemo(
+        () =>
+            [...rows].sort((a, b) =>
+                (placement.names.get(rowKey(a)) ?? a.sortName).localeCompare(
+                    placement.names.get(rowKey(b)) ?? b.sortName,
+                ),
+            ),
+        [rows, placement, idKey],
+    );
+    const stale = useMemo(
+        () => stalePlacement(rows, placement, idKey, groupBy),
+        [rows, placement, idKey, groupBy],
+    );
+    const isStaleRow = (row: EntityRow) => {
+        if (!groupBy || row.deleted) return false;
+        const id = rowKey(row);
+        return (
+            placement.groups.has(id) &&
+            groupValue(groupBy, placement.groups.get(id)) !==
+                groupValue(groupBy, row.item[groupBy.key])
+        );
+    };
+    const regroup = () => setPlacement(listPlacement(rows, idKey, groupBy?.key));
     const grouped = useMemo(
         () =>
             groupBy
-                ? groupRowsByValue(rows, (row) => {
+                ? groupRowsByValue(placedRows, (row) => {
                       const id = rowKey(row);
-                      const value = snapshotValues?.has(id)
-                          ? snapshotValues.get(id)
+                      const value = placement.groups.has(id)
+                          ? placement.groups.get(id)
                           : row.item[groupBy.key];
                       return groupValue(groupBy, value);
                   })
                 : undefined,
-        [rows, groupBy, snapshotValues, idKey],
+        [placedRows, groupBy, placement, idKey],
     );
     const group = groupBy ? labelParts(groupBy) : { name: '', unit: '' };
     const withUnit = (value: number) => (group.unit ? `${value} ${group.unit}` : String(value));
@@ -129,19 +148,19 @@ export const EntityRows = memo(function EntityRows({
                   ),
                   ...groupKeys('none', grouped.ungrouped, false),
               ]
-            : rows.filter(matchesSearch).map(rowKey)),
+            : placedRows.filter(matchesSearch).map(rowKey)),
     ];
     useEffect(() => {
         wheelKeys.current = [
             ...(draft ? ['draft'] : []),
             ...(grouped
                 ? [...grouped.groups.flatMap((group) => group.rows), ...grouped.ungrouped]
-                : rows
+                : placedRows
             )
                 .filter(matchesSearch)
                 .map(rowKey),
         ];
-    }, [wheelKeys, draft, grouped, rows, filteredRows, idKey]);
+    }, [wheelKeys, draft, grouped, placedRows, filteredRows, idKey]);
     const tabStop =
         tabKey !== null && visibleKeys.includes(tabKey)
             ? tabKey
@@ -217,12 +236,16 @@ export const EntityRows = memo(function EntityRows({
                         name={String(item.Name)}
                         table={tables.get(item)}
                     />
-                    {status && (
-                        <span className={`row-status ${status}`} title={status}>
-                            {status === 'added' ? '+' : status === 'deleted' ? '−' : '●'}
-                            <span className="sr-only">{status}</span>
+                    {isStaleRow(row) && (
+                        <span className="row-stale" aria-hidden="true">
+                            ↷
                         </span>
                     )}
+                    {isStaleRow(row) && <span className="sr-only">belongs to another group</span>}
+                    <span className={`row-status ${status}`} aria-hidden={!status || undefined}>
+                        {status === 'added' ? '+' : status === 'deleted' ? '−' : status ? '●' : ''}
+                        {status && <span className="sr-only">{status}</span>}
+                    </span>
                 </button>
                 <ItemMenu
                     label={`Actions for ${item.Name}`}
@@ -241,15 +264,16 @@ export const EntityRows = memo(function EntityRows({
         list.current
             ?.querySelector<HTMLElement>('[aria-pressed="true"]')
             ?.scrollIntoView({ block: 'nearest' });
-    }, [selected, typing]);
+    }, [selected]);
+    const activeCount = rows.filter((row) => !row.deleted).length;
+    const shownCount = rows.filter((row) => !row.deleted && matchesSearch(row)).length;
     return (
         <section className="entity-list" aria-label={collectionLabel(collection)}>
             <div className="list-controls">
                 <div className="pane-header">
                     <h2>{collectionLabel(collection)}</h2>
-                    <span className="muted mono">{rows.filter((row) => !row.deleted).length}</span>
+                    <span className="muted mono">{activeCount}</span>
                     <div className="toolbar">
-                        {headerAction}
                         <button
                             className="icon-button"
                             aria-label={`Add ${entityName} draft`}
@@ -299,8 +323,10 @@ export const EntityRows = memo(function EntityRows({
                         onClick={() => onNavigate('draft')}
                     >
                         <span className="badge">DRAFT</span>
-                        <span>{String(draft.Name ?? '') || 'New draft'}</span>
-                        <small>Not added to list</small>
+                        <span className="draft-row-name">
+                            {String(draft.Name ?? '') || 'New draft'}
+                        </span>
+                        <small>not added</small>
                     </button>
                 )}
                 <ul>
@@ -324,7 +350,7 @@ export const EntityRows = memo(function EntityRows({
                                                 <strong>{group.name}</strong>
                                                 <span className="mono">{withUnit(cooldown)}</span>
                                                 <span className="muted">
-                                                    {plural(groupRows.length, 'entry', 'entries')}
+                                                    {plural(active.length, 'entry', 'entries')}
                                                 </span>
                                             </summary>
                                             {canEditGroup(groupRows) && onEditGroup && (
@@ -378,12 +404,48 @@ export const EntityRows = memo(function EntityRows({
                             )}
                         </>
                     ) : (
-                        rows.filter(matchesSearch).map(renderRow)
+                        placedRows.filter(matchesSearch).map(renderRow)
                     )}
                 </ul>
                 {!rows.length && <p className="empty-state">No items. Use + to start a draft.</p>}
                 {rows.length > 0 && search && !rows.some(matchesSearch) && (
                     <p className="empty-state">No items match “{search}”.</p>
+                )}
+            </div>
+            {/* Reserved footer: undo, regroup and counts take turns in one fixed line. */}
+            <div className="list-footer" role="status">
+                {undo ? (
+                    <>
+                        <span className="list-footer-text">{undo.label}</span>
+                        <button type="button" onClick={undo.onUndo}>
+                            Undo
+                        </button>
+                        <button
+                            type="button"
+                            className="icon-button"
+                            aria-label="Dismiss undo"
+                            onClick={undo.onDismiss}
+                        >
+                            ×
+                        </button>
+                    </>
+                ) : stale.group || stale.order ? (
+                    <>
+                        <span className="list-footer-text">
+                            {stale.group
+                                ? `${plural(stale.group, 'item')} ${stale.group === 1 ? 'belongs' : 'belong'} to another group`
+                                : 'Names changed since the list was sorted'}
+                        </span>
+                        <button type="button" onClick={regroup}>
+                            {stale.group ? 'Regroup' : 'Re-sort'}
+                        </button>
+                    </>
+                ) : (
+                    <span className="list-footer-text muted">
+                        {search.trim()
+                            ? `${shownCount} of ${plural(activeCount, 'item')}`
+                            : plural(activeCount, 'item')}
+                    </span>
                 )}
             </div>
         </section>

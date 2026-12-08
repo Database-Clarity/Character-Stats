@@ -103,14 +103,15 @@ export function QuickJump({
                         {option.label}
                     </button>
                 ))}
+                {options.length === 0 && (
+                    <p className="empty-state" role="status">
+                        No matching items.
+                    </p>
+                )}
             </div>
-            {options.length === 0 && (
-                <p className="empty-state" role="status">
-                    No matching items.
-                </p>
-            )}
             <p className="help">
-                Ctrl+K to jump · / to filter collection · Alt+↑ / Alt+↓ to review changes
+                Ctrl+K to jump · / to filter collection · Alt+↑ / Alt+↓ to review changes · F8 next
+                issue
             </p>
         </Modal>
     );

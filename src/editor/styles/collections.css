@@ -1,6 +1,6 @@
 .entity-layout {
     display: grid;
-    grid-template-columns: 248px minmax(0, 1.2fr) minmax(320px, 0.8fr);
+    grid-template-columns: var(--list) minmax(0, 1.2fr) minmax(320px, 0.8fr);
     height: 100%;
     min-height: 0;
     position: relative;
@@ -19,7 +19,7 @@
     background: var(--surface-inset);
 }
 .pane-header {
-    min-height: 48px;
+    min-height: var(--pane-header);
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
     display: flex;
@@ -41,9 +41,83 @@
     font-weight: 700;
 }
 .editor-title {
-    flex: 1;
     font: inherit;
     min-width: 0;
+}
+/* Editor header: a fixed two-line heading. Line 2 is the hash (XL/L), the context summary (M/S)
+   or the draft status; swapping them never changes the header height (J13). */
+.editor-heading,
+.editor-heading.cooldown-group-title {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template: minmax(36px, auto) / minmax(0, 1fr);
+    gap: 0;
+    min-width: 0;
+}
+.editor-heading > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+.editor-heading > .editor-title {
+    align-self: center;
+}
+.editor-heading > :is(.editor-status, .context-summary, .editor-subline) {
+    align-self: end;
+}
+.editor-heading > :is(.editor-status, .context-summary) {
+    margin-left: 36px;
+}
+.editor-heading:has(> .editor-title > strong) > :is(.editor-status, .context-summary) {
+    margin-left: 0;
+}
+.editor-heading:is(.has-status, .cooldown-group-title) > .editor-title {
+    align-self: start;
+}
+.editor-status {
+    display: none;
+    font-size: var(--text-label-sm);
+    line-height: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.editor-heading.has-status > .editor-status {
+    display: block;
+}
+.editor-heading.has-status .identity-hash {
+    visibility: hidden;
+}
+.editor-subline {
+    font-size: var(--text-label-sm);
+}
+.context-summary {
+    display: none;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 4px;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    color: var(--info);
+    font-size: var(--text-label-sm);
+    line-height: 16px;
+    text-align: left;
+    white-space: nowrap;
+}
+.context-summary:hover:not(:disabled),
+.context-summary[aria-expanded='true'] {
+    background: transparent;
+    color: var(--info);
+}
+.context-summary-label {
+    flex: none;
+    color: var(--muted);
+}
+.context-summary-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 /* Long names ellipsize on one line; the buttons beside them never wrap or shrink. */
 .editor-header > .list-back,
@@ -58,7 +132,7 @@
 }
 .list-controls .pane-header {
     border-bottom: 0;
-    min-height: 40px;
+    min-height: var(--pane-header);
 }
 .list-controls > input {
     margin: 0 8px 8px;
@@ -250,6 +324,43 @@
     border-bottom: 1px solid #252930;
     min-height: 44px;
 }
+/* Reserved list footer: counts, Undo and Regroup take turns in one line (J18, J19, D16). */
+.list-footer {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 6px 0 10px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-header);
+    font-size: var(--text-label-sm);
+}
+.list-footer-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.list-footer > button {
+    flex: none;
+    min-height: 22px;
+    padding: 0 8px;
+    font-size: var(--text-label-sm);
+    line-height: 18px;
+}
+.list-footer > .icon-button {
+    width: 22px;
+    height: 22px;
+    min-height: 22px;
+}
+.row-stale {
+    flex: none;
+    margin: 0 4px;
+    color: var(--warning);
+    font-size: var(--text-label-sm);
+}
 .item-row.selected {
     background: #242931;
     border-left-color: var(--accent);
@@ -276,18 +387,21 @@
 .item-row > .item-menu {
     margin-right: 4px;
 }
+/* Dimmed with a 3:1 colour rather than opacity, so the action stays legible at rest (H7). */
 .item-row > .item-menu > .menu-trigger {
-    opacity: 0.45;
+    color: var(--text-3);
 }
 .item-row:hover > .item-menu > .menu-trigger,
 .item-row:focus-within > .item-menu > .menu-trigger,
 .item-row.selected > .item-menu > .menu-trigger,
 .item-row .menu-trigger[aria-expanded='true'] {
-    opacity: 1;
+    color: inherit;
 }
 .row-status {
+    flex: none;
+    min-width: 1ch;
     margin-left: auto;
-    font-family: Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: var(--text-label-sm);
 }
 .row-status.added,
@@ -382,7 +496,9 @@
 }
 .editor-header {
     justify-content: space-between;
-    min-height: 64px;
+    height: var(--editor-header);
+    min-height: var(--editor-header);
+    padding-block: 4px;
 }
 .editor-header > div:first-child {
     min-width: 0;
@@ -397,60 +513,43 @@
 .entity-form > .collapse > .collapse-body {
     padding: 0 8px;
 }
-.name-warning {
-    font-size: var(--text-label-sm);
-    line-height: 20px;
-    margin-bottom: 8px;
-    border-left: 2px solid var(--warning);
-    padding: 4px 8px;
-    background: #24221e;
-}
-.name-warning button {
-    display: inline;
-    font-size: var(--text-label-sm);
-    min-height: 22px;
-    padding: 0 4px;
-    margin-left: 8px;
-}
+/* The draft is an ordinary first row (no pinned, taller row that shifts the list; J13). */
 .draft-row {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    text-align: left;
+    display: flex;
     align-items: center;
-    gap: 4px 8px;
-    padding: 8px;
+    gap: 8px;
     width: 100%;
+    min-height: 44px;
+    padding: 4px 8px;
+    text-align: left;
     background: #22272a;
     border: 0;
     border-left: 2px solid var(--accent);
     border-bottom: 1px solid var(--border);
     border-radius: 0;
-    position: sticky;
-    top: 0;
-    z-index: var(--layer-list);
+}
+.draft-row-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .draft-row small {
-    grid-column: 2;
+    flex: none;
 }
 .badge {
     font-size: var(--text-caption-xs);
-    font-family: Consolas, monospace;
+    line-height: 14px;
+    font-family: var(--font-mono);
     color: var(--accent);
     border: 1px solid #4d6653;
     border-radius: 2px;
     padding: 1px 4px;
 }
-.draft-toolbar {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border);
-    background: #1d2224;
-}
-.draft-toolbar .error {
-    font-size: var(--text-label-sm);
+.editor-actions {
+    flex: none;
+    flex-wrap: nowrap;
 }
 .empty-state {
     color: var(--muted);
@@ -559,9 +658,22 @@
 }
 .pinned-controls {
     flex-shrink: 0;
+    display: grid;
+    gap: 6px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-subtle);
+}
+.context-control {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: var(--text-label-sm);
+}
+.context-control-label {
+    color: #c3c8d2;
 }
 .pinned-controls .help {
     margin: 4px 0 0;

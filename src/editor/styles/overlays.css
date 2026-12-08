@@ -1,3 +1,5 @@
+/* Top-anchored: a dialog grows downward from a fixed edge and never re-centres as its content
+   changes while typing (J10). */
 dialog {
     background: #191c22;
     color: inherit;
@@ -5,8 +7,10 @@ dialog {
     border-radius: 4px;
     padding: 16px;
     width: min(760px, calc(100vw - 32px));
-    max-height: 88dvh;
+    margin-block: min(12dvh, 96px) auto;
+    max-height: calc(var(--vv-h, 100dvh) - min(12dvh, 96px) - 16px);
     overflow: auto;
+    scrollbar-gutter: stable;
 }
 dialog::backdrop {
     background: #0009;
@@ -34,6 +38,7 @@ dialog::backdrop {
     padding: 0 4px;
 }
 .changes-dialog {
+    scrollbar-gutter: stable;
     width: min(620px, calc(100vw - 32px));
     height: calc(100dvh - 48px);
     max-height: calc(100dvh - 48px);
@@ -92,10 +97,19 @@ dialog::backdrop {
     color: #ffbab5;
     background: #3b2328;
 }
+/* Result lists have a fixed height, so typing a query never resizes the dialog (J10, N6). */
 .picker-results {
-    max-height: 52dvh;
+    block-size: min(52dvh, 480px, calc(var(--vv-h, 100dvh) - 240px));
+    min-block-size: 120px;
     overflow: auto;
+    scrollbar-gutter: stable;
     padding: 0;
+}
+.picker-search {
+    margin-top: 0;
+}
+.selector-sheet {
+    width: min(560px, calc(100vw - 16px));
 }
 .picker-results > button,
 .picker-results section > button {
@@ -173,6 +187,9 @@ progress {
 }
 .login label {
     font-size: var(--text-label);
+}
+.login-auth {
+    min-height: 140px;
 }
 .local-button {
     margin-top: 16px;

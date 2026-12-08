@@ -1,38 +1,34 @@
 .long-page {
     display: grid;
-    grid-template-columns: fit-content(min(30vw, 480px)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     height: 100%;
     min-height: 0;
     position: relative;
 }
+/* XL: a fixed outline rail that never collapses, so content never reflows (J8). */
+.long-page.has-outline-rail {
+    grid-template-columns: var(--outline-rail) minmax(0, 1fr);
+}
 .outline-shell {
-    width: auto;
-    max-width: min(30vw, 480px);
     min-width: 0;
     min-height: 0;
     background: var(--surface-inset);
     border-right: 1px solid var(--border);
     overflow: auto;
-}
-.outline-shell:not([open]) {
-    width: 112px;
-}
-.outline-shell > summary {
-    cursor: pointer;
-    padding: 12px 8px;
-    white-space: nowrap;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
 }
 .outline {
     background: var(--surface-inset);
     padding: 0 8px 12px;
-    overflow: auto;
-    scrollbar-width: thin;
 }
 .outline-heading {
     color: var(--muted);
     font-size: var(--text-caption);
+    font-weight: 600;
     letter-spacing: 0.06em;
-    padding: 0 8px 8px;
+    padding: 12px 16px 8px;
+    text-transform: uppercase;
 }
 .outline > button {
     display: block;
@@ -66,6 +62,28 @@
     padding: 0;
     border: 0;
     color: var(--muted);
+}
+/* Below XL the outline opens as a popover from the tab row, over the page. */
+.outline-popover-root {
+    position: relative;
+}
+.outline-trigger {
+    font-size: var(--text-label-sm);
+    background: transparent;
+}
+.outline-popover {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: var(--layer-outline-controls);
+    width: min(280px, calc(100vw - 24px));
+    max-height: min(60vh, 420px);
+    overflow: auto;
+    padding-top: 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--surface-inset);
+    box-shadow: 0 8px 24px #0008;
 }
 .long-content {
     padding: 12px 16px 32px;
@@ -144,25 +162,56 @@
 /* The label column scales with the row (not the viewport), so narrow panes keep room for labels. */
 .field {
     display: grid;
-    grid-template-columns: clamp(140px, 34%, 260px) minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: clamp(132px, 34%, 260px) minmax(0, 1fr);
+    gap: 4px 16px;
     /* The right padding always holds the revert button, so a field never moves when it changes. */
-    padding: 8px 40px 8px 4px;
+    padding: 6px 40px 6px 4px;
     align-items: start;
-    border-bottom: 1px solid #2a2e35;
+    border-bottom: 1px solid var(--line);
 }
 .field-frame:last-child > .field {
     border-bottom: 0;
 }
+/* Two fixed lines: the label, and a reserved meta line for the key, issues and notices (Z3). */
 .field-label {
-    margin: 4px 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    display: grid;
+    grid-template-rows: minmax(18px, auto) var(--meta-line);
+    align-content: start;
+    min-width: 0;
+    margin: 2px 0 0;
     color: #c3c8d2;
     font-weight: 400;
+}
+.field-label-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
     overflow-wrap: break-word;
+}
+.field-label-line > label,
+.field-label-line > span:first-child {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    font-weight: inherit;
+}
+.field-meta {
+    height: var(--meta-line);
+    overflow: hidden;
+    color: var(--muted);
+    font: 11px / var(--meta-line) var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.field-meta[data-severity] {
+    font-family: inherit;
+}
+.field-meta[data-severity='error'] {
+    color: var(--error);
+}
+.field-meta[data-severity='warning'] {
+    color: var(--warning);
 }
 .field-help {
     display: inline-flex;
@@ -174,6 +223,33 @@
 }
 .field-value {
     min-width: 0;
+    container-type: inline-size;
+}
+/* Narrow value cells: the identity slot and row actions take their own line (constant per width). */
+@container (max-width: 319px) {
+    .hash-row {
+        grid-template-columns: auto auto;
+    }
+    .hash-identity-slot {
+        grid-column: 1 / -1;
+    }
+    .field-value.has-action > :first-child {
+        flex-basis: 100%;
+    }
+}
+.field-value.has-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.field-value.has-action > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.field-action {
+    flex: none;
+    font-size: var(--text-label-sm);
 }
 .stepped-number-input {
     position: relative;
@@ -195,6 +271,48 @@
     appearance: none;
     margin: 0;
 }
+/* The clear (×) slot is reserved whether or not the field holds a value: 0 shows ×, unset does not. */
+.stepped-number-input.is-clearable > input[type='number'] {
+    padding-right: calc(26px + var(--clear-slot));
+}
+.stepped-number-input.no-steppers > input[type='number'] {
+    padding-right: 6px;
+}
+.stepped-number-input.no-steppers.is-clearable > input[type='number'] {
+    padding-right: calc(var(--clear-slot) + 4px);
+}
+/* While empty the × is hidden, so an inherited placeholder (= 0.6910167818) may use its slot;
+   only the text inside the box changes, never the box. */
+.stepped-number-input.is-clearable > input[type='number']:placeholder-shown {
+    padding-right: 4px;
+}
+.number-clear {
+    position: absolute;
+    top: 1px;
+    right: 22px;
+    bottom: 1px;
+    width: var(--clear-slot);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text-3);
+    line-height: 1;
+}
+.no-steppers > .number-clear {
+    right: 2px;
+}
+.number-clear:hover:not(:disabled) {
+    color: var(--text, #e2e4e9);
+    background: #303640;
+}
+.number-clear[data-empty] {
+    visibility: hidden;
+}
+.number-clear:disabled {
+    opacity: 1;
+}
 .stepped-number-controls {
     position: absolute;
     top: 2px;
@@ -204,6 +322,9 @@
     flex-direction: column;
     width: 18px;
 }
+.stepped-number-controls[hidden] {
+    display: none;
+}
 .stepped-number-controls > button {
     min-height: 0;
     height: 50%;
@@ -211,8 +332,12 @@
     border: 0;
     border-radius: 2px;
     background: transparent;
-    font-size: 7px;
+    font-size: 11px;
     line-height: 8px;
+}
+.stepped-number-controls > button > span {
+    display: inline-block;
+    transform: scale(0.64);
 }
 .stepped-number-controls > button:hover:not(:disabled) {
     background: #303640;
@@ -220,39 +345,160 @@
 .field-value > .stepped-number-input {
     max-width: 220px;
 }
-.hash-resolution {
-    margin-top: 8px;
-}
-.nested-object > .collapse-body {
-    padding: 8px;
-}
-.nested-row {
-    border-bottom: 1px solid var(--border);
-    padding: 4px 0 8px;
-    margin-bottom: 8px;
-}
-.nested-row > .section-bar {
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.nested-row .field {
-    grid-template-columns: clamp(110px, 30%, 200px) minmax(0, 1fr);
-    gap: 12px;
-}
-.nested-row .array-element input,
-.nested-row .array-element .stepped-number-input {
-    width: 76px;
-}
 .field-unpublished {
     color: var(--warning);
-    cursor: help;
+    font-size: var(--text-caption);
 }
 .field-value > select,
 .field-value > input:not([type='number']):not([type='checkbox']):not([type='range']) {
     max-width: min(100%, 420px);
 }
-.field-value .error {
-    margin: 4px 0;
+/* PvE and PvP of one value side by side; the modified leaf gets an inline-start rule (H3). */
+.activity-pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+}
+.activity-cell {
+    position: relative;
+    display: inline-grid;
+    grid-template-columns: 4ch minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    width: min(100%, 200px);
+    padding-left: 4px;
+}
+.activity-cell > label {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-label-sm);
+    font-weight: 400;
+}
+.activity-cell[data-modified]::before,
+.rt-cell[data-modified]::before,
+.rt-selector[data-modified]::before,
+.rt-line[data-modified]::before {
+    content: '';
+    position: absolute;
+    inset: 3px auto 3px 0;
+    width: 2px;
+    background: var(--info);
+}
+/* Hash field: input, Pick and an always-present identity slot (J14). */
+.hash-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    max-width: 560px;
+}
+/* 13ch of the input's own font: a full 10-digit hash at 13px and at 16px on touch. */
+.hash-row > input {
+    width: 13ch;
+    min-width: 0;
+}
+.hash-identity-slot {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: var(--control-lg);
+    overflow: hidden;
+    font-size: var(--text-label-sm);
+    white-space: nowrap;
+}
+.identity-skeleton {
+    display: block;
+    width: min(160px, 100%);
+    height: 12px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #22262d, #2c3139, #22262d);
+}
+/* An object field's children: one indented level with a left rule, no box in a box (D4). */
+.nested-group {
+    min-width: 0;
+    margin: 6px 0;
+    padding: 0 0 0 10px;
+    border: 0;
+    border-left: 2px solid var(--line);
+    border-radius: 0;
+}
+.nested-group > legend {
+    display: grid;
+    grid-template-rows: 18px var(--meta-line);
+    padding: 0;
+    margin-bottom: 2px;
+}
+.entity-fields {
+    min-width: 0;
+}
+/* Optional arrays: actions sit in fixed slots above or beside the cells, never under them. */
+.array-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.array-actions > button {
+    font-size: var(--text-label-sm);
+}
+.array-elements {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 4px 12px;
+    margin-bottom: 6px;
+}
+.array-element {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+.array-index {
+    flex: 0 0 2ch;
+    color: var(--muted);
+    font: 11px var(--font-mono);
+    text-align: right;
+}
+.array-element > .stepped-number-input {
+    flex: 1;
+    max-width: 160px;
+}
+.array-element > .icon-button {
+    background: transparent;
+    border-color: transparent;
+}
+.number-array-compact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+.number-array-compact > .array-elements {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+}
+.number-array-compact .array-element > .stepped-number-input {
+    width: calc(12ch + 16px);
+    max-width: none;
+}
+.manual-hash {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+}
+.manual-hash > label.inline {
+    grid-template-columns: auto minmax(0, 14ch);
+    gap: 8px;
+    margin: 0;
+    font-size: var(--text-label-sm);
+}
+.field-note {
+    min-height: 16px;
+    margin: 2px 0 0;
+    font-size: var(--text-label-sm);
+    line-height: 16px;
 }
 .curve-toolbar {
     display: flex;
@@ -367,9 +613,7 @@
     padding: 4px 8px;
     background: #23262c;
     border: 1px solid var(--border);
-    font:
-        11px Consolas,
-        monospace;
+    font: 11px var(--font-mono);
     color: #f0f3f8;
     z-index: var(--layer-control);
 }
@@ -390,24 +634,95 @@
 .plot svg text {
     fill: var(--muted);
     font-size: var(--text-label-sm);
-    font-family: Consolas, monospace;
+    font-family: var(--font-mono);
 }
 .plot svg .plot-value {
     fill: #f0f3f8;
 }
+.plot {
+    position: relative;
+}
+/* One fixed line: legend items clip on the left, actions never move (J23). */
 .plot-legend {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    min-height: 26px;
+    padding: 2px 2px 0;
+    font-size: var(--text-caption);
+}
+.plot-legend-items {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 4px 12px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.plot-legend-actions {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+}
+/* View settings open over the plot instead of pushing it down (J22). */
+.plot-view-popover {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: var(--layer-popup);
+    width: min(560px, calc(100vw - 32px));
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--surface-overlay);
+    box-shadow: 0 8px 24px #0008;
+}
+.plot-view-popover > .plot-controls {
+    margin: 0;
+    border: 0;
+    background: transparent;
+}
+.plot-sample {
+    display: grid;
+    grid-template-columns: 9ch minmax(0, 1fr) minmax(0, 18ch);
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: var(--text-label-sm);
+    font-weight: 400;
+}
+.plot-sample > input {
+    width: 100%;
+}
+.plot-sample > output,
+.plot-sample-x {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.segment-add {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 12px;
-    font-size: var(--text-caption);
-    padding: 4px 2px 0;
+    margin-top: 4px;
 }
-.plot-legend-actions {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+.segment-add-note {
+    font-size: var(--text-label-sm);
+}
+.curve-status {
+    height: var(--status-line);
+    margin: 4px 0 0;
+    overflow: hidden;
+    font-size: var(--text-label-sm);
+    line-height: var(--status-line);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.curve-status.muted {
+    color: var(--muted);
 }
 .plot-action-button {
     min-height: 20px;
@@ -497,9 +812,7 @@
     grid-template-columns: 28px 1fr;
     align-items: center;
     margin: 2px 0;
-    font:
-        11px Consolas,
-        monospace;
+    font: 11px var(--font-mono);
 }
 .view-json {
     margin-top: 8px;
@@ -560,7 +873,7 @@
 }
 .text-source textarea {
     min-height: 96px;
-    font-family: Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: var(--text-label);
 }
 .preview-column {
@@ -583,27 +896,14 @@
     background: var(--surface-plot);
     border-left: 1px solid var(--accent);
 }
-.text-entry + .error {
-    margin-bottom: 0;
-}
-
-.hash-field-value {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.hash-field-value > input {
-    flex: 0 1 170px;
-    max-width: 170px;
-}
-.hash-field-value > .hash-resolution {
-    flex: 1;
-    min-width: 120px;
-    margin: 0;
-}
-.hash-field-value > .error {
-    flex-basis: 100%;
+.text-entry-footer {
+    height: 20px;
+    margin: 2px 0 8px;
+    overflow: hidden;
+    font-size: var(--text-label-sm);
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .curve-toolbar {
@@ -655,7 +955,7 @@
 }
 .field-key {
     color: #8b94a1;
-    font-family: 'Cascadia Code', Consolas, ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-size: var(--text-caption);
     font-weight: 400;
     overflow-wrap: break-word;
@@ -709,39 +1009,4 @@
     white-space: normal;
     text-align: left;
     cursor: auto;
-}
-
-.activity-value {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    gap: 8px;
-    min-width: 0;
-    border: 0;
-    padding: 0;
-    margin: 0;
-}
-
-.activity-value legend {
-    padding: 0;
-    margin-bottom: 4px;
-}
-
-.activity-value .field {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px;
-}
-
-.activity-value .field-value {
-    flex: 1;
-    min-width: 52px;
-}
-
-.activity-value input[type='number'] {
-    width: 100%;
-}
-
-.activity-toggle {
-    margin-bottom: 4px;
 }

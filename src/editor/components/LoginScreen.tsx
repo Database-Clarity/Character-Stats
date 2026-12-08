@@ -113,89 +113,93 @@ export function LoginScreen({
             <p className="muted">
                 {repo.owner}/{repo.name}
             </p>
-            {signingOut || user === undefined ? (
-                <p className="muted" role="status">
-                    {signingOut ? 'Signing out…' : 'Checking GitHub session…'}
-                </p>
-            ) : user ? (
-                <>
-                    <div className="login-account">
-                        <img src={user.avatar_url} alt="" width="24" height="24" />
-                        <strong>{user.login}</strong>
-                        <button className="login-sign-out" disabled={busy} onClick={onSignOut}>
-                            Sign out
-                        </button>
-                    </div>
-                    <form
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            void connect();
-                        }}
-                    >
-                        <fieldset disabled={busy}>
-                            <label>
-                                Branch
-                                <select
-                                    required
-                                    value={branches?.includes(branch) ? branch : ''}
-                                    disabled={!branches?.length}
-                                    onChange={(event) => setBranch(event.target.value)}
-                                >
-                                    {!branches?.length && (
-                                        <option value="">
-                                            {branchError
-                                                ? 'Branches unavailable'
-                                                : branches
-                                                  ? 'No branches found'
-                                                  : 'Loading branches…'}
-                                        </option>
-                                    )}
-                                    {branches?.map((name) => (
-                                        <option key={name}>{name}</option>
-                                    ))}
-                                </select>
-                            </label>
-                            {branchError && (
-                                <>
-                                    <p className="error" role="alert">
-                                        {branchError}
-                                    </p>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setBranchError('');
-                                            setBranchAttempt((attempt) => attempt + 1);
-                                        }}
+            {/* Reserved: the session check, sign-in form and branch form share one fixed-height
+                region, so the local-data button below never moves on load (J6). */}
+            <div className="login-auth">
+                {signingOut || user === undefined ? (
+                    <p className="muted" role="status">
+                        {signingOut ? 'Signing out…' : 'Checking GitHub session…'}
+                    </p>
+                ) : user ? (
+                    <>
+                        <div className="login-account">
+                            <img src={user.avatar_url} alt="" width="24" height="24" />
+                            <strong>{user.login}</strong>
+                            <button className="login-sign-out" disabled={busy} onClick={onSignOut}>
+                                Sign out
+                            </button>
+                        </div>
+                        <form
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                void connect();
+                            }}
+                        >
+                            <fieldset disabled={busy}>
+                                <label>
+                                    Branch
+                                    <select
+                                        required
+                                        value={branches?.includes(branch) ? branch : ''}
+                                        disabled={!branches?.length}
+                                        onChange={(event) => setBranch(event.target.value)}
                                     >
-                                        Retry
-                                    </button>
-                                </>
-                            )}
-                            <button className="primary" disabled={!branches?.includes(branch)}>
-                                {pending === 'branch' ? 'Loading data…' : 'Open branch'}
+                                        {!branches?.length && (
+                                            <option value="">
+                                                {branchError
+                                                    ? 'Branches unavailable'
+                                                    : branches
+                                                      ? 'No branches found'
+                                                      : 'Loading branches…'}
+                                            </option>
+                                        )}
+                                        {branches?.map((name) => (
+                                            <option key={name}>{name}</option>
+                                        ))}
+                                    </select>
+                                </label>
+                                {branchError && (
+                                    <>
+                                        <p className="error" role="alert">
+                                            {branchError}
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setBranchError('');
+                                                setBranchAttempt((attempt) => attempt + 1);
+                                            }}
+                                        >
+                                            Retry
+                                        </button>
+                                    </>
+                                )}
+                                <button className="primary" disabled={!branches?.includes(branch)}>
+                                    {pending === 'branch' ? 'Loading data…' : 'Open branch'}
+                                </button>
+                            </fieldset>
+                        </form>
+                    </>
+                ) : signOutError ? (
+                    <button onClick={onSignOut}>Retry sign-out</button>
+                ) : (
+                    <form onSubmit={signIn}>
+                        <fieldset disabled={busy || !!session.configurationError}>
+                            <label className="check">
+                                <input
+                                    type="checkbox"
+                                    checked={remember}
+                                    onChange={(event) => setRemember(event.target.checked)}
+                                />
+                                Remember on this device
+                            </label>
+                            <button className="primary">
+                                {pending === 'sign-in' ? 'Opening GitHub…' : 'Sign in with GitHub'}
                             </button>
                         </fieldset>
                     </form>
-                </>
-            ) : signOutError ? (
-                <button onClick={onSignOut}>Retry sign-out</button>
-            ) : (
-                <form onSubmit={signIn}>
-                    <fieldset disabled={busy || !!session.configurationError}>
-                        <label className="check">
-                            <input
-                                type="checkbox"
-                                checked={remember}
-                                onChange={(event) => setRemember(event.target.checked)}
-                            />
-                            Remember on this device
-                        </label>
-                        <button className="primary">
-                            {pending === 'sign-in' ? 'Opening GitHub…' : 'Sign in with GitHub'}
-                        </button>
-                    </fieldset>
-                </form>
-            )}
+                )}
+            </div>
             {import.meta.env.DEV && (
                 <button
                     className="local-button"

@@ -45,7 +45,7 @@ export function LocaleTextField({
                         rows={4}
                         value={text}
                         aria-invalid={issues.length > 0}
-                        aria-describedby={issues.length ? errorId : undefined}
+                        aria-describedby={errorId}
                         onChange={(event) =>
                             dispatch({
                                 type: 'set',
@@ -62,15 +62,25 @@ export function LocaleTextField({
                     </div>
                 </div>
             </div>
-            {issues.length > 0 && (
-                <div id={errorId}>
-                    {issues.map((issue, index) => (
-                        <p className="error" key={index}>
-                            {issue.message}
-                        </p>
-                    ))}
-                </div>
-            )}
+            {/* Reserved footer: placeholder errors replace the resting count in place (J17). */}
+            <p
+                id={errorId}
+                className={`text-entry-footer ${issues.length ? 'error' : 'muted'}`}
+                role="status"
+                title={issues.map((issue) => issue.message).join(' · ') || undefined}
+            >
+                {issues.length
+                    ? `${issues[0]!.message}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`
+                    : placeholderSummary(text)}
+            </p>
         </>
     );
+}
+
+/** Resting footer text: how many placeholders the entry uses (all of them valid). */
+function placeholderSummary(text: string): string {
+    const count = text.match(/{{[^}]*}}/g)?.length ?? 0;
+    return count === 0
+        ? 'No placeholders'
+        : `${count} placeholder${count === 1 ? '' : 's'}, all valid`;
 }

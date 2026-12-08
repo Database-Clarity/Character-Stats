@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { CurveSegment, Domain, NumericConstraints } from '../../core';
 import {
     isEditableSegment,
@@ -44,8 +45,9 @@ export default function SegmentList({
         next.splice(index, 1, ...portions);
         onChange(next);
     }
+    const root = useRef<HTMLDivElement>(null);
     return (
-        <>
+        <div className="segment-list" ref={root}>
             {segments.map((segment, index) => {
                 if (!isEditableSegment(segment))
                     return (
@@ -80,27 +82,47 @@ export default function SegmentList({
                     />
                 );
             })}
-            <button
-                disabled={!uncovered}
-                title={
-                    uncovered
-                        ? undefined
-                        : 'All stat values are covered. Split a segment to divide the range.'
-                }
-                onClick={() => {
-                    if (!uncovered) return;
-                    const value = numericDefault(
-                        { key: '', kind: 'numberArray', items: itemConstraints, description: '' },
-                        true,
-                    );
-                    onChange([
-                        ...segments,
-                        { Type: 'Constant', From: uncovered[0], To: uncovered[1], Value: value },
-                    ]);
-                }}
-            >
-                + Add segment
-            </button>
-        </>
+            <div className="segment-add">
+                <button
+                    disabled={!uncovered}
+                    aria-describedby={`${path}-segment-add-note`}
+                    onClick={() => {
+                        if (!uncovered) return;
+                        const value = numericDefault(
+                            {
+                                key: '',
+                                kind: 'numberArray',
+                                items: itemConstraints,
+                                description: '',
+                            },
+                            true,
+                        );
+                        onChange([
+                            ...segments,
+                            {
+                                Type: 'Constant',
+                                From: uncovered[0],
+                                To: uncovered[1],
+                                Value: value,
+                            },
+                        ]);
+                        // Every add action focuses what it created (M5).
+                        requestAnimationFrame(() => {
+                            const added = root.current?.querySelectorAll('.segment');
+                            added?.[added.length - 1]
+                                ?.querySelector<HTMLElement>('select, input')
+                                ?.focus();
+                        });
+                    }}
+                >
+                    + Add segment
+                </button>
+                <span className="muted segment-add-note" id={`${path}-segment-add-note`}>
+                    {uncovered
+                        ? `Covers x ${uncovered[0]}–${uncovered[1]}`
+                        : 'All stat values are covered; split a segment to divide the range.'}
+                </span>
+            </div>
+        </div>
     );
 }

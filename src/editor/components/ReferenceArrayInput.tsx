@@ -3,6 +3,7 @@ import { validateField, type FieldSpec } from '../../core';
 import { useManifest, type ManifestTable } from '../manifest';
 import { HashIdentity, ManifestPicker } from './ManifestUI';
 import { NumberInput } from './NumberInput';
+import { removeArrayElement } from './valueState';
 
 const collapseAbove = 6;
 
@@ -92,73 +93,73 @@ export function ReferenceArrayInput({
     }
     return (
         <div className="reference-array">
-            {!spec.required && (
-                <label className="check">
-                    <input
-                        type="checkbox"
-                        checked={value !== undefined}
-                        onChange={(event) => onChange(event.target.checked ? [] : undefined)}
-                        aria-label={`Enable ${label}`}
-                    />
-                    Enabled
-                </label>
-            )}
-            {(spec.required || value !== undefined) && (
-                <>
-                    <ChipList
-                        summary={collapsible ? summary : undefined}
-                        open={added || unknown > 0}
+            <div className="array-actions">
+                <button type="button" disabled={full} onClick={() => setPicker(true)}>
+                    + Add reference
+                </button>
+                {!spec.required && (
+                    <button
+                        type="button"
+                        className="array-toggle"
+                        disabled={value === undefined}
+                        onClick={() => onChange(undefined)}
                     >
-                        {refs.map((hash, index) => (
-                            <div className="reference-chip" key={index}>
-                                <HashIdentity
-                                    hash={typeof hash === 'number' ? hash : NaN}
-                                    table={table}
-                                    compact
-                                />
-                                <button
-                                    className="icon-button danger"
-                                    aria-label={`Remove ${
-                                        (typeof hash === 'number'
-                                            ? lookup(hash, table)?.name
-                                            : undefined) ?? `hash ${String(hash)}`
-                                    } from ${label}`}
-                                    onClick={() => onChange(refs.filter((_, i) => i !== index))}
-                                >
-                                    ×
-                                </button>
-                            </div>
-                        ))}
-                    </ChipList>
-                    <button disabled={full} onClick={() => setPicker(true)}>
-                        + Add reference
+                        Remove {label.toLowerCase()}
                     </button>
-                    <label className="inline">
-                        Manual hash
-                        <NumberInput
-                            aria-label="Manual hash"
-                            step={1}
-                            constraints={{ min: 0, max: 4294967295 }}
-                            value={manual}
-                            onChangeValue={(next) => {
-                                setManual(next);
-                                setDuplicateError(undefined);
-                            }}
-                        />
-                    </label>
-                    <button disabled={full || !canAdd} onClick={() => add(Number(manual))}>
-                        Add hash
-                    </button>
-                    {duplicateError && <p className="error">{duplicateError}</p>}
-                    {candidateIssues
-                        .filter((issue) => issue.message.startsWith('Duplicate'))
-                        .map((issue, index) => (
-                            <p className="error" key={index}>
-                                {issue.message}
-                            </p>
-                        ))}
-                </>
+                )}
+            </div>
+            {value !== undefined && (
+                <ChipList summary={collapsible ? summary : undefined} open={added || unknown > 0}>
+                    {refs.map((hash, index) => (
+                        <div className="reference-chip" key={index}>
+                            <HashIdentity
+                                hash={typeof hash === 'number' ? hash : NaN}
+                                table={table}
+                                compact
+                            />
+                            <button
+                                className="icon-button danger"
+                                aria-label={`Remove ${
+                                    (typeof hash === 'number'
+                                        ? lookup(hash, table)?.name
+                                        : undefined) ?? `hash ${String(hash)}`
+                                } from ${label}`}
+                                onClick={() => onChange(removeArrayElement(spec, refs, index))}
+                            >
+                                ×
+                            </button>
+                        </div>
+                    ))}
+                </ChipList>
             )}
+            <div className="manual-hash">
+                <label className="inline">
+                    Manual hash
+                    <NumberInput
+                        aria-label={`Manual ${label} hash`}
+                        inputMode="numeric"
+                        allowEmpty
+                        step={1}
+                        constraints={{ min: 0, max: 4294967295 }}
+                        value={manual}
+                        onChangeValue={(next) => {
+                            setManual(next);
+                            setDuplicateError(undefined);
+                        }}
+                    />
+                </label>
+                <button
+                    type="button"
+                    disabled={full || !canAdd}
+                    onClick={() => add(Number(manual))}
+                >
+                    Add hash
+                </button>
+            </div>
+            <p className="field-note error" role="status">
+                {duplicateError ??
+                    candidateIssues.find((issue) => issue.message.startsWith('Duplicate'))?.message}
+            </p>
             {picker && (
                 <ManifestPicker
                     title={`Add ${label}`}

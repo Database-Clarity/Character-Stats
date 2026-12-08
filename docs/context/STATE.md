@@ -1,6 +1,6 @@
 # Current Project State
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-08_
 
 ## Recent merged milestones on `master`
 
@@ -10,6 +10,18 @@ _Last updated: 2026-12-02_
   - Removed movement ADS penalty data, rules, calculator logic, and preview controls (`0b8d714`).
   - Removed `OverweightMultiplier` and weapon-stat-dependent hip-fire movement sources (`d3f85d6`).
 - **PR #34** (`4c8e021`, branch `movement/jump-height-and-passive-scope`) — Published `TapJumpHeight`, `HoldJumpHeightMin`, `HoldJumpHeightMax`, `JumpHeightMultiplier`, and `movementJumpHeight` with frame-rate range notes in locale and editor preview; restricted Movement sources to passive `Always` / `WhileHeld` (14 verified sources; removed all conditional procs and Sword guarding).
+
+## Editor UI/UX redesign, Round 1 (in review)
+
+- Branch `t3/editor-ui-redesign-round-1`: zero-jump shell (fixed top bar, validation/recovery chip
+  with F8, fixed manifest status, top-anchored dialogs), one pane geometry per width class (docked
+  context from 1024px, sheet below), "empty means unset" value editing with the core
+  `fallbackTo` metadata, and row tables for every `objectArray` (Rules, Movement Effects).
+  Headless-Chromium probes measured 0px layout shift at 1440×900, 1024×768, 820×1180 and 390×844
+  (touch).
+- Still open before Round 1 closes: the real-device keyboard checklist on iOS Safari and Android
+  Chrome (emulation cannot show the on-screen keyboard). Round 2 (curve card, list density,
+  context matrix, review panel, text autocomplete) is specified but not started.
 
 ## Pre-v2 schema and movement overhaul
 
