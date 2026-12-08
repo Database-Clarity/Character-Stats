@@ -127,7 +127,7 @@ export function RowTable({
                   tone: firstIssue.severity,
               }
             : undefined,
-        idle: `${plural(rows.length, lowerRow)}${entity.orderSensitive ? ' · applied in order' : ''}`,
+        idle: entity.orderSensitive ? 'Applied in order' : plural(rows.length, lowerRow),
     });
     const matrix = layout.matrix;
     const leafLabelChars = Math.max(

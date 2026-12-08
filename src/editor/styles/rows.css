@@ -296,9 +296,9 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
         'title add'
+        'status status'
         'cols cols'
-        'leaves leaves'
-        'status status';
+        'leaves leaves';
     align-items: center;
     margin: 0 -4px;
     padding: 4px 4px 0;
@@ -581,11 +581,7 @@
         }
         .rt-selector:first-of-type,
         .rt-selector:first-of-type:has(> select) {
-            flex: 1 1
-                max(
-                    calc(100% - var(--rt-index) - var(--rt-gap)),
-                    calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale))
-                );
+            flex: 1 1 calc(100% - var(--rt-index) - var(--rt-gap));
         }
         .rt-selector:not(:first-of-type) {
             flex: 1 1

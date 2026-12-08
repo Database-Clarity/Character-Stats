@@ -364,14 +364,20 @@
     font-size: var(--text-label);
 }
 .row-identity-type {
-    flex: 0 1000 auto;
-    min-width: 0;
+    flex: 0 1 auto;
+    min-width: 5ch;
+    max-width: 11ch;
     margin-left: auto;
     overflow: hidden;
     color: var(--text-3);
     font-size: var(--text-caption);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+@media (max-width: 1279px) and (pointer: fine) {
+    .row-identity-type {
+        display: none;
+    }
 }
 @media (pointer: coarse) {
     .row-identity {
@@ -383,6 +389,7 @@
         grid-row: 1 / span 2;
     }
     .row-identity-type {
+        min-width: 0;
         max-width: none;
     }
 }

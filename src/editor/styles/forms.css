@@ -43,6 +43,7 @@
     min-height: var(--control);
     white-space: normal;
     overflow-wrap: anywhere;
+    text-wrap: balance;
 }
 .outline > button[aria-current] {
     border-left-color: var(--accent);
