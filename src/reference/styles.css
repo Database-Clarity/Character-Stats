@@ -812,9 +812,13 @@ select {
     }
 
     .presets button {
+        height: auto;
+        min-height: var(--ctl);
         max-width: none;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        padding: 6px 8px;
+        line-height: 1.25;
+        white-space: normal;
+        text-align: center;
     }
 
     .deck-groups {
