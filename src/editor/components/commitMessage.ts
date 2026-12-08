@@ -2,7 +2,7 @@ import type { EditorChange } from '../state/editing';
 
 /**
  * A prefilled, public-safe commit message for the Review → Save handoff: stat and entity names
- * only (no values, paths or internal identifiers). `Update Class: Barri-nade, Glacial Guard`,
+ * only (no values, paths or internal identifiers). `Update Class: Arbor Warden, Icefall Mantle`,
  * `Update Class (3 items) and Grenade (2 items)`, or `Update Class, Grenade and Movement`.
  */
 export function commitMessage(changes: readonly Pick<EditorChange, 'stat' | 'item'>[]): string {

@@ -13,7 +13,7 @@ export type NumericCommit = { kind: 'value'; value: number | undefined } | { kin
 
 /** True when the field must hold a value whenever it is shown. */
 export const isRequiredLeaf = (spec: Pick<FieldSpec, 'required' | 'onlyWhen'>): boolean =>
-    !!(spec.required || spec.onlyWhen);
+    !!(spec.required || (spec.onlyWhen && !spec.onlyWhen.optional));
 
 /**
  * Turns raw input text into a store update. `''` unsets an optional field and is a draft on a

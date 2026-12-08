@@ -97,10 +97,12 @@ function objectSchema(
             ? [[f.key, [f.requires]] as const]
             : [],
     );
-    const conditional = exported.flatMap((field) => {
+    const conditional = exported.flatMap((field): JsonSchema[] => {
         if (!field.onlyWhen) return [];
-        const { key, value } = field.onlyWhen;
+        const { key, value, optional } = field.onlyWhen;
         const matches = { required: [key], properties: { [key]: { const: value } } };
+        // Optional: the field may appear only when the sibling has this value.
+        if (optional) return [{ anyOf: [matches, { not: { required: [field.key] } }] }];
         return [
             {
                 oneOf: [

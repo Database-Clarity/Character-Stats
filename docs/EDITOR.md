@@ -346,6 +346,11 @@ the shared curves (`WalkSpeed`, `TapJumpHeight`, `HoldJumpHeightMin`,
 draft, editor, and context layout. Source **RefType** chooses items, item categories, or armor sets for hash lookup and picking. **AlsoMatches** appears
 immediately after **Hash** and **RefType** in the source form. **Add from manifest**
 offers a definition table selector and sets RefType to match the result. For an armor set, fill in **Required pieces** and **Set perk hash**.
+For an Exotic, pick the current Exotic item as **Hash** and add older item versions and its
+intrinsic plug under **Also matches**. A **WhileHeld** source shows two optional fields for
+Exotic armor that needs a kind of weapon readied: **Held weapon categories** (item category
+chips with a category picker, any one matches) and **Held weapon ammo type** (Primary,
+Special or Heavy). Leave both empty for a weapon's own perks; switching to **Always** clears them.
 Source **Effects** are a row table: each effect has its **Type** and **Posture** on one line,
 then **Values** (one input per stack count, starting at 1, with **+ Stack**) and optional
 **Boosted values** directly below. **+ Effect** picks the first effect type the source does not
@@ -410,7 +415,7 @@ warns when edits or unadded drafts remain. **‹ Previous / Next ›** in the re
 through changes too. Curve hold points still to verify are listed under **Verify before saving**
 (session only, with **Dismiss**). Unless the data is read-only, **Save…** in the summary line
 opens **Save changes** with a commit message already filled in from the changed stat and entity
-names only (*Update Class: Barri-nade, Glacial Guard*), which you can edit.
+names only (*Update Class: Arbor Warden, Icefall Mantle*), which you can edit.
 
 Select **Save** to open **Save changes**. Validation errors block saving; warnings
 do not. Enter a **Commit message** and choose a **Save method** with its one-click switch. When

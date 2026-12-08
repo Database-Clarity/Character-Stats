@@ -109,10 +109,7 @@ export function tooltipAbilityContext(
 }
 
 /** Display-only speed formatting; never round values returned by the core calculator. */
-export function formatMovementSpeed(speed: number): string {
-    const rounded = Math.round((speed + Number.EPSILON * Math.max(1, Math.abs(speed))) * 100) / 100;
-    return rounded.toFixed(2);
-}
+export { formatMovementSpeed } from '../../core';
 
 export interface FormattedDelta {
     /** `increase`/`decrease` only describe the sign; every delta renders in the neutral colour. */

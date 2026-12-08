@@ -45,8 +45,8 @@ _Last updated: 2026-12-08_
 ## Pre-v2 schema and movement overhaul
 
 - The v2 integration branch includes ordered override rules, activity leaves, and the shared
-  `Abilities` key. The six migrated Exotic overrides accept both their intrinsic plug and
-  the previous armor item hash. Icefall Mantle and Mask of Bakris resolve the equipped Super
+  `Abilities` key. Exotic overrides and movement sources use the current Exotic item hash and
+  also match older item versions and the intrinsic plug. Icefall Mantle and Mask of Bakris resolve the equipped Super
   when a Prismatic class ability is selected.
 - Movement separates standing and crouched forward, backward, and sideways speed, with a
   separate sprint calculation. Per Audacia's passive four-piece bonus uses a set identity,

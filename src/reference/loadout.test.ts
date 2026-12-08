@@ -116,14 +116,14 @@ describe('reference loadout', () => {
     it('offers only the aspects and Exotics a class and subclass can use', () => {
         expect(overrideNames('Titan', 'Void')).toEqual([
             'Unbreakable - Void Aspect',
-            'Barri-nade',
+            'Arbor Warden',
             'Bastion - Void Aspect',
         ]);
         expect(overrideNames('Warlock', 'Stasis')).toEqual(['Bleak Watcher - Stasis Aspect']);
-        expect(overrideNames('Hunter', 'Stasis')).toEqual(['Light Shift']);
+        expect(overrideNames('Hunter', 'Stasis')).toEqual(['Mask of Bakris']);
         expect(overrideNames('Hunter', 'Prismatic')).toEqual([
-            'Hawkeye Hack',
-            'Light Shift',
+            'Celestial Nighthawk',
+            'Mask of Bakris',
             'Threaded Specter - Prismatic',
         ]);
         expect(overrideNames('Warlock', 'Arc')).toEqual([]);
@@ -153,11 +153,7 @@ describe('reference loadout', () => {
         const solar = configureLoadout(voidTitan, 'Titan', 'Solar');
         expect(solar.overrides).toEqual([]);
         const dilation = toggleMovement(hunter.movement, sourceHash('Echo of Dilation'), true);
-        const dance = toggleMovement(
-            dilation,
-            sourceHash('The Dance (Radiant Dance Machines)'),
-            true,
-        );
+        const dance = toggleMovement(dilation, sourceHash('Radiant Dance Machines'), true);
         const moved = configureLoadout({ ...hunter, movement: dance }, 'Warlock', 'Arc');
         // Only the Lightweight weapon survives: the fragment is Void and the Exotic is Hunter-only.
         expect(moved.movement).toEqual([{ hash: sourceHash('Lightweight Frame') }]);
@@ -168,8 +164,8 @@ describe('reference loadout', () => {
         const lightweight = sourceHash('Lightweight Frame');
         const mida = sourceHash('MIDA Synergy');
         const athletics = sourceHash('Enhanced Athletics');
-        const stompees = sourceHash('Hydraulic Boosters (St0mp-EE5)');
-        const luckyPants = sourceHash('Illegally Modded Holster (Lucky Pants)');
+        const stompees = sourceHash('St0mp-EE5');
+        const luckyPants = sourceHash('Lucky Pants');
         let active = toggleMovement([], lightweight, true);
         active = toggleMovement(active, athletics, true);
         active = toggleMovement(active, mida, true);
@@ -183,7 +179,7 @@ describe('reference loadout', () => {
     });
 
     it('lists shared movement sources first, in one order, and fits the deck grid', () => {
-        const shared = names(equippableMovement('Warlock', 'Arc')).slice(0, 8);
+        const shared = names(equippableMovement('Warlock', 'Arc')).slice(0, 6);
         expect(shared.slice(0, 2)).toEqual([
             'Enhanced Athletics',
             'Sublime Transit (Per Audacia 4-Piece)',
@@ -191,17 +187,13 @@ describe('reference loadout', () => {
         for (const guardian of guardians) {
             for (const element of elements) {
                 const sources = equippableMovement(guardian, element);
-                expect(names(sources).slice(0, 8)).toEqual(shared);
+                expect(names(sources).slice(0, 6)).toEqual(shared);
                 expect(new Set(sources).size).toBe(sources.length);
                 expect(names(sources).includes('Echo of Dilation')).toBe(element === 'Void');
             }
         }
-        expect(names(equippableMovement('Warlock', 'Solar'))).toContain(
-            'Strange Protractor (Transversive Steps)',
-        );
-        expect(names(equippableMovement('Titan', 'Solar'))).not.toContain(
-            'Strange Protractor (Transversive Steps)',
-        );
+        expect(names(equippableMovement('Warlock', 'Solar'))).toContain('Transversive Steps');
+        expect(names(equippableMovement('Titan', 'Solar'))).not.toContain('Transversive Steps');
     });
 
     it('fits every subclass in the Modifiers grid the deck reserves', () => {
@@ -220,18 +212,19 @@ describe('reference loadout', () => {
                 expect(cells, guardian + ' ' + element).toBeLessThanOrEqual(MODIFIER_CELLS);
             }
         }
-        expect(modifierCells('Hunter', 'Void')).toBe(1 + 1 + 12);
+        expect(modifierCells('Hunter', 'Void')).toBe(1 + 1 + 10);
         expect(MODIFIER_CELLS).toBe(
             Math.max(...guardians.flatMap((g) => elements.map((e) => modifierCells(g, e)))),
         );
     });
 
     it('splits source names into the perk and the item that carries it', () => {
-        expect(sourceName('Hydraulic Boosters (St0mp-EE5)')).toEqual({
-            name: 'Hydraulic Boosters',
-            item: 'St0mp-EE5',
+        expect(sourceName('Sublime Transit (Per Audacia 4-Piece)')).toEqual({
+            name: 'Sublime Transit',
+            item: 'Per Audacia 4-Piece',
         });
         expect(sourceName('Lightweight Frame')).toEqual({ name: 'Lightweight Frame' });
+        expect(sourceName('St0mp-EE5')).toEqual({ name: 'St0mp-EE5' });
         expect(displayName('Golden Gun: Marksman - Prismatic')).toBe('Golden Gun: Marksman');
         expect(displayName('Spirit of Hoarfrost - Exotic Class Item Perk')).toBe(
             'Spirit of Hoarfrost',

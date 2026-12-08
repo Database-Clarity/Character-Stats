@@ -61,7 +61,9 @@ export function validateField(
         return value === undefined ? [] : [issue('Only valid for ' + spec.onlyWhen.value)];
     }
     if (value === undefined) {
-        return spec.required || spec.onlyWhen ? [issue('Required')] : [];
+        return spec.required || (spec.onlyWhen && !spec.onlyWhen.optional)
+            ? [issue('Required')]
+            : [];
     }
     if (spec.kind === 'enum') {
         return typeof value === 'string' && spec.values?.some((entry) => entry.value === value)

@@ -79,13 +79,22 @@ next patch version automatically. A higher configured major/minor always publish
 `X.Y.0`, even when the JSON is identical, to alert consumers to newly supported
 schema/API features; a lower one is rejected.
 
-The build is a no-op only when the configured and published major/minor match
-and both the pretty and minified consumer JSON outputs are unchanged. In that
+Each v2+ release writes two files to `versions/<major>/`: `CharacterStatInfo.json`, the
+minified export (`JSON.stringify` output with no indentation), and
+`CharacterStatInfo.json.gz`, a level-9 gzip copy of exactly those bytes. v2 has no indented
+copy and no `-NI` file. Legacy v1 exports are read only as the changelog baseline and are
+never rewritten.
+
+The build is a no-op only when the configured and published major/minor match,
+the published `CharacterStatInfo.json` equals the new minified export byte for byte, and
+`CharacterStatInfo.json.gz` exists and decompresses to the same text. In that
 case, it leaves all outputs, `update.json`'s timestamp, and `CHANGELOGS.md`
 untouched, even when release notes were supplied; notes alone do not create a
 release on an unchanged baseline. On a published build, `--release-notes` adds
 freeform text alongside the generated data-change summary in `CHANGELOGS.md`,
-dated in UTC. With `--out-dir`, the builder compares against that directory's
+dated in UTC. A missing or stale gzip copy (or an indented JSON export) is regenerated as
+a new patch release; an unreadable gzip file or malformed JSON export stops the build
+before anything is written. With `--out-dir`, the builder compares against that directory's
 `update.json` when present; if it has no isolated metadata, it reads the prior
 published baseline from the repository root. It writes generated files only to
 the requested output directory. If a fresh output directory matches the root
@@ -189,8 +198,10 @@ Class, Grenade, Melee, and Super all expose `Abilities`. Super entries use the
 
 The loadout calculators accept `{ activeOverrides, activity, subclassHash, superHash }`.
 The override collection is filtered in source order using each row's `Hash` and
-`AlsoMatches`. Passing both identities applies the row once. Exotic armor uses
-the intrinsic plug as `Hash` and the armor item as an alias. Each ordered rule
+`AlsoMatches`. Passing several identities applies the row once. Exotic armor and
+weapons use the current Exotic item hash as `Hash` and the Exotic item name as `Name`;
+`AlsoMatches` lists older item versions and the intrinsic plug, so apps that match
+equipped items and apps that match socketed plugs both find the row. Each ordered rule
 matches all supplied positive Manifest selectors in `Match` (`Ability`, `Subclass`,
 `Super`). `Match: {}` applies to all. A missing loadout hash cannot satisfy a selector.
 For Super abilities, the ability's hash is the default equipped Super. Validation
@@ -217,13 +228,22 @@ and accept the same selector context as a final argument.
 `PerkHash` identifies the granted `DestinySandboxPerkDefinition`, and `RequiredPieces` gives
 the minimum number of equipped pieces. Count equipped pieces with the matching Manifest
 `equipableItemSetHash` and pass that count as `equippedPieces` on the active source.
-Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs and weapon-stat-dependent penalties (such as Handling-scaled ADS and hip-fire overweight penalties) are out of scope for this database. A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
+Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs, weapon-stat-dependent penalties (such as Handling-scaled ADS and hip-fire overweight penalties), and heavy weapon movement penalties are out of scope for this database. A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
 
 `movementSpeed({ classHash, activity, sources, direction, posture, sprint? }, movement)` takes the movement rules as a validated `MovementSource`: the repository's `sources/movement.json` or an edited copy for previews (core does not import repository data). `activity` is `PVE` or `PVP`. Direction (`Forward`, `Backward`, or `Sideways`) and posture (`Standing` or `Crouched`) are independent. `sprint: true` requires `Forward` and `Standing`. It returns `{ mobility, speed, cappedBy? }` with unrounded m/s, and `cappedBy` names the limiting rule. `movementJumpHeight({ classHash, activity, sources }, movement)` resolves the same Mobility and active sources and returns `{ mobility, tap, holdMin, holdMax }` in meters.
 
 Callers resolve equipped items and held weapons before passing active movement bonuses.
+A `WhileHeld` source may name the readied weapon it needs: `HeldWeaponCategories` lists
+`DestinyItemCategoryDefinition` hashes (any one matches; `itemRef: 'itemCategory'` gives it a
+category picker) and `HeldAmmoType` the weapon's `DestinyAmmunitionType` (`Primary` 1,
+`Special` 2, `Heavy` 3), because the Manifest has no item category for Primary weapons. When
+both are set, both must match. Both fields are valid only on `WhileHeld` sources and optional
+there (`onlyWhen` with `optional: true`); a weapon's own perks and frames leave them unset.
+`movementSourceAppliesToHeldWeapon(entry, { itemCategoryHashes, ammoType })` applies these
+rules, and `movementSourceHasEffect(entry, { stacks, boosted })` tells whether a source changes
+anything at that stack count and boost state (unpaired MIDA Synergy (Macro-Tool) does not).
 
-`AlsoMatches` lists additional inventory-item or plug hashes that activate the same source. `Hash` remains its primary identity. The calculator accepts either the primary hash or an alias and rejects activating the same source through multiple hashes. Validation rejects repeated or ambiguous primary hashes and aliases. `AlsoMatches` and `BoostRequiresAll` use `itemRef: 'item'` for item-picker controls. Lightweight aliases cover all verified Lightweight Frame plugs, movement-granting grenade-launcher Micro-Missile frames, and Exotic Intrinsics granting the Lightweight movement bonus, excluding Ergo Sum's sword-frame plug and non-movement frames with the same name.
+`AlsoMatches` lists additional inventory-item or plug hashes that activate the same source, such as older Exotic item versions and the Exotic intrinsic plug. `Hash` remains its primary identity. The calculator accepts either the primary hash or an alias and rejects activating the same source through multiple hashes. Validation rejects repeated or ambiguous primary hashes and aliases. `AlsoMatches` and `BoostRequiresAll` use `itemRef: 'item'` for item-picker controls. Lightweight aliases cover all verified Lightweight Frame plugs, movement-granting grenade-launcher Micro-Missile frames, and Exotic Intrinsics granting the Lightweight movement bonus, excluding Ergo Sum's sword-frame plug and non-movement frames with the same name.
 
 Apply at most one of Lightweight Frame, SMG MIDA Synergy, or Macro-Tool MIDA Synergy to the same held weapon. Macro-Tool grants 20 Mobility and a `1.1102` longitudinal multiplier when held with MIDA Multi-Tool equipped, matching MIDA Multi-Tool and boosted MIDA Synergy SMGs. `boosted: true` asserts that all required equipment is present. Apply the prerequisite item's own effects separately. `stacks` defaults to 1 and saturates at the last recorded value. Duplicate source hashes, unknown hashes, invalid stack counts, and incompatible sprint direction/posture are rejected.
 
@@ -233,13 +253,13 @@ then add the applicable lane bonuses and floor the result at zero. Apply speed e
 match the direction and optional `Posture`. `LongitudinalMultiplier` applies to forward and
 backward movement, `SidewaysMultiplier` applies to sideways movement, and
 `StrafeMultiplier` effects apply to both backward and sideways. A specified posture limits
-a speed effect to that posture. The Heavy Fusion Rifle penalties use `Standing`.
+a speed effect to that posture (the repository data has no posture-limited effect today).
 Sprint begins at `max(BaseSprintSpeed, SprintBoost)` and receives sprint, forward,
 longitudinal, and grounded multipliers. Apply the lowest applicable speed cap at the end.
 The forward cap applies to every lane, the strafe cap also applies backward and sideways,
 and the crouch cap also applies in all crouched lanes.
 
-Keep core calculation results exact. Editor speed previews use `formatMovementSpeed` from `src/editor/components/previewData.ts` for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**). The formatter handles floating-point noise without changing the core result. The partner reference uses the same rounding from the browser-safe display helpers in [`src/core/format.ts`](../src/core/format.ts) (`formatDecimal`, `formatMovementSpeed`), so 7.225 m/s reads **7.23** in both; plain `toFixed` would print 7.22.
+Keep core calculation results exact. Speed previews use `formatMovementSpeed` from the browser-safe display helpers in [`src/core/format.ts`](../src/core/format.ts) for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**, 7.225 becomes **7.23** where plain `toFixed` would print 7.22). The formatter handles floating-point noise without changing the core result. The editor re-exports it from `src/editor/components/previewData.ts`, and the partner reference imports it with `formatDecimal` directly.
 
 ## Adding an entity or collection
 

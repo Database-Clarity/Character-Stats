@@ -282,7 +282,10 @@ middleware or configuration changes are needed.
 - `manifest/prismatic.ts` detects prismatic ability plugs from manifest type names
   ending in `| Light Ability` / `| Darkness Ability`, never source name suffixes.
   Every manifest icon surface gets the same small corner marker.
-- Any `intArray` with `itemRef` uses removable identity chips and a manifest picker.
+- Any `intArray` with `itemRef` uses removable identity chips and a manifest picker. The
+  picker table follows `itemRef` (`itemCategory` searches item categories, others items).
+- A field with `onlyWhen` shows only for that sibling enum value and is cleared when the
+  sibling changes; `onlyWhen.optional` keeps it optional while shown.
   Resolved hash chips show the manifest name followed by the hash in muted monospace text.
   Override selectors use positive hashes and an empty match selects all loadouts.
 - The outline has no collapsed state: a fixed rail at XL, a popover below. Labels wrap at word

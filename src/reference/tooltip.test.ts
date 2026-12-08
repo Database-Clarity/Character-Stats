@@ -380,22 +380,22 @@ describe('stat tooltip model', () => {
                 );
             });
             const order = model.lines.map((line) => ('label' in line ? line.label : ''));
-            expect(order.indexOf('Hawkeye Hack')).toBe(order.indexOf('Active regen') + 1);
+            expect(order.indexOf('Celestial Nighthawk')).toBe(order.indexOf('Active regen') + 1);
         }
-        // In PvE, Hawkeye Hack replaces Golden Gun's 2.7 base with 0.9, and the hint uses it.
+        // In PvE, Celestial Nighthawk replaces Golden Gun's 2.7 base with 0.9, and the hint uses it.
         const pve = buildTooltip({ ...hunter, activity: 'PVE' }, 'Super');
         expect(findRow(pve, 'Active regen').hint).toBe('×0.9 base');
         expect(mods(pve)).toEqual([
-            { kind: 'mod', plus: true, label: 'Hawkeye Hack', effect: 'base ×2.7 → ×0.9' },
+            { kind: 'mod', plus: true, label: 'Celestial Nighthawk', effect: 'base ×2.7 → ×0.9' },
         ]);
-        // In PvP the Prismatic Golden Gun already has the 0.81 that Hawkeye Hack sets.
+        // In PvP the Prismatic Golden Gun already has the 0.81 that Celestial Nighthawk sets.
         const pvp = buildTooltip(hunter, 'Super');
         expect(findRow(pvp, 'Active regen').hint).toBe('×0.81 base');
         expect(mods(pvp)).toEqual([
             {
                 kind: 'mod',
                 plus: true,
-                label: 'Hawkeye Hack',
+                label: 'Celestial Nighthawk',
                 effect: 'no change in PvP',
                 muted: true,
             },
@@ -524,8 +524,12 @@ describe('stat tooltip model', () => {
         ).toEqual([]);
         const held = (name: string, boosted = false, loadout = prismaticTitan) =>
             mobilitySources({ ...loadout, movement: [{ hash: sourceHash(name), boosted }] });
-        expect(held("Ahamkara's Eye (One Thousand Voices)")).toEqual([
-            { label: "Ahamkara's Eye", mobility: 0, effects: ['−16.67% strafe', '−21% jump'] },
+        expect(held('Radiant Dance Machines', false, hunter)).toEqual([
+            {
+                label: 'Dance Machines',
+                mobility: 30,
+                effects: ['+4.5% fwd/back', '+10% sideways'],
+            },
         ]);
         expect(held('MIDA Synergy (Macro-Tool)')).toEqual([
             { label: 'MIDA Synergy', mobility: 0, effects: [] },
@@ -534,13 +538,13 @@ describe('stat tooltip model', () => {
             { label: 'MIDA Synergy (paired)', mobility: 20, effects: ['+11.02% fwd/back'] },
         ]);
         expect(mobilitySources(warlock)[0]).toMatchObject({
-            label: 'Strange Protractor',
+            label: 'Transversive Steps',
             effects: ['sprint ≥8.5 m/s', '+5 m/s crouch'],
         });
         // Hunters already sprint at 8.6 m/s, so an 8.5 m/s floor does nothing for them.
-        expect(held('Hydraulic Boosters (St0mp-EE5)', false, hunter)).toEqual([
+        expect(held('St0mp-EE5', false, hunter)).toEqual([
             {
-                label: 'Hydraulic Boosters',
+                label: 'St0mp-EE5',
                 mobility: 0,
                 effects: ['sprint ≥8.5 m/s (no gain)'],
             },

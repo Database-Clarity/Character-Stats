@@ -693,6 +693,12 @@ function effectText(
     return amount + ' ' + effectScope[type];
 }
 
+/**
+ * Exotic names too long to share a 320px modifier line with their effects. The deck still shows
+ * the full name.
+ */
+const modifierLabels: Record<string, string> = { 'Radiant Dance Machines': 'Dance Machines' };
+
 /** Active movement sources with their Mobility and the other effects they bring. */
 export function mobilitySources(loadout: Loadout) {
     const character = movement.Classes.find(({ Name }) => Name === loadout.guardian)!;
@@ -719,8 +725,9 @@ export function mobilitySources(loadout: Loadout) {
             const text = effectText(effect.Type, value, character.BaseSprintSpeed);
             if (text) effects.push(text);
         }
+        const name = sourceName(entry.Name).name;
         const label =
-            sourceName(entry.Name).name +
+            (modifierLabels[name] ?? name) +
             (stacks > 1 ? ' ×' + stacks : '') +
             (RequiredPieces === undefined ? '' : ' ' + RequiredPieces + 'pc') +
             (boosted ? ' (paired)' : '');

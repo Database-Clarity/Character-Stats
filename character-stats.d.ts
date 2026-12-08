@@ -158,7 +158,10 @@ export interface Override {
      * name from the D2 Manifest.
      */
     Name: string;
-    /** Alternate inventory item hashes that activate this override once. */
+    /**
+     * Alternate inventory item or plug hashes (older Exotic item versions and the Exotic intrinsic
+     * plug) that activate this override once.
+     */
     AlsoMatches?: number[];
     /**
      * Ordered rules with distinct Match selectors within each override. The last matching
@@ -175,7 +178,10 @@ export interface SuperOverride {
      * name from the D2 Manifest.
      */
     Name: string;
-    /** Alternate inventory item hashes that activate this override once. */
+    /**
+     * Alternate inventory item or plug hashes (older Exotic item versions and the Exotic intrinsic
+     * plug) that activate this override once.
+     */
     AlsoMatches?: number[];
     /**
      * Ordered rules with distinct Match selectors within each override. The last matching
@@ -354,6 +360,16 @@ export interface MovementSource {
     PerkHash?: number;
     /** When this source applies; callers select active sources. */
     Activation: "Always" | "WhileHeld";
+    /**
+     * DestinyItemCategoryDefinition hashes of the readied weapon that activate this WhileHeld
+     * source; any listed category matches. Omitted when the source is the held weapon itself.
+     */
+    HeldWeaponCategories?: number[];
+    /**
+     * Ammunition type the readied weapon must use to activate this WhileHeld source. When
+     * HeldWeaponCategories is also set, both must match.
+     */
+    HeldAmmoType?: "Primary" | "Special" | "Heavy";
     /** Effects from this source, with at most one entry for each effect type. */
     Effects: MovementEffect[];
     /** All listed inventory-item hashes must be equipped before BoostedValues apply. */

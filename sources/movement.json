@@ -114,48 +114,24 @@
     ],
     "Sources": [
         {
-            "Hash": 1657056865,
-            "Name": "Ahamkara's Eye (One Thousand Voices)",
+            "Hash": 1437375562,
+            "Name": "Dunemarchers",
             "RefType": "item",
-            "Activation": "WhileHeld",
+            "AlsoMatches": [
+                1160559849,
+                3790373072,
+                3241194942
+            ],
+            "Activation": "Always",
             "Effects": [
                 {
-                    "Type": "StrafeMultiplier",
-                    "Posture": "Standing",
+                    "Type": "SprintBoost",
                     "Values": [
-                        0.8333333
-                    ]
-                },
-                {
-                    "Type": "JumpHeightMultiplier",
-                    "Values": [
-                        0.79
+                        8.5
                     ]
                 }
             ],
-            "Notes": "Exotic Fusion Rifle intrinsic (weapon hash 2069224589): while readied, multiplies standing sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and initial ground jump velocity by 0.875x (~0.79x ground jump apex height); crouched movement, forward walk and sprint are unaffected."
-        },
-        {
-            "Hash": 3884127242,
-            "Name": "Dornröschen (Sleeper Simulant)",
-            "RefType": "item",
-            "Activation": "WhileHeld",
-            "Effects": [
-                {
-                    "Type": "StrafeMultiplier",
-                    "Posture": "Standing",
-                    "Values": [
-                        0.8333333
-                    ]
-                },
-                {
-                    "Type": "JumpHeightMultiplier",
-                    "Values": [
-                        0.78
-                    ]
-                }
-            ],
-            "Notes": "Exotic Linear Fusion Rifle intrinsic (weapon hash 4036115577): while readied, multiplies standing sideways and backward walk speed and run acceleration by 5/6 (~0.8333x) and initial ground jump velocity by ~0.8696x (~0.78x ground jump apex height); crouched movement, forward walk and sprint are unaffected."
+            "Notes": "Exotic Titan leg armor (intrinsic Linear Actuators 3241194942): grants the non-stacking 8.5 m/s sprint boost and extended slide."
         },
         {
             "Hash": 2272984656,
@@ -187,36 +163,6 @@
                     ]
                 }
             ]
-        },
-        {
-            "Hash": 1694242450,
-            "Name": "Hydraulic Boosters (St0mp-EE5)",
-            "RefType": "item",
-            "Activation": "Always",
-            "Effects": [
-                {
-                    "Type": "SprintBoost",
-                    "Values": [
-                        8.5
-                    ]
-                }
-            ],
-            "Notes": "Exotic Hunter leg intrinsic (item 193869520): grants the non-stacking 8.5 m/s sprint boost, extended slide, and class jump enhancement (sprint boost is redundant with Hunter's 8.6 m/s base sprint speed)."
-        },
-        {
-            "Hash": 1694242448,
-            "Name": "Illegally Modded Holster (Lucky Pants)",
-            "RefType": "item",
-            "Activation": "WhileHeld",
-            "Effects": [
-                {
-                    "Type": "SprintBoost",
-                    "Values": [
-                        8.5
-                    ]
-                }
-            ],
-            "Notes": "Exotic Hunter leg intrinsic (item 193869522): grants the non-stacking 8.5 m/s sprint boost and extended slide while a Hand Cannon is readied (redundant with Hunter's 8.6 m/s base sprint speed)."
         },
         {
             "Hash": 1458010786,
@@ -278,10 +224,18 @@
             "Notes": "Verified Lightweight Frame intrinsics, Enhanced GL Micro-Missile Frame plugs (540070330, 745725302, 1278053348, 4024789138), Heat Lightweight frames (2167115920, 4108848057), and 7 Exotic Intrinsics granting the Lightweight movement bonus (Fighting Lion, Chaperone, Le Monarque, Manticore, Verglas Curve, Alethonym, Third Iteration). Excludes 2753228730 (Ergo Sum sword-frame plug sets sword heavy-attack type only and does not grant Lightweight movement speed). The Bungie Manifest links Lightweight Frame alias 3377988521 to nine craftable weapons, including Submission, Swordbreaker, and Chattering Bone."
         },
         {
-            "Hash": 3241194942,
-            "Name": "Linear Actuators (Dunemarchers)",
+            "Hash": 2405271939,
+            "Name": "Lucky Pants",
             "RefType": "item",
-            "Activation": "Always",
+            "AlsoMatches": [
+                193869522,
+                1245809812,
+                1694242448
+            ],
+            "Activation": "WhileHeld",
+            "HeldWeaponCategories": [
+                6
+            ],
             "Effects": [
                 {
                     "Type": "SprintBoost",
@@ -290,12 +244,15 @@
                     ]
                 }
             ],
-            "Notes": "Exotic Titan leg intrinsic (item 1160559849): grants the non-stacking 8.5 m/s sprint boost and extended slide."
+            "Notes": "Exotic Hunter leg armor (intrinsic Illegally Modded Holster 1694242448): grants the non-stacking 8.5 m/s sprint boost and extended slide while a Hand Cannon is readied (redundant with Hunter's 8.6 m/s base sprint speed)."
         },
         {
-            "Hash": 377257911,
+            "Hash": 1331482397,
             "Name": "MIDA Multi-Tool",
             "RefType": "item",
+            "AlsoMatches": [
+                377257911
+            ],
             "Activation": "WhileHeld",
             "Effects": [
                 {
@@ -311,7 +268,7 @@
                     ]
                 }
             ],
-            "Notes": "Verified Intrinsic plug for MIDA Multi-Tool (weapon hash 1331482397): +20 Mobility and x1.1102 forward/backward movement speed."
+            "Notes": "Exotic Scout Rifle (intrinsic MIDA Multi-Tool 377257911): +20 Mobility and x1.1102 forward/backward movement speed while held, verified from live game data."
         },
         {
             "Hash": 2213377102,
@@ -350,6 +307,9 @@
             "Hash": 1888623310,
             "Name": "MIDA Synergy (Macro-Tool)",
             "RefType": "item",
+            "AlsoMatches": [
+                2699423382
+            ],
             "Activation": "WhileHeld",
             "Effects": [
                 {
@@ -374,13 +334,21 @@
             "BoostRequiresAll": [
                 1331482397
             ],
-            "Notes": "Grants no base movement bonus; while MIDA Multi-Tool is equipped, grants +20 Mobility and x1.1102 forward/backward movement speed."
+            "Notes": "MIDA Macro-Tool shotgun (item 2699423382) intrinsic: grants no base movement bonus; while MIDA Multi-Tool is equipped, grants +20 Mobility and x1.1102 forward/backward movement speed."
         },
         {
-            "Hash": 3241194941,
-            "Name": "Mecha Holster (Peacekeepers)",
+            "Hash": 53126580,
+            "Name": "Peacekeepers",
             "RefType": "item",
+            "AlsoMatches": [
+                3539357319,
+                3790373075,
+                3241194941
+            ],
             "Activation": "WhileHeld",
+            "HeldWeaponCategories": [
+                3954685534
+            ],
             "Effects": [
                 {
                     "Type": "Mobility",
@@ -395,12 +363,49 @@
                     ]
                 }
             ],
-            "Notes": "Exotic Titan leg intrinsic (item 53126580): while a Submachine Gun is readied, grants +30 Mobility, non-stacking 8.5 m/s sprint boost, and extended slide."
+            "Notes": "Exotic Titan leg armor (intrinsic Mecha Holster 3241194941): while a Submachine Gun is readied, grants +30 Mobility, the non-stacking 8.5 m/s sprint boost, and extended slide."
         },
         {
-            "Hash": 3347978673,
-            "Name": "Strange Protractor (Transversive Steps)",
+            "Hash": 1709794165,
+            "Name": "Radiant Dance Machines",
             "RefType": "item",
+            "AlsoMatches": [
+                1702288800,
+                117669763
+            ],
+            "Activation": "WhileHeld",
+            "HeldAmmoType": "Primary",
+            "Effects": [
+                {
+                    "Type": "Mobility",
+                    "Values": [
+                        30
+                    ]
+                },
+                {
+                    "Type": "LongitudinalMultiplier",
+                    "Values": [
+                        1.045
+                    ]
+                },
+                {
+                    "Type": "SidewaysMultiplier",
+                    "Values": [
+                        1.1
+                    ]
+                }
+            ],
+            "Notes": "Exotic Hunter leg armor (intrinsic The Dance 117669763): passively active while a Primary ammo weapon is readied and not aiming down sights. Grants +30 Mobility, x1.045 forward/backward walk and sprint speed (and crouched forward/backward), x1.1 sideways strafe speed (standing and crouched), and x1.2 run/crouch acceleration."
+        },
+        {
+            "Hash": 2405271937,
+            "Name": "St0mp-EE5",
+            "RefType": "item",
+            "AlsoMatches": [
+                193869520,
+                1245809814,
+                1694242450
+            ],
             "Activation": "Always",
             "Effects": [
                 {
@@ -408,15 +413,9 @@
                     "Values": [
                         8.5
                     ]
-                },
-                {
-                    "Type": "CrouchAdditive",
-                    "Values": [
-                        5
-                    ]
                 }
             ],
-            "Notes": "Exotic Warlock leg intrinsic (item 138282166): grants the non-stacking 8.5 m/s sprint boost, extended slide, and +5 m/s crouched speed (always reaching the 4 m/s crouch speed cap)."
+            "Notes": "Exotic Hunter leg armor (intrinsic Hydraulic Boosters 1694242450): grants the non-stacking 8.5 m/s sprint boost, extended slide, and class jump enhancement (sprint boost is redundant with Hunter's 8.6 m/s base sprint speed)."
         },
         {
             "Hash": 2618364783,
@@ -442,31 +441,30 @@
             "Notes": "Activates with at least four equipped Per Audacia armor pieces. The two-piece Primary Chain perk requires weapon kills and falls outside passive movement scope."
         },
         {
-            "Hash": 117669763,
-            "Name": "The Dance (Radiant Dance Machines)",
+            "Hash": 3337759189,
+            "Name": "Transversive Steps",
             "RefType": "item",
-            "Activation": "WhileHeld",
+            "AlsoMatches": [
+                138282166,
+                2954558333,
+                3347978673
+            ],
+            "Activation": "Always",
             "Effects": [
                 {
-                    "Type": "Mobility",
+                    "Type": "SprintBoost",
                     "Values": [
-                        30
+                        8.5
                     ]
                 },
                 {
-                    "Type": "LongitudinalMultiplier",
+                    "Type": "CrouchAdditive",
                     "Values": [
-                        1.045
-                    ]
-                },
-                {
-                    "Type": "SidewaysMultiplier",
-                    "Values": [
-                        1.1
+                        5
                     ]
                 }
             ],
-            "Notes": "Exotic Hunter leg intrinsic (item 1702288800): passively active while a Primary weapon is readied and not aiming down sights. Grants +30 Mobility, x1.045 forward/backward walk and sprint speed (and crouched forward/backward), x1.1 sideways strafe speed (standing and crouched), and x1.2 run/crouch acceleration."
+            "Notes": "Exotic Warlock leg armor (intrinsic Strange Protractor 3347978673): grants the non-stacking 8.5 m/s sprint boost, extended slide, and +5 m/s crouched speed (always reaching the 4 m/s crouch speed cap)."
         }
     ]
 }

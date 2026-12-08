@@ -601,7 +601,11 @@ export function FieldInput({
                 <ReferenceArrayInput
                     spec={spec}
                     value={value}
-                    table={spec.itemRef === 'any' ? undefined : 'item'}
+                    table={
+                        spec.itemRef === 'any'
+                            ? undefined
+                            : (manifestTableFor(spec.itemRef) ?? 'item')
+                    }
                     describedBy={`${id}-meta`}
                     onNotice={setDraft}
                     onChange={onChange}

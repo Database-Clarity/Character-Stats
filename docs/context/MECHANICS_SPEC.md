@@ -1,6 +1,6 @@
 # Mechanics & Data Specification
 
-Compact technical reference for formulas, stat curves, override precedence, Exotic intrinsic plug hashes, and verified passive sources in `Character-Stats` v2.
+Compact technical reference for formulas, stat curves, override precedence, Exotic item and intrinsic plug hashes, and verified passive sources in `Character-Stats` v2.
 
 ## 1. Ability Cooldowns (Grenade, Melee, Class)
 
@@ -12,7 +12,7 @@ Compact technical reference for formulas, stat curves, override precedence, Exot
 - **`EnergyGainScalar` (`0–100`, clamped above `100`, `Round: 4`):**
   - **Grenade, Melee, Class (PvE & PvP):** `0.4000` at 0 → `0.6492` at 50 → `0.7967` at 70 → `0.9000` at 100 (`2.25×` span).
 - **Enhanced stat (`100–200`, export index `0` = stat `100`):**
-  - Grants increased damage at the same cooldown. Grenade gives `0–65%` PvE / `0–20%` PvP. Against bosses, Grapple melee uses up to `32.5%` at 200 Grenade, added to the Melee stat bonus. Melee gives `0–30%` PvE / `0–20%` PvP across powered, unpowered, and glaive melees. Class gives `0–65%` PvE / `0–10%` PvP for eligible damage and `0–40` PvE / `0–10` PvP raw overshield HP. Class overshield has `25%` damage resistance against combatants in PvE and `50%` against Guardians in PvP, the latter from Destiny Data Compendium pending independent verification.
+  - Grants increased damage at the same cooldown. Grenade gives `0–65%` PvE / `0–20%` PvP. Against bosses, Grapple melee uses up to `32.5%` at 200 Grenade, added to the Melee stat bonus. Melee gives `0–30%` PvE / `0–20%` PvP across powered, unpowered, and glaive melees. Class gives `0–65%` PvE / `0–10%` PvP for eligible damage and `0–40` PvE / `0–10` PvP raw overshield HP. Class overshield has `25%` damage resistance against combatants in PvE and `50%` against Players in PvP, the latter from Destiny Data Compendium pending independent verification.
 
 ### Cooldown composition order (`src/core/calc.ts`)
 
@@ -48,14 +48,14 @@ The paused `data/passive-regen-overrides` branch proposes summing matching `Addi
 
 ### Modeled and proposed equipment bonuses
 
-Eye of Another World, Starfire Protocol, and Chaos Accelerant are proposals on the paused `data/passive-regen-overrides` branch. Arbor Warden and Warlock are modeled on `master`. Arbor Warden uses its intrinsic plug hash and also matches its original armor item hash.
+Eye of Another World, Starfire Protocol, and Chaos Accelerant are proposals on the paused `data/passive-regen-overrides` branch. Arbor Warden and Warlock are modeled on `master`. Arbor Warden uses its current Exotic item hash and also matches its older armor item and its intrinsic plug.
 
 | Item / Aspect | Hash | Stat file(s) | Mechanism | Value | Scope |
 | --- | --- | --- | --- | --- | --- |
 | **Cerebral Uplink (Eye of Another World)** | `3927963100` | `grenade.json`, `melee.json`, `class.json` | `AdditionalBaseRegenRate` | `+0.5` (`+50%` raw) | All abilities |
 | **Fusion Harness (Starfire Protocol)** | `926349161` | `grenade.json` | `AdditionalBaseRegenRate` | `+0.2` (`+20%` raw) | Fusion Grenade (`1013086087`) |
 | **Chaos Accelerant - Void Aspect** | `2321824285` | `grenade.json` | `Scalar` | `0.8665511265` (`1 / 1.154`) | Magnetic (`1547656727`), Suppressor (`2265076177`), Void Spike (`1255073825`), Void Wall (`2809141585`) |
-| **Barri-nade (Arbor Warden)** | `2445247031` | `class.json` | `Scalar` | `0.6910167818` (Towering → 70s), `0.6896551724` (Rally → 38s) | All Towering & Rally Barricades |
+| **Arbor Warden (Barri-nade)** | `523456396` | `class.json` | `Scalar` | `0.6910167818` (Towering → 70s), `0.6896551724` (Rally → 38s) | All Towering & Rally Barricades |
 | **Warlock** | `2271682572` | `grenade.json` | `Scalar` | `0.9090909091` (`1 / 1.1`) | All Grenades |
 
 ### Confirmed out of scope (conditional procs / deprecated / non-stat)
@@ -64,20 +64,27 @@ Eye of Another World, Starfire Protocol, and Chaos Accelerant are proposals on t
 - **Conditional Aspects/Fragments:** Flow State (Amplified), Spark of Recharge (Critical Health), Spark of Focus (sprinting), Ember of Benevolence (healing/buffing allies), Ember of Singeing (Scorch), Whisper of Shards (shattering Stasis crystals), Winter's Shroud (Slowing targets), Into the Fray (Woven Mail), Facet of Hope (elemental buffs), Empowering Rift (standing in rift).
 - **Deprecated / unrelated:** Paragon Mod (deprecated Armor 1.0 mod), Astrocyte Verse (Blink jump cooldown, not an ability stat).
 
-## 4. Exotic Intrinsic Plug Hash Reference
+## 4. Exotic Item and Intrinsic Plug Hash Reference
 
-The Bungie Manifest links these Exotic armor variants to shared intrinsic plugs. The six modeled Exotic overrides use their intrinsic plug hashes. Their former primary armor item hashes remain aliases. The Manifest displays the Pyrogale plug as Percussive Flames.
+Exotic entries use the current Exotic item hash (Armor 3.0 or the current weapon item, with a `collectibleHash`) as `Hash` and the Exotic name as `Name`. `AlsoMatches` holds the older item versions and the intrinsic plug, in that order (see [DECISIONS.md](DECISIONS.md#2-exotic-identity-the-current-exotic-item-hash-is-primary)). The Manifest displays the Pyrogale plug as Percussive Flames. Eye of Another World and Starfire Protocol are proposals on the paused branch.
 
-| Exotic Armor | Source Name | Intrinsic Plug Hash | Armor 3.0 Item Hash | Legacy Armor 2.0 Item Hash | Stat file(s) |
+| Exotic | Intrinsic | `Hash` (current item) | Older item hashes | Intrinsic plug hash | Source file |
 | --- | --- | --- | --- | --- | --- |
-| Eye of Another World | Cerebral Uplink | `3927963100` | `925466717` | `3381022970` | `grenade.json`, `melee.json`, `class.json` |
-| Starfire Protocol | Fusion Harness | `926349161` | `599049453` | `2082483156` | `grenade.json` |
-| Arbor Warden | Barri-nade | `2445247031` | `523456396` | `90009855` | `class.json` |
-| Hoarfrost-Z | Glacial Fortification | `2471523345` | `4165710258` | `1322544481` | `class.json` |
-| Icefall Mantle | Glacial Guard | `185514250` | `1734674241` | `1467044898` | `class.json` |
-| Mask of Bakris | Light Shift | `692285813` | `508515818` | `1619425569` | `class.json` |
-| Celestial Nighthawk | Hawkeye Hack | `2663272110` | `3960926756` | `1321354573` | `super.json` |
-| Pyrogale Gauntlets | Percussive Flames | `1630940558` | `864224653` | `2066430310` | `super.json` |
+| Eye of Another World | Cerebral Uplink | `925466717` | `3381022970` | `3927963100` | `grenade.json`, `melee.json`, `class.json` |
+| Starfire Protocol | Fusion Harness | `599049453` | `2082483156` | `926349161` | `grenade.json` |
+| Arbor Warden | Barri-nade | `523456396` | `90009855` | `2445247031` | `class.json` |
+| Hoarfrost-Z | Glacial Fortification | `4165710258` | `1322544481` | `2471523345` | `class.json` |
+| Icefall Mantle | Glacial Guard | `1734674241` | `1467044898` | `185514250` | `class.json` |
+| Mask of Bakris | Light Shift | `508515818` | `1619425569` | `692285813` | `class.json` |
+| Celestial Nighthawk | Hawkeye Hack | `3960926756` | `1321354573`, `1667080810` | `2663272110` | `super.json` |
+| Pyrogale Gauntlets | Percussive Flames | `864224653` | `2066430310` | `1630940558` | `super.json` |
+| St0mp-EE5 | Hydraulic Boosters | `2405271937` | `193869520`, `1245809814` | `1694242450` | `movement.json` |
+| Lucky Pants | Illegally Modded Holster | `2405271939` | `193869522`, `1245809812` | `1694242448` | `movement.json` |
+| Dunemarchers | Linear Actuators | `1437375562` | `1160559849`, `3790373072` | `3241194942` | `movement.json` |
+| Peacekeepers | Mecha Holster | `53126580` | `3539357319`, `3790373075` | `3241194941` | `movement.json` |
+| Transversive Steps | Strange Protractor | `3337759189` | `138282166`, `2954558333` | `3347978673` | `movement.json` |
+| Radiant Dance Machines | The Dance | `1709794165` | `1702288800` | `117669763` | `movement.json` |
+| MIDA Multi-Tool | MIDA Multi-Tool | `1331482397` | none | `377257911` | `movement.json` |
 
 ## 5. Movement & Jump Height (`sources/movement.json`)
 
@@ -97,10 +104,13 @@ The Bungie Manifest links these Exotic armor variants to shared intrinsic plugs.
   - For walking, start at `WalkSpeed[mobility]`, apply base direction and posture multipliers,
     add lane bonuses, and floor at zero. Apply matching effect multipliers and the lowest cap.
   - Jump height multiplies the initial tap and hold-range curves by `JumpHeightMultiplier`.
-- Lightweight, MIDA movement traits, and The Dance apply longitudinal speed bonuses in both
-  postures. The Dance applies a separate `1.1×` sideways bonus.
-- One Thousand Voices and Sleeper Simulant use `0.8333333×` standing backward and sideways
-  speed. At 0 Mobility those lanes are about `3.966667 m/s` standing and `2.618 m/s` crouched.
+- Lightweight, MIDA movement traits, and Radiant Dance Machines apply longitudinal speed
+  bonuses in both postures. Radiant Dance Machines applies a separate `1.1×` sideways bonus.
+- Held weapon requirements: Peacekeepers needs a Submachine Gun (`HeldWeaponCategories`
+  `[3954685534]`), Lucky Pants a Hand Cannon (`[6]`), and Radiant Dance Machines any Primary
+  ammo weapon (`HeldAmmoType: "Primary"`).
+- Heavy weapon movement penalties (One Thousand Voices, Sleeper Simulant) are out of scope and
+  not in the data. Core still supports standing-only strafe effects and `JumpHeightMultiplier`.
 - Sublime Transit gives `+15` Mobility and an `8.5 m/s` sprint floor at four equipped pieces of
   Per Audacia (set `2618364783`, sandbox perk `3091068917`). The two-piece perk requires kills.
 - The [movement backlog](OPEN_QUESTIONS.md#oq-12-movement-follow-up) tracks remaining

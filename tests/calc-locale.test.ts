@@ -117,7 +117,7 @@ describe('context calculations', () => {
         const prismMarksman = findSuper(superSource, 2370269390);
         const prismDeadfall = findSuper(superSource, 2370269389);
         const nighthawk = (superSource.Overrides as SuperOverride[]).find(
-            (o) => o.Hash === 2663272110,
+            (o) => o.Hash === 3960926756,
         )!;
         expect(effectiveActiveRegen(superSource, solarMarksman, 100, [], 'PVP')).toBeCloseTo(
             0.9 * 1.15,
@@ -153,10 +153,10 @@ describe('context calculations', () => {
         ).toBeCloseTo(prismGambler.BaseCooldown.pve * 1.6666666667, 2);
     });
     it.each([
-        [2471523345, [1, 0.8]],
+        [4165710258, [1, 0.8]],
         [3573490508, [0.8]],
-        [185514250, [0.5, 0.4, 0.5, 0.4]],
-        [692285813, [1, 1, 0.8, 0.8]],
+        [1734674241, [0.5, 0.4, 0.5, 0.4]],
+        [508515818, [1, 1, 0.8, 0.8]],
     ] as const)(
         'preserves the Prismatic PvP chunk energy penalty on override %i',
         (hash, expected) => {
@@ -170,18 +170,27 @@ describe('context calculations', () => {
             ).toEqual(expected);
         },
     );
+    // Exotic overrides use the current Exotic item hash; older item versions and the intrinsic
+    // plug are aliases, and any combination of them applies the override once.
     it.each([
-        [2445247031, 90009855, 489583096, undefined, 70],
-        [2471523345, 1322544481, 2868073560, undefined, 101.3],
-        [185514250, 1467044898, 2868073561, 2529942645, 70],
-        [692285813, 1619425569, 2711519340, 2370269391, 42],
+        [523456396, [90009855, 2445247031], 489583096, undefined, 70],
+        [4165710258, [1322544481, 2471523345], 2868073560, undefined, 101.3],
+        [1734674241, [1467044898, 185514250], 2868073561, 2529942645, 70],
+        [508515818, [1619425569, 692285813], 2711519340, 2370269391, 42],
     ] as const)(
-        'activates class intrinsic %i once by either hash',
-        (plug, item, abilityHash, superHash, cooldown) => {
+        'activates class Exotic %i once by its item, older items, or intrinsic plug',
+        (item, aliases, abilityHash, superHash, cooldown) => {
             const source = classData as unknown as StatSource;
+            expect(source.Overrides!.find(({ Hash }) => Hash === item)?.AlsoMatches).toEqual(
+                aliases,
+            );
             const ability = source.Abilities!.find(({ Hash }) => Hash === abilityHash)!;
             for (const activity of ['PVE', 'PVP'] as const) {
-                for (const activeOverrides of [[plug], [item], [plug, item, item]]) {
+                for (const activeOverrides of [
+                    [item],
+                    ...aliases.map((alias) => [alias]),
+                    [item, ...aliases, ...aliases],
+                ]) {
                     const context = superHash === undefined ? {} : { superHash };
                     expect(
                         loadoutCooldown(source, ability, 0, {
@@ -189,40 +198,50 @@ describe('context calculations', () => {
                             activity,
                             ...context,
                         }),
-                    ).toMatchObject({ cooldown, appliedOverrides: [plug] });
+                    ).toMatchObject({ cooldown, appliedOverrides: [item] });
                 }
             }
             if (superHash !== undefined) {
                 expect(
-                    loadoutCooldown(source, ability, 0, { activeOverrides: [plug] })
+                    loadoutCooldown(source, ability, 0, { activeOverrides: [item] })
                         .appliedOverrides,
                 ).toEqual([]);
                 expect(
-                    loadoutCooldown(source, ability, 0, { activeOverrides: [plug], superHash: 1 })
+                    loadoutCooldown(source, ability, 0, { activeOverrides: [item], superHash: 1 })
                         .appliedOverrides,
                 ).toEqual([]);
             }
         },
     );
     it.each([
-        [2663272110, 3960926756, 2370269390, 0.9, 0.81],
-        [1630940558, 2066430310, 2747500760, 1, 1],
-    ])('activates Super intrinsic %i once by either hash', (plug, item, superHash, pve, pvp) => {
-        const source = superData as unknown as StatSource;
-        const ability = findSuper(source, superHash);
-        for (const activeOverrides of [[plug], [item], [plug, item, item]]) {
-            expect(
-                loadoutCooldown(source, ability, 0, { activeOverrides }).appliedOverrides,
-            ).toEqual([plug]);
-            expect(loadoutActiveRegen(source, ability, 100, { activeOverrides })).toBeCloseTo(
-                pve * 0.9,
-                12,
+        [3960926756, [1321354573, 1667080810, 2663272110], 2370269390, 0.9, 0.81],
+        [864224653, [2066430310, 1630940558], 2747500760, 1, 1],
+    ] as const)(
+        'activates Super Exotic %i once by its item, older items, or intrinsic plug',
+        (item, aliases, superHash, pve, pvp) => {
+            const source = superData as unknown as StatSource;
+            expect(source.Overrides!.find(({ Hash }) => Hash === item)?.AlsoMatches).toEqual(
+                aliases,
             );
-            expect(
-                loadoutActiveRegen(source, ability, 100, { activeOverrides, activity: 'PVP' }),
-            ).toBeCloseTo(pvp * 1.15, 12);
-        }
-    });
+            const ability = findSuper(source, superHash);
+            for (const activeOverrides of [
+                [item],
+                ...aliases.map((alias) => [alias]),
+                [item, ...aliases, ...aliases],
+            ]) {
+                expect(
+                    loadoutCooldown(source, ability, 0, { activeOverrides }).appliedOverrides,
+                ).toEqual([item]);
+                expect(loadoutActiveRegen(source, ability, 100, { activeOverrides })).toBeCloseTo(
+                    pve * 0.9,
+                    12,
+                );
+                expect(
+                    loadoutActiveRegen(source, ability, 100, { activeOverrides, activity: 'PVP' }),
+                ).toBeCloseTo(pvp * 1.15, 12);
+            }
+        },
+    );
     it('retains the PvP-only Bastion cooldown scalar and its PvE chunk effect', () => {
         const source = classData as unknown as StatSource;
         const ability = source.Abilities!.find(({ Hash }) => Hash === 2722641740)!;

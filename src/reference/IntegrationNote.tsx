@@ -4,7 +4,7 @@ const site = 'https://character-stats.d2clarity.com/';
 const repo = 'https://github.com/Database-Clarity/Character-Stats/blob/master/';
 const endpoints = [
     ['update.json', 'lastUpdate and schemaVersion. Poll this, then refetch when it changes.'],
-    ['versions/2/CharacterStatInfo-NI.json', 'The data, minified. Drop -NI for the indented copy.'],
+    ['versions/2/CharacterStatInfo.json', 'The data, minified. Add .gz for a gzip copy.'],
     ['locale/en.json', 'Text for every locale ID. Other languages sit beside it.'],
     ['character-stats.d.ts', 'CharacterStatInfo and UpdateInfo types, generated from the schema.'],
 ] as const;

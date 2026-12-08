@@ -37,7 +37,7 @@ export interface Loadout {
 /** "Healing Rift - Solar" and "Bastion - Void Aspect" share a name with their other variants. */
 export const displayName = (name: string) => name.replace(/ - .*$/, '');
 
-/** Splits "Hydraulic Boosters (St0mp-EE5)" into the perk name and the item that carries it. */
+/** Splits "Sublime Transit (Per Audacia 4-Piece)" into the perk name and what carries it. */
 export function sourceName(name: string): { name: string; item?: string } {
     const match = /^(.*) \((.*)\)$/.exec(name);
     return match ? { name: match[1]!, item: match[2]! } : { name };
@@ -226,12 +226,12 @@ export function equippableOverrides(guardian: Guardian, element: Element) {
 }
 
 const movementOwners: Record<string, Guardian> = {
-    'Hydraulic Boosters (St0mp-EE5)': 'Hunter',
-    'Illegally Modded Holster (Lucky Pants)': 'Hunter',
-    'The Dance (Radiant Dance Machines)': 'Hunter',
-    'Linear Actuators (Dunemarchers)': 'Titan',
-    'Mecha Holster (Peacekeepers)': 'Titan',
-    'Strange Protractor (Transversive Steps)': 'Warlock',
+    'St0mp-EE5': 'Hunter',
+    'Lucky Pants': 'Hunter',
+    'Radiant Dance Machines': 'Hunter',
+    Dunemarchers: 'Titan',
+    Peacekeepers: 'Titan',
+    'Transversive Steps': 'Warlock',
 };
 
 const passiveFirst = (sources: MovementSourceEntry[]) => [
@@ -363,7 +363,7 @@ export const presets: { name: string; loadout: Loadout }[] = [
             { Health: 100, Melee: 55, Grenade: 150, Super: 160, Class: 70, Weapons: 85 },
             {
                 abilities: { Super: 'Well of Radiance', Grenade: 'Fusion Grenade' },
-                movement: [{ name: 'Strange Protractor (Transversive Steps)' }],
+                movement: [{ name: 'Transversive Steps' }],
             },
         ),
     },
@@ -382,7 +382,7 @@ export const presets: { name: string; loadout: Loadout }[] = [
                     // Threaded Specter lengthens this dodge, so the preset shows a real penalty.
                     Class: "Gambler's Dodge",
                 },
-                overrides: ['Threaded Specter - Prismatic', 'Hawkeye Hack'],
+                overrides: ['Threaded Specter - Prismatic', 'Celestial Nighthawk'],
                 movement: [{ name: 'Lightweight Frame' }],
             },
         ),

@@ -610,10 +610,12 @@
     ],
     "Overrides": [
         {
-            "Hash": 2663272110,
-            "Name": "Hawkeye Hack",
+            "Hash": 3960926756,
+            "Name": "Celestial Nighthawk",
             "AlsoMatches": [
-                3960926756
+                1321354573,
+                1667080810,
+                2663272110
             ],
             "Rules": [
                 {
@@ -645,10 +647,11 @@
             "Notes": "Removes the PvE roaming Super active regeneration bonus from Golden Gun while preserving the 0.9x Prismatic PvP active regeneration penalty (0.81x) on Golden Gun: Marksman - Prismatic."
         },
         {
-            "Hash": 1630940558,
-            "Name": "Percussive Flames",
+            "Hash": 864224653,
+            "Name": "Pyrogale Gauntlets",
             "AlsoMatches": [
-                2066430310
+                2066430310,
+                1630940558
             ],
             "Rules": [
                 {

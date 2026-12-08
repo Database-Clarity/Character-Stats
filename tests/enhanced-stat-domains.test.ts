@@ -140,13 +140,13 @@ describe('enhanced stat curve domains', () => {
             ),
         ).toEqual([
             expect.stringContaining(
-                '0 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 0 HP raw Overshield HP in PvP (50% damage resistance against Guardians)',
+                '0 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 0 HP raw Overshield HP in PvP (50% damage resistance against Players)',
             ),
             expect.stringContaining(
-                '20 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 5 HP raw Overshield HP in PvP (50% damage resistance against Guardians)',
+                '20 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 5 HP raw Overshield HP in PvP (50% damage resistance against Players)',
             ),
             expect.stringContaining(
-                '40 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 10 HP raw Overshield HP in PvP (50% damage resistance against Guardians)',
+                '40 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 10 HP raw Overshield HP in PvP (50% damage resistance against Players)',
             ),
         ]);
         expect(tooltip).toContain('{{PVEOvershieldDamageResistance}}{{Percent}}');
