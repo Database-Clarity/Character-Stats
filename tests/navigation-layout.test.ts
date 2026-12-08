@@ -58,7 +58,7 @@ describe('zero-jump shell contract', () => {
         );
         expect(editorStyles).toMatch(/@media \(max-width: 699px\), \(max-height: 500px\)/);
         expect(editorStyles).toMatch(
-            /@media \(pointer: coarse\)\s*\{\s*:root\s*\{[^}]*--hit: 44px/,
+            /@media \(pointer: coarse\)\s*\{\s*:root\s*\{[^}]*--hit: 36px/,
         );
         expect(editorStyles).toMatch(
             /@media \(pointer: coarse\)[\s\S]*?input,\s*select,\s*textarea\s*\{\s*font-size: 16px/,

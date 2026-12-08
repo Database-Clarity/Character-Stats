@@ -523,7 +523,27 @@
 }
 .identity-icon {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     position: relative;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 2px;
+}
+.hash-identity.compact > .identity-icon,
+.row-identity > .identity-icon {
+    width: 20px;
+    height: 20px;
+}
+/* ManifestIcon sets inline pixel dimensions; inside .identity-icon let the wrapper own the size. */
+.identity-icon :is(img, svg, .prismatic-icon, span[role='img']) {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    flex: 1 1 auto !important;
+    object-fit: contain;
 }
 .class-symbol {
     filter: invert(1);
@@ -948,11 +968,6 @@ th {
     grid-template-columns: 248px minmax(0, 1fr);
 }
 
-.identity-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
 .class-symbol {
     color: var(--text);
     flex-shrink: 0;

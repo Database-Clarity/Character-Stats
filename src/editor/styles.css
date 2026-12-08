@@ -559,7 +559,7 @@
         display: grid;
         grid-auto-columns: minmax(max-content, 1fr);
         grid-auto-flow: column;
-        padding: 0;
+        padding: 0 4px;
         overflow-x: auto;
         overflow-y: hidden;
         border-right: 0;
@@ -575,15 +575,15 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 2px;
+        gap: 3px;
         width: auto;
-        min-width: var(--hit);
+        min-width: 44px;
         min-height: 48px;
-        padding: 5px 2px;
+        padding: 6px 4px;
         border-left: 0;
         border-bottom: 2px solid transparent;
         font-size: var(--text-label-sm);
-        line-height: 13px;
+        line-height: 12px;
         text-align: center;
     }
     .sidebar > button > .stat-icon {
@@ -599,8 +599,10 @@
     .sidebar > button[aria-current] {
         border-bottom-color: var(--accent);
     }
-    @media (max-width: 349px) {
+    @media (max-width: 419px) {
         .sidebar > button {
+            min-width: 42px;
+            padding: 6px 2px;
             font-size: 10px;
         }
     }
@@ -664,11 +666,11 @@
         top: var(--sticky-header, var(--editor-header));
     }
     .editor-body {
-        padding: 6px;
+        padding: 4px 6px 12px;
     }
     .field {
         grid-template-columns: minmax(0, 1fr);
-        gap: 2px;
+        gap: 6px;
     }
     /* The rule table header is one line (title, status, + Rule) plus the 20px PvE | PvP line, so
        pinned chrome stays at most 120px with the sticky editor header (F13). */
@@ -697,9 +699,13 @@
     .rt-status {
         height: auto;
     }
-    .hash-identity > :first-child {
+    .hash-identity > .identity-icon {
         width: 20px;
         height: 20px;
+    }
+    .editor-title .hash-identity > .identity-icon {
+        width: 24px;
+        height: 24px;
     }
     .text-controls {
         flex-wrap: wrap;
@@ -727,21 +733,32 @@
             'back . actions'
             'heading heading heading';
         align-items: center;
-        gap: 2px 8px;
+        gap: 6px 8px;
         height: auto;
         min-height: var(--editor-header);
-        padding: 4px 8px 4px;
+        padding: 6px 10px 8px;
     }
     .editor-header > .list-back {
         grid-area: back;
+        min-height: var(--control-sm);
+        height: var(--control-sm);
+        padding: 0 10px;
+        font-size: 13px;
     }
     .editor-header > .editor-heading {
         grid-area: heading;
+        gap: 4px;
     }
     .editor-header > .toolbar {
         grid-area: actions;
         justify-self: end;
         margin-left: 0;
+    }
+    .editor-header .icon-button,
+    .editor-header .menu-trigger {
+        min-width: var(--control-sm);
+        min-height: var(--control-sm);
+        height: var(--control-sm);
     }
     .editor-heading,
     .editor-heading.cooldown-group-title {
@@ -761,20 +778,29 @@
         display: none;
     }
     .editor-heading > .editor-title {
-        padding-block: 2px;
+        padding-block: 0;
         overflow-wrap: anywhere;
+    }
+    .editor-title .hash-identity {
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 20px;
+    }
+    .editor-title .identity-text {
+        line-height: 20px;
     }
     .editor-title .identity-text > span {
         overflow: visible;
         white-space: normal;
     }
-    /* A full-width 44px target; its transparent top edge tucks under the (non-interactive) name
-       row so the summary reads as the name's second line. */
     .editor-heading > .context-summary {
         align-items: center;
         width: 100%;
-        margin-top: -8px;
-        padding: 0;
+        min-height: 28px;
+        margin-top: 0;
+        padding: 2px 0;
+        font-size: 12px;
+        line-height: 16px;
         white-space: normal;
     }
     .context-summary-text {
@@ -799,22 +825,21 @@
     }
 }
 
-/* Coarse pointers: one token set drives 44px targets, 8px gaps and 16px input text (no iOS zoom
-   on focus). Nothing is hover-only, and vertical drags on sliders and plots always scroll. */
+/* Coarse pointers: compact, proportional mobile targets (36px form controls, 32px icon buttons)
+   and 16px input text (no iOS zoom on focus). Primary nav stays 44–52px. */
 @media (pointer: coarse) {
     :root {
-        --control-sm: 44px;
-        --control: 44px;
-        --control-lg: 44px;
-        --row: 44px;
-        --hit: 44px;
-        --gap: 8px;
-        --topbar: 48px;
-        --pane-header: 48px;
-        --editor-header: 56px;
-        /* 44px rather than 36px so the clear button meets the 44px target rule too. */
-        --clear-slot: 44px;
-        --revert-gutter: calc(var(--hit) + 4px);
+        --control-sm: 32px;
+        --control: 36px;
+        --control-lg: 36px;
+        --row: 40px;
+        --hit: 36px;
+        --gap: 6px;
+        --topbar: 44px;
+        --pane-header: 40px;
+        --editor-header: 44px;
+        --clear-slot: 32px;
+        --revert-gutter: 36px;
     }
     /* !important: iOS zooms the page when a focused control has text under 16px. */
     input,
@@ -822,22 +847,57 @@
     textarea {
         font-size: 16px !important;
     }
-    :is(
-        button,
-        select,
-        summary,
-        input:not([type='checkbox']):not([type='radio']):not([type='range'])
-    ) {
-        min-height: var(--hit);
+    :where(input:not([type='checkbox']):not([type='radio']):not([type='range'])) {
+        height: var(--control);
+        min-height: var(--control);
+        padding: 0 10px;
+        line-height: 20px;
+    }
+    input[type='number'] {
+        padding: 0 6px;
+    }
+    select {
+        height: var(--control);
+        min-height: var(--control);
+        padding: 0 10px;
+        line-height: normal;
+    }
+    textarea.single-line-text {
+        min-height: var(--control);
+        padding: 7px 10px;
+        line-height: 20px;
+    }
+    :is(button, summary),
+    .collapse > summary {
+        min-height: var(--control);
+        padding: 0 12px;
+        font-size: 13px;
+    }
+    .collapse > summary {
+        padding: 6px 10px;
+    }
+    .placeholder-insert {
+        height: auto;
+        min-height: var(--control-sm);
+    }
+    .array-actions > button {
+        font-size: 13px;
     }
     .icon-button,
     .revert-field,
     .status-chip-step,
     .more-menu-trigger,
     .group-member-open {
-        min-width: var(--hit);
-        height: var(--hit);
-        min-height: var(--hit);
+        min-width: var(--control-sm);
+        height: var(--control-sm);
+        min-height: var(--control-sm);
+        padding: 0;
+    }
+    .reference-chip > .icon-button {
+        min-width: 28px;
+        width: 28px;
+        height: 28px;
+        min-height: 28px;
     }
     input[type='checkbox'],
     input[type='radio'] {
@@ -952,9 +1012,9 @@
     }
     .context-summary {
         align-self: stretch;
-        align-items: flex-end;
-        min-height: var(--hit);
-        padding-bottom: 2px;
+        align-items: center;
+        min-height: 28px;
+        padding: 2px 0;
     }
     .movement-source-controls {
         min-height: var(--hit);
@@ -964,10 +1024,10 @@
         min-height: var(--hit);
     }
     .manifest-status {
-        min-height: var(--hit);
+        min-height: var(--control-sm);
     }
     .hash-identity-slot {
-        height: var(--hit);
+        min-height: 24px;
     }
     .field-meta {
         font-size: 12px;

@@ -92,7 +92,12 @@ function FieldRow({
                     )}
                     <FieldHelp label={label} text={fieldHelpWithOptions(spec)} />
                 </div>
-                <div className="field-meta" id={`${id}-meta`} data-severity={meta.severity}>
+                <div
+                    className="field-meta"
+                    id={`${id}-meta`}
+                    data-severity={meta.severity}
+                    data-empty={!meta.text ? '' : undefined}
+                >
                     <StatusText text={meta.text} tone={meta.severity} />
                 </div>
             </div>

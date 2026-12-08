@@ -126,6 +126,27 @@ async function checks(page, viewport, where, touch) {
                 if (visible(element) && cut(element))
                     truncated.push(`context summary "${text(element)}" is cut`);
             }
+        // Clipped icons: no image inside .identity-icon / .hash-identity may overflow its container.
+        for (const icon of document.querySelectorAll('.hash-identity .identity-icon')) {
+            if (!visible(icon)) continue;
+            const img = icon.querySelector('img, svg');
+            if (!img || !visible(img)) continue;
+            const hostBox = icon.getBoundingClientRect();
+            const imgBox = img.getBoundingClientRect();
+            const parentBox = icon.closest('.hash-identity')?.getBoundingClientRect();
+            if (
+                imgBox.top < hostBox.top - 1 ||
+                imgBox.bottom > hostBox.bottom + 1 ||
+                imgBox.left < hostBox.left - 1 ||
+                imgBox.right > hostBox.right + 1 ||
+                (parentBox &&
+                    (imgBox.top < parentBox.top - 1 || imgBox.bottom > parentBox.bottom + 1))
+            ) {
+                truncated.push(
+                    `clipped identity icon (${Math.round(imgBox.width)}×${Math.round(imgBox.height)} in ${Math.round(hostBox.width)}×${Math.round(hostBox.height)})`,
+                );
+            }
+        }
         const workspace = document.querySelector('.workspace');
         const clipped = [];
         for (const input of document.querySelectorAll(
@@ -175,7 +196,11 @@ async function checks(page, viewport, where, touch) {
                 const hit = element.classList.contains('field-help')
                     ? box.width + 28
                     : Math.min(box.width, box.height);
-                if (hit < 43.5)
+                const minHit = element.closest('.reference-chip') ||
+                    element.classList.contains('context-summary')
+                    ? 27.5
+                    : 31.5;
+                if (hit < minHit)
                     small.push(
                         `${element.tagName.toLowerCase()}.${String(element.className).split(' ')[0]} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 24)}" ${Math.round(box.width)}×${Math.round(box.height)}`,
                     );
