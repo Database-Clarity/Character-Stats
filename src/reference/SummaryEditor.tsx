@@ -3,9 +3,15 @@ import { resolveLocale, type LocaleData } from '../core/locale';
 import type { Stat } from './data';
 import { availablePlaceholders, validateLocaleDraft, type ReferenceDraft } from './draft';
 import type { Loadout } from './loadout';
-import { renderStatLocaleEntry, type SummaryEntry, type TooltipModel } from './tooltip';
+import {
+    renderMobilityLocaleEntries,
+    renderStatLocaleEntry,
+    type SummaryEntry,
+    type TooltipModel,
+} from './tooltip';
 
 type ArmorVariant = 'active' | 'BaseStatTooltip' | 'EnhancedStatTooltip' | 'Overview';
+type MobilityVariant = 'active' | 'rules' | 'sources';
 
 interface SummaryEditorProps {
     model: TooltipModel;
@@ -137,7 +143,8 @@ export function SummaryEditor({
     onChangeLocale,
     onResetLocale,
 }: SummaryEditorProps) {
-    const [variant, setVariant] = useState<ArmorVariant>('active');
+    const [armorVariant, setArmorVariant] = useState<ArmorVariant>('active');
+    const [mobilityVariant, setMobilityVariant] = useState<MobilityVariant>('active');
     const isArmor = model.stat !== 'Mobility';
 
     if (!liveLocale) {
@@ -156,15 +163,19 @@ export function SummaryEditor({
     }
 
     const entries: SummaryEntry[] = (() => {
-        if (!isArmor || variant === 'active') return model.summaryEntries;
-        const single = renderStatLocaleEntry(
-            loadout,
-            model.stat as Stat,
-            variant,
-            draft.locale,
-            liveLocale,
-        );
-        return single ? [single] : [];
+        if (isArmor) {
+            if (armorVariant === 'active') return model.summaryEntries;
+            const single = renderStatLocaleEntry(
+                loadout,
+                model.stat as Stat,
+                armorVariant,
+                draft.locale,
+                liveLocale,
+            );
+            return single ? [single] : [];
+        }
+        if (mobilityVariant === 'active') return model.summaryEntries;
+        return renderMobilityLocaleEntries(mobilityVariant, draft.locale, liveLocale);
     })();
 
     return (
@@ -173,7 +184,7 @@ export function SummaryEditor({
                 <h4 className="label">
                     Tooltip text <small>live locale/en.json</small>
                 </h4>
-                {isArmor && (
+                {isArmor ? (
                     <div className="seg mini" role="group" aria-label="Tooltip text variant">
                         {(
                             [
@@ -186,8 +197,27 @@ export function SummaryEditor({
                             <button
                                 key={key}
                                 type="button"
-                                aria-pressed={variant === key}
-                                onClick={() => setVariant(key)}
+                                aria-pressed={armorVariant === key}
+                                onClick={() => setArmorVariant(key)}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="seg mini" role="group" aria-label="Movement text group">
+                        {(
+                            [
+                                ['active', 'Active'],
+                                ['rules', 'Rules'],
+                                ['sources', 'All sources'],
+                            ] as const
+                        ).map(([key, label]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                aria-pressed={mobilityVariant === key}
+                                onClick={() => setMobilityVariant(key)}
                             >
                                 {label}
                             </button>

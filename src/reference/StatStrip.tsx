@@ -1,10 +1,13 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { statIds, type StatId } from './data';
+import type { DisplayLineMeta, ReferenceLayout } from './draft';
 import { StatIcon, StatTooltipCard } from './StatTooltipCard';
 import type { TooltipModel } from './tooltip';
 
 interface Props {
     models: Record<StatId, TooltipModel>;
+    layout?: ReferenceLayout | undefined;
+    lineMetaByStat?: Record<StatId, (DisplayLineMeta | undefined)[]> | undefined;
     compare: boolean;
     /** Shows each tooltip's summary text. */
     summary: boolean;
@@ -33,7 +36,8 @@ const spokenValue = ({ value, pvpValue }: TooltipModel) =>
 
 /** The seven stats as a character header shows them, each with its tooltip attached. */
 export function StatStrip(props: Props) {
-    const { models, compare, summary, open, pinned, focused, sheet } = props;
+    const { models, layout, lineMetaByStat, compare, summary, open, pinned, focused, sheet } =
+        props;
     const { onPin, onHover, onFocusStat, onHold } = props;
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const timer = useRef<number | undefined>(undefined);
@@ -146,6 +150,8 @@ export function StatStrip(props: Props) {
                                     model={model}
                                     compare={compare}
                                     summary={summary}
+                                    layout={layout}
+                                    lineMeta={lineMetaByStat?.[stat]}
                                     onHold={onHold}
                                 />
                             </div>
@@ -169,12 +175,19 @@ export function StatStrip(props: Props) {
  */
 export function TooltipSheet({
     models,
+    layout,
+    lineMetaByStat,
     compare,
     summary,
     stat,
     onPin,
     onHold,
-}: Pick<Props, 'models' | 'compare' | 'summary' | 'onPin' | 'onHold'> & { stat: StatId }) {
+}: Pick<
+    Props,
+    'models' | 'layout' | 'lineMetaByStat' | 'compare' | 'summary' | 'onPin' | 'onHold'
+> & {
+    stat: StatId;
+}) {
     const model = models[stat];
     return (
         <div className="sheet" role="region" aria-label="Stat tooltip">
@@ -187,6 +200,8 @@ export function TooltipSheet({
                     model={model}
                     compare={compare}
                     summary={summary}
+                    layout={layout}
+                    lineMeta={lineMetaByStat?.[stat]}
                     onHold={onHold}
                     onClose={() => onPin(null)}
                 />

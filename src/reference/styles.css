@@ -395,6 +395,87 @@ main > * {
     white-space: nowrap;
 }
 
+.phrase-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
+.phrase-drawer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+}
+
+.phrase-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 6px 12px;
+}
+
+.phrase-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.phrase-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+    color: var(--dim2);
+    font-size: 11px;
+    line-height: 15px;
+}
+
+.phrase-row[data-modified='true'] .phrase-label > span {
+    color: #9ec0fa;
+}
+
+.phrase-tokens {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 10px;
+    color: var(--dim);
+}
+
+.phrase-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.phrase-input {
+    flex: 1;
+    min-width: 0;
+    height: var(--ctl);
+    padding: 0 7px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: #101218;
+    color: var(--text);
+    font: inherit;
+}
+
+.phrase-input:focus {
+    border-color: var(--blue);
+    outline: none;
+}
+
+.phrase-input-wrap button.mini {
+    flex: none;
+    height: var(--ctl);
+    min-width: 0;
+    padding: 0 7px;
+}
+
 /*
  * Loadout deck: presets, then five groups. Each group is as tall as its own rows, and a row is
  * as tall as its text: a long note wraps instead of being cut.

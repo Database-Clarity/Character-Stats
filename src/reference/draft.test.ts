@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OAuthSession } from '../editor/github/oauth';
 import { defaultLayout, locale } from './data';
 import {
+    addCustomLine,
     applyDraftToModel,
     availablePlaceholders,
     buildMergedLocale,
@@ -13,20 +14,29 @@ import {
     layoutEquals,
     lineIdsFor,
     LOCALE_FILE,
+    moveLegendEntry,
     moveLineOrder,
     parseLayoutJson,
     prepareSavePayload,
     reconcileOrder,
+    removeCustomLine,
+    resetLegendOverride,
     resetLineOverride,
     resetLocaleOverride,
+    resetPhraseOverride,
     serializeLayout,
+    setCardOverride,
+    setLegendEntryOverride,
+    setLegendMetaOverride,
     setLineOverride,
     setLocaleOverride,
+    setPhraseOverride,
+    updateCustomLine,
     validateLocaleDraft,
 } from './draft';
 import { detectOwnerBackend } from './liveSync';
 import { presets } from './loadout';
-import { buildTooltip, renderStatLocaleEntry } from './tooltip';
+import { buildTooltip, renderMobilityLocaleEntries, renderStatLocaleEntry } from './tooltip';
 
 const warlock = presets[0]!.loadout;
 const hunter = presets[1]!.loadout;
@@ -245,5 +255,94 @@ describe('reference default layout & live-synced editing', () => {
 
         const devBackend = await detectOwnerBackend(unconfigured, true);
         expect(devBackend?.mode).toBe('dev-disk');
+    });
+
+    it('supports per-row numeric format overrides (scalar as %, delta %, seconds, decimals, prefix/suffix)', () => {
+        const melee = buildTooltip(warlock, 'Melee', {
+            lineFormats: {
+                'Melee.row.passive-cooldown': { unit: 'seconds', decimals: 1 },
+                'Melee.row.external-energy-gain': { unit: 'scalarPercent', decimals: 1 },
+                'Melee.row.chunk-energy-return': { unit: 'percentDelta', decimals: 1 },
+            },
+        });
+        const cooldown = melee.lines.find(
+            (line) => line.kind === 'row' && line.label === 'Passive Cooldown',
+        );
+        const gain = melee.lines.find(
+            (line) => line.kind === 'row' && line.label === 'External Energy Gain',
+        );
+        const chunk = melee.lines.find(
+            (line) => line.kind === 'row' && line.label === 'Chunk Energy Return',
+        );
+        expect(cooldown?.kind === 'row' && cooldown.cells[1]?.text).toMatch(/^\d+\.\ds$/);
+        expect(gain?.kind === 'row' && gain.cells[1]?.text).toMatch(/^\d+\.\d%$/);
+        expect(chunk?.kind === 'row' && chunk.cells[1]?.text).toMatch(/^[+−]\d+\.\d%$/);
+    });
+
+    it('supports custom inserted lines, style flags, card headers, phrases, and legend overrides with round-trip serialization', () => {
+        let draft = emptyDraft();
+        draft = addCustomLine(draft, 'Health', 'head');
+        draft = addCustomLine(draft, 'Health', 'row');
+        draft = addCustomLine(draft, 'Health', 'note');
+        const customRow = draft.customLines!.Health!.find((item) => item.kind === 'row')!;
+        draft = updateCustomLine(draft, 'Health', customRow.id, {
+            label: 'Custom Metric',
+            value: '42 pts',
+            strong: true,
+            divider: true,
+        });
+        draft = setCardOverride(draft, 'Health', { title: 'Survivability' });
+        draft = setPhraseOverride(draft, 'value.baseShields', '{hp} Shield HP');
+        draft = setPhraseOverride(draft, 'mod.cooldownScale', 'CD ×{scale} ({pct}%)');
+        draft = setLegendMetaOverride(draft, { title: 'Key', subtitle: 'How to read cards' });
+        draft = setLegendEntryOverride(draft, 'same', { text: 'No change', hidden: true });
+        draft = moveLegendEntry(draft, 'clarity', -1);
+
+        // Round-trip through layout.json serialization
+        const serialized = serializeLayout(draft);
+        const reparsed = parseLayoutJson(serialized);
+        expect(reparsed).toEqual({
+            lines: draft.lines,
+            order: draft.order,
+            customLines: draft.customLines,
+            cards: draft.cards,
+            phrases: draft.phrases,
+            legend: draft.legend,
+        });
+
+        // Phrases apply live in buildTooltip
+        const healthModel = buildTooltip(warlock, 'Health', { phrases: draft.phrases! });
+        const baseShields = healthModel.lines.find(
+            (line) => line.kind === 'row' && line.label === 'Base Shields',
+        );
+        expect(baseShields?.kind === 'row' && baseShields.cells[0]?.text).toBe('130 Shield HP');
+
+        const grenadeModel = buildTooltip(warlock, 'Grenade', { phrases: draft.phrases! });
+        const warlockMod = grenadeModel.lines.find((line) => line.kind === 'mod');
+        expect(warlockMod?.kind === 'mod' && warlockMod.effects[0]?.text).toContain('CD ×');
+
+        // Custom lines appear on the applied model and can be removed cleanly
+        const applied = applyDraftToModel(healthModel, draft, true);
+        expect(
+            applied.model.lines.some(
+                (line) => line.kind === 'row' && line.label === 'Custom Metric' && line.strong,
+            ),
+        ).toBe(true);
+
+        draft = removeCustomLine(draft, 'Health', customRow.id);
+        expect(draft.customLines!.Health!.some((item) => item.id === customRow.id)).toBe(false);
+
+        draft = resetPhraseOverride(draft, 'value.baseShields');
+        draft = resetLegendOverride(draft);
+        expect(draft.legend).toBeUndefined();
+    });
+
+    it('lists all Mobility rule and class/source locale entries for editing', () => {
+        const rules = renderMobilityLocaleEntries('rules');
+        const sources = renderMobilityLocaleEntries('sources');
+        expect(rules.map((entry) => entry.localeId)).toContain('Movement.WalkSpeed');
+        expect(rules.map((entry) => entry.localeId)).toContain('Movement.HoldJumpHeight');
+        expect(sources.some((entry) => entry.localeId.startsWith('Movement.Classes.'))).toBe(true);
+        expect(sources.some((entry) => entry.localeId.startsWith('Movement.Sources.'))).toBe(true);
     });
 });

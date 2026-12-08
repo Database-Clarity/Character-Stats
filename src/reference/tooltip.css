@@ -295,6 +295,18 @@ span.stat-icon {
     border-top: 1px solid var(--line);
 }
 
+.ln[data-divider='true'] {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+}
+
+.ln[data-divider='false'] {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
 .head {
     color: var(--dim);
     font-size: 10px;
@@ -568,16 +580,19 @@ span.stat-icon {
     width: 18px;
 }
 
+.ln-tools-wrap {
+    margin: 2px 0 4px 22px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--blue);
+    background: #15171e;
+}
+
 .ln-tools {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-    margin: 2px 0 4px 22px;
     padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-left: 2px solid var(--blue);
-    background: #15171e;
 }
 
 .tip .ln-tools button.mini {
@@ -588,9 +603,69 @@ span.stat-icon {
     line-height: 20px;
 }
 
+.tip .ln-tools button.mini.danger {
+    border-color: rgb(240 160 140 / 0.55);
+    background: rgb(240 160 140 / 0.14);
+    color: var(--pvp);
+}
+
 .tip .ln-tools button.mini:disabled {
     opacity: 0.38;
     cursor: default;
+}
+
+.ln-format-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 6px;
+    padding: 6px;
+    border-top: 1px solid var(--line);
+    background: #12141b;
+}
+
+.ln-format-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    color: var(--dim);
+    font-size: 10px;
+    line-height: 13px;
+}
+
+.ln-format-grid :is(select, input) {
+    width: 100%;
+    height: 22px;
+    min-width: 0;
+    padding: 0 5px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: #101218;
+    color: var(--text);
+    font: inherit;
+    font-size: 11px;
+}
+
+.ln-format-grid select {
+    padding-right: 18px;
+    background-position: right 5px center;
+}
+
+.tip-add-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--line);
+}
+
+.tip .tip-add-bar button.mini {
+    height: 22px;
+    min-width: 0;
+    padding: 0 7px;
+    font-size: 11px;
+    color: var(--dim2);
 }
 
 /* Click-to-edit inline text triggers preserve native tooltip typography without shifting layout. */
@@ -819,11 +894,12 @@ span.stat-icon {
         width: 22px;
     }
 
-    .ln-tools {
+    .ln-tools-wrap {
         margin-left: 26px;
     }
 
     .tip[data-editing='true'] .ln-tools button.mini,
+    .tip[data-editing='true'] .tip-add-bar button.mini,
     .tip[data-editing='true'] .tip-summary.editing .mini button,
     .tip[data-editing='true'] .tip-summary.editing button.mini {
         height: 28px;

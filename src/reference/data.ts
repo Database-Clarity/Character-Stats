@@ -46,15 +46,11 @@ export const abilities = {
     Class: stats.Class.source.Abilities as Ability[],
 };
 
+import type { ReferenceLayout } from './draft';
+
 export const movement = movementData as unknown as MovementSource;
 export const locale = english;
-export const defaultLayout = defaultLayoutData as {
-    lines: Record<
-        string,
-        { label?: string; hint?: string; text?: string; columns?: string[]; hidden?: boolean }
-    >;
-    order: Partial<Record<StatId, string[]>>;
-};
+export const defaultLayout = defaultLayoutData as ReferenceLayout;
 
 const bungieIcon = (id: string) =>
     'https://www.bungie.net/common/destiny2_content/icons/' + id + '.png';

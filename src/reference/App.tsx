@@ -10,19 +10,35 @@ import logo from '../editor/assets/clarity-logo.svg';
 import { OAuthSession } from '../editor/github/oauth';
 import { defaultLayout, locale as bundledLocale, statIds, type StatId } from './data';
 import {
+    addCustomLine,
     applyDraftToModel,
     draftFromLayout,
+    extractLayout,
+    moveLegendEntry,
     moveLineOrder,
     prepareSavePayload,
+    removeCustomLine,
+    resetLegendOverride,
     resetLineOverride,
     resetLocaleOverride,
+    resetPhraseOverride,
     resetStatOrder,
+    setCardOverride,
+    setLegendEntryOverride,
+    setLegendMetaOverride,
     setLineOverride,
     setLocaleOverride,
+    setPhraseOverride,
+    updateCustomLine,
     type AppliedTooltipModel,
+    type CardOverride,
+    type CustomLine,
+    type DisplayLineMeta,
+    type LegendEntryOverride,
     type LineDefaults,
     type LineOverride,
     type ReferenceDraft,
+    type ValueFormatOverride,
 } from './draft';
 import { EditBar } from './EditBar';
 import { IntegrationNote } from './IntegrationNote';
@@ -36,7 +52,12 @@ import {
 import { LoadoutDeck } from './LoadoutDeck';
 import { holdWeapon, presets, type Loadout } from './loadout';
 import { StatStrip, TooltipSheet } from './StatStrip';
-import { LegendCard, StatTooltipCard, type TooltipEditorProps } from './StatTooltipCard';
+import {
+    LegendCard,
+    StatTooltipCard,
+    type LegendEditorProps,
+    type TooltipEditorProps,
+} from './StatTooltipCard';
 import { buildTooltip, type TooltipModel } from './tooltip';
 
 // The widths at which the page fits four, three and two tooltips across. styles.css sets the
@@ -149,6 +170,19 @@ export default function App() {
     );
     const unsavedCount = (savePayload?.layoutChanged ? 1 : 0) + (savePayload?.localeChanges ?? 0);
 
+    const effectiveDraft = useMemo<ReferenceDraft>(
+        () => (backend ? draft : draftFromLayout(activeLayout)),
+        [backend, draft, activeLayout],
+    );
+
+    const lineFormats = useMemo(() => {
+        const map: Record<string, ValueFormatOverride> = {};
+        for (const [id, override] of Object.entries(effectiveDraft.lines)) {
+            if (override.format) map[id] = override.format;
+        }
+        return Object.keys(map).length > 0 ? map : undefined;
+    }, [effectiveDraft.lines]);
+
     const rawModels = useMemo(
         () =>
             Object.fromEntries(
@@ -158,15 +192,20 @@ export default function App() {
                         compare,
                         baseLocale: activeLocale,
                         ...(backend ? { localeOverrides: draft.locale } : {}),
+                        ...(effectiveDraft.phrases ? { phrases: effectiveDraft.phrases } : {}),
+                        ...(lineFormats ? { lineFormats } : {}),
                     }),
                 ]),
             ) as Record<StatId, TooltipModel>,
-        [loadout, compare, activeLocale, backend, draft.locale],
-    );
-
-    const effectiveDraft = useMemo<ReferenceDraft>(
-        () => (backend ? draft : draftFromLayout(activeLayout)),
-        [backend, draft, activeLayout],
+        [
+            loadout,
+            compare,
+            activeLocale,
+            backend,
+            draft.locale,
+            effectiveDraft.phrases,
+            lineFormats,
+        ],
     );
 
     const applied = useMemo(
@@ -185,17 +224,34 @@ export default function App() {
     );
 
     // Popovers and touch sheets always render the clean view-mode result (hidden rows omitted).
-    const previewModels = useMemo(
+    const previewApplied = useMemo(
         () =>
             Object.fromEntries(
                 statIds.map((stat) => [
                     stat,
                     backend && editMode
-                        ? applyDraftToModel(rawModels[stat], effectiveDraft, false).model
-                        : applied[stat].model,
+                        ? applyDraftToModel(rawModels[stat], effectiveDraft, false)
+                        : applied[stat],
                 ]),
-            ) as Record<StatId, TooltipModel>,
+            ) as Record<StatId, AppliedTooltipModel>,
         [rawModels, effectiveDraft, backend, editMode, applied],
+    );
+
+    const previewModels = useMemo(
+        () =>
+            Object.fromEntries(statIds.map((stat) => [stat, previewApplied[stat].model])) as Record<
+                StatId,
+                TooltipModel
+            >,
+        [previewApplied],
+    );
+
+    const previewLineMeta = useMemo(
+        () =>
+            Object.fromEntries(
+                statIds.map((stat) => [stat, previewApplied[stat].lineMeta]),
+            ) as Record<StatId, (DisplayLineMeta | undefined)[]>,
+        [previewApplied],
     );
 
     const hold = useCallback(
@@ -230,6 +286,16 @@ export default function App() {
         setDraft((current) => resetLocaleOverride(current, localeId));
     }, []);
 
+    const handleChangePhrase = useCallback((key: string, value: string) => {
+        setLastSave(null);
+        setDraft((current) => setPhraseOverride(current, key, value));
+    }, []);
+
+    const handleResetPhrase = useCallback((key: string) => {
+        setLastSave(null);
+        setDraft((current) => resetPhraseOverride(current, key));
+    }, []);
+
     const handleResetCard = useCallback((stat: StatId) => {
         setLastSave(null);
         setDraft((current) => {
@@ -244,7 +310,15 @@ export default function App() {
             for (const key of Object.keys(nextLocale)) {
                 if (key.startsWith(localePrefix)) delete nextLocale[key];
             }
+            const nextCustom = { ...(next.customLines ?? {}) };
+            delete nextCustom[stat];
+            const nextCards = { ...(next.cards ?? {}) };
+            delete nextCards[stat];
             next = { ...next, lines: nextLines, locale: nextLocale };
+            if (Object.keys(nextCustom).length > 0) next.customLines = nextCustom;
+            else delete next.customLines;
+            if (Object.keys(nextCards).length > 0) next.cards = nextCards;
+            else delete next.cards;
             return next;
         });
     }, []);
@@ -266,10 +340,7 @@ export default function App() {
                     ...(options.newBranch ? { newBranch: options.newBranch } : {}),
                     ...(options.createPr !== undefined ? { createPr: options.createPr } : {}),
                 });
-                const nextLayout = {
-                    lines: structuredClone(draft.lines),
-                    order: structuredClone(draft.order),
-                };
+                const nextLayout = extractLayout(draft);
                 const nextSnapshot: LiveSnapshot = {
                     ...snapshot,
                     head: result.sha,
@@ -309,10 +380,33 @@ export default function App() {
     const sheetStat = sheet ? pinned : null;
     const isEditing = Boolean(backend && editMode);
 
+    const legendEditor: LegendEditorProps | undefined = isEditing
+        ? {
+              onUpdateMeta: (patch) => {
+                  setLastSave(null);
+                  setDraft((current) => setLegendMetaOverride(current, patch));
+              },
+              onUpdateEntry: (id, patch: Partial<LegendEntryOverride>) => {
+                  setLastSave(null);
+                  setDraft((current) => setLegendEntryOverride(current, id, patch));
+              },
+              onMoveEntry: (id, delta) => {
+                  setLastSave(null);
+                  setDraft((current) => moveLegendEntry(current, id, delta));
+              },
+              onReset: () => {
+                  setLastSave(null);
+                  setDraft((current) => resetLegendOverride(current));
+              },
+          }
+        : undefined;
+
     const cards = [
         ...statIds.map((stat) => {
             const state = applied[stat];
-            const minIndex = state.model.lines[0]?.kind === 'head' ? 1 : 0;
+            const firstIsDefaultHead =
+                state.model.lines[0]?.kind === 'head' && !state.lineMeta[0]?.isCustom;
+            const minIndex = firstIsDefaultHead ? 1 : 0;
             const editorProps: TooltipEditorProps | undefined = isEditing
                 ? {
                       loadout,
@@ -337,6 +431,22 @@ export default function App() {
                               ),
                           );
                       },
+                      onAddCustomLine: (kind: CustomLine['kind']) => {
+                          setLastSave(null);
+                          setDraft((current) => addCustomLine(current, stat, kind));
+                      },
+                      onUpdateCustomLine: (id, patch) => {
+                          setLastSave(null);
+                          setDraft((current) => updateCustomLine(current, stat, id, patch));
+                      },
+                      onRemoveCustomLine: (id) => {
+                          setLastSave(null);
+                          setDraft((current) => removeCustomLine(current, stat, id));
+                      },
+                      onUpdateCard: (patch: Partial<CardOverride>) => {
+                          setLastSave(null);
+                          setDraft((current) => setCardOverride(current, stat, patch));
+                      },
                       onChangeLocale: handleChangeLocale,
                       onResetLocale: handleResetLocale,
                       onResetCard: () => handleResetCard(stat),
@@ -348,6 +458,8 @@ export default function App() {
                         model={state.model}
                         compare={compare}
                         summary={showSummary}
+                        layout={effectiveDraft}
+                        lineMeta={state.lineMeta}
                         onHold={hold}
                         editor={editorProps}
                     />
@@ -355,7 +467,7 @@ export default function App() {
             );
         }),
         <div className="slot" key="legend">
-            <LegendCard />
+            <LegendCard layout={effectiveDraft} editor={legendEditor} />
         </div>,
     ];
 
@@ -420,6 +532,9 @@ export default function App() {
                         staleHead={staleHead}
                         lastSave={lastSave}
                         payload={savePayload}
+                        phrases={draft.phrases}
+                        onChangePhrase={handleChangePhrase}
+                        onResetPhrase={handleResetPhrase}
                         onSelectBranch={(branch) => void loadLive(backend, branch)}
                         onReload={() => void loadLive(backend, snapshot?.branch)}
                         onSave={(options) => void handleSave(options)}
@@ -430,6 +545,8 @@ export default function App() {
                 <LoadoutDeck loadout={loadout} setLoadout={setLoadout} />
                 <StatStrip
                     models={previewModels}
+                    layout={effectiveDraft}
+                    lineMetaByStat={previewLineMeta}
                     compare={compare}
                     summary={showSummary}
                     open={open}
@@ -473,6 +590,8 @@ export default function App() {
             {sheetStat && (
                 <TooltipSheet
                     models={previewModels}
+                    layout={effectiveDraft}
+                    lineMetaByStat={previewLineMeta}
                     compare={compare}
                     summary={showSummary}
                     stat={sheetStat}

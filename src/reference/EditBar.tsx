@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { defaultCommitMessage, LAYOUT_FILE, LOCALE_FILE, type SavePayload } from './draft';
 import type { LiveSnapshot, ReferenceBackend, SaveResult } from './liveSync';
+import { DEFAULT_PHRASES, PHRASE_CATALOG, PHRASE_GROUPS } from './phrases';
 
 interface EditBarProps {
     backend: ReferenceBackend;
@@ -12,6 +13,9 @@ interface EditBarProps {
     staleHead: boolean;
     lastSave: SaveResult | null;
     payload: SavePayload | null;
+    phrases: Readonly<Record<string, string>> | undefined;
+    onChangePhrase: (key: string, value: string) => void;
+    onResetPhrase: (key: string) => void;
     onSelectBranch: (branch: string) => void;
     onReload: () => void;
     onSave: (options: { message: string; newBranch?: string; createPr?: boolean }) => void;
@@ -21,7 +25,8 @@ interface EditBarProps {
 
 /**
  * Owner-only live-sync toolbar shown in edit mode. Syncs against live `src/reference/layout.json`
- * and `locale/en.json` and commits changes straight to GitHub (or local repo files in dev).
+ * and `locale/en.json`, exposes shared phrase/badge template overrides, and commits changes
+ * straight to GitHub (or local repo files in dev).
  */
 export function EditBar({
     backend,
@@ -33,6 +38,9 @@ export function EditBar({
     staleHead,
     lastSave,
     payload,
+    phrases,
+    onChangePhrase,
+    onResetPhrase,
     onSelectBranch,
     onReload,
     onSave,
@@ -40,6 +48,8 @@ export function EditBar({
     onDone,
 }: EditBarProps) {
     const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const [phrasesOpen, setPhrasesOpen] = useState(false);
+    const [phraseGroup, setPhraseGroup] = useState<(typeof PHRASE_GROUPS)[number]>('Badges');
     const [customMessage, setCustomMessage] = useState('');
     const [useNewBranch, setUseNewBranch] = useState(false);
     const [newBranchName, setNewBranchName] = useState('');
@@ -50,6 +60,7 @@ export function EditBar({
     const hasChanges = layoutChanged || localeChanges > 0;
     const validationErrors = payload?.validationErrors ?? [];
     const suggestedMessage = defaultCommitMessage(layoutChanged, localeChanges);
+    const modifiedPhraseCount = Object.keys(phrases ?? {}).length;
 
     useEffect(() => {
         if (!hasChanges) {
@@ -84,6 +95,8 @@ export function EditBar({
                 : {}),
         });
     };
+
+    const groupPhrases = PHRASE_CATALOG.filter((entry) => entry.group === phraseGroup);
 
     return (
         <section className="edit-bar" aria-label="Live default layout and string editor">
@@ -127,10 +140,20 @@ export function EditBar({
                     )}
                     {backend.user && <small className="edit-user">@{backend.user.login}</small>}
                     <span className="edit-bar-hint">
-                        Click any label, hint, heading, or live string to edit defaults.
+                        Click any title, label, hint, legend item, or live string to edit. Use ≡ on
+                        rows for styles, number format, order, or hiding.
                     </span>
                 </div>
                 <div className="edit-bar-actions">
+                    <button
+                        type="button"
+                        aria-expanded={phrasesOpen}
+                        aria-pressed={phrasesOpen}
+                        onClick={() => setPhrasesOpen(!phrasesOpen)}
+                    >
+                        Phrases &amp; badges
+                        {modifiedPhraseCount > 0 ? ` (${modifiedPhraseCount})` : ''}
+                    </button>
                     <button type="button" disabled={syncing || saving} onClick={onReload}>
                         Reload live
                     </button>
@@ -164,6 +187,75 @@ export function EditBar({
                     </button>
                 </div>
             </div>
+
+            {phrasesOpen && (
+                <div className="phrase-drawer" aria-label="Shared wording and badge templates">
+                    <div className="phrase-drawer-head">
+                        <div className="seg" role="tablist" aria-label="Phrase category">
+                            {PHRASE_GROUPS.map((group) => (
+                                <button
+                                    key={group}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={phraseGroup === group}
+                                    aria-pressed={phraseGroup === group}
+                                    onClick={() => setPhraseGroup(group)}
+                                >
+                                    {group}
+                                </button>
+                            ))}
+                        </div>
+                        <small>
+                            Saved to src/reference/layout.json · updates all tooltips live
+                        </small>
+                    </div>
+                    <div className="phrase-grid">
+                        {groupPhrases.map((entry) => {
+                            const current =
+                                phrases && Object.hasOwn(phrases, entry.key)
+                                    ? phrases[entry.key]!
+                                    : entry.defaultText;
+                            const modified = current !== DEFAULT_PHRASES[entry.key];
+                            return (
+                                <div
+                                    className="phrase-row"
+                                    key={entry.key}
+                                    data-modified={modified}
+                                >
+                                    <label className="phrase-label" htmlFor={'phrase-' + entry.key}>
+                                        <span>{entry.label}</span>
+                                        {entry.tokens && (
+                                            <small className="phrase-tokens">
+                                                {entry.tokens.join(' ')}
+                                            </small>
+                                        )}
+                                    </label>
+                                    <div className="phrase-input-wrap">
+                                        <input
+                                            id={'phrase-' + entry.key}
+                                            type="text"
+                                            className="phrase-input"
+                                            value={current}
+                                            onChange={(event) =>
+                                                onChangePhrase(entry.key, event.target.value)
+                                            }
+                                        />
+                                        {modified && (
+                                            <button
+                                                type="button"
+                                                className="mini"
+                                                onClick={() => onResetPhrase(entry.key)}
+                                            >
+                                                Reset
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
 
             {(hasChanges || syncError || saveError || lastSave) && (
                 <div className="edit-save-row">
