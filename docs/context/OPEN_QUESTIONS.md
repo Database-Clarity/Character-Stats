@@ -106,3 +106,13 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 - **Extra ability charges:** The Sixth Coyote, Spirit of the Coyote, Starfire Protocol, Touch of Thunder, Widow's Silk, and Ophidia Spathe. Verify affected abilities and charge counts before adding source data.
 - **Super duration:** test Orpheus Rig with Moebius Quiver (`16 → 20 s`) and Knock 'Em Down with Marksman Golden Gun (`12 → 16 s`).
 - **Weapons:** investigate Iron Battalion's four-piece *Primary Honing* and *The Dragon's Shadow* for eligible passive effects.
+
+## OQ-14: Does the enhanced Weapons ammo-brick bonus apply in PvP?
+
+- `LargeAmmoBrickChance` and its locale text are not scoped to an activity, so the partner reference shows the bonus in PvP too.
+- Collect ammo bricks in a private Crucible match at Weapons 200 and at 100, counting how often a brick contains extra ammo. If it is PvE-only, encode that in the data and the locale text; the reference then mutes and tags it in PvP like other PvE-only rows.
+
+## OQ-15: Grapple's boss-melee bonus from the Grenade stat
+
+- The only published figure is prose in the Grenade enhanced tooltip: the bonus "caps at +32.5% at 200 Grenade". The partner reference reads that number from the English locale text, so partners cannot compute the row from the v2 export.
+- Measure Grapple melee damage against a boss at Grenade 100, 150, and 200 to learn whether the bonus scales linearly from 101 to 200. Then add it as a stat field (with its own locale placeholder) instead of prose, and drop the locale lookup in `src/reference/tooltip.ts`.

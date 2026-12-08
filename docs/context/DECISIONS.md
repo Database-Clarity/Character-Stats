@@ -30,6 +30,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
 ## 4. Exact core calculations; round only where specified
 
 - Core movement helpers (`movementSpeed`, `movementJumpHeight`) return exact unrounded values; display rounding happens in the UI/preview layer (e.g., `formatMovementSpeed` rounds to 2 decimals).
+- Display rounding is half away from zero on the decimal value, with an epsilon nudge for binary floating-point noise (`formatDecimal` in `src/core/format.ts`): 7.225 m/s shows as `7.23`, never `7.22`. The partner reference uses it for every value; the editor's identical `formatMovementSpeed` can switch to it.
 - Cooldown helpers (`calculateCooldown`, `effectiveCooldown`) round final cooldown seconds to 3 decimals (`roundValue(..., 3)`). Super duration rounds to 2 decimals.
 - `CooldownScalars` and `EnergyGainScalar` curves use `Round: 4` in source JSON.
 

@@ -36,10 +36,39 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 With npm, pass optional script arguments after `--`, for example
 `npm run build:data -- --release-notes "Adjusted grenade data" --out-dir build-output`.
 
-The partner reference reads the checked-in source data and English locale at build time.
-Keep its curated class and subclass selector lists in `src/reference/loadout.ts` in sync when
-ability eligibility changes. The integration examples describe the published JSON layout and its
-expanded curve arrays.
+The partner reference reads the checked-in source data and English locale at build time. It
+shows one tooltip per character stat (the six armor stats and hidden Mobility) for a loadout
+you can edit in place: what a partner app would attach to each stat.
+
+- `src/reference/tooltip.ts` builds each tooltip as a list of lines and has no React or DOM
+  dependency. Every line renders at the same height, so a tooltip's height is its line count.
+  `RESERVED_LINES` holds the tallest tooltip each stat can produce, and the page reserves that
+  much room so a loadout change never moves a neighboring tooltip. A test recomputes it over
+  every class, subclass, ability, override, and movement source: update the constant when that
+  test reports a new maximum. The same test checks a character budget per line layout, so a new
+  label, hint, or modifier effect that would not fit a 320px card fails there first.
+- The model's conventions, which partner apps are meant to copy:
+  - A row scoped to one activity carries a `PvE` or `PvP` tag. In the other activity it stays
+    in place, muted, and never gold, so switching activity never adds or removes a line. Rows
+    whose value merely differs by activity (Health, the ability damage rows) carry the current
+    activity's tag. Bonus ammo brick chance is not scoped in the data, so it is not scoped here.
+  - Gold means an enhanced (101–200) value in effect now; `off` means not in effect at this
+    stat value. Each row keeps one precision for its whole field, so values do not change
+    width while a stat is scrubbed. A neighbor equal to the current value renders as a dash.
+  - Override lines show what they replace (`base ×2.7 → ×0.9`). An equipped override that
+    changes nothing in the current activity stays listed, muted, as `no change in PvP`.
+  - The equipped ability's name is the card's subtitle; its first row is always `Cooldown`.
+- `src/reference/loadout.ts` holds the curated class and subclass selector lists. Keep them in
+  sync when ability eligibility changes. `MODIFIER_CELLS` is the most cells any subclass fills
+  in the deck's Modifiers grid (its overrides, a movement caption, and its movement sources).
+  Desktop lays that grid out as three columns of six rows and phones reserve `MODIFIER_CELLS`
+  rows, so a test fails when the data outgrows 18 cells instead of the deck growing on a
+  subclass switch.
+- On phones the stat strip docks at the bottom of the screen and opens the pinned tooltip in a
+  fixed-height sheet above it. On wider screens hovering a stat opens a popover and spotlights
+  the same card in the grid; only opacity and outlines change, so nothing moves.
+- The collapsed integration note at the bottom of the page describes the published JSON layout
+  and its expanded curve arrays.
 There is no manual schema-version argument. The version baseline is
 `defaultConfig.schemaVersion` in [`src/core/config.ts`](../src/core/config.ts)
 (currently `2.0.0`); its patch component must remain `0`. Maintainers bump the
@@ -205,7 +234,7 @@ longitudinal, and grounded multipliers. Apply the lowest applicable speed cap at
 The forward cap applies to every lane, the strafe cap also applies backward and sideways,
 and the crouch cap also applies in all crouched lanes.
 
-Keep core calculation results exact. Editor speed previews use `formatMovementSpeed` from `src/editor/components/previewData.ts` for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**). The formatter handles floating-point noise without changing the core result.
+Keep core calculation results exact. Editor speed previews use `formatMovementSpeed` from `src/editor/components/previewData.ts` for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**). The formatter handles floating-point noise without changing the core result. The partner reference uses the same rounding from the browser-safe display helpers in [`src/core/format.ts`](../src/core/format.ts) (`formatDecimal`, `formatMovementSpeed`), so 7.225 m/s reads **7.23** in both; plain `toFixed` would print 7.22.
 
 ## Adding an entity or collection
 
