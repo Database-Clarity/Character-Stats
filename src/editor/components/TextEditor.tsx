@@ -25,16 +25,21 @@ export function TextEditor({
     entrySource: Record<string, unknown>;
     movementKeys?: readonly string[];
 }) {
-    const { locale, originals, dispatch } = useEditor(),
+    const { locale, originalValues, dispatch } = useEditor(),
         [statValue, setStatValue] = useState(100),
         [abilityIndex, setAbilityIndex] = useState(0);
     const { lookup, status } = useManifest();
-    const saved = JSON.parse(originals[LOCALE_FILE]!) as LocaleData;
+    const saved = (originalValues[LOCALE_FILE] ?? {}) as LocaleData;
     const abilities = previewCollections(source).abilities.filter(isPreviewAbility),
         ability = abilities[abilityIndex];
     const manifestName =
         status.state === 'ready' && ability ? lookup(ability.Hash, 'item')?.name : undefined;
-    const context = tooltipAbilityContext(source, ability, statValue, manifestName);
+    const context = tooltipAbilityContext(
+        source,
+        ability,
+        statValue,
+        manifestName ?? ability?.Name,
+    );
     const ids = [
         ...new Set([
             ...(movementKeys
@@ -50,11 +55,11 @@ export function TextEditor({
             ...localeTextIds(locale, spec.name),
         ]),
     ];
-    function change(id: string, text: string) {
+    function change(id: string, text: string | undefined) {
         dispatch({
             type: 'set',
             file: LOCALE_FILE,
-            value: updateLocaleText(locale, id, text),
+            value: updateLocaleText(locale, id, text, saved),
         });
     }
     const labels = new Map(
@@ -97,8 +102,8 @@ export function TextEditor({
                 }))}
             >
                 {ids.map((id) => {
-                    const text = resolveLocale(locale, id) ?? '',
-                        old = resolveLocale(saved, id) ?? '',
+                    const text = resolveLocale(locale, id),
+                        old = resolveLocale(saved, id),
                         label = labels.get(id) ?? id;
                     return (
                         <div key={id} data-outline={id}>

@@ -14,6 +14,7 @@ import {
     objectArrayField,
     numberField,
     curve,
+    numberArrayField,
     notesField,
     exportEntity,
     fieldSchema,
@@ -64,6 +65,13 @@ describe('reusable validators', () => {
             validateField({ key: 'x', kind: 'numberArray', description: '', maxItems: 1 }, [1, 2]),
         ).not.toEqual([]);
     });
+    it('validates integer items on number arrays', () => {
+        const field = numberArrayField('Counts', { items: { integer: true }, description: '' });
+        expect(validateField(field, [1, 2])).toEqual([]);
+        expect(validateField(field, [1.5])).toMatchObject([
+            { path: 'Counts[0]', message: 'Enter a whole number' },
+        ]);
+    });
 });
 describe('entity validation', () => {
     const ability = { Hash: 1, Name: 'A', BaseCooldown: 12, ChunkEnergyScalar: 0.5 };
@@ -106,6 +114,26 @@ describe('entity validation', () => {
         ).not.toEqual([]);
         expect(validateEntity(superAbilitySpec, { ...superAbility, SuperTier: 1 })).not.toEqual([]);
     });
+    it('validates published numeric precision and enhanced Super tooltip dependencies', () => {
+        expect(validateEntity(abilitySpec, { ...ability, BaseCooldown: 0.0004 })).toMatchObject([
+            { path: 'Ability.BaseCooldown', message: expect.stringContaining('after rounding') },
+        ]);
+        expect(validateEntity(abilitySpec, { ...ability, BaseCooldown: 0.0006 })).toEqual([]);
+        expect(
+            validateEntity(superAbilitySpec, {
+                Hash: 1,
+                Name: 'S',
+                BaseCooldown: 100,
+                ActiveRegenScalar: 1,
+                EnhancedDurationTooltip: 'Super.Duration',
+            }),
+        ).toMatchObject([
+            {
+                path: 'SuperAbility.BaseDuration',
+                message: 'Required when EnhancedDurationTooltip is set',
+            },
+        ]);
+    });
     it('enforces lengthOf and anyOf', () => {
         const override = { Hash: 2, Name: 'O', Requirements: [0, -123, 1] };
         expect(validateEntity(overrideSpec, override)[0]?.message).toBe(
@@ -117,6 +145,9 @@ describe('entity validation', () => {
             ),
         ).toBe(true);
         expect(validateEntity(overrideSpec, { ...override, Scalar: [1, 2, 3] })).toEqual([]);
+        expect(
+            validateEntity(overrideSpec, { ...override, Requirements: [1, 1], Scalar: [1, 1] }),
+        ).toMatchObject([{ path: 'Override.Requirements[1]', message: 'Duplicate value: 1' }]);
         expect(
             validateEntity(overrideSpec, { ...override, ChunkEnergyOverride: [0.5, 1, 0.5] }),
         ).toEqual([]);
@@ -162,6 +193,34 @@ describe('entity validation', () => {
         expect(
             validateSources({ stats: [null, { Name: 'Nope' }], movement: null }).length,
         ).toBeGreaterThan(0);
+    });
+    it('checks cooldown and hold-jump invariants across the curves', () => {
+        const data = fixture();
+        const values = Array<number>(101).fill(1);
+        values[0] = 1.01;
+        values[50] = 0;
+        data.stats.find((stat) => stat.Name === 'Class')!.Fields.CooldownScalars = {
+            Values: values,
+        };
+        const holdMax = Array<number>(101).fill(2);
+        holdMax[48] = 1.8;
+        data.movement.Rules.HoldJumpHeightMax = { Values: holdMax };
+        expect(validateSources(data)).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    path: expect.stringMatching(/\.CooldownScalars\[0\]$/),
+                    message: 'Must start at 1',
+                }),
+                expect.objectContaining({
+                    path: expect.stringMatching(/\.CooldownScalars\[50\]$/),
+                    message: 'Must be > 0',
+                }),
+                expect.objectContaining({
+                    path: 'movement.Rules.HoldJumpHeightMax[48]',
+                    message: 'Must be >= HoldJumpHeightMin',
+                }),
+            ]),
+        );
     });
 });
 

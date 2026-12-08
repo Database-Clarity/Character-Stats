@@ -8,6 +8,7 @@ import {
     isRecord,
     statRegistry,
     validateEntity,
+    type EntitySpec,
     abilitySpec,
     superAbilitySpec,
     overrideSpec,
@@ -40,19 +41,38 @@ export function isPreviewOverride(
     );
 }
 
+export function previewEntityIssue(spec: EntitySpec, value: unknown): string | undefined {
+    const issue = validateEntity(spec, value).find((candidate) => candidate.severity === 'error');
+    if (!issue) return undefined;
+    const field = issue.path === spec.name ? '' : issue.path.slice(spec.name.length + 1);
+    return field ? field + ': ' + issue.message : issue.message;
+}
+
 export function previewCollections(source: unknown) {
     const stat = isRecord(source)
         ? statRegistry.find((spec) => spec.name === source.Name)
         : undefined;
     const collections = stat?.collections ?? {};
+    const overrides: (Record<string, unknown> & (Override | SuperOverride))[] = [];
+    const invalidOverrides: { name: string; reason: string }[] = [];
+    for (const [collection, spec] of Object.entries(collections)) {
+        const entries = isRecord(source) ? source[collection] : undefined;
+        if (spec.role !== 'override' || !Array.isArray(entries)) continue;
+        entries.forEach((value, index) => {
+            const issue = previewEntityIssue(spec, value);
+            if (issue) {
+                const name = isRecord(value)
+                    ? String(value.Name ?? value.Hash ?? 'Override ' + (index + 1))
+                    : 'Override ' + (index + 1);
+                invalidOverrides.push({ name, reason: issue });
+            } else overrides.push(value as Record<string, unknown> & (Override | SuperOverride));
+        });
+    }
     return {
         collections,
+        invalidOverrides,
         abilities: collectionItems(source, collections, (entity) => isAbilityRole(entity.role)),
-        overrides: collectionItems(
-            source,
-            collections,
-            (entity) => entity.role === 'override',
-        ).filter(isPreviewOverride),
+        overrides,
     };
 }
 

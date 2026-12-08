@@ -4,9 +4,18 @@ Open the editor at [character-stats.d2clarity.com/editor](https://character-stat
 
 ## Connect
 
-On **Connect to your repository**, enter the **Fine-grained GitHub personal access token**; **Branch** is a dropdown listing the repository's branches after a token is entered (default `master` when available). The repository is fixed to `Database-Clarity/Character-Stats`. The token needs Contents read/write, Pull requests read/write, Actions read/write, and Metadata read permissions. Select **Remember on this device** only on a trusted device (its help text notes that the token is kept in localStorage); otherwise the token stays in session storage. Select **Connect to GitHub** to load the source JSON and English locale for that branch.
+Select **Sign in with GitHub** and authorize the GitHub App as an approved maintainer.
+The editor shows your signed-in account and loads branches for
+`Database-Clarity/Character-Stats`. Choose a branch (defaults to `master` when available)
+and select **Open branch**. If the branch list fails to load, select **Retry**.
 
-For development only, **Use local dev data** opens the checked-out repository's JSON without a token. It is shown as **Local dev** in the ☰ repository menu: edits exist only in memory, and Save and Publish are disabled. This option is not included in production builds.
+Select **Remember on this device** on a trusted device to stay signed in across browser
+sessions. Otherwise your sign-in lasts for the browser session. **Sign out** on the branch
+picker or in the ☰ repository menu clears the GitHub session on this device. Local recovery
+is available after signing back in.
+
+In development, **Use local dev data** opens the checked-out repository's JSON without signing
+in. The ☰ repository menu shows **Local dev**. Save and Publish are disabled in this mode.
 
 ## Navigate and edit
 
@@ -144,8 +153,9 @@ Wide screens show **item list | editor | context**. Filter lists by source name,
 manifest name, or hash. Select an item to edit it. Editing its **Hash** keeps the
 item selected and focused; selection follows the item through identity changes.
 Right-click a row or use its three-dot menu (faintly visible, fully opaque on hover, focus or selection); the editor
-header has the same menu. **Duplicate** opens an isolated draft; **Delete** marks
-saved items as deleted with a strikethrough and a **Restore item** action.
+header has the same menu. **Duplicate** opens an isolated draft. **Delete** marks
+saved items as deleted with a strikethrough and a **Restore item** action. Use
+**Undo delete** to bring back the last deleted item with the values it had when deleted.
 **Revert changes** restores one item (or removes an added item); it asks first when more than
 one field changed or the item is unsaved. No global
 Duplicate/Delete toolbar is used.
@@ -214,10 +224,11 @@ Manual hashes remain available without a manifest.
 
 ### Cooldown context
 
-The stat slider (labelled with the stat, for example *Grenade value*) and adjacent numeric
-input remain pinned above the scrolling
-context content. An ability selection shows only that ability's base cooldown
-and one before-to-after / delta row for each applicable override. An override
+The **Activity** selector switches cooldowns and override comparisons between PvE and PvP.
+PvP uses activity-specific values where available. The stat slider (labelled with the stat,
+for example *Grenade value*) and adjacent numeric input stay pinned above the scrolling
+content. An ability selection shows its cooldown at the selected stat and one before-to-after
+row with the difference for each applicable override. An override
 selection still shows the abilities it affects, each with its icon (hover or click for
 details) and source name; long names wrap. For a cooldown group,
 **Applicable overrides** shows each override's individual effect and affected
@@ -261,8 +272,11 @@ The pinned controls/results show effective Mobility and speed
 to two decimal places. The **Δ vs no sources** heading gives each speed's signed change against the
 same class and activity with no active optional sources. A stat row shows **Capped: Forward** (or
 Strafe or Crouch) only when a cap actually limits that speed.
-Invalid source data blocks the preview until fixed; calculator errors are shown
-instead of a stale result. Active-source controls scroll independently below it.
+The open preview and its class, activity, and source selections follow you between **Rules**,
+**Classes**, and **Sources**. Validation errors pause the preview and keep those selections.
+On taller screens the active-source controls scroll below the summary. On short screens
+the whole preview scrolls and the close button stays visible. Closing the preview returns
+focus to **Speed preview**.
 
 ### English text
 
@@ -334,11 +348,12 @@ the branch already contains your files and reports success. For a new branch + p
 it sees that the branch you were about to create already holds exactly your files, reuses it
 and opens the PR.
 
-GitHub errors are translated: an invalid or expired token (401), a token without Contents,
-Pull requests or Actions permission or without organization approval (403), rate limits (403 or
-429, with the time to retry from GitHub's headers), a missing repository or branch (404) and
-network failures ("nothing was saved" when the failure came before the branch update). The
-status code is always kept in the message.
+When a GitHub session expires, the editor tries to refresh it. If that fails with a sign-in
+error, sign in again with GitHub. A repository permission error (403) can mean the app needs
+access to the repository or your account needs permission for the operation. For rate limits
+(403 or 429), the editor shows when to retry if GitHub supplies that information. A missing
+repository or branch returns 404. If a network failure occurs before the branch update,
+the editor reports that nothing was saved.
 
 **Save** writes source edits (`sources/`, `locale/en.json`) to the branch or opens
 a PR. On `master`, this redeploys the site and sends English text to Crowdin,

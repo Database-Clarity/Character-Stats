@@ -311,83 +311,107 @@ export function MemberDetailIcon({
                   document.body,
               );
 
-    return (
-        <>
-            <button
-                ref={trigger}
-                type="button"
-                className={`member-detail-icon${presentation === 'card' ? ' member-detail-icon-card' : ''}`}
-                aria-label={`Show details for ${displayName}${prismatic ? ', Prismatic' : ''} (hash ${hashLabel})`}
-                aria-describedby={tooltipId}
-                aria-expanded={open}
-                onPointerEnter={startHover}
-                onPointerLeave={delayHoverClose}
-                onFocus={() => {
-                    cancelOpenTimer();
-                    cancelLeaveTimer();
-                    setDismissed(false);
-                    setActiveMemberTooltip({ id: tooltipId, mode: 'focus' });
-                }}
-                onBlur={() => {
-                    const active = getActiveMemberTooltip();
-                    if (active?.id === tooltipId && active.mode === 'focus') {
-                        setActiveMemberTooltip(null);
-                    }
-                }}
-                onClick={(event) => {
-                    // Touch has no hover preview, so one tap opens; a mouse on a hybrid device does not.
-                    const action = memberClickAction(
-                        event,
-                        (event.nativeEvent as { pointerType?: string }).pointerType === 'touch',
-                    );
-                    if (onOpen && action === 'navigate') {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        dismissTooltip();
-                        onOpen(member);
-                        return;
-                    }
-                    if (onOpen && action === 'defer') {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        dismissTooltip();
-                        return;
-                    }
-                    const active = getActiveMemberTooltip();
-                    const wasPinned = active?.id === tooltipId && active.mode === 'pinned';
-                    cancelOpenTimer();
-                    cancelLeaveTimer();
-                    setDismissed(wasPinned);
-                    // Keyboard activation (no pointer) moves focus into the pinned dialog.
-                    focusDialog.current = !wasPinned && event.detail === 0;
-                    setActiveMemberTooltip(wasPinned ? null : { id: tooltipId, mode: 'pinned' });
-                }}
-                onDoubleClick={(event) => {
-                    if (!onOpen) return;
+    const detailsButton = (
+        <button
+            ref={trigger}
+            type="button"
+            className={`member-detail-icon${presentation === 'card' ? ' member-detail-icon-card' : ''}`}
+            aria-label={`Show details for ${displayName}${prismatic ? ', Prismatic' : ''} (hash ${hashLabel})`}
+            aria-describedby={open && !pinned ? tooltipId : undefined}
+            aria-controls={tooltipId}
+            aria-expanded={open}
+            onPointerEnter={startHover}
+            onPointerLeave={delayHoverClose}
+            onFocus={() => {
+                cancelOpenTimer();
+                cancelLeaveTimer();
+                setDismissed(false);
+                setActiveMemberTooltip({ id: tooltipId, mode: 'focus' });
+            }}
+            onBlur={() => {
+                const active = getActiveMemberTooltip();
+                if (active?.id === tooltipId && active.mode === 'focus') {
+                    setActiveMemberTooltip(null);
+                }
+            }}
+            onClick={(event) => {
+                const action = memberClickAction(event);
+                if (onOpen && action === 'navigate') {
                     event.preventDefault();
                     event.stopPropagation();
                     dismissTooltip();
                     onOpen(member);
-                }}
-                onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                        cancelOpenTimer();
-                        cancelLeaveTimer();
-                        setActiveMemberTooltip(null);
-                        setDismissed(true);
-                    }
-                }}
-            >
-                <span aria-hidden="true">
-                    <ManifestIcon hash={hash} size={24} table="item" nativeTitle={false} />
+                    return;
+                }
+                if (onOpen && action === 'defer') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    dismissTooltip();
+                    return;
+                }
+                const active = getActiveMemberTooltip();
+                const wasPinned = active?.id === tooltipId && active.mode === 'pinned';
+                cancelOpenTimer();
+                cancelLeaveTimer();
+                setDismissed(wasPinned);
+                // Keyboard activation (no pointer) moves focus into the pinned dialog.
+                focusDialog.current =
+                    !wasPinned &&
+                    (event.detail === 0 ||
+                        (event.nativeEvent as PointerEvent).pointerType === 'touch');
+                setActiveMemberTooltip(wasPinned ? null : { id: tooltipId, mode: 'pinned' });
+            }}
+            onDoubleClick={(event) => {
+                if (!onOpen) return;
+                event.preventDefault();
+                event.stopPropagation();
+                dismissTooltip();
+                onOpen(member);
+            }}
+            onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                    cancelOpenTimer();
+                    cancelLeaveTimer();
+                    setActiveMemberTooltip(null);
+                    setDismissed(true);
+                }
+            }}
+        >
+            <span aria-hidden="true">
+                <ManifestIcon hash={hash} size={24} table="item" nativeTitle={false} />
+            </span>
+            {presentation === 'card' && (
+                <span className="member-detail-card-text">
+                    <span className="member-detail-card-name">{displayName}</span>
+                    <small className="member-detail-card-hash mono">{hashLabel}</small>
+                    <small className="member-card-action" aria-hidden="true">
+                        Details
+                    </small>
                 </span>
-                {presentation === 'card' && (
-                    <span className="member-detail-card-text">
-                        <span className="member-detail-card-name">{displayName}</span>
-                        <small className="member-detail-card-hash mono">{hashLabel}</small>
-                    </span>
-                )}
-            </button>
+            )}
+        </button>
+    );
+    return presentation === 'card' ? (
+        <div className="member-card">
+            {detailsButton}
+            {onOpen && (
+                <button
+                    type="button"
+                    className="member-card-open"
+                    aria-label={'Open ' + displayName}
+                    onClick={() => {
+                        dismissTooltip();
+                        onOpen(member);
+                    }}
+                >
+                    Open
+                </button>
+            )}
+            {popup}
+        </div>
+    ) : (
+        <>
+            {detailsButton}
             {popup}
         </>
     );

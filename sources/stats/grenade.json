@@ -459,7 +459,7 @@
         {
             "Hash": 1262901521,
             "Name": "Unbreakable - Prismatic Aspect",
-            "Notes": "Overrides grenade cooldown to 219.6s and chunk scalar to 0.5x (0.4x on Prismatic in PvP). Confirm non-Void Prismatic grenade chunk scalars in-game.",
+            "Notes": "Models a 219.6s grenade cooldown and 0.5x chunk scalar (0.4x in PvP). Destiny Data Compendium lists 152s. Verify the cooldown and the chunk scalar on non-Void Prismatic grenades in-game.",
             "Requirements": [
                 0
             ],
@@ -474,7 +474,7 @@
         {
             "Hash": 1602994571,
             "Name": "Unbreakable - Void Aspect",
-            "Notes": "Overrides Void grenade cooldown to 219.6s and chunk energy scalar to 0.5x (verified across all Void grenade definitions and in-game testing).",
+            "Notes": "Models a 219.6s Void grenade cooldown and 0.5x chunk scalar. Destiny Data Compendium lists 152s. The cooldown is disputed pending in-game verification.",
             "Requirements": [
                 0
             ],

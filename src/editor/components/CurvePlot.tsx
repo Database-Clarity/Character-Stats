@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CurveSegment, Domain } from '../../core';
 import { domainTicks } from './curveValueRange';
 import {
@@ -16,6 +16,7 @@ import {
     clearPlotDefault,
     domainXToPixel,
     extractPlotPreferences,
+    formatAxisTick,
     formatPlotDelta,
     formatPlotNumber,
     isPlotViewAtDefault,
@@ -24,7 +25,9 @@ import {
     matchesPlotPreferences,
     panXRange,
     pixelToDomainX,
+    plotPointRuns,
     plotValueAxis,
+    plotValueFraction,
     savePlotDefault,
     segmentBoundaryXs,
     subscribePlotDefault,
@@ -62,11 +65,21 @@ function PlotSurface({
     const canvasRef = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(800);
     const [hover, setHover] = useState<{ domainX: number; x: number; y: number } | null>(null);
-    const [drag, setDrag] = useState<{
+    type PlotDrag = {
         startPx: number;
         currentPx: number;
         pointerId: number;
-    } | null>(null);
+    };
+    const [drag, setDrag] = useState<PlotDrag | null>(null);
+    const dragStart = useRef<PlotDrag | null>(null);
+    const frame = useRef<number | null>(null);
+    const pointer = useRef({ x: 0, y: 0, id: 0 });
+    const [sampleX, setSampleX] = useState<number>();
+    function cancelFrame() {
+        if (frame.current !== null) cancelAnimationFrame(frame.current);
+        frame.current = null;
+    }
+    useEffect(() => cancelFrame, []);
 
     useEffect(() => {
         const element = canvasRef.current;
@@ -79,37 +92,61 @@ function PlotSurface({
     }, []);
 
     const reciprocal = Boolean(reciprocalLabel && view.reciprocal);
-    const plotted = transformPlotPoints(plot, reciprocal);
-    const xRange = clampXRange(domain, view.xRange[0], view.xRange[1]);
-    const visible = visiblePlotPoints(plotted, xRange);
     const height = view.height;
     const plotTop = 12;
     const plotBottom = Math.max(plotTop + 1, height - 24);
     const plotHeight = Math.max(1, plotBottom - plotTop);
-
-    const yTickTarget = adaptiveTickCount(plotHeight, 28, 3, 10);
-    const { min, max, ticks, decimals } = plotValueAxis(
-        visible,
-        compare,
-        view.includeZero,
-        yTickTarget,
-    );
-    const left = yAxisMargin(ticks, decimals);
-    const right = Math.max(left + 1, width - 16);
-    const plotWidth = Math.max(1, right - left);
-
-    const xTickTarget = adaptiveTickCount(plotWidth, 90, 2, 10);
-    const xTicks = domainTicks(xRange, xTickTarget);
-    const boundaries = view.showBoundaries ? segmentBoundaryXs(segments, xRange) : [];
-
-    const x = (n: number) => domainXToPixel(n, xRange, left, plotWidth);
-    const y = (n: number) => plotBottom - ((n - min) / (max - min)) * plotHeight;
-
-    const line = (key: 'current' | 'saved') =>
-        visible
-            .filter((p) => typeof p[key] === 'number' && Number.isFinite(p[key]))
-            .map((p) => `${x(p.x)},${y(p[key]!)}`)
-            .join(' ');
+    const { visible, xRange, left, right, plotWidth, x, y, ticks, decimals, xTicks, boundaries } =
+        useMemo(() => {
+            const plotted = transformPlotPoints(plot, reciprocal);
+            const xRange = clampXRange(domain, view.xRange[0], view.xRange[1]);
+            const visible = visiblePlotPoints(plotted, xRange);
+            const { min, max, ticks, decimals } = plotValueAxis(
+                visible,
+                compare,
+                view.includeZero,
+                adaptiveTickCount(plotHeight, 28, 3, 10),
+            );
+            const left = yAxisMargin(ticks, decimals);
+            const right = Math.max(left + 1, width - 16);
+            const plotWidth = right - left;
+            const boundaries = view.showBoundaries
+                ? segmentBoundaryXs(segments, xRange, domain[0])
+                : [];
+            const xTicks = [
+                ...new Set([
+                    ...domainTicks(xRange, adaptiveTickCount(plotWidth, 90, 2, 10)),
+                    ...boundaries.filter(
+                        (boundary) => boundary === xRange[0] || boundary === xRange[1],
+                    ),
+                ]),
+            ];
+            return {
+                visible,
+                xRange,
+                left,
+                right,
+                plotWidth,
+                ticks,
+                decimals,
+                xTicks,
+                boundaries,
+                x: (n: number) => domainXToPixel(n, xRange, left, plotWidth),
+                y: (n: number) => plotBottom - plotValueFraction(n, min, max) * plotHeight,
+            };
+        }, [
+            plot,
+            reciprocal,
+            domain,
+            view.xRange,
+            view.includeZero,
+            view.showBoundaries,
+            compare,
+            width,
+            plotHeight,
+            plotBottom,
+            segments,
+        ]);
 
     const point = hover === null ? undefined : visible.find((p) => p.x === hover.domainX);
     const rawPoint =
@@ -145,6 +182,82 @@ function PlotSurface({
               ? Math.max(0, hover.x - tooltipWidth - 12)
               : Math.max(0, Math.min(width - tooltipWidth, hover.x + 12));
 
+    const axes = useMemo(
+        () => (
+            <>
+                {xTicks.map((tick) => {
+                    const tx = x(tick);
+                    const anchor = tx - left < 18 ? 'start' : right - tx < 18 ? 'end' : 'middle';
+                    return (
+                        <g key={`x-${tick}`}>
+                            <line x1={tx} x2={tx} y1={plotTop} y2={plotBottom} stroke="#242830" />
+                            <text x={tx} y={height - 6} textAnchor={anchor}>
+                                {tick}
+                            </text>
+                        </g>
+                    );
+                })}
+                {ticks.map((tick) => (
+                    <g key={`y-${tick}`}>
+                        <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} stroke="#30343b" />
+                        <text x={left - 8} y={y(tick) + 4} textAnchor="end">
+                            {formatAxisTick(tick, decimals)}
+                        </text>
+                    </g>
+                ))}
+                {boundaries.map((boundary) => (
+                    <line
+                        key={`seg-${boundary}`}
+                        x1={x(boundary)}
+                        x2={x(boundary)}
+                        y1={plotTop}
+                        y2={plotBottom}
+                        stroke="#5a6373"
+                        strokeDasharray="3 3"
+                    />
+                ))}
+            </>
+        ),
+        [xTicks, x, left, right, plotTop, plotBottom, height, ticks, decimals, y, boundaries],
+    );
+    const paths = useMemo(
+        () => (
+            <>
+                {(['saved', 'current'] as const).flatMap((key) =>
+                    key === 'saved' && !compare
+                        ? []
+                        : plotPointRuns(visible, key).map((run) => (
+                              <polyline
+                                  key={key + run[0]!.x}
+                                  points={run
+                                      .map((point) => x(point.x) + ',' + y(point.y))
+                                      .join(' ')}
+                                  fill="none"
+                                  stroke={key === 'saved' ? 'var(--info)' : 'var(--accent)'}
+                                  strokeDasharray={key === 'saved' ? '5 4' : undefined}
+                                  strokeWidth={key === 'current' ? 2 : 1}
+                                  vectorEffect="non-scaling-stroke"
+                              />
+                          )),
+                )}
+                {view.showPoints &&
+                    visible.map((p) => (
+                        <g key={`pt-${p.x}`}>
+                            {compare && typeof p.saved === 'number' && Number.isFinite(p.saved) && (
+                                <circle cx={x(p.x)} cy={y(p.saved)} r={2.5} fill="#1cdcfc" />
+                            )}
+                            {typeof p.current === 'number' && Number.isFinite(p.current) && (
+                                <circle cx={x(p.x)} cy={y(p.current)} r={2.5} fill="#24ec54" />
+                            )}
+                        </g>
+                    ))}
+            </>
+        ),
+        [compare, visible, view.showPoints, x, y],
+    );
+    const sample = Math.max(xRange[0], Math.min(xRange[1], sampleX ?? xRange[0]));
+    const sampled = visible.find((point) => point.x === sample);
+
     return (
         <div className={`plot-stage${view.xWidthPercent < 100 ? ' is-squished' : ''}`}>
             <div
@@ -159,88 +272,76 @@ function PlotSurface({
                     role="img"
                     aria-label={`${fieldLabel}${reciprocal ? ` (${reciprocalLabel})` : ''} curve plot ${xRange[0]} to ${xRange[1]}; working copy${compare ? ' and saved overlay' : ''}`}
                     onPointerDown={(e) => {
-                        if (e.button !== 0 || !canZoom) return;
+                        if (e.button !== 0 || !canZoom || dragStart.current) return;
                         const box = e.currentTarget.getBoundingClientRect();
-                        const px = e.clientX - box.left;
+                        const px = e.clientX - box.left,
+                            py = e.clientY - box.top;
+                        if (px < left || px > right || py < plotTop || py > plotBottom) return;
                         e.currentTarget.setPointerCapture?.(e.pointerId);
-                        setDrag({ startPx: px, currentPx: px, pointerId: e.pointerId });
+                        const next = { startPx: px, currentPx: px, pointerId: e.pointerId };
+                        dragStart.current = next;
+                        setDrag(next);
                     }}
                     onPointerMove={(e) => {
                         const box = e.currentTarget.getBoundingClientRect();
-                        const px = e.clientX - box.left;
-                        const py = e.clientY - box.top;
-                        setHover({
-                            x: px,
-                            y: py,
-                            domainX: pixelToDomainX(px, left, plotWidth, xRange),
+                        pointer.current = {
+                            x: e.clientX - box.left,
+                            y: e.clientY - box.top,
+                            id: e.pointerId,
+                        };
+                        if (frame.current !== null) return;
+                        frame.current = requestAnimationFrame(() => {
+                            frame.current = null;
+                            const { x: px, y: py, id } = pointer.current;
+                            const start = dragStart.current;
+                            if (
+                                !start &&
+                                (px < left || px > right || py < plotTop || py > plotBottom)
+                            ) {
+                                setHover(null);
+                                return;
+                            }
+                            setHover({
+                                x: px,
+                                y: py,
+                                domainX: pixelToDomainX(px, left, plotWidth, xRange),
+                            });
+                            if (start?.pointerId === id) setDrag({ ...start, currentPx: px });
                         });
-                        if (drag && e.pointerId === drag.pointerId) {
-                            setDrag({ ...drag, currentPx: px });
-                        }
                     }}
                     onPointerUp={(e) => {
-                        if (!drag || e.pointerId !== drag.pointerId) return;
+                        const start = dragStart.current;
+                        if (!start || e.pointerId !== start.pointerId) return;
+                        const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
                         e.currentTarget.releasePointerCapture?.(e.pointerId);
-                        if (Math.abs(drag.currentPx - drag.startPx) >= 6) {
-                            const startX = pixelToDomainX(drag.startPx, left, plotWidth, xRange);
-                            const endX = pixelToDomainX(drag.currentPx, left, plotWidth, xRange);
+                        cancelFrame();
+                        dragStart.current = null;
+                        setDrag(null);
+                        if (Math.abs(px - start.startPx) >= 6) {
+                            const startX = pixelToDomainX(start.startPx, left, plotWidth, xRange);
+                            const endX = pixelToDomainX(px, left, plotWidth, xRange);
                             if (startX !== endX) {
+                                setHover(null);
                                 onZoomRange(clampXRange(domain, startX, endX));
                             }
                         }
+                    }}
+                    onLostPointerCapture={() => {
+                        cancelFrame();
+                        dragStart.current = null;
                         setDrag(null);
                     }}
-                    onPointerCancel={(e) => {
-                        if (drag && e.pointerId === drag.pointerId) {
-                            e.currentTarget.releasePointerCapture?.(e.pointerId);
-                            setDrag(null);
-                        }
-                    }}
                     onPointerLeave={() => {
-                        if (!drag) setHover(null);
+                        if (!dragStart.current) {
+                            cancelFrame();
+                            setHover(null);
+                        }
                     }}
                     onDoubleClick={() => {
                         if (isPlotZoomed(xRange, domain)) onResetZoom();
                     }}
                 >
-                    {xTicks.map((tick) => {
-                        const tx = x(tick);
-                        const anchor =
-                            tx - left < 18 ? 'start' : right - tx < 18 ? 'end' : 'middle';
-                        return (
-                            <g key={`x-${tick}`}>
-                                <line
-                                    x1={tx}
-                                    x2={tx}
-                                    y1={plotTop}
-                                    y2={plotBottom}
-                                    stroke="#242830"
-                                />
-                                <text x={tx} y={height - 6} textAnchor={anchor}>
-                                    {tick}
-                                </text>
-                            </g>
-                        );
-                    })}
-                    {ticks.map((tick) => (
-                        <g key={`y-${tick}`}>
-                            <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} stroke="#30343b" />
-                            <text x={left - 8} y={y(tick) + 4} textAnchor="end">
-                                {tick.toFixed(decimals)}
-                            </text>
-                        </g>
-                    ))}
-                    {boundaries.map((boundary) => (
-                        <line
-                            key={`seg-${boundary}`}
-                            x1={x(boundary)}
-                            x2={x(boundary)}
-                            y1={plotTop}
-                            y2={plotBottom}
-                            stroke="#5a6373"
-                            strokeDasharray="3 3"
-                        />
-                    ))}
+                    {axes}
                     {dragActive && (
                         <rect
                             className="plot-selection"
@@ -250,40 +351,7 @@ function PlotSurface({
                             height={plotHeight}
                         />
                     )}
-                    {compare && (
-                        <polyline
-                            points={line('saved')}
-                            fill="none"
-                            stroke="#1cdcfc"
-                            strokeDasharray="5 4"
-                            vectorEffect="non-scaling-stroke"
-                        />
-                    )}
-                    <polyline
-                        points={line('current')}
-                        fill="none"
-                        stroke="#24ec54"
-                        strokeWidth={2}
-                        vectorEffect="non-scaling-stroke"
-                    />
-                    {view.showPoints &&
-                        visible.map((p) => (
-                            <g key={`pt-${p.x}`}>
-                                {compare &&
-                                    typeof p.saved === 'number' &&
-                                    Number.isFinite(p.saved) && (
-                                        <circle
-                                            cx={x(p.x)}
-                                            cy={y(p.saved)}
-                                            r={2.5}
-                                            fill="#1cdcfc"
-                                        />
-                                    )}
-                                {typeof p.current === 'number' && Number.isFinite(p.current) && (
-                                    <circle cx={x(p.x)} cy={y(p.current)} r={2.5} fill="#24ec54" />
-                                )}
-                            </g>
-                        ))}
+                    {paths}
                     {point && !dragActive && (
                         <g>
                             <line
@@ -363,6 +431,22 @@ function PlotSurface({
                     </span>
                 )}
             </div>
+            <label className="plot-sample">
+                Sample at {sample}
+                <input
+                    type="range"
+                    min={xRange[0]}
+                    max={xRange[1]}
+                    value={sample}
+                    aria-label={fieldLabel + ' sample stat value'}
+                    aria-valuetext={sample + ': ' + formatPlotNumber(sampled?.current, valueFormat)}
+                    onChange={(event) => setSampleX(Number(event.target.value))}
+                />
+                <output>
+                    {reciprocal ? '1/y' : 'y'} {formatPlotNumber(sampled?.current, valueFormat)}
+                    {compare && <> · saved {formatPlotNumber(sampled?.saved, valueFormat)}</>}
+                </output>
+            </label>
         </div>
     );
 }

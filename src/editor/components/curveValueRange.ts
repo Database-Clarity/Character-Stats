@@ -1,16 +1,23 @@
-export function curveValueRange(values: readonly number[]): { min: number; max: number } {
-    const finiteValues = values.filter(Number.isFinite);
-    if (finiteValues.length === 0) return { min: 0, max: 1 };
-
-    const dataMin = Math.min(...finiteValues),
-        dataMax = Math.max(...finiteValues);
-    if (dataMin === dataMax) {
-        const halfSpan = Math.max(Math.abs(dataMin) * 0.1, 1);
-        return { min: dataMin - halfSpan, max: dataMax + halfSpan };
+function finiteExtents(values: readonly number[]) {
+    let min = Infinity,
+        max = -Infinity;
+    for (const value of values) {
+        if (!Number.isFinite(value)) continue;
+        min = Math.min(min, value);
+        max = Math.max(max, value);
     }
+    return { min, max };
+}
 
-    const padding = (dataMax - dataMin) * 0.12;
-    return { min: dataMin - padding, max: dataMax + padding };
+const finiteBound = (value: number) =>
+    Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, value));
+
+export function curveValueRange(values: readonly number[]): { min: number; max: number } {
+    const { min, max } = finiteExtents(values);
+    if (min === Infinity) return { min: 0, max: 1 };
+
+    const padding = min === max ? Math.max(Math.abs(min) * 0.1, 1) : max * 0.12 - min * 0.12;
+    return { min: finiteBound(min - padding), max: finiteBound(max + padding) };
 }
 
 /** Rounds a tick step to 1, 2, 2.5 or 5 times a power of ten. */
@@ -21,7 +28,7 @@ export function niceStep(span: number, targetCount: number): number {
         residual = raw / magnitude;
     const nice =
         residual <= 1 ? 1 : residual <= 2 ? 2 : residual <= 2.5 ? 2.5 : residual <= 5 ? 5 : 10;
-    return nice * magnitude;
+    return finiteBound(nice * magnitude || Number.MIN_VALUE);
 }
 
 const clean = (n: number) => Number(n.toPrecision(12));
@@ -41,16 +48,33 @@ export function niceValueAxis(
     values: readonly number[],
     targetCount = 4,
 ): { min: number; max: number; ticks: number[]; decimals: number } {
-    const finiteValues = values.filter(Number.isFinite);
-    const range =
-        finiteValues.length && Math.min(...finiteValues) !== Math.max(...finiteValues)
-            ? { min: Math.min(...finiteValues), max: Math.max(...finiteValues) }
-            : curveValueRange(finiteValues);
-    const step = niceStep(range.max - range.min, targetCount),
-        first = Math.floor(clean(range.min / step)),
-        last = Math.ceil(clean(range.max / step));
-    const ticks = Array.from({ length: last - first + 1 }, (_, i) => clean((first + i) * step));
-    return { min: ticks[0]!, max: ticks[ticks.length - 1]!, ticks, decimals: stepDecimals(step) };
+    const extents = finiteExtents(values);
+    const { min, max } = extents.min < extents.max ? extents : curveValueRange(values);
+    const requested = Number.isFinite(targetCount) ? Math.min(20, Math.max(2, targetCount)) : 4;
+    const rawStep = max / requested - min / requested;
+    const step = niceStep(rawStep || max - min, 1);
+    // Relative offsets preserve the differences when absolute tick indices are too large.
+    const relative = max - min < Math.max(Math.abs(min), Math.abs(max)) * 1e-8;
+    const first = relative ? min : finiteBound(Math.floor(clean(min / step)) * step);
+    const offsetCount = max / step - first / step;
+    const spanCount = Number.isFinite(max - first) ? (max - first) / step : offsetCount;
+    const count = Math.min(24, Math.max(1, Math.ceil(clean(spanCount))));
+    const ticks = [
+        ...new Set(
+            Array.from({ length: count + 1 }, (_, index) => {
+                if (relative) return finiteBound(first + index * step);
+                const value = Number.isFinite(index * step)
+                    ? first + index * step
+                    : (first / step + index) * step;
+                return finiteBound(clean(value));
+            }),
+        ),
+    ].filter(Number.isFinite);
+    const low = ticks[0];
+    const high = ticks.at(-1);
+    if (low === undefined || low > min) ticks.unshift(min);
+    if (high === undefined || high < max) ticks.push(max);
+    return { min: ticks[0]!, max: ticks.at(-1)!, ticks, decimals: stepDecimals(step) };
 }
 
 /** Round, integer-step ticks inside a fixed stat domain such as [0, 100] or [0, 13]. */

@@ -3,12 +3,13 @@
 ## Architecture
 
 ```text
-sources/ + locale/en.json -> src/core -> CLI / web editor -> versions/<major>/
+sources/ + locale/en.json -> src/core -> CLI -> versions/<major>/
+                                     -> web editor / partner reference
 ```
 
 - [`sources/`](../sources/) contains stat and movement input JSON. [`locale/en.json`](../locale/en.json) is the editable English source; translated locale files are Crowdin-managed.
 - [`src/core/`](../src/core/) is shared, browser-safe TypeScript. Field/entity/stat registries drive validation, export, schema generation, and editor forms.
-- [`src/cli/`](../src/cli/) contains validation, data-build, and schema-generation entry points. The React editor is in [`src/editor/`](../src/editor/).
+- [`src/cli/`](../src/cli/) contains validation, data-build, and schema-generation entry points. The React editor is in [`src/editor/`](../src/editor/), and the standalone partner reference is in [`src/reference/`](../src/reference/).
 - [`config/`](../config/) contains the Vite, Vitest, and core-only TypeScript configurations. Prettier settings are in `package.json`; the root `tsconfig.json` remains for workspace/editor discovery.
 - [`versions/`](../versions/) contains published exports. [`update.json`](../update.json) identifies the current schema version.
 
@@ -20,11 +21,12 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 
 | Command                                      | Purpose                                                                                                                                                                                       |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                                | Start the Vite editor development server. Choose **Use local dev data** to edit a read-only in-memory copy of repository data without a token; Save and Publish are unavailable in this mode. |
-| `npm run build`                              | Build the editor into `dist/` for `/editor/`.                                                                                                                                 |
+| `npm run dev`                                | Start the Vite editor development server. Choose **Use local dev data** to edit an in-memory copy of repository data without signing in. Save and Publish are unavailable in this mode. |
+| `npm run dev:reference`                      | Start the partner reference at `http://localhost:5174/reference/`.                                                                                                                             |
+| `npm run build`                              | Build the editor into `dist/` for `/editor/` and the partner reference into `dist/reference/` for `/reference/`.                                                                               |
 | `npm test`                                   | Run the Vitest suite.                                                                                                                                                                         |
 | `npm run typecheck`                          | Type-check the app and the DOM/Node-independent core.                                                                                                                                         |
-| `npm run format`                             | Format core, CLI, editor, tests, config files, and `package.json` with Prettier.                                                                                                              |
+| `npm run format`                             | Format core, CLI, editor, partner reference, tests, config files, and `package.json` with Prettier.                                                                                           |
 | `npm run format:check`                       | Check those files for Prettier formatting without writing changes.                                                                                                                            |
 | `npm run validate`                           | Validate sources, English placeholders, and exported JSON against `schema.json`.                                                                                                              |
 | `npm run schema`                             | Generate `schema.json` and `character-stats.d.ts` from the core registry.                                                                                                                     |
@@ -33,6 +35,11 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 
 With npm, pass optional script arguments after `--`, for example
 `npm run build:data -- --release-notes "Adjusted grenade data" --out-dir build-output`.
+
+The partner reference reads the checked-in source data and English locale at build time.
+Keep its curated class and subclass selector lists in `src/reference/loadout.ts` in sync when
+ability eligibility changes. The integration examples describe the published JSON layout and its
+expanded curve arrays.
 There is no manual schema-version argument. The version baseline is
 `defaultConfig.schemaVersion` in [`src/core/config.ts`](../src/core/config.ts)
 (currently `2.0.0`); its patch component must remain `0`. Maintainers bump the
@@ -52,7 +59,11 @@ freeform text alongside the generated data-change summary in `CHANGELOGS.md`,
 dated in UTC. With `--out-dir`, the builder compares against that directory's
 `update.json` when present; if it has no isolated metadata, it reads the prior
 published baseline from the repository root. It writes generated files only to
-the requested output directory.
+the requested output directory. If a fresh output directory matches the root
+release, the builder copies that release at its existing version and timestamp.
+The builder stages all replacements and backups before promotion and installs
+`update.json` last. Changelog entries report relative override order changes
+even when the same release edits their rows.
 
 ## Adding a field to a stat
 
@@ -88,12 +99,12 @@ Dynamic locale strings can substitute a stat property with `{{Field}}`. Unit tok
 stored percentage value unchanged. For a scalar that should be displayed as a percentage, use
 the explicit formatter `{{EnergyGainScalar|ScalarPercent}}`; it multiplies that value by 100 and
 adds `%` without changing the exported source value. Consumers that render dynamic locale strings
-must support this formatter. Unsupported formatter expressions and unknown fields are validation
-errors.
+must support this formatter. It accepts numeric or curve fields. Validation rejects incomplete
+delimiters, incompatible formatters, and unknown fields.
 
 `{{ChargeBasedScaling|ChargeList}}` and `{{ChargeCount|ChargeList}}` mark the per-charge list
 format from the [CBSD example](CBSD_example.md): the ability's `ChargeBasedScaling` scalars
-become their increase over the base rate joined by `|` (`[1, 1.415, 2.25]` →
+become their increase over the rate at zero stored charges, joined by `|` (`[1, 1.415, 2.25]` →
 `0%|41.5%|125%`), and the charge counts become `0|1|2`. Core `formatChargeList` produces both
 strings. `ChargeList` is valid only on these two contextual tokens; the bare tokens remain valid
 and mean the same thing.
@@ -137,9 +148,11 @@ Set `published: false` on a field whose source data must be retained and validat
 
 Class, Grenade and Melee cooldowns apply their `CooldownScalars` curve after base replacements and override multipliers. Their `BaseCooldown` and `CooldownOverride` values are cooldowns at a stat value of 0, so `CooldownScalars` is 1 at stat 0. Optional PvP-specific fields (`PVPBaseCooldown`, `PVPChunkEnergyScalar`, `PVPCooldownOverride`, `PVPScalar`, `PVPChunkEnergyOverride`) override their PvE counterparts when `activity` is `'PVP'`. Super cooldowns are independent of the Super stat: they use `BaseCooldown` (or `PVPBaseCooldown`), with applicable `CooldownOverride` replacements and `Scalar` multipliers only. `effectiveCooldown` handles both kinds and accepts an optional `activity` (`'PVE' | 'PVP'`). `calculateCooldown` ignores its curve argument for Super abilities. When a stat has no `CooldownScalars`, both calculators use identity scaling (factor 1), preserving base replacements and override multipliers. Active Super energy gains scale with `EnergyGainScalar` (PvE) or `PVPEnergyGainScalar` (PvP) multiplied by the Super's `ActiveRegenScalar` (or `PVPActiveRegenScalar`, overridden by `SuperOverride.ActiveRegenOverride` / `PVPActiveRegenOverride` via `calculateActiveRegen` / `effectiveActiveRegen`).
 
+For a concrete loadout, use `loadoutCooldown(source, ability, statValue, { activeOverrides, activity })` or `loadoutActiveRegen` with the same options. `activeOverrides` contains equipped override hashes and defaults to an empty list. Filtering preserves source order for last-match precedence. The existing `effectiveCooldown` and `effectiveActiveRegen` helpers continue to default to all source overrides. A Super entry with `EnhancedDurationTooltip` requires `BaseDuration`.
+
 ## Movement data and calculations
 
-`sources/movement.json` contains one `Rules` object, `Classes`, and `Sources`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobilityPVP` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (`1.385–2.323 m`, independent of frame rate), and the full-hold range `HoldJumpHeightMin` (`1.870–2.981 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
+`sources/movement.json` contains one `Rules` object, `Classes`, and `Sources`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobilityPVP` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (estimated `1.385–2.323 m`, with about `2–3 cm` of uncertainty from update order at 30 FPS), and the full-hold range `HoldJumpHeightMin` (`1.870–2.981 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
 `GroundedMultiplier` affects all grounded movement, including sprint, without changing jump height. `JumpHeightMultiplier` scales initial ground jump apex height (derived from jump velocity modifiers; class jump abilities are unaffected). `SprintBoost` represents the non-stacking sprint speed floor (such as `8.5 m/s` from movement Exotics), applied as `max(BaseSprintSpeed, SprintBoost)` before sprint/forward multipliers. `StrafeAdditive` and `CrouchAdditive` add flat m/s to their respective lanes before multipliers and caps.
 
 `RefType` selects `DestinyInventoryItemDefinition` (`item`) or `DestinyItemCategoryDefinition` (`itemCategory`). `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs and weapon-stat-dependent penalties (such as Handling-scaled ADS and hip-fire overweight penalties) are out of scope for this database. A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
@@ -150,9 +163,9 @@ Callers resolve equipped items and held weapons before passing active movement b
 
 `AlsoMatches` lists additional inventory-item or plug hashes that activate the same source. `Hash` remains its primary identity. The calculator accepts either the primary hash or an alias and rejects activating the same source through multiple hashes. Validation rejects repeated or ambiguous primary hashes and aliases. `AlsoMatches` and `BoostRequiresAll` use `itemRef: 'item'` for item-picker controls. Lightweight aliases cover all verified Lightweight Frame plugs, movement-granting grenade-launcher Micro-Missile frames, and Exotic Intrinsics granting the Lightweight movement bonus, excluding Ergo Sum's sword-frame plug and non-movement frames with the same name.
 
-Do not apply Lightweight Frame and MIDA Synergy to the same held weapon, or both variants of MIDA Synergy together. Legacy MIDA Synergy is an alias of the ordinary SMG source. Macro-Tool has a separate source: when held with MIDA Multi-Tool equipped, it grants 20 Mobility and a `1.1102` forward multiplier (matching MIDA Multi-Tool and boosted MIDA Synergy SMGs). `boosted: true` asserts that all required equipment is present; it does not add the prerequisite item's own effects. `stacks` defaults to 1 and saturates at the last recorded value. Duplicate source hashes, unknown hashes, invalid stack counts, and incompatible sprint direction/posture are rejected.
+Apply at most one of Lightweight Frame, SMG MIDA Synergy, or Macro-Tool MIDA Synergy to the same held weapon. Macro-Tool grants 20 Mobility and a `1.1102` forward multiplier when held with MIDA Multi-Tool equipped, matching MIDA Multi-Tool and boosted MIDA Synergy SMGs. `boosted: true` asserts that all required equipment is present. Apply the prerequisite item's own effects separately. `stacks` defaults to 1 and saturates at the last recorded value. Duplicate source hashes, unknown hashes, invalid stack counts, and incompatible sprint direction/posture are rejected.
 
-The calculator sums Mobility stat points, clamps them to `[0, MaxMobility]`, evaluates walk speed, applies lane additive bonuses (`StrafeAdditive` / `CrouchAdditive`) before lane and global multipliers, and finally applies the lowest relevant cap. `ForwardMultiplier` applies to forward walking while standing or crouched and to sprint, but never to strafing. On sprint, `SprintBoost` first raises base sprint speed via `max(BaseSprintSpeed, SprintBoost)`, then `ForwardMultiplier`, `SprintMultiplier`, and `GroundedMultiplier` stack multiplicatively before the forward cap. `GroundedMultiplier` affects every supported grounded state, including sprint, and never jump height. All movement uses the forward cap (9 m/s); strafing also uses the strafe cap (6 m/s), and either crouched direction also uses the crouch cap (4 m/s). Sprint ignores Mobility and the walking base, strafe, and crouch multipliers.
+The calculator sums Mobility stat points, clamps them to `[0, MaxMobility]`, and evaluates walk speed. It applies lane additives (`StrafeAdditive` / `CrouchAdditive`) and floors the result at zero before lane and global multipliers. It then applies the lowest relevant cap. `ForwardMultiplier` applies to forward walking while standing or crouched and to sprint, but never to strafing. On sprint, `SprintBoost` first raises base sprint speed via `max(BaseSprintSpeed, SprintBoost)`, then `ForwardMultiplier`, `SprintMultiplier`, and `GroundedMultiplier` stack multiplicatively before the forward cap. `GroundedMultiplier` affects every supported grounded state, including sprint, and never jump height. All movement uses the forward cap (9 m/s); strafing also uses the strafe cap (6 m/s), and either crouched direction also uses the crouch cap (4 m/s). Sprint ignores Mobility and the walking base, strafe, and crouch multipliers.
 
 Keep core calculation results exact. Editor speed previews use `formatMovementSpeed` from `src/editor/components/previewData.ts` for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**). The formatter handles floating-point noise without changing the core result. The step-1 editor remains a generic read-only JSON fallback; the formatter is ready for step-2 movement previews.
 
@@ -161,6 +174,8 @@ Keep core calculation results exact. Editor speed previews use `formatMovementSp
 Entity TypeScript interfaces and their `EntitySpec`s live together in [`src/core/entities/index.ts`](../src/core/entities/index.ts). For a new or changed entity property, add the matching interface property and builder call in `EntitySpec.fields`. Use the builders there, add a new spec to `entityRegistry`, and add the collection to a stat's `collections` map (or [`src/core/movement/index.ts`](../src/core/movement/index.ts) for movement). For example, a stat's map can include `collections: { CooldownItems: cooldownItemSpec }`. Add the corresponding optional collection property and type import to `StatSource` or `MovementSource` in [`src/core/sources.ts`](../src/core/sources.ts), then add matching records to the source JSON. Use `uniqueKey` for an entity's non-default identity key and `anyOf` for alternative required-field groups where appropriate.
 
 For behavior that depends on an entity's meaning, use registry metadata rather than branching on collection names. Map the Ability, SuperAbility, Override, and MovementClass entity specs respectively to `role: 'ability'`, `role: 'superAbility'`, `role: 'override'`, and `role: 'movementClass'`. Set `StatSpec.abilityKind` to `grenade`, `melee`, `class`, or `super` for a stat with that ability category (for example, `abilityKind: 'grenade'`); consumers such as manifest filtering should derive the category from this metadata. These hints belong to the registries and do not change source JSON or the public export data shape.
+
+Set `orderSensitive: true` on collection entity specs whose effects depend on order. Source serialization preserves author order for these collections and sorts unordered collections by name. `format:data` validates all inputs before rewriting files.
 
 For example, this follows the existing entity pattern:
 
@@ -275,11 +290,13 @@ These are separate valid segment examples for a `0-100` field; each covers that 
 { "Domain": [0, 100], "Segments": [{ "Type": "Expression", "From": 0, "To": 100, "Expression": "1 - 0.005*x" }] }
 ```
 
-`Constant` and `Expression` segments have inclusive integer `From`/`To` bounds. `Linear` segments interpolate between at least two ascending `[x, y]` points. Segments must cover every integer in the domain exactly once. Expressions support numbers, `x`, parentheses, unary signs, `+ - * / ^` (right-associative power), `pi`, `e`, and `min`, `max`, `abs`, `floor`, `ceil`, `round`, `sqrt`, `log` (base 10), `ln` (natural log), `exp`, `pow`, and `clamp`. They are parsed without JavaScript evaluation; non-finite results are invalid.
+`Constant` and `Expression` segments have inclusive integer `From`/`To` bounds. `Linear` segments interpolate between at least two ascending `[x, y]` points. Segments must cover every integer in the domain exactly once. Expressions support numbers, `x`, parentheses, unary signs, `+ - * / ^` (right-associative power), `pi`, `e`, and `min`, `max`, `abs`, `floor`, `ceil`, `round`, `sqrt`, `log` (base 10), `ln` (natural log), `exp`, `pow`, and `clamp`. The parser rejects non-finite intermediate results and `clamp` bounds with the lower bound above the upper bound. Treat curve inputs as immutable and replace the curve object when editing it. Validation and export share the cached analysis.
 
 ## Validation, schema, and publishing
 
 `npm run validate` checks sources, locale placeholders, and exported JSON against the committed draft-06 schema. `npm run schema` regenerates that schema from the registries, and the TypeScript declarations next to it. Warnings do not block data builds; errors do.
+
+Validation checks declared numeric rounding at export precision, whole-number array items, and unique override requirements. `CooldownScalars` starts at 1 and stays positive. `HoldJumpHeightMax` is at least `HoldJumpHeightMin` at every Mobility point.
 
 `character-stats.d.ts` (repository root, served on Pages beside `schema.json`) declares `CharacterStatInfo` (the main export, including `Movement` and the locale-ID string fields) and `UpdateInfo` (`update.json`), with each property's schema description as JSDoc. [`src/core/declarations.ts`](../src/core/declarations.ts) generates it from `generateSchema()` and supports only the schema features the registries produce (`$ref`, `object`, `array`, `string`, `number`/`integer`, `enum`); an unknown `type` throws, but constraint keywords (`anyOf`, `minItems`/`maxItems`, numeric limits) are not expressed in the types, so partners should still validate against `schema.json` for those. Never hand-edit the file. `tests/declarations.test.ts` checks that the committed file equals the generated output and that exports of the fixture and real sources type-check against it (and a mistyped one does not). Partners copy the file into their project and `import type { CharacterStatInfo } from './character-stats'`; the README has a worked cooldown example that mirrors `calculateCooldown`.
 
@@ -312,4 +329,13 @@ Partner apps do not currently consume locale strings, but future breaking schema
 ## One-time GitHub setup
 
 1. In repository **Settings > Pages**, set **Source** to **GitHub Actions**.
-2. Create a fine-grained personal access token scoped only to `Database-Clarity/Character-Stats`, with **Contents: Read and write**, **Pull requests: Read and write**, **Actions: Read and write**, and **Metadata: Read-only**. Keep the token private; the editor stores it in session storage by default and supports opt-in local storage.
+2. Register and install the editor's GitHub App on `Database-Clarity/Character-Stats`.
+   Give it Contents, Pull requests and Actions read/write access. Enable expiring user
+   authorization tokens and register `https://oauth.d2clarity.com/stats/auth/callback`
+   as the callback.
+3. Use a proxied DNS record for `oauth.d2clarity.com`. Deploy the OAuth Worker on
+   `oauth.d2clarity.com/stats/*` with the app credentials, then set the Pages
+   build variables and rerun **Deploy Pages**. The Worker checks
+   the maintainer's numeric GitHub user ID at sign-in and on every refresh. The setup
+   guide covers first deployment, credential rotation and local development.
+   [OAuth Worker setup](../workers/oauth/README.md)

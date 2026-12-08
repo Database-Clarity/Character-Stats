@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { validateSources, type MovementSource, type MovementSpeedInput } from '../../core';
+import { isRecord, type MovementSource, type MovementSpeedInput } from '../../core';
+import { MOVEMENT_FILE } from '../state/paths';
+import { structuralFileIssues } from '../state/structuralValidation';
 import { HashIdentity } from './ManifestUI';
 import { formatMovementSpeed } from './previewData';
 import { sentenceCase } from './textFormat';
@@ -13,16 +15,32 @@ import {
     type ActiveMovementSources,
 } from './movementPreview';
 
-function validMovement(value: unknown): value is MovementSource {
-    return !validateSources({ stats: [], movement: value }).some(
-        (issue) =>
-            issue.severity === 'error' &&
-            (issue.path === 'movement' || issue.path.startsWith('movement.')),
-    );
+export function useMovementScenario() {
+    const [classHash, setClassHash] = useState<number>();
+    const [activity, setActivity] = useState<MovementSpeedInput['activity']>('PVE');
+    const [activeState, setActiveState] = useState<ActiveMovementSources>({});
+    return { classHash, setClassHash, activity, setActivity, activeState, setActiveState };
 }
 
-export function MovementContext({ value }: { value: unknown }) {
-    if (!validMovement(value))
+type MovementScenario = ReturnType<typeof useMovementScenario>;
+
+export function MovementContext({
+    value,
+    scenario,
+}: {
+    value: unknown;
+    scenario?: MovementScenario;
+}) {
+    const localScenario = useMovementScenario();
+    const hasErrors = structuralFileIssues(MOVEMENT_FILE, value).some(
+        (issue) => issue.severity === 'error',
+    );
+    if (
+        hasErrors ||
+        !isRecord(value) ||
+        !Array.isArray(value.Classes) ||
+        !Array.isArray(value.Sources)
+    )
         return (
             <aside className="context" aria-label="Movement preview">
                 <header className="pane-header">
@@ -33,21 +51,34 @@ export function MovementContext({ value }: { value: unknown }) {
                 </p>
             </aside>
         );
-    return <MovementControls source={value} />;
+    return (
+        <MovementControls
+            source={value as unknown as MovementSource}
+            scenario={scenario ?? localScenario}
+        />
+    );
 }
 
-function MovementControls({ source }: { source: MovementSource }) {
-    const [classHash, setClassHash] = useState(source.Classes[0]?.ClassHash ?? 0);
-    const [activity, setActivity] = useState<MovementSpeedInput['activity']>('PVE');
-    const [activeState, setActiveState] = useState<ActiveMovementSources>({});
+function MovementControls({
+    source,
+    scenario,
+}: {
+    source: MovementSource;
+    scenario: MovementScenario;
+}) {
+    const { activity, setActivity, activeState, setActiveState, setClassHash } = scenario;
+    const classHash = scenario.classHash ?? source.Classes[0]?.ClassHash ?? 0;
     const active = useMemo(
         () => reconcileMovementSources(activeState, source.Sources),
         [activeState, source.Sources],
     );
     useEffect(() => {
         if (active !== activeState) setActiveState(active);
-    }, [active, activeState]);
-    const stats = calculateMovementStats(source, classHash, activity, active);
+    }, [active, activeState, setActiveState]);
+    const stats = useMemo(
+        () => calculateMovementStats(source, classHash, activity, active),
+        [source, classHash, activity, active],
+    );
 
     function update(hash: number, patch: Partial<ActiveMovementSource>) {
         setActiveState((current) => {

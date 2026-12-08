@@ -320,6 +320,16 @@ export function formatMovementDelta(
             accessibleLabel: 'Same as with no sources',
         };
     }
+    if (Math.sign(rounded) * Math.sign(roundedMax) < 0) {
+        const signed = (value: number) => (value > 0 ? '+' : '-') + formatDeltaAmount(value, unit);
+        const text = signed(rounded) + ' to ' + signed(roundedMax) + ' ' + unitLabel;
+        return {
+            direction: 'neutral',
+            arrow: '↕',
+            text,
+            accessibleLabel: 'Mixed change compared with no sources: ' + text,
+        };
+    }
     const direction = roundedMax > 0 || rounded > 0 ? 'increase' : 'decrease';
     const sign = direction === 'increase' ? '+' : '-';
     if (roundedMax !== rounded) {

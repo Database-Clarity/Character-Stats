@@ -1,14 +1,24 @@
-import { createContext, useContext, useMemo, useReducer, type ReactNode } from 'react';
+import {
+    createContext,
+    useContext,
+    useLayoutEffect,
+    useMemo,
+    useReducer,
+    useState,
+    useSyncExternalStore,
+    type ReactNode,
+} from 'react';
 import {
     isRecord,
+    localeFields,
+    localeId,
     movementSpec,
     statRegistry,
     serializeSource,
+    resolveLocale,
     validatePlaceholders,
-    validateSources,
     type LocaleData,
-    type StatSource,
-    type MovementSource,
+    type StatSpec,
     type ValidationIssue,
 } from '../../core';
 import type { DataSource, LoadedData } from '../data';
@@ -17,6 +27,7 @@ import { mergeFile, resolveConflict, type MergeConflict, type Resolution } from 
 import { LOCALE_FILE, MOVEMENT_FILE, isStatFile } from './paths';
 import { decodeConflicts, type RecoverySnapshot } from './recovery';
 import { useRecovery } from './useRecovery';
+import { structuralFileIssues } from './structuralValidation';
 export interface Draft {
     text: string;
     error: string;
@@ -31,6 +42,7 @@ export interface EditorState {
     drafts: Record<string, Draft>;
     itemDrafts: Record<string, Record<string, unknown>>;
     saveRevision: number;
+    discardRevision?: number;
     /** Overlapping remote edits from the last rebase; Save is blocked until each is resolved. */
     conflicts: MergeConflict[];
     /** Dirty files whose remote version also changed in the last rebase. */
@@ -48,31 +60,18 @@ type Action =
     | { type: 'resolve-conflict'; id: string; choice: Resolution }
     | { type: 'saved'; files: Record<string, string>; head: string; source: DataSource };
 
-function isStatSource(value: unknown): value is StatSource {
-    if (!isRecord(value)) return false;
-    return !validateSources({ stats: [value], movement: {} }).some(
-        (issue) => issue.severity === 'error' && issue.path.startsWith('stats[0]'),
-    );
-}
-
-function isMovementSource(value: unknown): value is MovementSource {
-    if (!isRecord(value)) return false;
-    return !validateSources({ stats: [], movement: value }).some(
-        (issue) =>
-            issue.severity === 'error' &&
-            (issue.path === 'movement' || issue.path.startsWith('movement.')),
-    );
-}
-
 function jsonText(value: unknown): string {
     const text = JSON.stringify(value, null, 4);
     return text === undefined ? `${String(value)}\n` : `${text}\n`;
 }
 
-export function serializeFile(path: string, value: unknown): string {
-    if (path === LOCALE_FILE) return jsonText(value);
-    if (path === MOVEMENT_FILE && isMovementSource(value)) return serializeSource(value);
-    if (isStatFile(path) && isStatSource(value)) return serializeSource(value);
+function serializeValidated(path: string, value: unknown): string {
+    if (
+        (path === MOVEMENT_FILE || isStatFile(path)) &&
+        isRecord(value) &&
+        !structuralFileIssues(path, value).some((issue) => issue.severity === 'error')
+    )
+        return serializeSource(value);
     return jsonText(value);
 }
 
@@ -100,8 +99,8 @@ function parseFiles(files: Record<string, string>): Record<string, unknown> {
 }
 
 const serializedValueCache = new WeakMap<object, Map<string, string>>();
-function serializeCurrentFile(path: string, value: unknown): string {
-    if (typeof value !== 'object' || value === null) return serializeFile(path, value);
+export function serializeFile(path: string, value: unknown): string {
+    if (typeof value !== 'object' || value === null) return serializeValidated(path, value);
     let byPath = serializedValueCache.get(value);
     if (!byPath) {
         byPath = new Map();
@@ -109,7 +108,7 @@ function serializeCurrentFile(path: string, value: unknown): string {
     }
     let serialized = byPath.get(path);
     if (serialized === undefined) {
-        serialized = serializeFile(path, value);
+        serialized = serializeValidated(path, value);
         byPath.set(path, serialized);
     }
     return serialized;
@@ -152,61 +151,145 @@ function changesForFile(
     return changes;
 }
 
-const statValidationCache = new WeakMap<object, WeakMap<object, ValidationIssue[]>>();
-const movementValidationCache = new WeakMap<object, WeakMap<object, ValidationIssue[]>>();
 const localeValidationCache = new WeakMap<object, ValidationIssue[]>();
+const statLocaleRefs = new Map(
+    statRegistry.map((spec) => [
+        spec.name,
+        Object.entries(spec.collections).flatMap(([collection, entity]) => {
+            const fields = entity.fields.filter((field) => field.kind === 'localeRef');
+            return fields.length
+                ? [
+                      {
+                          collection,
+                          fields,
+                          allowed: [...spec.fields, ...entity.fields].map((field) => field.key),
+                      },
+                  ]
+                : [];
+        }),
+    ]),
+);
 
-function statIssues(
-    value: unknown,
-    locale: LocaleData | undefined,
-    index: number,
-): ValidationIssue[] {
-    let local: ValidationIssue[];
-    if (typeof value === 'object' && value !== null && locale) {
-        let byLocale = statValidationCache.get(value);
-        if (!byLocale) {
-            byLocale = new WeakMap();
-            statValidationCache.set(value, byLocale);
+function statSpec(value: unknown): StatSpec | undefined {
+    return isRecord(value) ? statRegistry.find((spec) => spec.name === value.Name) : undefined;
+}
+
+function indexedIssue(issue: ValidationIssue, index: number): ValidationIssue {
+    return issue.path.startsWith('stats[0]') && index !== 0
+        ? { ...issue, path: issue.path.replace('stats[0]', `stats[${index}]`) }
+        : issue;
+}
+
+interface LocaleReference {
+    id: string;
+    path: string;
+    allowed: readonly string[];
+}
+const referenceCache = new WeakMap<object, LocaleReference[]>();
+function localeReferences(value: Record<string, unknown>, spec: StatSpec): LocaleReference[] {
+    const cached = referenceCache.get(value);
+    if (cached) return cached;
+    const references = (statLocaleRefs.get(spec.name) ?? []).flatMap(
+        ({ collection, fields, allowed }) => {
+            const items = value[collection];
+            if (!Array.isArray(items)) return [];
+            return items.flatMap((entry: unknown, index: number) => {
+                if (!isRecord(entry)) return [];
+                return fields.flatMap((field) => {
+                    const id = entry[field.key];
+                    return typeof id === 'string'
+                        ? [{ id, path: `stats[0].${collection}[${index}].${field.key}`, allowed }]
+                        : [];
+                });
+            });
+        },
+    );
+    referenceCache.set(value, references);
+    return references;
+}
+
+const localeReferenceIssues = new WeakMap<
+    object,
+    Map<
+        string,
+        {
+            refs: LocaleReference[];
+            issues: ValidationIssue[];
         }
-        const cached = byLocale.get(locale);
-        if (cached) local = cached;
-        else {
-            local = validateSources({ stats: [value], movement: {} }, locale).filter(
-                (issue) => issue.path.startsWith('stats[0]') || issue.path.startsWith('locale.'),
-            );
-            byLocale.set(locale, local);
-        }
-    } else {
-        local = validateSources({ stats: [value], movement: {} }, locale).filter(
-            (issue) => issue.path.startsWith('stats[0]') || issue.path.startsWith('locale.'),
-        );
-    }
-    return local.map((issue) =>
-        issue.path.startsWith('stats[0]')
-            ? { ...issue, path: issue.path.replace('stats[0]', `stats[${index}]`) }
-            : issue,
+    >
+>();
+
+function sameReferences(a: LocaleReference[], b: LocaleReference[]) {
+    return (
+        a === b ||
+        (a.length === b.length &&
+            a.every((ref, i) => {
+                const next = b[i]!;
+                return ref.id === next.id && ref.path === next.path && ref.allowed === next.allowed;
+            }))
     );
 }
 
-function movementIssues(value: unknown, locale: LocaleData | undefined): ValidationIssue[] {
-    // Pass the locale so locale checks that depend on movement data (Conditional source text) run.
-    const run = () =>
-        validateSources({ stats: [], movement: value }, locale).filter(
-            (issue) =>
-                issue.path === 'movement' ||
-                issue.path.startsWith('movement.') ||
-                issue.path.startsWith('locale.Movement.'),
-        );
-    if (typeof value !== 'object' || value === null || !locale) return run();
-    let byLocale = movementValidationCache.get(value);
-    if (!byLocale) {
-        byLocale = new WeakMap();
-        movementValidationCache.set(value, byLocale);
+function referenceIssues(
+    path: string,
+    value: Record<string, unknown>,
+    spec: StatSpec,
+    locale: LocaleData,
+    index: number,
+) {
+    const refs = localeReferences(value, spec);
+    let byFile = localeReferenceIssues.get(locale);
+    if (!byFile) {
+        byFile = new Map();
+        localeReferenceIssues.set(locale, byFile);
     }
-    let issues = byLocale.get(locale);
+    let cached = byFile.get(path);
+    if (!cached || !sameReferences(cached.refs, refs)) {
+        cached = {
+            refs,
+            issues: refs.flatMap(({ id, path, allowed }): ValidationIssue[] => {
+                const text = resolveLocale(locale, id);
+                return text === undefined
+                    ? [{ path, message: 'Missing locale string ' + id, severity: 'error' }]
+                    : validatePlaceholders(text, allowed, 'locale.' + id);
+            }),
+        };
+        byFile.set(path, cached);
+    }
+    return cached.issues.map((issue) => indexedIssue(issue, index));
+}
+
+function requiredLocaleIssues(
+    locale: LocaleData,
+    ids: readonly string[],
+    fields: readonly string[],
+) {
+    return ids.flatMap((id): ValidationIssue[] => {
+        const text = resolveLocale(locale, id);
+        const path = 'locale.' + id;
+        return text === undefined
+            ? [{ path, message: 'Missing English locale string', severity: 'error' }]
+            : validatePlaceholders(text, fields, path);
+    });
+}
+
+const requiredStatLocaleCache = new WeakMap<object, Map<StatSpec, ValidationIssue[]>>();
+function requiredStatLocaleIssues(locale: LocaleData, spec: StatSpec): ValidationIssue[] {
+    let byStat = requiredStatLocaleCache.get(locale);
+    if (!byStat) {
+        byStat = new Map();
+        requiredStatLocaleCache.set(locale, byStat);
+    }
+    let issues = byStat.get(spec);
     if (!issues) {
-        issues = run();
-        byLocale.set(locale, issues);
+        issues = requiredLocaleIssues(
+            locale,
+            localeFields(
+                Object.values(spec.collections).some((entity) => entity.role === 'ability'),
+            ).map((field) => localeId(spec.name, field.key)),
+            spec.fields.map((field) => field.key),
+        );
+        byStat.set(spec, issues);
     }
     return issues;
 }
@@ -221,13 +304,20 @@ function localeIssues(locale: LocaleData): ValidationIssue[] {
             `locale.${spec.name}`,
         ),
     );
+    issues.push(
+        ...requiredLocaleIssues(
+            locale,
+            movementSpec.localeKeys.map((key) => localeId(movementSpec.name, key)),
+            [],
+        ),
+    );
     localeValidationCache.set(locale, issues);
     return issues;
 }
 
 function originalSerialization(values: Record<string, unknown>): Record<string, string> {
     return Object.fromEntries(
-        Object.entries(values).map(([path, value]) => [path, serializeCurrentFile(path, value)]),
+        Object.entries(values).map(([path, value]) => [path, serializeFile(path, value)]),
     );
 }
 
@@ -318,7 +408,10 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
                 mergedFiles: action.file
                     ? state.mergedFiles.filter((path) => path !== action.file)
                     : [],
-                values: { ...state.values, ...restoredValues },
+                values: action.file ? { ...state.values, ...restoredValues } : restoredValues,
+                discardRevision: action.file
+                    ? (state.discardRevision ?? 0)
+                    : (state.discardRevision ?? 0) + 1,
                 itemDrafts: Object.fromEntries(
                     Object.entries(state.itemDrafts).filter(
                         ([key]) => action.file && !key.startsWith(action.file + ':'),
@@ -368,6 +461,7 @@ export function createEditorState({
         drafts: {},
         itemDrafts: {},
         saveRevision: 0,
+        discardRevision: 0,
         conflicts: [],
         mergedFiles: [],
     };
@@ -386,15 +480,37 @@ function validateLocaleSection(
         : [];
 }
 
+const emptyFields = Object.freeze({});
+const safeStats = new WeakMap<object, Record<string, unknown>>();
+// Forms and previews need a Fields object. Validation and persistence still see the raw file.
+function editableStat(value: unknown): unknown {
+    if (!isRecord(value) || isRecord(value.Fields)) return value;
+    let safe = safeStats.get(value);
+    if (!safe) {
+        safe = { ...value, Fields: emptyFields };
+        safeStats.set(value, safe);
+    }
+    return safe;
+}
+
+function editableFiles(values: EditorState['values']) {
+    return Object.fromEntries(
+        Object.entries(values).map(([path, value]) => [
+            path,
+            isStatFile(path) ? editableStat(value) : value,
+        ]),
+    );
+}
+
 export function deriveEditorState(state: EditorState) {
-    const stats = Object.entries(state.values)
-        .filter(([path]) => isStatFile(path))
-        .map(([, value]) => value);
+    const statEntries = Object.entries(state.values).filter(([path]) => isStatFile(path));
     const movement = state.values[MOVEMENT_FILE];
     const localeValue = state.values[LOCALE_FILE];
     const locale = isRecord(localeValue) ? localeValue : undefined;
-    const allIssues = stats.flatMap((value, index) => statIssues(value, locale, index));
-    allIssues.push(...movementIssues(movement, locale));
+    const allIssues = statEntries.flatMap(([path, value], index) =>
+        structuralFileIssues(path, value).map((issue) => indexedIssue(issue, index)),
+    );
+    allIssues.push(...structuralFileIssues(MOVEMENT_FILE, movement));
     if (!locale) {
         allIssues.push({
             path: LOCALE_FILE,
@@ -404,20 +520,22 @@ export function deriveEditorState(state: EditorState) {
     } else {
         allIssues.push(...localeIssues(locale));
     }
-    const seenStats = new Set<string>();
     const presentStats = new Set<string>();
-    stats.forEach((value, index) => {
-        if (!isRecord(value)) return;
-        const spec = statRegistry.find((candidate) => candidate.name === value.Name);
-        if (!spec) return;
-        if (seenStats.has(spec.name)) {
+    statEntries.forEach(([path, value], index) => {
+        const spec = statSpec(value);
+        if (!spec || !isRecord(value)) return;
+        if (locale)
+            allIssues.push(
+                ...referenceIssues(path, value, spec, locale, index),
+                ...requiredStatLocaleIssues(locale, spec),
+            );
+        if (presentStats.has(spec.name)) {
             allIssues.push({
                 path: `stats[${index}].Name`,
                 message: `Duplicate stat ${spec.name}`,
                 severity: 'error',
             });
         }
-        seenStats.add(spec.name);
         presentStats.add(spec.name);
     });
     for (const spec of statRegistry) {
@@ -430,10 +548,7 @@ export function deriveEditorState(state: EditorState) {
         }
     }
     const serialized = Object.fromEntries(
-        Object.entries(state.values).map(([path, value]) => [
-            path,
-            serializeCurrentFile(path, value),
-        ]),
+        Object.entries(state.values).map(([path, value]) => [path, serializeFile(path, value)]),
     );
     const dirty = Object.keys(state.values).filter((path) => {
         return (
@@ -450,7 +565,7 @@ export function deriveEditorState(state: EditorState) {
             .map(([path, draft]) => ({ path, message: draft.error, severity: 'error' as const })),
     ];
     return {
-        sources: { stats, movement },
+        sources: { stats: statEntries.map(([, value]) => editableStat(value)), movement },
         locale: locale ?? {},
         issues,
         serialized,
@@ -468,12 +583,53 @@ function useEditorState(source: DataSource, loaded: LoadedData, snapshot?: Recov
     });
     const derived = useMemo(
         () => deriveEditorState(state),
-        [state.values, state.originals, state.originalSerialized, state.drafts],
+        [
+            state.values,
+            state.originals,
+            state.originalValues,
+            state.originalSerialized,
+            state.drafts,
+        ],
     );
     const recovery = useRecovery(state, derived.changes.length, derived.dirty.length > 0, snapshot);
-    return { ...state, ...derived, dispatch, recovery };
+    const values = useMemo(() => editableFiles(state.values), [state.values]);
+    const originalValues = useMemo(
+        () => editableFiles(state.originalValues),
+        [state.originalValues],
+    );
+    return {
+        ...state,
+        ...derived,
+        values,
+        originalValues,
+        rawValues: state.values,
+        dispatch,
+        recovery,
+    };
 }
-const Context = createContext<ReturnType<typeof useEditorState> | null>(null);
+
+type EditorSnapshot = ReturnType<typeof useEditorState>;
+const Context = createContext<EditorSnapshot | null>(null);
+
+function createEditorSubscription(initial: EditorSnapshot) {
+    let current = initial;
+    const listeners = new Set<() => void>();
+    return {
+        getSnapshot: () => current,
+        subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+        publish(snapshot: EditorSnapshot) {
+            if (snapshot === current) return;
+            current = snapshot;
+            listeners.forEach((listener) => listener());
+        },
+    };
+}
+const SubscriptionContext = createContext<ReturnType<typeof createEditorSubscription> | null>(null);
 export function EditorProvider({
     source,
     loaded,
@@ -486,13 +642,51 @@ export function EditorProvider({
     snapshot?: RecoverySnapshot | undefined;
 }) {
     const value = useEditorState(source, loaded, snapshot);
-    return <Context.Provider value={value}>{children}</Context.Provider>;
+    const [subscription] = useState(() => createEditorSubscription(value));
+    useLayoutEffect(() => subscription.publish(value), [subscription, value]);
+    return (
+        <SubscriptionContext.Provider value={subscription}>
+            <Context.Provider value={value}>{children}</Context.Provider>
+        </SubscriptionContext.Provider>
+    );
 }
 export function useEditor() {
     const state = useContext(Context);
     if (!state) throw new Error('EditorProvider missing');
     return state;
 }
+
+/** Subscribe to one stable value, such as a file, the branch head, or a dirty count. */
+export function useEditorSelector<T>(
+    selector: (snapshot: EditorSnapshot) => T,
+    isEqual: (previous: T, next: T) => boolean = Object.is,
+): T {
+    const subscription = useContext(SubscriptionContext);
+    if (!subscription) throw new Error('EditorProvider missing');
+    const getSelected = useMemo(() => {
+        let snapshot = subscription.getSnapshot();
+        let selected = selector(snapshot);
+        return () => {
+            const next = subscription.getSnapshot();
+            if (next !== snapshot) {
+                snapshot = next;
+                const nextSelected = selector(next);
+                if (!isEqual(selected, nextSelected)) selected = nextSelected;
+            }
+            return selected;
+        };
+    }, [subscription, selector, isEqual]);
+    return useSyncExternalStore(subscription.subscribe, getSelected, getSelected);
+}
+
+export function useEditorFile(path: string) {
+    return useEditorSelector((state) => state.values[path]);
+}
+
+export function useEditorDirtyCount() {
+    return useEditorSelector((state) => state.dirty.length);
+}
+
 export function updateProperty(
     value: Record<string, unknown>,
     key: string,

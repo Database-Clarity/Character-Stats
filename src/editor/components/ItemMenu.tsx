@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 export interface ItemAction {
     label: string;
@@ -24,6 +24,7 @@ export function ItemMenu({
     /** Where focus goes when the menu closes; defaults to the trigger. */
     focusOnClose?: () => HTMLElement | null | undefined;
 }) {
+    const menuId = useId();
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     const popup = useRef<HTMLDivElement>(null);
@@ -55,8 +56,19 @@ export function ItemMenu({
             )
                 setOpen(false);
         }
+        function dismissOnScroll(event: Event) {
+            if (event.target instanceof Node && menu.contains(event.target)) return;
+            if (menu.contains(document.activeElement)) refocus();
+            setOpen(false);
+        }
         document.addEventListener('pointerdown', close);
-        return () => document.removeEventListener('pointerdown', close);
+        window.addEventListener('scroll', dismissOnScroll, true);
+        window.addEventListener('resize', dismissOnScroll);
+        return () => {
+            document.removeEventListener('pointerdown', close);
+            window.removeEventListener('scroll', dismissOnScroll, true);
+            window.removeEventListener('resize', dismissOnScroll);
+        };
     }, [open]);
     return (
         <div
@@ -99,6 +111,7 @@ export function ItemMenu({
                 tabIndex={tabStop ? undefined : -1}
                 aria-haspopup="menu"
                 aria-expanded={open}
+                aria-controls={open ? menuId : undefined}
                 onClick={() => setOpen(!open)}
             >
                 ⋯
@@ -108,6 +121,7 @@ export function ItemMenu({
                     <div
                         ref={popup}
                         role="menu"
+                        id={menuId}
                         aria-label={label}
                         className="menu-popup"
                         style={{ position: 'fixed', top: position.top, left: position.left }}

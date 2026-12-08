@@ -135,7 +135,12 @@
                 "Name",
                 "BaseCooldown",
                 "ActiveRegenScalar"
-            ]
+            ],
+            "dependencies": {
+                "EnhancedDurationTooltip": [
+                    "BaseDuration"
+                ]
+            }
         },
         "Override": {
             "title": "Override",
@@ -161,6 +166,7 @@
                         "maximum": 4294967295
                     },
                     "minItems": 1,
+                    "uniqueItems": true,
                     "description": "Any matching requirement selects this override for abilities in the same stat: 0 is a wildcard, positive values are ability manifest hashes, and negative values are negated subclass hashes requiring consumer-side resolution. Each matching index selects the corresponding parallel-array entry."
                 },
                 "CooldownOverride": {
@@ -272,6 +278,7 @@
                         "maximum": 4294967295
                     },
                     "minItems": 1,
+                    "uniqueItems": true,
                     "description": "Any matching requirement selects this override for Supers: 0 is a wildcard, positive values are Super manifest hashes, and negative values are negated subclass hashes requiring consumer-side resolution. Each matching index selects the corresponding parallel-array entry."
                 },
                 "CooldownOverride": {
@@ -421,7 +428,7 @@
                     },
                     "minItems": 101,
                     "maxItems": 101,
-                    "description": "Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100), independent of frame rate. Stat values 0-100: index = stat value."
+                    "description": "Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100). Stat values 0-100: index = stat value."
                 },
                 "HoldJumpHeightMin": {
                     "type": "array",
@@ -897,10 +904,19 @@
                     "type": "array",
                     "items": {
                         "type": "number",
-                        "minimum": 0
+                        "exclusiveMinimum": 0
                     },
                     "minItems": 101,
                     "maxItems": 101,
+                    "allOf": [
+                        {
+                            "items": [
+                                {
+                                    "const": 1
+                                }
+                            ]
+                        }
+                    ],
                     "description": "Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds, replace it with applicable CooldownOverride (last matching replacement in collection order), multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)]. Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash requiring consumer-side resolution. Stat values 0-100: index = stat value."
                 },
                 "EnergyGainScalar": {
@@ -984,10 +1000,19 @@
                     "type": "array",
                     "items": {
                         "type": "number",
-                        "minimum": 0
+                        "exclusiveMinimum": 0
                     },
                     "minItems": 101,
                     "maxItems": 101,
+                    "allOf": [
+                        {
+                            "items": [
+                                {
+                                    "const": 1
+                                }
+                            ]
+                        }
+                    ],
                     "description": "Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds, replace it with applicable CooldownOverride (last matching replacement in collection order), multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)]. Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash requiring consumer-side resolution. Stat values 0-100: index = stat value."
                 },
                 "EnergyGainScalar": {
@@ -1164,10 +1189,19 @@
                     "type": "array",
                     "items": {
                         "type": "number",
-                        "minimum": 0
+                        "exclusiveMinimum": 0
                     },
                     "minItems": 101,
                     "maxItems": 101,
+                    "allOf": [
+                        {
+                            "items": [
+                                {
+                                    "const": 1
+                                }
+                            ]
+                        }
+                    ],
                     "description": "Dimensionless cooldown multiplier at each stat value. Start with BaseCooldown in seconds, replace it with applicable CooldownOverride (last matching replacement in collection order), multiply all matching Scalar entries, then multiply by CooldownScalars[min(stat value, 100)]. Requirements select with 0 as wildcard, positive ability hash, or negative subclass hash requiring consumer-side resolution. Stat values 0-100: index = stat value."
                 },
                 "EnergyGainScalar": {
@@ -1347,7 +1381,7 @@
                     },
                     "minItems": 101,
                     "maxItems": 101,
-                    "description": "Values represent the chance of spawning Large Ammo Bricks through the Ammo Meter system when the Weapons stat is enhanced. Stat values 100-200: index = stat value - 100."
+                    "description": "Chance that an ammo brick contains more ammo when the Weapons stat is enhanced. Stat values 100-200: index = stat value - 100."
                 }
             },
             "required": [
@@ -1390,7 +1424,7 @@
                             },
                             "minItems": 101,
                             "maxItems": 101,
-                            "description": "Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100), independent of frame rate. Stat values 0-100: index = stat value."
+                            "description": "Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100). Stat values 0-100: index = stat value."
                         },
                         "HoldJumpHeightMin": {
                             "type": "array",

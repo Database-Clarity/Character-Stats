@@ -69,13 +69,12 @@ export const weaponsSpec: StatSpec = {
         }),
 
         curve('LargeAmmoBrickChance', {
-            help: 'Chance, in %, that the Ammo Meter spawns a Large Ammo Brick, for an enhanced Weapons stat (100–200). Stat 100 means no enhancement.',
+            help: 'Chance, in %, that an ammo brick contains more ammo, for an enhanced Weapons stat (100–200). Stat 100 means no enhancement.',
             domain: ENHANCED_STAT_DOMAIN,
             items: { min: 0 },
-            label: 'Large ammo brick chance (%)',
+            label: 'Increased ammo brick contents chance (%)',
             description:
-                'Values represent the chance of spawning Large Ammo Bricks through the ' +
-                'Ammo Meter system when the Weapons stat is enhanced.',
+                'Chance that an ammo brick contains more ammo when the Weapons stat is enhanced.',
         }),
     ],
 };

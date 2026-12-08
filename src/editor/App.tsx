@@ -1,28 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import { isRecord, statRegistry } from '../core';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { isRecord, movementSpec, statRegistry, type StatSpec } from '../core';
 import type { DataSource, LoadedData } from './data';
-import { EditorProvider, useEditor } from './state/store';
+import { EditorProvider, useEditorSelector } from './state/store';
 import { statFilePath } from './state/paths';
 import {
     adjacentChange,
     changeAffectsStat,
     groupByField,
     identityKey,
+    indexEntityRows,
     type ChangeTarget,
     type EditorChange,
 } from './state/editing';
 import { ManifestProvider, ManifestIcon } from './manifest';
-import { LoginScreen, forgetLogin } from './components/LoginScreen';
-import { StatView, movementViewSpec, type NavigationRequest } from './components/StatView';
-import { PendingChanges } from './components/PendingChanges';
-import { SaveDialog } from './components/SaveDialog';
-import { PublishDialog } from './components/PublishDialog';
+import { LoginScreen } from './components/LoginScreen';
+import { OAuthSession } from './github/oauth';
+import type { NavigationRequest } from './components/StatView';
 import { QuickJump } from './components/QuickJump';
 import { ManifestStatusBadge } from './components/ManifestUI';
 import logo from './assets/clarity-logo.svg';
 import mobility from './assets/mobility.png';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { EditorCrashBoundary, RecoveryDialog, RecoveryGate } from './components/Recovery';
 import type { RecoverySnapshot } from './state/recovery';
 import {
     consumeWheelNavigation,
@@ -57,6 +55,33 @@ function useMediaQuery(query: string) {
     return matches;
 }
 
+const StatView = lazy(() =>
+    import('./components/StatView').then(({ StatView }) => ({ default: StatView })),
+);
+const PendingChanges = lazy(() =>
+    import('./components/PendingChanges').then(({ PendingChanges }) => ({
+        default: PendingChanges,
+    })),
+);
+const SaveDialog = lazy(() =>
+    import('./components/SaveDialog').then(({ SaveDialog }) => ({ default: SaveDialog })),
+);
+const PublishDialog = lazy(() =>
+    import('./components/PublishDialog').then(({ PublishDialog }) => ({ default: PublishDialog })),
+);
+const loadRecovery = () => import('./components/Recovery');
+const EditorCrashBoundary = lazy(() =>
+    loadRecovery().then(({ EditorCrashBoundary }) => ({ default: EditorCrashBoundary })),
+);
+const RecoveryGate = lazy(() =>
+    loadRecovery().then(({ RecoveryGate }) => ({ default: RecoveryGate })),
+);
+const RecoveryDialog = lazy(() =>
+    loadRecovery().then(({ RecoveryDialog }) => ({ default: RecoveryDialog })),
+);
+const movementViewSpec: StatSpec = { ...movementSpec, hash: 0 };
+const openDialog = 'dialog[open], [role="dialog"]:not([hidden])';
+
 const mainNavigationItems = [...statRegistry, movementViewSpec];
 const initialNavigationSelection: EditorNavigationSelection = {
     stat: statRegistry[0]!.name,
@@ -69,15 +94,31 @@ function ConnectionObserver({
 }: {
     onChange(connection: { source: DataSource; loaded: LoadedData }): void;
 }) {
-    const { source, head, originals } = useEditor();
+    const source = useEditorSelector((state) => state.source);
+    const head = useEditorSelector((state) => state.head);
+    const originals = useEditorSelector((state) => state.originals);
     useEffect(() => {
         onChange({ source, loaded: { head, files: originals } });
     }, [source, head, originals, onChange]);
     return null;
 }
 function Workspace({ onDisconnect }: { onDisconnect(): void }) {
-    const state = useEditor(),
-        [navigationSelection, setNavigationSelection] = useState<EditorNavigationSelection>(
+    const source = useEditorSelector((state) => state.source);
+    const values = useEditorSelector((state) => state.values);
+    const originalValues = useEditorSelector((state) => state.originalValues);
+    const itemDrafts = useEditorSelector((state) => state.itemDrafts);
+    const changes = useEditorSelector((state) => state.changes);
+    const hasDirtyFiles = useEditorSelector((state) => state.dirty.length > 0);
+    const hasUnsavedWork = useEditorSelector(
+        (state) =>
+            state.dirty.length > 0 ||
+            Object.keys(state.itemDrafts).length > 0 ||
+            Object.keys(state.drafts).length > 0,
+    );
+    const recoveryError = useEditorSelector((state) => state.recovery.error);
+    const recoveryNotice = useEditorSelector((state) => state.recovery.notice);
+    const dismissRecoveryNotice = useEditorSelector((state) => state.recovery.dismissNotice);
+    const [navigationSelection, setNavigationSelection] = useState<EditorNavigationSelection>(
             initialNavigationSelection,
         ),
         [dialog, setDialog] = useState<'pending' | 'save' | 'publish' | 'jump' | 'recovery' | null>(
@@ -111,11 +152,8 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         direction: null,
         lastNavigation: 0,
     });
-    const accountLabel = state.source.readOnly ? 'Local dev' : state.source.label;
-    function disconnect() {
-        forgetLogin();
-        onDisconnect();
-    }
+    const accountLabel = source.readOnly ? 'Local dev' : source.label;
+    const exitLabel = source.readOnly ? 'Close local data' : 'Sign out';
     function navigateSelection(
         selection: EditorNavigationSelection,
         mode: NavigationMode = 'click',
@@ -130,35 +168,32 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         const tab = ['Fields', ...Object.keys(spec.collections), 'Text'].includes(selection.tab)
             ? selection.tab
             : 'Fields';
-        const file = statFilePath(state.values, stat);
-        if (!file || !isRecord(state.values[file])) {
+        const file = statFilePath(values, stat);
+        if (!file || !isRecord(values[file])) {
             return { stat, tab: 'Fields', itemKey: null };
         }
-        const targetValue = state.values[file];
+        const targetValue = values[file];
         const collectionSpec = spec.collections[tab];
         if (!collectionSpec) return { stat, tab, itemKey: null };
         const idKey = identityKey(collectionSpec),
             currentItems = (Array.isArray(targetValue[tab]) ? targetValue[tab] : []).filter(
                 isRecord,
             ),
-            originalFile = state.originalValues[file],
+            originalFile = originalValues[file],
             originalItems = (
                 isRecord(originalFile) && Array.isArray(originalFile[tab]) ? originalFile[tab] : []
             ).filter(isRecord),
             draftKey = `${file}:${tab}`;
+        const { currentById, savedById } = indexEntityRows(currentItems, originalItems, idKey);
         let itemKey = selection.itemKey;
         if (
             itemKey === 'draft'
-                ? !state.itemDrafts[draftKey]
-                : itemKey !== null &&
-                  !currentItems.some((item) => String(item[idKey]) === itemKey) &&
-                  !originalItems.some((item) => String(item[idKey]) === itemKey)
+                ? !itemDrafts[draftKey]
+                : itemKey !== null && !currentById.has(itemKey) && !savedById.has(itemKey)
         )
             itemKey = null;
         const group = selection.groupMembers;
-        const groupItems = group?.map((id) =>
-            currentItems.find((item) => String(item[idKey]) === id),
-        );
+        const groupItems = group?.map((id) => currentById.get(id));
         const firstGroupItem = groupItems?.[0];
         const groupKey = groupByField(collectionSpec)?.key;
         const validGroup =
@@ -192,7 +227,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         go(change);
     }
     function next(direction: number) {
-        const change = adjacentChange(state.changes, currentChange, direction);
+        const change = adjacentChange(changes, currentChange, direction);
         if (change) goChange(change);
     }
     function selectStat(name: string, mode: NavigationMode = 'click') {
@@ -223,16 +258,11 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         const listener = (event: BeforeUnloadEvent) => {
             event.preventDefault();
         };
-        if (
-            state.dirty.length ||
-            Object.keys(state.itemDrafts).length ||
-            Object.keys(state.drafts).length
-        )
-            window.addEventListener('beforeunload', listener);
+        if (hasUnsavedWork) window.addEventListener('beforeunload', listener);
         return () => window.removeEventListener('beforeunload', listener);
-    }, [state.dirty.length, state.itemDrafts, state.drafts]);
-    const latest = useRef({ next, selectStat, dialog });
-    latest.current = { next, selectStat, dialog };
+    }, [hasUnsavedWork]);
+    const latest = useRef({ next, selectStat, dialog, disconnecting });
+    latest.current = { next, selectStat, dialog, disconnecting };
     useEffect(() => {
         const workspace = workspaceRef.current;
         if (!workspace) return;
@@ -245,10 +275,13 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             if (!active) resetWheelNavigation(statWheelNavigation.current);
         };
         const listener = (event: KeyboardEvent) => {
+            if (
+                latest.current.dialog ||
+                latest.current.disconnecting ||
+                document.querySelector(openDialog)
+            )
+                return;
             updateStatNavigationHighlight(event);
-            // Save, Publish and Recovery may be mid-request; global shortcuts must not unmount them.
-            const modalOpen = ['save', 'publish', 'recovery'].includes(latest.current.dialog ?? '');
-            if (modalOpen) return;
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
                 event.preventDefault();
                 setDialog('jump');
@@ -262,7 +295,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             ) {
                 event.preventDefault();
                 const input = document.querySelector<HTMLInputElement>('[data-collection-search]');
-                if (input) input.focus();
+                if (input?.getClientRects().length) input.focus();
                 else setDialog('jump');
             }
         };
@@ -285,6 +318,12 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
             clearStatNavigation();
         };
         const onWheel = (event: WheelEvent) => {
+            if (
+                latest.current.dialog ||
+                latest.current.disconnecting ||
+                document.querySelector(openDialog)
+            )
+                return;
             if (!hasExactCtrlAltModifiers(event, isComposing.current) || event.deltaY === 0) return;
             event.preventDefault();
             event.stopPropagation();
@@ -339,7 +378,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
     }, []);
     const spec =
         section === 'Movement' ? movementViewSpec : statRegistry.find((s) => s.name === section)!;
-    const file = statFilePath(state.values, section);
+    const file = statFilePath(values, section);
     return (
         <div className="workspace" ref={workspaceRef}>
             <a className="skip-link" href="#main">
@@ -363,20 +402,20 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                     <div className="change-controls">
                         <button
                             className={
-                                state.changes.length
+                                changes.length
                                     ? 'changes-indicator has-changes'
                                     : 'changes-indicator'
                             }
                             onClick={() => setDialog('pending')}
                         >
                             <span aria-hidden="true">◉</span> Changes{' '}
-                            <span className="count-badge">{state.changes.length}</span>
+                            <span className="count-badge">{changes.length}</span>
                         </button>
                         <button
                             className="icon-button"
                             aria-label="Previous change"
                             title="Previous change (Alt+↑)"
-                            disabled={!state.changes.length}
+                            disabled={!changes.length}
                             onClick={() => next(-1)}
                         >
                             ↑
@@ -385,7 +424,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                             className="icon-button"
                             aria-label="Next change"
                             title="Next change (Alt+↓)"
-                            disabled={!state.changes.length}
+                            disabled={!changes.length}
                             onClick={() => next(1)}
                         >
                             ↓
@@ -393,14 +432,14 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                     </div>
                     <button
                         className="primary"
-                        disabled={state.source.readOnly || !state.dirty.length}
+                        disabled={source.readOnly || !hasDirtyFiles}
                         onClick={() => setDialog('save')}
                         title="Writes source edits (sources/, locale/en.json) to the branch, or opens a PR. On master this redeploys the site and sends English text to Crowdin; the data apps download does not change."
                     >
                         Save
                     </button>
                     <button
-                        disabled={state.source.readOnly}
+                        disabled={source.readOnly}
                         onClick={() => setDialog('publish')}
                         title="Regenerates the data apps download (versions/<v>/ and update.json) from committed source edits. On master it also redeploys the site."
                     >
@@ -411,38 +450,34 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                     </div>
                     <RepositoryMenu
                         accountLabel={accountLabel}
-                        sourceLabel={state.source.label}
+                        sourceLabel={source.label}
                         actions={
                             compactShell
                                 ? [
                                       { label: 'Jump…', run: () => setDialog('jump') },
                                       {
                                           label: 'Publish',
-                                          disabled: state.source.readOnly,
+                                          disabled: source.readOnly,
                                           run: () => setDialog('publish'),
                                       },
                                       {
                                           label: 'Previous change',
-                                          disabled: !state.changes.length,
+                                          disabled: !changes.length,
                                           run: () => next(-1),
                                       },
                                       {
                                           label: 'Next change',
-                                          disabled: !state.changes.length,
+                                          disabled: !changes.length,
                                           run: () => next(1),
                                       },
                                   ]
                                 : []
                         }
                         onRecovery={() => setDialog('recovery')}
-                        onSignOut={() => {
-                            if (
-                                state.dirty.length ||
-                                Object.keys(state.itemDrafts).length ||
-                                Object.keys(state.drafts).length
-                            )
-                                setDisconnecting(true);
-                            else disconnect();
+                        exitLabel={exitLabel}
+                        onExit={() => {
+                            if (hasUnsavedWork) setDisconnecting(true);
+                            else onDisconnect();
                         }}
                     />
                 </div>
@@ -478,9 +513,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                     Use arrow keys to move
                 </span>
                 {mainNavigationItems.map((item) => {
-                    const count = state.changes.filter((c) =>
-                        changeAffectsStat(c, item.name),
-                    ).length;
+                    const count = changes.filter((c) => changeAffectsStat(c, item.name)).length;
                     return (
                         <button
                             key={item.name}
@@ -505,7 +538,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                 })}
                 <div className="sidebar-footer">
                     <span className="status-dot" />
-                    {state.source.readOnly ? 'Local · recovery enabled' : 'Connected to GitHub'}
+                    {source.readOnly ? 'Local dev data' : 'Connected to GitHub'}
                     <p className="help">
                         Ctrl K · Quick jump
                         <br />
@@ -516,19 +549,19 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                 </div>
             </nav>
             <main id="main" className="main" tabIndex={-1}>
-                {state.recovery.error && (
+                {recoveryError && (
                     <p role="alert" className="error">
-                        {state.recovery.error}
+                        {recoveryError}
                     </p>
                 )}
-                {state.recovery.notice && (
+                {recoveryNotice && (
                     <p role="status" className="recovery-notice">
-                        <span>{state.recovery.notice}</span>
+                        <span>{recoveryNotice}</span>
                         <button
                             type="button"
                             className="icon-button"
                             aria-label="Dismiss notice"
-                            onClick={state.recovery.dismissNotice}
+                            onClick={dismissRecoveryNotice}
                         >
                             ×
                         </button>
@@ -536,39 +569,57 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                 )}
                 <ValidationPanel onGo={go} />
                 {file ? (
-                    <StatView
-                        key={section}
-                        spec={spec}
-                        file={file}
-                        movement={section === 'Movement'}
-                        request={request}
-                        selection={navigationSelection}
-                        onNavigate={navigateSelection}
-                    />
+                    <Suspense fallback={<p role="status">Loading editor…</p>}>
+                        <StatView
+                            key={section}
+                            spec={spec}
+                            file={file}
+                            movement={section === 'Movement'}
+                            request={request}
+                            selection={navigationSelection}
+                            onNavigate={navigateSelection}
+                        />
+                    </Suspense>
                 ) : (
                     <p className="error">No source file found for {section}.</p>
                 )}
             </main>
-            {dialog === 'pending' && (
-                <PendingChanges onClose={() => setDialog(null)} onGo={goChange} />
-            )}
-            {dialog === 'save' && <SaveDialog onClose={() => setDialog(null)} />}
-            {dialog === 'publish' && <PublishDialog onClose={() => setDialog(null)} />}
-            {dialog === 'jump' && <QuickJump onClose={() => setDialog(null)} onGo={go} />}
-            {dialog === 'recovery' && <RecoveryDialog onClose={() => setDialog(null)} />}
+            <Suspense
+                fallback={
+                    <p className="dialog-loading" role="status">
+                        Loading dialog…
+                    </p>
+                }
+            >
+                {dialog === 'pending' && (
+                    <PendingChanges
+                        onClose={() => setDialog(null)}
+                        onGo={goChange}
+                        onGoDraft={go}
+                    />
+                )}
+                {dialog === 'save' && <SaveDialog onClose={() => setDialog(null)} />}
+                {dialog === 'publish' && <PublishDialog onClose={() => setDialog(null)} />}
+                {dialog === 'jump' && <QuickJump onClose={() => setDialog(null)} onGo={go} />}
+                {dialog === 'recovery' && <RecoveryDialog onClose={() => setDialog(null)} />}
+            </Suspense>
             {disconnecting && (
                 <ConfirmDialog
-                    title="Sign out"
-                    message="Sign out? Unsaved work remains in local recovery on this browser. Use Recovery to discard stored data."
-                    confirmLabel="Sign out"
+                    title={exitLabel}
+                    message="Unsaved work remains in local recovery on this browser. Use Recovery to discard stored data."
+                    confirmLabel={exitLabel}
                     onClose={() => setDisconnecting(false)}
-                    onConfirm={disconnect}
+                    onConfirm={onDisconnect}
                 />
             )}
         </div>
     );
 }
 export default function App() {
+    const [session] = useState(() => new OAuthSession());
+    const [signingOut, setSigningOut] = useState(false);
+    const [signOutError, setSignOutError] = useState('');
+    const [loginScreen, resetLoginScreen] = useState(0);
     const [recovery, setRecovery] = useState<{
         revision: number;
         snapshot?: RecoverySnapshot | undefined;
@@ -578,33 +629,60 @@ export default function App() {
     const [connection, setConnection] = useState<{ source: DataSource; loaded: LoadedData } | null>(
         null,
     );
+    async function signOut() {
+        setSigningOut(true);
+        setSignOutError('');
+        resetLoginScreen((current) => current + 1);
+        setRecovery({ revision: 0 });
+        setConnection(null);
+        try {
+            await session.signOut();
+        } catch (reason) {
+            setSignOutError((reason as Error).message);
+        } finally {
+            setSigningOut(false);
+        }
+    }
     return connection ? (
-        <EditorCrashBoundary
-            key={recovery.revision}
-            source={connection.source}
-            recover={(snapshot) =>
-                setRecovery(({ revision }) => ({ revision: revision + 1, snapshot }))
-            }
-        >
-            <ManifestProvider>
-                <EditorProvider
-                    source={connection.source}
-                    loaded={connection.loaded}
-                    snapshot={recovery.snapshot}
-                >
-                    <ConnectionObserver onChange={setConnection} />
-                    <RecoveryGate>
-                        <Workspace
-                            onDisconnect={() => {
-                                setRecovery({ revision: 0 });
-                                setConnection(null);
-                            }}
-                        />
-                    </RecoveryGate>
-                </EditorProvider>
-            </ManifestProvider>
-        </EditorCrashBoundary>
+        <Suspense fallback={<p role="status">Opening workspace…</p>}>
+            <EditorCrashBoundary
+                key={recovery.revision}
+                source={connection.source}
+                recover={(snapshot) =>
+                    setRecovery(({ revision }) => ({ revision: revision + 1, snapshot }))
+                }
+            >
+                <ManifestProvider>
+                    <EditorProvider
+                        source={connection.source}
+                        loaded={connection.loaded}
+                        snapshot={recovery.snapshot}
+                    >
+                        <ConnectionObserver onChange={setConnection} />
+                        <RecoveryGate>
+                            <Workspace
+                                onDisconnect={() => {
+                                    if (connection.source.readOnly) {
+                                        setRecovery({ revision: 0 });
+                                        setConnection(null);
+                                    } else {
+                                        void signOut();
+                                    }
+                                }}
+                            />
+                        </RecoveryGate>
+                    </EditorProvider>
+                </ManifestProvider>
+            </EditorCrashBoundary>
+        </Suspense>
     ) : (
-        <LoginScreen onLoad={(source, loaded) => setConnection({ source, loaded })} />
+        <LoginScreen
+            key={loginScreen}
+            session={session}
+            signingOut={signingOut}
+            signOutError={signOutError}
+            onSignOut={() => void signOut()}
+            onLoad={(source, loaded) => setConnection({ source, loaded })}
+        />
     );
 }

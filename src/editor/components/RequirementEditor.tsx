@@ -1,13 +1,23 @@
 import { useContext, useRef, useState, type KeyboardEvent } from 'react';
 import { validateField, type FieldSpec } from '../../core';
+import { useEditor } from '../state/store';
 import { useManifest } from '../manifest';
-import { editRequirement, equal, revertRequirementTable, toggleParallel } from '../state/editing';
+import {
+    editRequirement,
+    equal,
+    revertRequirementTable,
+    numericDefault,
+    toggleParallel,
+} from '../state/editing';
 import { HashIdentity } from './ManifestUI';
 import { duplicateNameNotes, filterPickerGroups } from './manifestHelpers';
 import { DraftValidationContext, issuesVisible } from './draftValidation';
 import { Modal } from './Modal';
 import { numberStep } from './numberStep';
 import { NumberInput } from './NumberInput';
+
+type ColumnCache = Map<string, Map<unknown, unknown>>;
+const requirementSessions = new WeakMap<object, Map<string, ColumnCache>>();
 
 export function RequirementEditor({
     field,
@@ -17,6 +27,7 @@ export function RequirementEditor({
     abilities,
     onChange,
     fieldPrefix = '',
+    scope,
 }: {
     field: FieldSpec;
     fields: readonly FieldSpec[];
@@ -25,7 +36,29 @@ export function RequirementEditor({
     abilities: Record<string, unknown>[];
     onChange(value: Record<string, unknown>): void;
     fieldPrefix?: string;
+    scope?: string;
 }) {
+    const { dispatch } = useEditor();
+    const cacheRef = useRef<ColumnCache>(new Map());
+    const [removed, setRemoved] = useState<{
+        hash: unknown;
+        index: number;
+        values: Map<string, unknown>;
+    }>();
+    function columnCache() {
+        if (!scope) return cacheRef.current;
+        let session = requirementSessions.get(dispatch);
+        if (!session) {
+            session = new Map();
+            requirementSessions.set(dispatch, session);
+        }
+        let cache = session.get(scope);
+        if (!cache) {
+            cache = new Map();
+            session.set(scope, cache);
+        }
+        return cache;
+    }
     const { subclasses, search } = useManifest();
     const draftValidation = useContext(DraftValidationContext);
     const [picker, setPicker] = useState(false);
@@ -45,6 +78,54 @@ export function RequirementEditor({
     );
     const parallel = fields.filter((f) => f.lengthOf === field.key);
     const tableChanged = [field, ...parallel].some((f) => !equal(value[f.key], saved[f.key]));
+    function setColumn(column: FieldSpec, enabled: boolean) {
+        const cache = columnCache();
+        const active = value[column.key];
+        if (!enabled && Array.isArray(active)) {
+            const remembered = new Map(cache.get(column.key));
+            requirements.forEach((hash, index) => remembered.set(hash, active[index]));
+            cache.set(column.key, remembered);
+        }
+        const next = toggleParallel(value, column, enabled);
+        const previous = cache.get(column.key);
+        if (enabled && previous)
+            next[column.key] = requirements.map(
+                (hash) => previous.get(hash) ?? numericDefault(column, true),
+            );
+        onChange(next);
+    }
+    function remove(index: number) {
+        const cells = new Map<string, unknown>();
+        for (const column of parallel) {
+            const active = value[column.key];
+            if (Array.isArray(active)) cells.set(column.key, active[index]);
+        }
+        setRemoved({ hash: requirements[index], index, values: cells });
+        onChange(editRequirement(value, fields, field.key, { type: 'remove', index }));
+    }
+    function undoRemove() {
+        if (!removed || requirements.includes(removed.hash)) return;
+        const next = { ...value };
+        const position = Math.min(removed.index, requirements.length);
+        const rows = [...requirements];
+        rows.splice(position, 0, removed.hash);
+        next[field.key] = rows;
+        for (const column of parallel) {
+            const active = value[column.key];
+            if (!Array.isArray(active)) continue;
+            const cells = [...active];
+            cells.splice(
+                position,
+                0,
+                removed.values.get(column.key) ??
+                    columnCache().get(column.key)?.get(removed.hash) ??
+                    numericDefault(column, true),
+            );
+            next[column.key] = cells;
+        }
+        onChange(next);
+        setRemoved(undefined);
+    }
     function subclassItems() {
         const entries = subclasses(),
             notes = duplicateNameNotes(entries);
@@ -74,7 +155,13 @@ export function RequirementEditor({
             : []),
     ];
     function add(hash: number) {
-        onChange(editRequirement(value, fields, field.key, { type: 'add', hash }));
+        const next = editRequirement(value, fields, field.key, { type: 'add', hash });
+        for (const column of parallel) {
+            const cells = next[column.key];
+            const previous = columnCache().get(column.key)?.get(hash);
+            if (Array.isArray(cells) && previous !== undefined) cells[cells.length - 1] = previous;
+        }
+        onChange(next);
     }
     const added = new Set(requirements);
     const manualHash = Number(manual);
@@ -114,9 +201,11 @@ export function RequirementEditor({
                         className="revert-field"
                         aria-label="Revert requirements table"
                         title="Revert requirements table"
-                        onClick={() =>
-                            onChange(revertRequirementTable(value, fields, field.key, saved))
-                        }
+                        onClick={() => {
+                            columnCache().clear();
+                            setRemoved(undefined);
+                            onChange(revertRequirementTable(value, fields, field.key, saved));
+                        }}
                     >
                         <span className="modified-dot" /> ↶
                     </button>
@@ -148,11 +237,7 @@ export function RequirementEditor({
                                             <input
                                                 type="checkbox"
                                                 checked={value[f.key] !== undefined}
-                                                onChange={(e) =>
-                                                    onChange(
-                                                        toggleParallel(value, f, e.target.checked),
-                                                    )
-                                                }
+                                                onChange={(e) => setColumn(f, e.target.checked)}
                                             />
                                             {f.label ?? f.key}
                                         </label>
@@ -162,7 +247,13 @@ export function RequirementEditor({
                         </thead>
                         <tbody>
                             {requirements.map((hash, index) => (
-                                <tr key={index}>
+                                <tr
+                                    key={
+                                        requirements.indexOf(hash) === index
+                                            ? String(hash)
+                                            : String(hash) + ':' + index
+                                    }
+                                >
                                     <td>
                                         <div className="requirement-row">
                                             <span className="mono muted">{index}</span>
@@ -224,19 +315,7 @@ export function RequirementEditor({
                                                 <button
                                                     className="icon-button danger"
                                                     aria-label={`Remove requirement ${index}`}
-                                                    onClick={() =>
-                                                        onChange(
-                                                            editRequirement(
-                                                                value,
-                                                                fields,
-                                                                field.key,
-                                                                {
-                                                                    type: 'remove',
-                                                                    index,
-                                                                },
-                                                            ),
-                                                        )
-                                                    }
+                                                    onClick={() => remove(index)}
                                                 >
                                                     ×
                                                 </button>
@@ -244,7 +323,10 @@ export function RequirementEditor({
                                         </div>
                                     </td>
                                     {parallel.map((f) => (
-                                        <td key={f.key} data-field={`${fieldPrefix}${f.key}`}>
+                                        <td
+                                            key={f.key}
+                                            data-field={fieldPrefix + f.key + '.' + index}
+                                        >
                                             {Array.isArray(value[f.key]) ? (
                                                 <NumberInput
                                                     inputMode={
@@ -274,11 +356,7 @@ export function RequirementEditor({
                                                             ...value,
                                                             [f.key]: (value[f.key] as number[]).map(
                                                                 (n, i) =>
-                                                                    i === index
-                                                                        ? raw === ''
-                                                                            ? NaN
-                                                                            : Number(raw)
-                                                                        : n,
+                                                                    i === index ? Number(raw) : n,
                                                             ),
                                                         })
                                                     }
@@ -294,6 +372,11 @@ export function RequirementEditor({
                     </table>
                 </div>
             </div>
+            {removed && (
+                <button disabled={requirements.includes(removed.hash)} onClick={undoRemove}>
+                    Undo requirement removal
+                </button>
+            )}
             {shown
                 .flatMap(({ issues }) => issues)
                 .map((issue, i) => (

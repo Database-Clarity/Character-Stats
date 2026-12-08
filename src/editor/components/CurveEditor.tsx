@@ -1,17 +1,16 @@
-import { useId, useState } from 'react';
-import {
-    expandCurve,
-    isRecord,
-    validateField,
-    type Curve,
-    type CurveSegment,
-    type FieldSpec,
-} from '../../core';
+import { useId, useMemo, useState } from 'react';
+import { expandCurve, isRecord, validateField, type Curve, type FieldSpec } from '../../core';
 import { Collapse, FieldHelp, FieldName, fieldHelpText } from './EditorPrimitives';
 import CurveModeToggle from './CurveModeToggle';
 import CurvePlot from './CurvePlot';
 import SegmentList from './SegmentList';
-import { convertCurve, type CurveMode } from './curveValuesConversion';
+import {
+    alternateCurveFormats,
+    isEditableSegment,
+    convertCurve,
+    type CurveMode,
+} from './curveValuesConversion';
+import { numericDefault } from '../state/editing';
 import { numberStep } from './numberStep';
 import { NumberInput } from './NumberInput';
 import { changedValueIndices } from './curveChanges';
@@ -33,9 +32,16 @@ export function CurveEditor({
 }) {
     const id = useId(),
         domain = spec.domain!;
-    const [compare, setCompare] = useState(false),
-        [message, setMessage] = useState(''),
-        [previous, setPrevious] = useState<unknown>();
+    const [showSaved, setCompare] = useState(false),
+        [message, setMessage] = useState('');
+    const hasSaved =
+        isRecord(saved) && (Array.isArray(saved.Values) || Array.isArray(saved.Segments));
+    const compare = hasSaved && showSaved;
+    function update(next: unknown) {
+        if (isRecord(next) && isRecord(value) && alternateCurveFormats.has(value))
+            alternateCurveFormats.set(next, alternateCurveFormats.get(value));
+        onChange(next);
+    }
     function samples(input: unknown): number[] {
         try {
             return expandCurve(input as Curve, domain);
@@ -43,20 +49,41 @@ export function CurveEditor({
             return [];
         }
     }
-    const current = samples(value),
-        original = compare ? samples(saved) : [];
+    const current = useMemo(() => samples(value), [value, domain]),
+        original = useMemo(() => (compare ? samples(saved) : []), [compare, saved, domain]);
     const precision =
         isRecord(value) && typeof value.Round === 'number' ? value.Round : (spec.precision ?? 3);
     const segmented = isRecord(value) && Array.isArray(value.Segments);
-    const segments = segmented ? (value.Segments as CurveSegment[]) : [];
+    const segments = segmented ? (value.Segments as unknown[]) : [];
+    const plotSegments = useMemo(
+        () => (segmented ? (value.Segments as unknown[]).filter(isEditableSegment) : undefined),
+        [segmented, value],
+    );
+    const plot = useMemo(
+        () =>
+            Array.from({ length: domain[1] - domain[0] + 1 }, (_, i) => ({
+                x: domain[0] + i,
+                current: current[i],
+                saved: original[i],
+            })),
+        [domain, current, original],
+    );
     const issues = validateField(spec, value);
+    const raw = isRecord(value) && Array.isArray(value.Values) ? value.Values : undefined;
+    const cells = raw
+        ? Array.from(
+              { length: Math.max(domain[1] - domain[0] + 1, raw.length) },
+              (_, index) => raw[index],
+          )
+        : current;
+    const ready = segmented || raw !== undefined;
     const changedValues = changedValueIndices(
         saved,
         isRecord(value) && Array.isArray(value.Values) ? value.Values : [],
     );
 
-    function setSegments(next: CurveSegment[]) {
-        onChange({
+    function setSegments(next: unknown[]) {
+        update({
             Domain: domain,
             ...(isRecord(value) && typeof value.Round === 'number' ? { Round: value.Round } : {}),
             Segments: next,
@@ -65,12 +92,15 @@ export function CurveEditor({
 
     function mode(next: CurveMode) {
         try {
-            const result = convertCurve(value, next, domain, [previous, saved]);
+            const result = convertCurve(value, next, domain, [
+                isRecord(value) ? alternateCurveFormats.get(value) : undefined,
+                saved,
+            ]);
             if (!('curve' in result)) {
                 setMessage(`Cannot convert to Segments without losing precision: ${result.reason}`);
                 return;
             }
-            setPrevious(value);
+            alternateCurveFormats.set(result.curve, value);
             onChange(result.curve);
             setMessage('');
         } catch (error) {
@@ -83,7 +113,7 @@ export function CurveEditor({
         const next = { ...value };
         if (round === undefined) delete next.Round;
         else next.Round = round;
-        onChange(next);
+        update(next);
     }
 
     return (
@@ -102,28 +132,47 @@ export function CurveEditor({
                 </>
             }
         >
-            <CurveModeToggle
-                segmented={segmented}
-                round={isRecord(value) ? String(value.Round ?? '') : ''}
-                compare={compare}
-                fieldLabel={spec.label ?? spec.key}
-                onModeChange={mode}
-                onRoundChange={setRound}
-                onCompareChange={setCompare}
-            />
+            {!ready && (
+                <button
+                    onClick={() =>
+                        setSegments([
+                            {
+                                Type: 'Constant',
+                                From: domain[0],
+                                To: domain[1],
+                                Value: numericDefault(spec, true),
+                            },
+                        ])
+                    }
+                >
+                    Create curve
+                </button>
+            )}
+            {ready && (
+                <CurveModeToggle
+                    segmented={segmented}
+                    round={isRecord(value) ? String(value.Round ?? '') : ''}
+                    compare={compare}
+                    hasSaved={hasSaved}
+                    roundChanged={
+                        isRecord(value) &&
+                        value.Round !== (isRecord(saved) ? saved.Round : undefined)
+                    }
+                    fieldLabel={spec.label ?? spec.key}
+                    onModeChange={mode}
+                    onRoundChange={setRound}
+                    onCompareChange={setCompare}
+                />
+            )}
             <p className="help curve-description sr-only">{fieldHelpText(spec)}</p>
             <CurvePlot
-                plot={Array.from({ length: domain[1] - domain[0] + 1 }, (_, i) => ({
-                    x: domain[0] + i,
-                    current: current[i],
-                    saved: original[i],
-                }))}
+                plot={plot}
                 domain={domain}
                 compare={compare}
                 fieldLabel={spec.label ?? spec.key}
                 {...(spec.reciprocalLabel ? { reciprocalLabel: spec.reciprocalLabel } : {})}
-                {...(segmented ? { segments } : {})}
-                onCompareChange={setCompare}
+                {...(plotSegments ? { segments: plotSegments } : {})}
+                {...(hasSaved ? { onCompareChange: setCompare } : {})}
             />
             {segmented ? (
                 <SegmentList
@@ -139,30 +188,24 @@ export function CurveEditor({
                 />
             ) : (
                 <div className="raw-values">
-                    {(isRecord(value) && Array.isArray(value.Values) ? value.Values : current).map(
-                        (n, i) => (
-                            <label key={i}>
-                                {domain[0] + i}
-                                <NumberInput
-                                    data-changed={changedValues.has(i) || undefined}
-                                    step={numberStep(n, { ...spec, precision })}
-                                    aria-label={`${spec.label ?? spec.key} value ${domain[0] + i}`}
-                                    constraints={spec.items}
-                                    value={Number.isFinite(n) ? Number(n) : ''}
-                                    onChangeValue={(raw) =>
-                                        onChange({
-                                            Values: (isRecord(value) && Array.isArray(value.Values)
-                                                ? value.Values
-                                                : current
-                                            ).map((v, j) =>
-                                                i === j ? (raw === '' ? NaN : Number(raw)) : v,
-                                            ),
-                                        })
-                                    }
-                                />
-                            </label>
-                        ),
-                    )}
+                    {cells.map((n, i) => (
+                        <label key={i}>
+                            {domain[0] + i}
+                            <NumberInput
+                                data-changed={changedValues.has(i) || undefined}
+                                step={numberStep(n, { ...spec, precision })}
+                                aria-label={`${spec.label ?? spec.key} value ${domain[0] + i}`}
+                                constraints={spec.items}
+                                aria-invalid={!Number.isFinite(n) || undefined}
+                                value={Number.isFinite(n) ? Number(n) : ''}
+                                onChangeValue={(raw) =>
+                                    update({
+                                        Values: cells.map((v, j) => (i === j ? Number(raw) : v)),
+                                    })
+                                }
+                            />
+                        </label>
+                    ))}
                 </div>
             )}
             {message && (

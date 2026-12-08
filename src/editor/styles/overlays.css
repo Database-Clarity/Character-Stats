@@ -21,7 +21,7 @@ dialog::backdrop {
     border-bottom: 1px solid var(--border);
     position: sticky;
     top: -16px;
-    z-index: 5;
+    z-index: var(--layer-dialog-header);
     background: #191c22;
 }
 .dialog-heading h2 {
@@ -62,12 +62,12 @@ dialog::backdrop {
     margin: 0;
 }
 .change-row strong {
-    font-size: 12px;
+    font-size: var(--text-label);
 }
 .change-values {
     display: flex;
     gap: 8px;
-    font-size: 10px;
+    font-size: var(--text-caption);
     color: var(--muted);
     margin-top: 4px;
 }
@@ -78,7 +78,7 @@ dialog::backdrop {
     max-width: 46%;
 }
 .diff {
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     background: #111419;
     padding: 8px;
     max-height: 400px;
@@ -131,12 +131,12 @@ dialog::backdrop {
 .picker-results h3,
 .picker-results h4 {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--text-label-sm);
     padding: 8px;
     background: #20242a;
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: var(--layer-control);
     margin: 0;
     width: 100%;
 }
@@ -147,7 +147,7 @@ progress {
 .login {
     width: min(560px, calc(100vw - 32px));
     margin: 5vh auto;
-    background: #191c21;
+    background: var(--surface-subtle);
     border: 1px solid var(--border);
     border-radius: 4px;
     padding: 24px;
@@ -158,17 +158,21 @@ progress {
 .login h1 {
     font-size: 16px;
 }
-.login details {
-    color: var(--muted);
-    font-size: 12px;
-    margin: 12px 0;
+.login-account {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
 }
-.login details ul {
-    padding-left: 20px;
-    line-height: 20px;
+.login-account img {
+    border-radius: 50%;
+}
+.login-sign-out {
+    margin-left: auto;
+    text-decoration: underline;
 }
 .login label {
-    font-size: 12px;
+    font-size: var(--text-label);
 }
 .local-button {
     margin-top: 16px;
@@ -191,7 +195,7 @@ progress {
     top: -100px;
     background: var(--panel);
     padding: 8px;
-    z-index: 100;
+    z-index: var(--layer-floating);
 }
 .skip-link:focus {
     top: 8px;

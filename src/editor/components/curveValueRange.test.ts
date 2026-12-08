@@ -41,6 +41,19 @@ describe('niceValueAxis', () => {
         expect(ticks).toEqual([0, 0.2, 0.4, 0.6, 0.8]);
     });
 
+    it.each([
+        [1, 1 + 1e-12],
+        [1.7e308, 1.7e308],
+        [-1.7e308, 1.7e308],
+    ])('bounds finite ticks for extreme or very narrow ranges (%s, %s)', (first, last) => {
+        const axis = niceValueAxis([first, last]);
+        expect(axis.min).toBeLessThan(axis.max);
+        expect(axis.min).toBeLessThanOrEqual(first);
+        expect(axis.max).toBeGreaterThanOrEqual(last);
+        expect(axis.ticks.length).toBeLessThanOrEqual(26);
+        expect(axis.ticks.every(Number.isFinite)).toBe(true);
+    });
+
     it('labels flat curves around their value', () => {
         expect(niceValueAxis([1, 1]).ticks).toEqual([0, 0.5, 1, 1.5, 2]);
         expect(niceValueAxis([]).ticks).toEqual([0, 0.25, 0.5, 0.75, 1]);

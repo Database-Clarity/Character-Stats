@@ -25,7 +25,7 @@ export interface ManifestSearchIndex {
 export type ManifestStatus =
     | { state: 'disabled'; reason: string }
     | { state: 'loading'; step: string; progress?: number }
-    | { state: 'ready'; version: string }
+    | { state: 'ready'; version: string; refreshing?: boolean; refreshError?: string }
     | { state: 'error'; error: string };
 
 export interface ManifestWorkerRequest {
@@ -36,7 +36,10 @@ export interface ManifestWorkerRequest {
 
 export type ManifestWorkerResponse =
     | { type: 'progress'; status: Extract<ManifestStatus, { state: 'loading' }> }
+    | { type: 'cached'; version: string; index: ManifestSearchIndex }
     | { type: 'ready'; version: string; index: ManifestSearchIndex }
+    | { type: 'current'; version: string }
+    | { type: 'done' }
     | { type: 'error'; error: string };
 
 export interface ManifestLoadResult {

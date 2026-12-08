@@ -27,6 +27,7 @@ export const identityKey = (spec: EntitySpec) =>
     spec.uniqueKey ?? spec.fields.find((f) => f.kind === 'hash')?.key ?? 'Name';
 
 export interface EntityRow {
+    key?: string;
     item: Record<string, unknown>;
     deleted: boolean;
     old: Record<string, unknown> | undefined;
@@ -54,7 +55,7 @@ export function groupSnapshot(
     idKey: string,
     field: string,
 ): Map<string, unknown> {
-    return new Map(rows.map((row) => [String(row.item[idKey]), row.item[field]]));
+    return new Map(rows.map((row) => [row.key ?? String(row.item[idKey]), row.item[field]]));
 }
 
 export interface GroupSnapshot {
@@ -124,14 +125,55 @@ export function updateEntityGroupField(
     field: string,
     valueForMember: (item: Record<string, unknown>) => unknown,
 ): Record<string, unknown>[] {
+    const indexed = entityRowKeys(items, idKey);
     const ids = new Set(memberIds);
     if (ids.size !== memberIds.length || ids.size === 0)
         throw new Error('An ability group must contain distinct member identities');
-    const matched = items.filter((item) => ids.has(String(item[idKey])));
-    if (matched.length !== ids.size) throw new Error('An ability group member no longer exists');
-    return items.map((item) =>
-        ids.has(String(item[idKey])) ? updateNestedField(item, field, valueForMember(item)) : item,
+    if (memberIds.some((id) => !indexed.has(id)))
+        throw new Error('An ability group member no longer exists');
+    return items.map((item) => {
+        if (!ids.has(entityRowKey(item, idKey))) return item;
+        return replaceEntityRow(item, updateNestedField(item, field, valueForMember(item)));
+    });
+}
+
+const rowKeys = new WeakMap<Record<string, unknown>, string>();
+const rowBaselines = new WeakMap<Record<string, unknown>, Record<string, unknown>>();
+let nextRowId = 0;
+
+export function entityRowKey(item: Record<string, unknown>, idKey: string): string {
+    return rowKeys.get(item) ?? String(item[idKey]);
+}
+
+/** Keep an edited row's navigation key independent of its mutable source identity. */
+export function replaceEntityRow(item: Record<string, unknown>, next: Record<string, unknown>) {
+    const key = rowKeys.get(item);
+    if (key !== undefined) rowKeys.set(next, key);
+    const original = rowBaselines.get(item);
+    if (original) rowBaselines.set(next, original);
+    return next;
+}
+
+export function entityRowKeys(items: readonly Record<string, unknown>[], idKey: string) {
+    const reserved = new Set(
+        items.flatMap((item) => {
+            const key = rowKeys.get(item);
+            return key === undefined ? [] : [key];
+        }),
     );
+    const byId = new Map<string, Record<string, unknown>>();
+    for (const item of items) {
+        const existing = rowKeys.get(item);
+        let key = existing ?? String(item[idKey]);
+        if (key === 'draft' || byId.has(key) || (existing === undefined && reserved.has(key))) {
+            do {
+                key = '@row-' + ++nextRowId;
+            } while (byId.has(key) || reserved.has(key));
+        }
+        rowKeys.set(item, key);
+        byId.set(key, item);
+    }
+    return byId;
 }
 
 export function indexEntityRows(
@@ -139,18 +181,52 @@ export function indexEntityRows(
     saved: Record<string, unknown>[],
     idKey: string,
 ) {
-    const currentById = new Map(items.map((item) => [String(item[idKey]), item]));
-    const savedById = new Map(saved.map((item) => [String(item[idKey]), item]));
+    const originalById = entityRowKeys(saved, idKey);
+    const currentById = entityRowKeys(items, idKey);
+    const savedById = new Map<string, Record<string, unknown>>();
+    const unmatched = new Map(originalById);
+    const originalKeys = new Map([...originalById].map(([key, item]) => [item, key]));
+    const originalHashes = new Map(
+        [...originalById].map(([key, item]) => [String(item[idKey]), key]),
+    );
+    function match(
+        workingKey: string,
+        item: Record<string, unknown>,
+        savedKey: string | undefined,
+    ) {
+        const original = savedKey === undefined ? undefined : unmatched.get(savedKey);
+        if (!original) return;
+        savedById.set(workingKey, original);
+        rowBaselines.set(item, original);
+        unmatched.delete(savedKey!);
+    }
+    for (const [key, item] of currentById) {
+        const prior = rowBaselines.get(item);
+        if (prior) match(key, item, originalKeys.get(prior));
+    }
+    for (const [key, item] of currentById) {
+        if (savedById.has(key)) continue;
+        const hashKey = originalHashes.get(String(item[idKey]));
+        const savedItem = hashKey === undefined ? undefined : unmatched.get(hashKey);
+        // After a commit, edited hashes can swap positions in the newly parsed originals.
+        if (hashKey !== key && savedItem && sameValue(item, savedItem)) match(key, item, hashKey);
+    }
+    for (const [key, item] of currentById) {
+        if (!savedById.has(key)) match(key, item, key);
+    }
+    for (const [key, item] of currentById) {
+        if (!savedById.has(key)) match(key, item, originalHashes.get(String(item[idKey])));
+    }
     const rows: EntityRow[] = [
-        ...items.map((item) => ({
+        ...[...currentById].map(([key, item]) => ({
+            key,
             item,
             deleted: false,
-            old: savedById.get(String(item[idKey])),
+            old: savedById.get(key),
         })),
-        ...saved
-            .filter((item) => !currentById.has(String(item[idKey])))
-            .map((item) => ({ item, deleted: true, old: item })),
+        ...[...unmatched].map(([key, item]) => ({ key, item, deleted: true, old: item })),
     ];
+    for (const [key, item] of unmatched) savedById.set(key, item);
     return { currentById, savedById, rows };
 }
 
@@ -255,6 +331,43 @@ export function updateNestedField(
     }
     return result;
 }
+/** Match reorderable nested rows by their registry identity when each side has one match. */
+export function savedNestedRow(
+    rows: readonly unknown[],
+    saved: readonly unknown[],
+    row: Record<string, unknown>,
+    key: string | undefined,
+    index: number,
+): Record<string, unknown> | undefined {
+    if (!key) return isRecord(saved[index]) ? saved[index] : undefined;
+    const matches = (entry: unknown): entry is Record<string, unknown> =>
+        isRecord(entry) && row[key] !== undefined && entry[key] === row[key];
+    if (rows.filter(matches).length !== 1) return undefined;
+    const originals = saved.filter(matches);
+    return originals.length === 1 ? originals[0] : undefined;
+}
+
+export function updateParallelArrays(
+    row: Record<string, unknown>,
+    fields: readonly FieldSpec[],
+    key: string,
+    values: number[],
+    removedIndex?: number,
+): Record<string, unknown> {
+    const next = { ...row, [key]: values };
+    const previous = row[key];
+    if (removedIndex === undefined && Array.isArray(previous) && previous.length === values.length)
+        return next;
+    for (const field of fields) {
+        const parallel = row[field.key];
+        if (field.lengthOf !== key || !Array.isArray(parallel)) continue;
+        const remaining = [...parallel];
+        if (removedIndex !== undefined) remaining.splice(removedIndex, 1);
+        next[field.key] = values.map((value, index) => remaining[index] ?? value);
+    }
+    return next;
+}
+
 export function createItemDraft(
     spec: EntitySpec,
     _items: Record<string, unknown>[],
@@ -462,8 +575,11 @@ export function collectChanges(
             const key = identityKey(entity);
             const oldItems = (Array.isArray(saved[tab]) ? saved[tab] : []).filter(isRecord);
             const newItems = (Array.isArray(value[tab]) ? value[tab] : []).filter(isRecord);
-            const oldMap = new Map(oldItems.map((item) => [String(item[key]), item]));
-            const newMap = new Map(newItems.map((item) => [String(item[key]), item]));
+            const { currentById: newMap, savedById: oldMap } = indexEntityRows(
+                newItems,
+                oldItems,
+                key,
+            );
             for (const id of new Set([...oldMap.keys(), ...newMap.keys()])) {
                 const old = oldMap.get(id),
                     next = newMap.get(id),
@@ -535,11 +651,12 @@ export function issueTarget(
     if (head !== undefined && entity) {
         const items = source[head];
         const item = Array.isArray(items) ? items[Number(index)] : undefined;
+        if (Array.isArray(items)) entityRowKeys(items.filter(isRecord), identityKey(entity));
         return isRecord(item)
             ? {
                   stat: spec.name,
                   tab: head,
-                  itemKey: String(item[identityKey(entity)]),
+                  itemKey: entityRowKey(item, identityKey(entity)),
                   field: below.join('.'),
               }
             : { stat: spec.name, tab: head, field: '' };

@@ -4,6 +4,10 @@ export interface Repository {
     name: string;
     branch: string;
 }
+export interface TokenProvider {
+    getToken(): Promise<string>;
+    refreshToken(rejectedToken: string): Promise<string>;
+}
 interface FileEntry {
     type: string;
     path: string;
@@ -91,11 +95,11 @@ export function describeFailure(info: FailureInfo, now = new Date()): string {
         return `${prefix}: Rate limit reached. ${when}`;
     }
     if (status === 401)
-        return `${prefix}: The token is invalid or has expired. Create a new token and connect again.`;
+        return `${prefix}: Your GitHub session is invalid or has expired. Sign in again with GitHub.`;
     if (status === 403 && /resource not accessible/i.test(message))
-        return `${prefix}: ${message}. The token needs Contents (read and write), Pull requests and Actions (read and write) access to this repository, and the organization may need to approve it.`;
+        return `${prefix}: Check that the GitHub App is installed on this repository with Contents, Pull requests and Actions write access, and that your account has access.`;
     if (status === 404)
-        return `${prefix}: Not found. The repository, branch or file does not exist, or the token has no access to it.`;
+        return `${prefix}: Not found. The repository, branch or file does not exist, or the GitHub App has no access to it.`;
     return `${prefix}: ${message}`;
 }
 
@@ -114,32 +118,38 @@ function stringField(value: Record<string, unknown>, key: string, description: s
     return field;
 }
 
-/** Deliberately small REST client; the token never leaves api.github.com. */
+/** Sends the access token only to GitHub's REST API. */
 export class GitHubClient {
     constructor(
-        private readonly token: string,
+        private readonly tokens: TokenProvider,
         readonly repo: Repository,
     ) {}
     private async request(path: string, method = 'GET', body?: unknown): Promise<unknown> {
-        let response: Response;
-        try {
-            response = await fetch(
-                `https://api.github.com/repos/${encodeURIComponent(this.repo.owner)}/${encodeURIComponent(this.repo.name)}/${path}`,
-                {
+        const url = `https://api.github.com/repos/${encodeURIComponent(this.repo.owner)}/${encodeURIComponent(this.repo.name)}/${path}`;
+        const json = body === undefined ? undefined : JSON.stringify(body);
+        const send = async (token: string) => {
+            try {
+                return await fetch(url, {
                     method,
                     cache: 'no-store',
                     headers: {
-                        Authorization: `Bearer ${this.token}`,
+                        Authorization: `Bearer ${token}`,
                         Accept: 'application/vnd.github+json',
                         'X-GitHub-Api-Version': '2022-11-28',
-                        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+                        ...(json === undefined ? {} : { 'Content-Type': 'application/json' }),
                     },
-                    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-                },
-            );
-        } catch (error) {
-            if (error instanceof TypeError) throw new NetworkError();
-            throw error;
+                    ...(json === undefined ? {} : { body: json }),
+                });
+            } catch (error) {
+                if (error instanceof TypeError) throw new NetworkError();
+                throw error;
+            }
+        };
+        const token = await this.tokens.getToken();
+        let response = await send(token);
+        if (response.status === 401) {
+            await response.body?.cancel().catch(() => undefined);
+            response = await send(await this.tokens.refreshToken(token));
         }
         if (!response.ok) {
             const detail: unknown = await response.json().catch(() => undefined);
@@ -164,7 +174,7 @@ export class GitHubClient {
         return payload;
     }
     forBranch(branch: string) {
-        return new GitHubClient(this.token, { ...this.repo, branch });
+        return new GitHubClient(this.tokens, { ...this.repo, branch });
     }
     private contentPath(path: string): string {
         return path.split('/').map(encodeURIComponent).join('/');
