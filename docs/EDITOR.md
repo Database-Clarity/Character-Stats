@@ -33,8 +33,12 @@ fixed shape per screen width:
 - **700–1023px:** rail, list and editor. The editor header's second line shows a one-line context
   result (for example *PvE · Class 100 · 42.21 s · 3 overrides*); select it to open the full context
   as a sheet at the bottom of the screen, and close the sheet with its × or Esc.
-- **Phones and landscape phones:** one column. The stat strip and tabs scroll away with the page;
-  only the item header (with **‹ List**, the name and the context result) stays at the top. A
+- **Phones and landscape phones:** one column. The top bar shows the Clarity logo, the data source
+  (**Local dev** or the repository name) and the Manifest state. The stat strip shows every stat's
+  icon above its full name; on the narrowest screens it scrolls sideways rather than cut a name.
+  The stat strip and tabs scroll away with the page; only the item header stays at the top. On a
+  phone held upright it has two rows: **‹ List** with **‹ ›** and **⋯**, then the full item name
+  (wrapping rather than cut off) with the context result under it. A
   collection shows either its list or the selected item; use **‹ List** or browser Back to return.
   A bottom bar of five equal slots, **Jump**, **Issues** (or **Valid**), **Changes**, **Save** and
   **More**, hides while you type, so it never covers the on-screen keyboard; it fits a 320px screen.
@@ -77,7 +81,7 @@ Dialogs return focus to their opener when it is still on the page;
 confirmation dialogs open with **Cancel** focused. Quick jump lands focus on the item heading
 (or the selected tab for a stat or tab jump), selecting an item on a phone focuses its heading,
 and **+** focuses the new draft's first field. Number stepper buttons are not Tab stops; use
-ArrowUp and ArrowDown in the input. Every input has a label and keyboard focus ring. Field labels are readable names; the line under each label shows the source key (and *optional*), or the field's current issue, or *Saved: …* when it differs from the saved value. Select or tap a field's **ⓘ** button for guidance on what to enter, including what each choice of a list means; Escape or a click elsewhere closes it.
+ArrowUp and ArrowDown in the input. Every input has a label and keyboard focus ring. Field labels are readable names; the line under each label shows the source key when it differs from the label (and *optional*), or the field's current issue, or *Saved: …* when it differs from the saved value. Select or tap a field's **ⓘ** button for guidance on what to enter, including what each choice of a list means; Escape or a click elsewhere closes it.
 Hold **Ctrl+Alt** and scroll anywhere in the editor to navigate the character stats:
 wheel up selects the previous section and wheel down selects the next, stopping at
 either end. The whole stats sidebar highlights while the exact modifiers are held;
@@ -307,7 +311,8 @@ the label. Quick jump finds override aliases
 as well as primary hashes. A **Manifest hash** field shows the hash, **Pick item** and the
 resolved name in fixed positions, so the form does not move when the Manifest finishes loading.
 When the source **Name** differs from the Manifest name, the line under the label shows the
-Manifest name and **Use manifest name** beside the input copies it (it is quiet text otherwise). Numeric arrays show an input for each value, such as a recharge
+Manifest name and a **Use manifest name** button appears to copy it (below the input on phones and
+narrow panes, where the resolved name of a **Manifest hash** also takes its own line). Numeric arrays show an input for each value, such as a recharge
 multiplier at **Charges stored: 0**.
 
 ### Cooldown context

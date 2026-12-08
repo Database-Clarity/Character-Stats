@@ -29,6 +29,7 @@ import {
     canRemoveArrayElement,
     draftMessage,
     isRequiredLeaf,
+    keyNote,
     leafState,
     numericInputMode,
     removeArrayElement,
@@ -314,18 +315,13 @@ function ActivityRow({
     const leaves = spec.entity!.fields;
     const current = isRecord(value) ? value : {};
     const previous = isRecord(saved) ? saved : {};
-    const note = [
-        spec.label !== undefined && spec.label !== spec.key ? spec.key : '',
-        spec.required ? '' : 'optional',
-    ]
-        .filter(Boolean)
-        .join(' · ');
+    const note = keyNote(spec, !spec.required);
     const leafLabel = (path: string) => {
         const key = path.slice(spec.key.length + 1);
         const leaf = leaves.find((item) => item.key === key);
         return leaf ? `${leaf.label ?? leaf.key}: ` : '';
     };
-    const meta = firstMeta(issues, draft, undefined, modified, saved, note || spec.key, (issue) =>
+    const meta = firstMeta(issues, draft, undefined, modified, saved, note, (issue) =>
         leafLabel(issue.path),
     );
     return (
@@ -750,7 +746,7 @@ export function FieldInput({
                         </span>
                         <span className="field-meta">
                             {issues.find((issue) => issue.path === spec.key)?.message ??
-                                `${spec.key}${spec.required ? '' : ' · optional'}`}
+                                keyNote(spec, !spec.required)}
                         </span>
                     </legend>
                     <EntityForm

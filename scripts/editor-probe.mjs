@@ -3,19 +3,28 @@
  * Editor round-trip and layout probe (V2 / V1), run against a dev server with local dev data:
  *
  *   npm run dev -- --port 5190 --strictPort
- *   node scripts/editor-probe.mjs --base http://localhost:5190/editor/ [--viewports xl,l,m,s390,s360,s320]
+ *   node scripts/editor-probe.mjs --base http://localhost:5190/editor/ [--viewports xl,l,m,s390,s360,s320] [--screenshots <dir>]
  *
  * For every viewport it opens every stat, every tab and every item (stepping with the editor
  * header's Next item button), every group editor and the context panel, then asserts:
  *   - V2: rendering never writes, so the Changes count is still 0;
  *   - V1: no input clips its stored value (scrollWidth > clientWidth);
  *   - no horizontal page scroll, no console errors or warnings;
- *   - on touch viewports, no visible control smaller than 44px.
+ *   - on touch viewports, no visible control smaller than 44px;
+ *   - every stat button shows its icon (at least 14×14px), and from 360px wide every stat button
+ *     sits inside the stat strip with its whole label (no "Movemer");
+ *   - no manifest identity next to a hash input or editor title is cut to a stub (an ellipsized
+ *     name under 80px, like "Me…"), and on phones the editor title and context summary are never
+ *     cut at all.
+ * `--screenshots <dir>` saves one PNG per viewport, stat and tab (with its first item open) for a
+ * visual pass afterwards.
  * Playwright is not a project dependency: install it anywhere and point PLAYWRIGHT_DIR at the
  * folder that holds its node_modules (or have it resolvable from here). Set CHROMIUM_PATH to use
  * an already downloaded Chromium build. Exits 1 when any check fails.
  */
+import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const args = Object.fromEntries(
@@ -30,11 +39,20 @@ const VIEWPORTS = {
     xl: { width: 1440, height: 900, touch: false },
     l: { width: 1024, height: 768, touch: false },
     m: { width: 820, height: 1180, touch: true },
+    s430: { width: 430, height: 932, touch: true },
+    s412: { width: 412, height: 915, touch: true },
     s390: { width: 390, height: 844, touch: true },
     s360: { width: 360, height: 780, touch: true },
     s320: { width: 320, height: 640, touch: true },
 };
-const names = (args.viewports || Object.keys(VIEWPORTS).join(',')).split(',');
+const names = (args.viewports || 'xl,l,m,s390,s360,s320').split(',');
+const screenshots = args.screenshots || '';
+if (screenshots) mkdirSync(screenshots, { recursive: true });
+const fileSafe = (text) =>
+    text
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/^-|-$/g, '')
+        .toLowerCase();
 
 const require = createRequire(
     process.env.PLAYWRIGHT_DIR
@@ -44,11 +62,70 @@ const require = createRequire(
 const { chromium } = require('playwright');
 
 const failures = [];
-const fail = (viewport, where, message) => failures.push(`${viewport} · ${where}: ${message}`);
+const fail = (viewport, where, message) => failures.push({ viewport, where, message });
 
 async function checks(page, viewport, where, touch) {
     const result = await page.evaluate((touch) => {
         const doc = document.documentElement;
+        const visible = (element) =>
+            !!element &&
+            element.getClientRects().length > 0 &&
+            getComputedStyle(element).visibility !== 'hidden' &&
+            !element.closest('[hidden], .sr-only');
+        const text = (element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+        const cut = (element, slack = 2) => element.scrollWidth > element.clientWidth + slack;
+        // Stat strip: every button shows its icon; from 360px every button and label fits whole.
+        const stats = [];
+        const sidebar = document.querySelector('.sidebar');
+        const strip = sidebar?.getBoundingClientRect();
+        for (const button of document.querySelectorAll('.sidebar > button[data-stat-name]')) {
+            if (!visible(button)) continue;
+            const name = button.dataset.statName;
+            const icon = [...button.querySelectorAll('img, svg, .stat-icon')].find(
+                (element) => getComputedStyle(element).display !== 'none',
+            );
+            const iconBox = icon?.getBoundingClientRect();
+            if (!icon || !visible(icon) || iconBox.width < 14 || iconBox.height < 14)
+                stats.push(
+                    `stat ${name} has no visible icon${iconBox ? ` (${Math.round(iconBox.width)}×${Math.round(iconBox.height)})` : ''}`,
+                );
+            if (window.innerWidth < 360 || !strip) continue;
+            const box = button.getBoundingClientRect();
+            if (box.right > strip.right + 1 || box.left < strip.left - 1)
+                stats.push(`stat ${name} is clipped by the stat strip`);
+            const label = button.querySelector('.stat-label') ?? button.querySelector('span');
+            if (label && visible(label)) {
+                const labelBox = label.getBoundingClientRect();
+                if (
+                    cut(label, 0) ||
+                    labelBox.right > box.right + 0.5 ||
+                    labelBox.left < box.left - 0.5
+                )
+                    stats.push(
+                        `stat label "${text(label)}" is cut (${label.scrollWidth}px in ${label.clientWidth}px)`,
+                    );
+            }
+        }
+        // Identities: never a stub such as "Me…"; on phones the title and summary never cut.
+        const truncated = [];
+        const phone = window.innerWidth < 700;
+        for (const element of document.querySelectorAll(
+            '.hash-identity-slot .identity-text > span, .editor-title .identity-text > span, .editor-title > strong',
+        )) {
+            if (!visible(element) || !cut(element)) continue;
+            const inTitle = !!element.closest('.editor-title');
+            if (element.clientWidth < 80 || (phone && inTitle))
+                truncated.push(
+                    `${inTitle ? 'editor title' : 'hash identity'} "${text(element)}" cut to ${element.clientWidth}px`,
+                );
+        }
+        if (phone)
+            for (const element of document.querySelectorAll(
+                '.editor-header .context-summary-text',
+            )) {
+                if (visible(element) && cut(element))
+                    truncated.push(`context summary "${text(element)}" is cut`);
+            }
         const workspace = document.querySelector('.workspace');
         const clipped = [];
         for (const input of document.querySelectorAll(
@@ -58,6 +135,23 @@ async function checks(page, viewport, where, touch) {
             if (getComputedStyle(input).visibility === 'hidden') continue;
             if (input.scrollWidth > input.clientWidth + 1)
                 clipped.push(`${input.getAttribute('aria-label') ?? input.id} = ${input.value}`);
+        }
+        // A select has no scrollWidth for its text: measure the chosen option ("Expressior").
+        const measure = document.createElement('canvas').getContext('2d');
+        for (const select of document.querySelectorAll('select')) {
+            const option = select.selectedOptions[0];
+            if (!visible(select) || !option?.text) continue;
+            const style = getComputedStyle(select);
+            measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const needed =
+                measure.measureText(option.text).width +
+                parseFloat(style.paddingLeft) +
+                parseFloat(style.paddingRight) +
+                16;
+            if (needed > select.clientWidth + 1)
+                clipped.push(
+                    `${select.getAttribute('aria-label') ?? select.id} = ${option.text} (select ${select.clientWidth}px)`,
+                );
         }
         const small = [];
         if (touch)
@@ -71,6 +165,13 @@ async function checks(page, viewport, where, touch) {
                 const box = element.getBoundingClientRect();
                 // Off-screen skip links and inline help glyphs (44px padding hit area) are fine.
                 if (box.right < 0 || box.bottom < 0) continue;
+                // Issue text in a fixed meta or status line is a full-width line of text, not a
+                // control row; the issue is also in the Validation list.
+                if (
+                    element.classList.contains('status-text-button') &&
+                    element.closest('.field-meta, .curve-status, .text-entry-footer')
+                )
+                    continue;
                 const hit = element.classList.contains('field-help')
                     ? box.width + 28
                     : Math.min(box.width, box.height);
@@ -87,6 +188,8 @@ async function checks(page, viewport, where, touch) {
             ),
             clipped,
             small,
+            stats,
+            truncated,
             changes: Number(changes?.getAttribute('aria-label')?.replace('Changes: ', '') ?? NaN),
         };
     }, touch);
@@ -94,8 +197,13 @@ async function checks(page, viewport, where, touch) {
     for (const value of result.clipped) fail(viewport, where, `clipped value ${value}`);
     for (const target of [...new Set(result.small)].slice(0, 5))
         fail(viewport, where, `small target ${target}`);
+    for (const problem of result.stats) fail(viewport, where, problem);
+    for (const problem of result.truncated) fail(viewport, where, problem);
     if (result.changes !== 0) fail(viewport, where, `Changes is ${result.changes}, expected 0`);
 }
+
+const shot = (page, label) =>
+    page.screenshot({ path: join(screenshots, `${fileSafe(label)}.png`) });
 
 const browser = await chromium.launch(
     process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
@@ -150,11 +258,13 @@ for (const name of names) {
             await page.locator('.tabs button', { hasText: tab }).first().click();
             await page.waitForTimeout(150);
             await checks(page, name, `${stat} › ${tab}`, viewport.touch);
+            if (screenshots) await shot(page, `${name}-${stat}-${tab}`);
             visited++;
             const first = page.locator('.row-select').first();
             if (!(await first.count())) continue;
             await first.click();
             await page.waitForTimeout(120);
+            if (screenshots) await shot(page, `${name}-${stat}-${tab}-item`);
             for (let step = 0; step < 400; step++) {
                 const where = `${stat} › ${tab} › ${await page
                     .locator('.editor-title')
@@ -190,11 +300,9 @@ await browser.close();
 console.log(JSON.stringify({ summary, failures: failures.length }, null, 2));
 // One line per distinct problem: count, first location and the message.
 const kinds = new Map();
-for (const failure of failures) {
-    const [viewport, rest] = failure.split(' · ');
-    const separator = rest.lastIndexOf(': ');
-    const key = `${viewport} · ${rest.slice(separator + 2)}`;
-    const entry = kinds.get(key) ?? { count: 0, first: rest.slice(0, separator) };
+for (const { viewport, where, message } of failures) {
+    const key = `${viewport} · ${message}`;
+    const entry = kinds.get(key) ?? { count: 0, first: where };
     entry.count++;
     kinds.set(key, entry);
 }

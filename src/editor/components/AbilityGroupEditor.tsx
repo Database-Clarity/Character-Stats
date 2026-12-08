@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { isRecord, type EntitySpec } from '../../core';
 import {
     updateEntityGroupField,
@@ -11,6 +11,7 @@ import {
     sharedEntityFields,
 } from '../state/editing';
 import { FieldInput } from './FieldInput';
+import { useStickyHeaderOffset } from './useStickyHeader';
 import { ManifestIcon, useManifest } from '../manifest';
 
 export function AbilityGroupEditor({
@@ -49,6 +50,8 @@ export function AbilityGroupEditor({
     onChange(next: Record<string, unknown>[]): void;
 }) {
     const { lookup } = useManifest();
+    const header = useRef<HTMLElement>(null);
+    useStickyHeaderOffset(header);
     const [revert, setRevert] = useState<{
         field: string;
         label: string;
@@ -87,7 +90,7 @@ export function AbilityGroupEditor({
     const value = groupField ? String(groupValue(groupField, first[groupField.key])) : '';
     return (
         <section className="item-editor" aria-label={`Edit ${group.name.toLowerCase()} group`}>
-            <header className="pane-header editor-header">
+            <header className="pane-header editor-header" ref={header}>
                 <button className="list-back" type="button" onClick={onBack}>
                     ‹ List
                 </button>

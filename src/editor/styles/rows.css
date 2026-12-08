@@ -579,9 +579,15 @@
         .rt-selector-line {
             flex-wrap: wrap;
         }
+        /* A stored name too long for the index line takes its own full line (V1). Unscaled: one
+           13px ch per character of 16px touch text already over-covers the name. */
         .rt-selector:first-of-type,
         .rt-selector:first-of-type:has(> select) {
-            flex: 1 1 calc(100% - var(--rt-index) - var(--rt-gap));
+            flex: 1 1
+                max(
+                    calc(100% - var(--rt-index) - var(--rt-gap)),
+                    calc((var(--sel-ch, 0) + 6) * 1ch)
+                );
         }
         .rt-selector:not(:first-of-type) {
             flex: 1 1

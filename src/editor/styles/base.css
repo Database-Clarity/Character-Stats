@@ -308,6 +308,18 @@ small {
     color: var(--muted);
     font-size: var(--text-label-sm);
 }
+/* Phones only (rendered by the compact shell): Local dev or the repository's short name. */
+.brand > .brand-source {
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    color: var(--text-2);
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .workspace {
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);

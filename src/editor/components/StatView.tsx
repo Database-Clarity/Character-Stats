@@ -16,6 +16,7 @@ import { TextEditor } from './TextEditor';
 import { MovementContext, MovementSummary, useMovementScenario } from './MovementContext';
 import type { EditorNavigationSelection, NavigationMode } from './navigationHistory';
 import { collectionLabel, plural } from './textFormat';
+import { useStickyHeaderOffset } from './useStickyHeader';
 const emptyFields: Record<string, unknown> = {};
 
 export interface NavigationRequest extends ChangeTarget {
@@ -388,6 +389,8 @@ function MovementRules({
 }) {
     const toggle = useRef<HTMLButtonElement>(null);
     const close = useRef<HTMLButtonElement>(null);
+    const header = useRef<HTMLElement>(null);
+    useStickyHeaderOffset(header);
     const contextDocked = useDockedContext();
     function closeContext() {
         setContextOpen(false);
@@ -400,7 +403,7 @@ function MovementRules({
             className={`entity-layout movement-rules-layout${contextOpen && !contextDocked ? ' context-open' : ''}`}
         >
             <section className="item-editor">
-                <header className="pane-header editor-header movement-rules-header">
+                <header className="pane-header editor-header movement-rules-header" ref={header}>
                     <div className="editor-heading">
                         <h2 className="editor-title">Rules</h2>
                         <button

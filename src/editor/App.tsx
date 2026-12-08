@@ -169,6 +169,8 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
         lastNavigation: 0,
     });
     const accountLabel = source.readOnly ? 'Local dev' : source.label;
+    /** The phone top bar's mode badge: `Local dev` or the repository's short name. */
+    const sourceBadge = source.readOnly ? 'Local dev' : source.client.repo.name;
     const exitLabel = source.readOnly ? 'Close local data' : 'Sign out';
     function navigateSelection(
         selection: EditorNavigationSelection,
@@ -454,6 +456,11 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                     <img src={logo} alt="Clarity" />
                     <strong>Clarity</strong>
                     <span>data editor</span>
+                    {compactShell && (
+                        <span className="brand-source" title={source.label}>
+                            {sourceBadge}
+                        </span>
+                    )}
                 </div>
                 {!compactShell && (
                     <div className="primary-actions" role="group" aria-label="Editor actions">
@@ -669,11 +676,22 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                             }}
                         >
                             {isMovementView(item) ? (
-                                <img src={mobility} width={20} height={20} alt="" />
+                                <img
+                                    className="stat-icon"
+                                    src={mobility}
+                                    width={20}
+                                    height={20}
+                                    alt=""
+                                />
                             ) : (
-                                <ManifestIcon hash={item.hash} size={20} decorative />
+                                <ManifestIcon
+                                    className="stat-icon"
+                                    hash={item.hash}
+                                    size={20}
+                                    decorative
+                                />
                             )}
-                            <span>{item.name}</span>
+                            <span className="stat-label">{item.name}</span>
                             {count > 0 && (
                                 <span className="count-badge" aria-label={`${count} changes`}>
                                     {badgeCount(count)}

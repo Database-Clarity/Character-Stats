@@ -12,6 +12,7 @@ import {
     canRemoveArrayElement,
     commitNumeric,
     draftMessage,
+    keyNote,
     leafState,
     numericInputMode,
     removeArrayElement,
@@ -127,6 +128,39 @@ describe('leafState', () => {
         const match = overrideRuleSpec.fields.find((field) => field.key === 'Match')!.entity!;
         const subclass = match.fields.find((field) => field.key === 'Subclass')!;
         expect(leafState(subclass, undefined, {}, match.fields).placeholder).toBe('Any subclass');
+    });
+    it('never repeats a label that is the key (Name / Name) on the meta line', () => {
+        const name: FieldSpec = { key: 'Name', kind: 'string', description: '', required: true };
+        const notes: FieldSpec = { key: 'Notes', kind: 'string', description: '' };
+        const labelled: FieldSpec = { ...name, label: 'Name' };
+        expect(leafState(name, 'Peacekeepers', {}).note).toBe('');
+        expect(leafState(name, undefined, {}).note).toBe('');
+        expect(leafState(labelled, undefined, {}).note).toBe('');
+        expect(leafState(notes, undefined, {}).note).toBe('optional');
+        expect(leafState(notes, 'text', {}).note).toBe('');
+    });
+    it('keeps the source key when the label differs from it', () => {
+        const hash: FieldSpec = {
+            key: 'Hash',
+            label: 'Manifest hash',
+            kind: 'hash',
+            description: '',
+            required: true,
+        };
+        const aliases = movementSourceSpec.fields.find((field) => field.key === 'AlsoMatches')!;
+        expect(aliases.label).not.toBe(aliases.key);
+        expect(leafState(hash, 53126580, {}).note).toBe('Hash');
+        expect(leafState(hash, undefined, {}).note).toBe('Hash');
+        expect(leafState(aliases, undefined, {}).note).toBe('AlsoMatches · optional');
+        expect(leafState(aliases, [1], {}).note).toBe('AlsoMatches');
+    });
+    it('builds the resting key note from the label and optionality', () => {
+        expect(keyNote({ key: 'Notes' })).toBe('');
+        expect(keyNote({ key: 'Notes', label: 'Notes' }, true)).toBe('optional');
+        expect(keyNote({ key: 'RefType', label: 'Reference type' })).toBe('RefType');
+        expect(
+            keyNote({ key: 'HeldWeaponCategories', label: 'Held weapon categories' }, true),
+        ).toBe('HeldWeaponCategories · optional');
     });
     it('explains how to leave an invalid draft', () => {
         expect(draftMessage(42)).toBe('Enter a number · Esc restores 42');

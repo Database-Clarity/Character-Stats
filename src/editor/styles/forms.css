@@ -238,18 +238,6 @@
     min-width: 0;
     container-type: inline-size;
 }
-/* Narrow value cells: the identity slot and row actions take their own line (constant per width). */
-@container (max-width: 319px) {
-    .hash-row {
-        grid-template-columns: auto auto;
-    }
-    .hash-identity-slot {
-        grid-column: 1 / -1;
-    }
-    .field-value.has-action > :first-child {
-        flex-basis: 100%;
-    }
-}
 .field-value.has-action {
     display: flex;
     flex-wrap: wrap;
@@ -264,6 +252,25 @@
 .field-action {
     flex: none;
     font-size: var(--text-label-sm);
+}
+/* Narrow value cells (every phone, and narrow editor columns): the manifest identity and row
+   actions take their own full-width line, so a name is never squeezed to a few letters next to
+   the hash input and Pick button. Constant per width; after the base rules so it wins. */
+@container (max-width: 480px) {
+    .hash-row {
+        grid-template-columns: minmax(0, auto) auto;
+        justify-content: start;
+    }
+    .hash-identity-slot {
+        grid-column: 1 / -1;
+    }
+    .field-value.has-action > :first-child {
+        flex: 1 1 100%;
+        max-width: none;
+    }
+    .reference-actions {
+        flex-wrap: wrap;
+    }
 }
 /* Reserved action slots that are currently unavailable are quiet text, not disabled chrome (F19). */
 button.slot-action:disabled {
@@ -445,6 +452,16 @@ button.slot-action:disabled {
     overflow: hidden;
     font-size: var(--text-label-sm);
     white-space: nowrap;
+}
+/* The name has priority over the hash: the hash ellipsizes first, then the name. */
+.hash-identity-slot .hash-identity.compact .identity-text > span {
+    flex: 0 1 auto;
+}
+.hash-identity-slot .hash-identity.compact .identity-text > .identity-hash {
+    flex: 0 1000 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .identity-skeleton {
     display: block;

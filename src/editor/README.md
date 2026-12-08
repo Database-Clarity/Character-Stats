@@ -13,7 +13,9 @@ middleware or configuration changes are needed.
   previous/next change (Alt+Up/Down), previous/next issue (Shift+F8/F8), Save, Publish, and sign-out.
   The top bar is a fixed-track grid: `primary-actions` (Jump, the `ValidationStatus` chip, the
   fused `‹ Changes N ›` chip, Save) and the toolbar (Publish, `ManifestStatusBadge`, ☰). In layout
-  class S (`compactShell`) the top bar keeps only the brand and the manifest badge, and App renders
+  class S (`compactShell`) the 44px top bar keeps only the brand (logo, **Clarity** and a
+  `.brand-source` badge: _Local dev_ or the repository's short name) and the manifest badge (glyph
+  and word, the same fixed 92px button as on desktop), and App renders
   `.bottom-bar` instead: five equal two-line slots (Jump, `ValidationStatus variant="slot"`,
   Changes, Save, More), `repeat(5, minmax(0, 1fr))`, hidden while a text field has focus. **More**
   opens `MoreSheet` (top-anchored `Modal`: Publish with its reason as text, manifest state and
@@ -83,7 +85,11 @@ middleware or configuration changes are needed.
   heading; **+** focuses the new draft's first field. **Undo delete** restores the entry
   with its last working values and selects it.
 - `FieldInput` renders a field row whose label cell has two fixed lines: label (+ help) and a
-  reserved meta line (key at rest; then issue, numeric draft message, `FieldExtra.meta` or _Saved:_).
+  reserved meta line (at rest `keyNote`: the source key only when it differs from the label, plus
+  _optional_, so `Name` / `Notes` never print twice and a required one rests on an empty reserved
+  line; then issue, numeric draft message, `FieldExtra.meta` or _Saved:_). Value cells are
+  `inline-size` containers: at 480px or less the hash identity and a row action (`Use manifest
+name`, rendered only while the name differs from the manifest) take their own full-width line.
   Activity values (`activityValue`) render as one PvE/PvP row. Every `objectArray` renders as a
   `RowTable` laid out by `rowLayout(entity)` (selector line, activity matrix transposed by a container
   query in narrow panes with the PvE | PvP labels once in the sticky header, stacked below 346px on
@@ -349,7 +355,12 @@ per width class; programmatic focus and scroll only follow explicit navigation; 
 complete stored value; rendering never writes. `styles.css` defines one geometry per class:
 **XL** ≥1280 (sidebar 156 · list 248 · editor · context), **L** 1024–1279 (rail 64 · list 224 ·
 editor · context 320), **M** 700–1023 (rail · list · editor, context sheet) and **S** <700 or height
-<500 (drill-in column that scrolls as a whole, sticky editor header, bottom bar). Keep S in sync
+<500 (drill-in column that scrolls as a whole, sticky editor header, bottom bar). In S the stat
+strip is a grid of `minmax(max-content, 1fr)` cells (20px icon above an 11px label, 10px under
+350px, at least 44px wide on touch), so a label is never cut; below 700px the editor header is two
+rows (‹ List and the item actions, then the wrapping identity and the full-width context summary),
+and `useStickyHeaderOffset` publishes its measured height as `--sticky-header` so rule table
+headers pin under it. Keep S in sync
 with `compactShellQuery` in `App.tsx` and `PHONE_LAYOUT_QUERY` in `EditorPrimitives.tsx`. Scroll panes and
 dialogs use `scrollbar-gutter: stable`; dialogs are top-anchored with fixed-height result lists.
 Touch sizing lives in one `@media (pointer: coarse)` block at the end of `styles.css`: 44px targets,
@@ -403,9 +414,12 @@ selected ability and current overrides.
 Validation: `npm run format`, `npm run typecheck`, `npm test`, `npm run build`,
 `npm run validate`. `scripts/editor-probe.mjs` is the browser round-trip probe: against a dev
 server with local dev data it opens every stat, tab, item and group editor at six viewports
-(1440, 1024, 820 touch, 390, 360 and 320 touch) and fails when the Changes count leaves 0 (V2), an
-input clips its value (V1), the page scrolls sideways, a touch target is under 44px or the console
-logs an error (Playwright is not a dependency; see the script header). Run `npm run schema` and check `git diff -- schema.json` when
+(1440, 1024, 820 touch, 390, 360 and 320 touch; `s430` and `s412` on request) and fails when the
+Changes count leaves 0 (V2), an input or select clips its value (V1), the page scrolls sideways, a
+touch target is under 44px, a stat button lacks its icon or (from 360px) is cut by the stat strip,
+a manifest identity is cut to a stub under 80px, a phone editor title or context summary is cut,
+or the console logs an error. `--screenshots <dir>` saves a PNG per viewport, stat and tab
+(Playwright is not a dependency; see the script header). Run `npm run schema` and check `git diff -- schema.json` when
 changing spec hints. Pure regression tests live in `state/editing.test.ts`,
 `state/store.test.ts`, `state/merge.test.ts`, `state/conflictLabels.test.ts`, `github/client.test.ts` and `github/refNames.test.ts`; manifest tests are colocated
 with its module. Redesign captures live in `docs/editor-screenshots/`.

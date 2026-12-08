@@ -66,6 +66,20 @@ const formatValue = (value: unknown) =>
     typeof value === 'number' ? String(value) : JSON.stringify(value);
 
 /**
+ * The resting meta-line text under a field label: the source key only when it differs from the
+ * label (`Hash` under "Manifest hash"), plus `optional`. A label that is the key (`Name`, `Notes`)
+ * is never printed twice, so a required one rests on an empty (still reserved) meta line.
+ */
+export function keyNote(spec: Pick<FieldSpec, 'key' | 'label'>, optional = false): string {
+    return [
+        spec.label !== undefined && spec.label !== spec.key ? spec.key : '',
+        optional ? 'optional' : '',
+    ]
+        .filter(Boolean)
+        .join(' · ');
+}
+
+/**
  * Derives the placeholder, clear slot and resting meta text of one leaf from its spec and
  * siblings. `siblingSpecs` are the other fields of the same object (for `fallbackTo` labels and
  * the "no effect" wording of an optional fallback source).
@@ -77,10 +91,9 @@ export function leafState(
     siblingSpecs: readonly FieldSpec[] = [],
 ): LeafState {
     const required = isRequiredLeaf(spec);
-    const keyNote =
-        spec.label !== undefined && spec.label !== spec.key ? spec.key : (spec.label ?? spec.key);
-    if (value !== undefined) return { placeholder: '', clearable: !required, note: keyNote };
-    if (required) return { placeholder: 'Required', clearable: false, note: keyNote };
+    if (value !== undefined) return { placeholder: '', clearable: !required, note: keyNote(spec) };
+    if (required) return { placeholder: 'Required', clearable: false, note: keyNote(spec) };
+    const note = keyNote(spec, true);
     if (spec.fallbackTo !== undefined) {
         const source = siblings[spec.fallbackTo];
         const sourceSpec = siblingSpecs.find((field) => field.key === spec.fallbackTo);
@@ -97,14 +110,14 @@ export function leafState(
         return {
             placeholder: `Any ${(spec.label ?? spec.key).toLowerCase()}`,
             clearable: false,
-            note: `${keyNote} · optional`,
+            note,
         };
     // An optional fallback source (PvE in a rule that allows PvP-only values) means "no effect".
     const isFallbackSource = siblingSpecs.some((field) => field.fallbackTo === spec.key);
     return {
         placeholder: '—',
         clearable: false,
-        note: isFallbackSource ? `No ${spec.label ?? spec.key} effect` : `${keyNote} · optional`,
+        note: isFallbackSource ? `No ${spec.label ?? spec.key} effect` : note,
     };
 }
 
