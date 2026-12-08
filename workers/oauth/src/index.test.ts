@@ -254,8 +254,11 @@ describe('OAuth Worker', () => {
                 'https://github.com/login/oauth/access_token',
                 expect.objectContaining({
                     method: 'POST',
-                    redirect: 'error',
-                    headers: { Accept: 'application/json' },
+                    redirect: 'manual',
+                    headers: {
+                        Accept: 'application/json',
+                        'User-Agent': 'Character-Stats-Editor',
+                    },
                 }),
             ]);
             expect(Object.fromEntries(github.mock.calls[0]?.[1]?.body as URLSearchParams)).toEqual({
@@ -268,6 +271,7 @@ describe('OAuth Worker', () => {
             expect(github.mock.calls[1]).toEqual([
                 'https://api.github.com/user',
                 expect.objectContaining({
+                    redirect: 'manual',
                     headers: expect.objectContaining({ Authorization: 'Bearer ghu_test' }),
                 }),
             ]);

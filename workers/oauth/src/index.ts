@@ -243,10 +243,14 @@ export default {
 
         const githubFailure = () => fail(502, 'github_unavailable');
         try {
+            // Cloudflare Workers rejects redirect: 'error'; 'manual' prevents redirects while !response.ok rejects 3xx.
             const response = await fetch(githubTokenUrl, {
                 method: 'POST',
-                redirect: 'error',
-                headers: { Accept: 'application/json' },
+                redirect: 'manual',
+                headers: {
+                    Accept: 'application/json',
+                    'User-Agent': 'Character-Stats-Editor',
+                },
                 body: new URLSearchParams({
                     client_id: GITHUB_CLIENT_ID,
                     client_secret: GITHUB_CLIENT_SECRET,
@@ -276,7 +280,7 @@ export default {
                 return githubFailure();
 
             const profile = await fetch(githubUserUrl, {
-                redirect: 'error',
+                redirect: 'manual',
                 headers: {
                     Authorization: `Bearer ${access_token}`,
                     Accept: 'application/vnd.github+json',
