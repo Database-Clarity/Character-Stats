@@ -47,12 +47,25 @@ export function movementStackCount(source: MovementSourceEntry, boosted = false)
     }, 1);
 }
 
+/**
+ * True for weapon-intrinsic WhileHeld sources (one readied weapon at a time).
+ * Sources that specify HeldWeaponCategories or HeldAmmoType are gear-side conditions
+ * (such as Peacekeepers or Radiant Dance Machines) and stack with a held weapon.
+ */
+export function isExclusiveWhileHeld(source: MovementSourceEntry): boolean {
+    return (
+        source.Activation === 'WhileHeld' &&
+        !source.HeldWeaponCategories?.length &&
+        source.HeldAmmoType === undefined
+    );
+}
+
 export function reconcileWhileHeldSources(
     active: ActiveMovementSources,
     sources: readonly MovementSourceEntry[],
 ): ActiveMovementSources {
     const activeWhileHeld = sources.filter(
-        (source) => source.Activation === 'WhileHeld' && active[source.Hash] !== undefined,
+        (source) => isExclusiveWhileHeld(source) && active[source.Hash] !== undefined,
     );
     if (activeWhileHeld.length < 2) return active;
 
@@ -106,9 +119,9 @@ export function setMovementSourceActive(
     if (!source || reconciled[key] !== undefined) return reconciled;
 
     const next = { ...reconciled };
-    if (source.Activation === 'WhileHeld') {
+    if (isExclusiveWhileHeld(source)) {
         for (const candidate of sources) {
-            if (candidate.Activation === 'WhileHeld') delete next[candidate.Hash];
+            if (isExclusiveWhileHeld(candidate)) delete next[candidate.Hash];
         }
     }
     next[key] = {

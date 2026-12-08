@@ -171,6 +171,19 @@ describe('exclusive WhileHeld source selection', () => {
             [secondAlways.Hash]: selection,
         });
     });
+
+    it('allows conditional WhileHeld gear (Peacekeepers) to combine with a held weapon', () => {
+        const data = source();
+        const peacekeepers = data.Sources.find((entry) => entry.Hash === 53126580)!;
+        const midaSynergy = data.Sources.find((entry) => entry.Hash === 2213377102)!;
+        let active: ActiveMovementSources = {};
+        active = setMovementSourceActive(active, data.Sources, peacekeepers.Hash, true);
+        active = setMovementSourceActive(active, data.Sources, midaSynergy.Hash, true);
+        expect(active).toEqual({
+            [peacekeepers.Hash]: selection,
+            [midaSynergy.Hash]: selection,
+        });
+    });
 });
 
 describe('movement stack selection', () => {
