@@ -479,7 +479,7 @@ describe('stat tooltip model', () => {
         // Hunter's 8.6 m/s sprint with a Lightweight weapon exceeds the 9 m/s forward cap.
         expect(findRow(model, 'Sprint').cells).toEqual([
             { text: '9.00', tone: 'on', capped: true },
-            { text: '—', tone: 'off' },
+            { text: 'n/a', tone: 'off' },
         ]);
         expect(findRow(model, 'Apex').cells.map((cell) => cell!.text)).toEqual([
             formatMovementSpeed(jump.tap),

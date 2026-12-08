@@ -393,6 +393,7 @@ select {
 
 /* Name and note share one line, so the ellipsis cuts the note before the name. */
 .check-text {
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -401,6 +402,11 @@ select {
 
 .check-text small {
     margin-left: 2px;
+}
+
+.check-suffix {
+    flex: none;
+    white-space: nowrap;
 }
 
 /* Stat strip. Its tooltip is an overlay, so opening or switching it never moves the page. */
@@ -737,6 +743,20 @@ select {
 
     :is(.field span, .stat-row label) {
         width: 64px;
+    }
+
+    .presets {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .presets .label {
+        grid-column: 1 / -1;
+        margin-right: 0;
+    }
+
+    .presets button {
+        max-width: none;
     }
 
     .deck-groups {

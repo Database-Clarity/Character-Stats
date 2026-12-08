@@ -204,7 +204,8 @@ export function StatTooltipCard({ model, compare, onClose }: CardProps) {
 export const LEGEND_LINES = 8;
 
 /** How to read the tooltips: the visual grammar a partner app would copy. */
-export function LegendCard() {
+export function LegendCard({ activity = 'PVE' }: { activity?: 'PVE' | 'PVP' }) {
+    const otherActivity = activity === 'PVE' ? 'PvP' : 'PvE';
     const entry = (sample: ReactNode, text: string, sampleClass = '') => (
         <div className="ln legend-row" role="row">
             <span className={'cell' + sampleClass} role="cell">
@@ -230,8 +231,8 @@ export function LegendCard() {
                 {entry(<span className="off">+0.0%</span>, 'Not in effect at this stat value')}
                 {entry(
                     <>
-                        <i className="tag">PvE</i>
-                        <span>+15%</span>
+                        <i className="tag">{otherActivity}</i>
+                        <span>+15.0%</span>
                     </>,
                     'Applies in the other activity only',
                     ' muted',

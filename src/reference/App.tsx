@@ -95,7 +95,7 @@ export default function App() {
                             </div>
                         ))}
                         <div className="slot" style={{ '--lines': LEGEND_LINES } as CSSProperties}>
-                            <LegendCard />
+                            <LegendCard activity={loadout.activity} />
                         </div>
                     </div>
                 </section>

@@ -322,13 +322,17 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                             }}
                                         />
                                         <span className="check-text">
-                                            <span className="check-name">{name}</span>{' '}
-                                            <small>
-                                                {[item, source.Activation === 'WhileHeld' && 'held']
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </small>
+                                            <span className="check-name">{name}</span>
+                                            {item && (
+                                                <>
+                                                    {' '}
+                                                    <small>{item}</small>
+                                                </>
+                                            )}
                                         </span>
+                                        {source.Activation === 'WhileHeld' && (
+                                            <small className="check-suffix">held</small>
+                                        )}
                                     </label>
                                     {stacks > 1 && (
                                         <div

@@ -780,7 +780,7 @@ function mobilityModel(loadout: Loadout): TooltipModel {
                 layout: 'pair',
             }),
         ),
-        row('Sprint', [speed('Forward', 'Standing', true), { text: '—', tone: 'off' }], {
+        row('Sprint', [speed('Forward', 'Standing', true), { text: 'n/a', tone: 'off' }], {
             layout: 'pair',
         }),
         head('Ground jump', { hint: 'm', layout: 'pair', columns: ['Tap', 'Hold'] }),
