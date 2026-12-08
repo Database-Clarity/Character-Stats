@@ -11,9 +11,15 @@ middleware or configuration changes are needed.
 - `App` mounts the manifest provider and one `EditorProvider`. The compact shell
   provides stat navigation (one roving Tab stop), validation, quick jump (Ctrl/Command+K), semantic change counts,
   previous/next change (Alt+Up/Down), previous/next issue (Shift+F8/F8), Save, Publish, and sign-out.
-  The top bar is a fixed-track grid: `primary-actions` (Jump, the `ValidationStatus` chip, Changes,
-  Save) and the toolbar (Publish, `ManifestStatusBadge`, ☰). Below 700px the `primary-actions` group
-  becomes the fixed bottom bar, hidden while a text field has focus. `ReasonButton` keeps Save and
+  The top bar is a fixed-track grid: `primary-actions` (Jump, the `ValidationStatus` chip, the
+  fused `‹ Changes N ›` chip, Save) and the toolbar (Publish, `ManifestStatusBadge`, ☰). In layout
+  class S (`compactShell`) the top bar keeps only the brand and the manifest badge, and App renders
+  `.bottom-bar` instead: five equal two-line slots (Jump, `ValidationStatus variant="slot"`,
+  Changes, Save, More), `repeat(5, minmax(0, 1fr))`, hidden while a text field has focus. **More**
+  opens `MoreSheet` (top-anchored `Modal`: Publish with its reason as text, manifest state and
+  refresh, previous/next change, Recovery, shortcuts, source and file path, exit). The Issues panel
+  and `PendingChanges` carry their own Previous/Next. `ShortcutsDialog` (`?`, the ☰ menu, the
+  sidebar footer link and More) lists `SHORTCUTS`. `ReasonButton` keeps Save and
   Publish `aria-disabled` with their reason in a click/tap popover instead of a tooltip.
   `useVisualViewport` publishes `--vv-h`/`--vv-top`, which size the shell and sheets on iOS (the
   viewport meta sets `interactive-widget=resizes-content` for Android).
@@ -23,7 +29,8 @@ middleware or configuration changes are needed.
   `issueLocationLabel` and `fieldLabel` in `state/locationLabels.ts` turn those paths into
   readable registry labels (`Grenade › Abilities › Flux Grenade › Name`) for the issue list
   and the Changes dock.
-  `RepositoryMenu` (the ☰ account menu at the right of the top bar, with Recovery and Sign out) and `ValidationStatus`
+  `RepositoryMenu` (the ☰ account menu at the right of the top bar: the data source as its first
+  line, Recovery, Keyboard shortcuts and Sign out) and `ValidationStatus`
   (`ValidationPanel.tsx`: the fixed-width chip, its pinned overlay list and the recovery notice/error) are
   separate components; `navigableIssues` is the F8 order. `App`'s keyboard/wheel listeners register once and read the latest
   state through a ref.
@@ -37,6 +44,11 @@ middleware or configuration changes are needed.
   and saves but never enter source serialization, validation, or pending changes
   until explicitly added. Discarding a source clears its corresponding drafts.
   Core validation and serialization remain authoritative.
+- `state/views.ts` has `isMovementView(spec)`: the Movement view is the spec owning a
+  `movementClass`-role collection (registry metadata, never a name comparison).
+- `state/holdNotes.ts` is a session-only store (`useSyncExternalStore`) of curve hold points to
+  verify; notes never enter data, recovery or export, and `CurveEditor` drops a note once its point
+  is edited away.
 - `state/paths.ts` holds the source path constants (`MOVEMENT_FILE`, `LOCALE_FILE`, `STATS_DIR`)
   and `statFilePath`, which finds a stat's file; use them instead of path literals.
 - `state/editing.ts` contains tested pure helpers: identity-based change targets,
@@ -51,7 +63,10 @@ middleware or configuration changes are needed.
   at the parent; edits to rows with unchanged identities are tracked by slot and field. Unpublished
   fields retain their controls and show an inline unpublished tag rendered by `FieldName` from `spec.published === false`.
 - `EntityList` owns the three-pane collection layout, pinned draft row, sorted
-  source/deleted rows, and per-item actions. Hash edits keep the selected item and
+  source/deleted rows, and per-item actions. Rows use `HashIdentity row` (icon · name … type, no
+  hash); a group header is one row with **Edit** placed beside it (a sibling of `<details>`), and
+  `AbilityGroupEditor` lists members as rows (full source name, type, Open). `ItemEditorPane` shows
+  ‹ › at every width (`onStep`, also Alt+PageUp/PageDown), keeping the focused field's offset. Hash edits keep the selected item and
   focus stable across identity changes. `ItemMenu` is a keyboard-operable menu
   portaled outside scrolling panes, so it cannot be clipped by list boundaries; its row
   triggers stay faintly visible until hover, focus or selection. Item rows, and in grouped lists the group headers and Edit group buttons, are one roving Tab stop via `rovingIndex` (`components/navigationShortcuts.ts`); the row menu opens with Shift+F10, the Menu key or Right Arrow and is off the Tab order. The list and the stat sidebar carry a visually hidden "Use arrow keys to move" hint through `aria-describedby`.
@@ -71,20 +86,48 @@ middleware or configuration changes are needed.
   reserved meta line (key at rest; then issue, numeric draft message, `FieldExtra.meta` or _Saved:_).
   Activity values (`activityValue`) render as one PvE/PvP row. Every `objectArray` renders as a
   `RowTable` laid out by `rowLayout(entity)` (selector line, activity matrix transposed by a container
-  query in narrow panes, array lines). Selectors over closed sets use `SelectorCombobox` with choices
-  from `selectorOptions` (`itemRef`: this stat's abilities, registered Supers, `subclassOptions`).
+  query in narrow panes with the PvE | PvP labels once in the sticky header, stacked below 346px on
+  touch, array lines). Rows are keyed by identity (`rowKeys`: a `WeakMap` that carries a row's key to
+  its replacement on edit and survives insert, move, remove, restore and duplicate), so a cell draft
+  never moves to another row. Cells report drafts to a per-cell map (`tableStatus.ts`:
+  `withDraft`, `firstDraft`, `tableStatus` priority focused draft → any draft → undo → first issue);
+  Undo has its own slot. `savedRowMatch` (in `state/editing.ts`) falls back to the saved row at the
+  same index when a row's identity was edited, and Revert names what it restores. The row index
+  (**1 ▾**) is the row's single menu. Selector flex bases grow with the stored name (`--sel-ch`) and
+  the line wraps, so long names are never cut off. Selectors over closed sets use `SelectorCombobox` with choices
+  from `selectorOptions` (`itemRef`: this stat's abilities, registered Supers, `subclassOptions`);
+  its keys go through the pure `selectorKeyAction` (`selectorKeys.ts`): Backspace/Delete only edit
+  the filter, Enter/option/blur commit, Escape restores, typed text without a match never commits
+  "Any", and the touch sheet search reuses the same handler. Drafts belong to the value they were
+  typed over and are cleared from the table status on unmount.
   `valueState.ts` is the tested state table: `commitNumeric` (never `Number('')`), `leafState`
-  (placeholder, clear slot and inherited value from `required`/`fallbackTo`), `numericInputMode`
-  and the optional-array removal rules. `Segmented` renders 2–4 choices as native radios beside a
+  (placeholder, clear slot and inherited value from `required`/`fallbackTo`; an inherited value is
+  the bare number and `NumberInput` shows `=` in the reserved clear slot), `numericInputMode`
+  and the optional-array removal rules. `NumberInput` never steps an empty optional input without
+  an inherited value. Single-line strings render as wrapping `AutoResizeTextarea`s (Enter blocked),
+  so every character stays visible. `StatusText` (EditorPrimitives) is the one-line meta/status
+  text: an issue becomes a button whose popover shows the full message. `Segmented` renders 2–4 choices as native radios beside a
   `<select>` fallback; a container query (buckets from `segmentedFit`) shows the one that fits. `ReferenceArrayInput` shows identity
   chips for item arrays. Pending Changes isolates activity leaves, and the Save
   dialog uses the rule identity and nested field labels to describe conflicts.
 - `CurveEditor` uses core expansion/validation; converting Values to Segments
-  preserves every expanded value exactly and verifies equality before applying.
+  preserves every expanded value exactly and verifies equality before applying. Saved samples
+  always feed the plot (the y-axis is the union of working and saved); the overlay is drawn once
+  the curve differs, with a legend **Saved** toggle. From an 860px card (`.curve-layout` container)
+  the plot sits beside `SegmentList`. Segment rows (`SegmentRow`) are one grid line plus a value
+  sub-line; contiguous segments share one boundary edited through `BoundaryInput`, which commits
+  only on Enter, Tab or blur (`boundaryDraft`), reports its draft x as a ghost line and its error to
+  the reserved status line. `curveBoundaries.ts` holds the tested rules: `boundaryLimits` by
+  neighbour type, `moveBoundary`/`moveStart` (Linear shrink interpolates on the existing line,
+  Linear grow appends a hold point reported as a verify note), `removeSegment` (range goes to the
+  previous segment, or the next for the first) and `segmentsSorted`/`sortSegments` (never on load).
   `convertCurve` reuses the previous or saved curve, with its rounding, when it expands to the
   same values, so switching back without edits leaves no change.
   `CurvePlot` is an SVG plot with x/y crosshair, saved overlay (with hover delta),
-  drag-to-zoom on the X-axis, toggleable inline **View** controls, and an **Enlarge**
+  drag-to-zoom on the X-axis, a one-line legend of text toggles (`aria-pressed`) with a reserved
+  view-state slot, **Reset zoom**, a **View ▾** popover of text buttons, a typed `x → y` sample
+  readout on fine pointers (a 44px slider on coarse pointers, ←/→ scrub while the plot is focused),
+  a ghost line for boundary drafts, and an **Enlarge**
   modal (`curvePlotView.ts` holds the pure zoom/pan/squish/tick-adaptation helpers).
   Users can adjust X-axis width (25–100% to squish aspect ratio without distorting labels),
   plot height, X sub-range, Y-from-0 baseline, sample points, segment boundary markers, and
@@ -95,6 +138,9 @@ middleware or configuration changes are needed.
   controls and raw-domain values are structured inputs. Enhanced-only curves use
   the 100-200 domain, so the editor can set the base/zero-enhancement value at
   stat 100 while retaining the existing 101-200 values. Optional **View JSON** is read-only.
+- `LocaleTextField` offers `{{` autocomplete (`placeholderComplete.ts`: `placeholderQuery`,
+  `placeholderMatches`, `insertPlaceholder`) over the stat's field keys, and an **Insert {{ }}**
+  sheet on touch.
 - `TextEditor` uses core locale rendering/placeholder validation and previews
   the base ability without applying overrides. Its preview controls are outside the
   scrolling content (at 600px and below they scroll with the fields); the context slider follows the same structure. `ContextPanel`
@@ -127,6 +173,11 @@ middleware or configuration changes are needed.
   slots (disabled until active), so ticking a source never grows its row. The summary and
   source selector stay together in one panel; below 1024px it is the sheet opened from the
   header summary, like Context on other stats.
+  The stats render as Mobility/Sprint lines, a posture × direction table (`MOVEMENT_MATRIX`) and
+  Tap/Hold jump lines; every value reserves a delta line formatted by `formatMovementDelta`
+  (`formatDelta` in `previewData.ts`: value precision, `—` for equal, `≈ 0`, neutral colour), and
+  caps (`SPEED_CAP_LABELS`), notes and errors are visible text in a reserved note line. WhileHeld
+  sources are radios with a **None** row; Always sources stay checkboxes.
   Rules, Classes, and Sources share the panel's open state and scenario. An invalid edit
   pauses the results while keeping the scenario available for when the data is fixed.
   In the sheet the preview scrolls as one pane and its close button stays in reach.
@@ -134,6 +185,10 @@ middleware or configuration changes are needed.
   or equipable item sets. The set's granted perk resolves in the sandbox-perk table.
   Collection manifest drafts infer RefType from the picked definition table.
   Movement Sources place AlsoMatches immediately after Hash and RefType.
+- `PendingChanges` has Previous/Next change, the session's hold-point notes and, when the source
+  is writable, **Save…**, which opens `SaveDialog` with `initialMessage` from `commitMessage`
+  (stat and entity names only). `SaveDialog` uses a segmented method control and states why Save
+  is unavailable as text.
 - `PendingChanges` groups semantic changes by stat/tab/item/field and shows
   structured changes by activity, row identity, reference, or curve segment or index.
   It shows old &rarr; new values with
@@ -272,8 +327,15 @@ indexes armor sets and sandbox perks alongside inventory items. The
 `reciprocalLabel` hint enables a `1/y` reciprocal plot for cooldown scalars.
 
 Plain CSS is split into base/shell, forms, rows (segmented controls, selector combobox, row
-tables), collections, overlays, and the responsive entry stylesheet. It uses neutral graphite
-surfaces, 13px base text (11px floor, one `--font-mono` stack), 4px spacing units, geometry tokens
+tables), collections, overlays, and the responsive entry stylesheet. Colours are tokens defined
+in `:root` only (`styles.test.ts` fails on a raw hex value anywhere else): six surfaces
+(`--surface-canvas`, `-inset`, `-panel`, `-raised`, `-control`, `-hover`; older names alias them),
+three lines (`--line`, `--line-strong` for buttons and pane edges, `--line-control` only for what you
+type into or choose from), three text levels (`--text`, `--text-2`, `--text-3`) and strict roles:
+green `--accent` is current/selected/yours, cyan `--info` is saved/modified/revert/focus/navigation,
+computed data such as deltas is neutral, amber and red are warnings and errors only. Unavailable
+reserved actions use the quiet `.slot-action:disabled` style; the Prismatic marker is flat. It uses
+neutral graphite surfaces, 13px base text (11px floor, one `--font-mono` stack), 4px spacing units, geometry tokens
 (`--control`, `--row`, `--hit`, `--topbar`, `--pane-header`, `--rail`, `--clear-slot`, `--meta-line`),
 quiet `--line-strong` button borders with the brighter `--line-control` reserved for editable controls,
 3px corners, and Clarity green/cyan accents.
@@ -336,7 +398,11 @@ Tooltip charge preview uses the first stored charge scaling entry; cooldown prev
 selected ability and current overrides.
 
 Validation: `npm run format`, `npm run typecheck`, `npm test`, `npm run build`,
-`npm run validate`. Run `npm run schema` and check `git diff -- schema.json` when
+`npm run validate`. `scripts/editor-probe.mjs` is the browser round-trip probe: against a dev
+server with local dev data it opens every stat, tab, item and group editor at six viewports
+(1440, 1024, 820 touch, 390, 360 and 320 touch) and fails when the Changes count leaves 0 (V2), an
+input clips its value (V1), the page scrolls sideways, a touch target is under 44px or the console
+logs an error (Playwright is not a dependency; see the script header). Run `npm run schema` and check `git diff -- schema.json` when
 changing spec hints. Pure regression tests live in `state/editing.test.ts`,
 `state/store.test.ts`, `state/merge.test.ts`, `state/conflictLabels.test.ts`, `github/client.test.ts` and `github/refNames.test.ts`; manifest tests are colocated
 with its module. Redesign captures live in `docs/editor-screenshots/`.

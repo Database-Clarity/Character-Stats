@@ -3,12 +3,12 @@ import { isRecord, validateField, type FieldSpec, type ValidationIssue } from '.
 import {
     equal,
     fieldDefault,
-    savedNestedRow,
+    savedRowMatch,
     updateNestedField,
     updateParallelArrays,
 } from '../state/editing';
 import { useIssuesVisible } from './draftValidation';
-import { FieldHelp, fieldHelpText } from './EditorPrimitives';
+import { FieldHelp, StatusText, fieldHelpText } from './EditorPrimitives';
 import { FieldInput, NumberArrayInput, fieldHelpWithOptions } from './FieldInput';
 import { ItemMenu } from './ItemMenu';
 import { NumberInput } from './NumberInput';
@@ -19,6 +19,8 @@ import { readPath, rowLayout, type SelectorCell } from './rowLayout';
 import { draftMessage, isRequiredLeaf, leafState, numericInputMode } from './valueState';
 import { numberStep } from './numberStep';
 import { plural, sentenceCase, singular } from './textFormat';
+import { carryRowKey, createRowKeyState, rowKeys, type RowKeyState } from './rowKeys';
+import { tableStatus, withDraft, type DraftMap } from './tableStatus';
 
 /** A core issue path (`Rules[3].Match.Ability`) relative to its table: row index and sub-path. */
 export function issueLocation(key: string, path: string): { index?: number; sub: string } {
@@ -48,8 +50,9 @@ const cellStyle = (vars: Record<string, number>): CSSProperties =>
  * (`rowLayout`): a selector line, an activity-value matrix (PvE and PvP rows under one column per
  * value; transposed by a container query in narrow panes) and full-width lines for arrays.
  * Row controls live in menus, the sticky header holds `+ {row}` and a reserved status line
- * (focused-cell error, then undo, then the first table issue), and every cell keeps its
- * `data-field` path for issue and change navigation.
+ * (`tableStatus`: the focused cell's draft, any draft, undo, then the first table issue), and every
+ * cell keeps its `data-field` path for issue and change navigation. Rows are keyed by identity
+ * (`rowKeys`), never by position, so a draft never moves to a neighbouring row.
  */
 export function RowTable({
     spec,
@@ -79,7 +82,13 @@ export function RowTable({
     const lowerRow = rowName.toLowerCase();
     const root = useRef<HTMLDivElement>(null);
     const focusedRow = useRef<number | null>(null);
-    const [cellDraft, setCellDraft] = useState<string>();
+    const keyState = useRef<RowKeyState>(null);
+    keyState.current ??= createRowKeyState();
+    const keys = rowKeys(keyState.current, rows);
+    const [drafts, setDrafts] = useState<DraftMap>(() => new Map());
+    const [focusedCell, setFocusedCell] = useState<string>();
+    const reportDraft = (cell: string, message: string | undefined) =>
+        setDrafts((current) => withDraft(current, cell, message));
     const [undo, setUndo] = useState<{ row: unknown; index: number; at: number } | null>(null);
     useEffect(() => {
         if (!undo) return;
@@ -98,21 +107,28 @@ export function RowTable({
             ? issue.message
             : `${rowName} ${issue.index + 1}${issue.sub ? ` · ${subLabel(entity.fields, issue.sub)}` : ''}: ${issue.message}`;
     const firstIssue = issues.find((issue) => issue.severity === 'error') ?? issues[0];
-    const status: { text: string; tone: string } = cellDraft
-        ? { text: cellDraft, tone: 'error' }
-        : undo
-          ? { text: `Deleted ${lowerRow} ${undo.index + 1}`, tone: 'muted' }
-          : firstIssue
+    // Messages are stored without their row number and labelled here, so a row that moves (a
+    // delete or move above it) always shows its current number.
+    const labelledDrafts: DraftMap = new Map(
+        [...drafts].map(([cell, message]) => [
+            cell,
+            `${rowName} ${keys.indexOf(cell.slice(0, cell.indexOf(':'))) + 1} · ${message}`,
+        ]),
+    );
+    const status = tableStatus({
+        drafts: labelledDrafts,
+        focused: focusedCell,
+        undo: undo ? `Deleted ${lowerRow} ${undo.index + 1}` : undefined,
+        issue: firstIssue
             ? {
                   text:
                       describe(firstIssue) +
                       (issues.length > 1 ? ` (+${issues.length - 1} more)` : ''),
                   tone: firstIssue.severity,
               }
-            : {
-                  text: `${plural(rows.length, lowerRow)}${entity.orderSensitive ? ' · applied in order' : ''}`,
-                  tone: 'muted',
-              };
+            : undefined,
+        idle: `${plural(rows.length, lowerRow)}${entity.orderSensitive ? ' · applied in order' : ''}`,
+    });
     const matrix = layout.matrix;
     const leafLabelChars = Math.max(
         3,
@@ -126,6 +142,41 @@ export function RowTable({
         ),
     ].join('\n\n');
 
+    /**
+     * Characters of a selector's stored name. Each selector's flex basis grows with it, so a long
+     * stored name wraps the selector line instead of being cut off (V1). It depends on the stored
+     * value only, never on the text being typed.
+     */
+    function selectorChars(cell: SelectorCell, stored: unknown): number {
+        if (stored === undefined) return 0;
+        const option = selectorOptions(cell.field, abilities, supers)?.find(
+            (entry) => entry.hash === stored,
+        );
+        return option
+            ? option.name.length + (option.note ? option.note.length + 1 : 0)
+            : String(stored).length;
+    }
+    /** "Towering Barricade - Arc · Any subclass": the selectors of a saved row, for Revert labels. */
+    function rowSummary(saved: Record<string, unknown>): string {
+        const parts = layout.selectors.flatMap(({ field, path }) => {
+            const stored = readPath(saved, path);
+            if (stored === undefined) return [];
+            const option = selectorOptions(field, abilities, supers)?.find(
+                (entry) => entry.hash === stored,
+            );
+            return [
+                option
+                    ? `${option.name}${option.note ? ` ${option.note}` : ''}`
+                    : typeof stored === 'number'
+                      ? `#${stored}`
+                      : sentenceCase(String(stored)),
+            ];
+        });
+        const first = layout.selectors[0]?.field;
+        return parts.length
+            ? parts.join(' · ')
+            : `any ${(first?.label ?? first?.key ?? 'value').toLowerCase()}`;
+    }
     function focusRow(index: number, selector: string) {
         requestAnimationFrame(() => {
             const target = root.current?.querySelector<HTMLElement>(
@@ -136,6 +187,7 @@ export function RowTable({
         });
     }
     function replaceRow(index: number, next: Record<string, unknown>) {
+        carryRowKey(keyState.current!, rows[index], next);
         onChange(rows.map((row, i) => (i === index ? next : row)));
     }
     function insertRow(at: number, row: unknown) {
@@ -190,9 +242,15 @@ export function RowTable({
                 'rt-cols': matrix?.columns.length ?? 0,
                 'rt-label-ch': leafLabelChars,
             })}
+            onFocus={(event) => {
+                const cell = (event.target as Element).closest<HTMLElement>('[data-cell]');
+                setFocusedCell(cell?.dataset.cell);
+            }}
             onBlur={(event) => {
-                if (!root.current?.contains(event.relatedTarget as Node | null))
+                if (!root.current?.contains(event.relatedTarget as Node | null)) {
                     focusedRow.current = null;
+                    setFocusedCell(undefined);
+                }
             }}
         >
             <div className="rt-head" data-cols={matrix?.columns.length ?? 0}>
@@ -200,22 +258,34 @@ export function RowTable({
                     <strong>{label}</strong>
                     <span className="muted mono">{rows.length}</span>
                     <FieldHelp label={label} text={tableHelp} />
+                </div>
+                <div className={`rt-status ${status.tone}`} role="status">
+                    <StatusText className="rt-status-text" text={status.text} tone={status.tone} />
                     <button
                         type="button"
-                        className="rt-add"
-                        disabled={spec.maxItems !== undefined && rows.length >= spec.maxItems}
-                        onClick={() =>
-                            insertRow(
-                                focusedRow.current === null
-                                    ? rows.length
-                                    : Math.min(focusedRow.current + 1, rows.length),
-                                newRow(),
-                            )
-                        }
+                        className="rt-undo"
+                        hidden={!undo}
+                        aria-label={undo ? `Undo delete of ${lowerRow} ${undo.index + 1}` : 'Undo'}
+                        onClick={restore}
                     >
-                        + {rowName}
+                        Undo
                     </button>
                 </div>
+                <button
+                    type="button"
+                    className="rt-add"
+                    disabled={spec.maxItems !== undefined && rows.length >= spec.maxItems}
+                    onClick={() =>
+                        insertRow(
+                            focusedRow.current === null
+                                ? rows.length
+                                : Math.min(focusedRow.current + 1, rows.length),
+                            newRow(),
+                        )
+                    }
+                >
+                    + {rowName}
+                </button>
                 {matrix && (
                     <div className="rt-columns">
                         <span className="rt-columns-gutter" aria-hidden="true" />
@@ -230,20 +300,21 @@ export function RowTable({
                         ))}
                     </div>
                 )}
-                <div className={`rt-status ${status.tone}`} role="status" title={status.text}>
-                    <span className="rt-status-text">{status.text}</span>
-                    {undo && !cellDraft && (
-                        <button type="button" className="rt-undo" onClick={restore}>
-                            Undo
-                        </button>
-                    )}
-                </div>
+                {matrix && (
+                    // Transposed tables show the activity labels once here, not in every row.
+                    <div className="rt-leaf-head" aria-hidden="true">
+                        {matrix.rows.map((leaf) => (
+                            <span key={leaf.key}>{leaf.label ?? leaf.key}</span>
+                        ))}
+                    </div>
+                )}
             </div>
             <ol className="rt-rows" data-cols={matrix?.columns.length ?? 0}>
                 {rows.map((row, index) => {
+                    const rowKey = keys[index]!;
                     if (!isRecord(row))
                         return (
-                            <li className="rt-row" key={index} data-row-index={index}>
+                            <li className="rt-row" key={rowKey} data-row-index={index}>
                                 <p className="error">
                                     Expected an object. Remove this {lowerRow} and add a new one.
                                 </p>
@@ -252,13 +323,8 @@ export function RowTable({
                                 </button>
                             </li>
                         );
-                    const original = savedNestedRow(
-                        rows,
-                        savedRows,
-                        row,
-                        entity.uniqueKey,
-                        index,
-                    ) as Record<string, unknown> | undefined;
+                    const match = savedRowMatch(rows, savedRows, row, entity.uniqueKey, index);
+                    const original = match?.row;
                     const rowIssues = issues.filter((issue) => issue.index === index);
                     const cellIssue = (sub: string) =>
                         rowIssues.some(
@@ -272,7 +338,7 @@ export function RowTable({
                     return (
                         <li
                             className="rt-row"
-                            key={index}
+                            key={rowKey}
                             data-row-index={index}
                             data-field={rowPath}
                             data-invalid={
@@ -283,8 +349,9 @@ export function RowTable({
                             onFocusCapture={() => (focusedRow.current = index)}
                         >
                             <div className="rt-selector-line">
+                                {/* One menu per row on its index: move, duplicate, revert and delete. */}
                                 <ItemMenu
-                                    label={`Move ${lowerRow} ${index + 1}`}
+                                    label={`${rowName} ${index + 1} actions`}
                                     trigger={
                                         <>
                                             {index + 1}
@@ -313,6 +380,26 @@ export function RowTable({
                                             disabled: index === rows.length - 1,
                                             onSelect: () => move(index, rows.length - 1),
                                         },
+                                        {
+                                            label: `Duplicate ${lowerRow}`,
+                                            onSelect: () =>
+                                                insertRow(index + 1, structuredClone(row)),
+                                        },
+                                        {
+                                            label:
+                                                match?.fallback && original
+                                                    ? `Revert ${lowerRow} ${index + 1} (restores ${rowSummary(original)})`
+                                                    : `Revert ${lowerRow} ${index + 1}`,
+                                            disabled: !original || equal(original, row),
+                                            onSelect: () =>
+                                                original &&
+                                                replaceRow(index, structuredClone(original)),
+                                        },
+                                        {
+                                            label: `Delete ${lowerRow}`,
+                                            danger: true,
+                                            onSelect: () => remove(index),
+                                        },
                                     ]}
                                 />
                                 <div className="rt-selectors">
@@ -326,6 +413,13 @@ export function RowTable({
                                             <div
                                                 className="rt-selector"
                                                 key={cell.path}
+                                                style={cellStyle({
+                                                    'sel-ch': selectorChars(
+                                                        cell,
+                                                        readPath(row, cell.path),
+                                                    ),
+                                                })}
+                                                data-cell={`${rowKey}:${cell.path}`}
                                                 data-field={`${rowPath}.${cell.path}`}
                                                 data-modified={changed(cell.path) || undefined}
                                             >
@@ -337,7 +431,12 @@ export function RowTable({
                                                     invalid={cellIssue(cell.path)}
                                                     abilities={abilities}
                                                     supers={supers}
-                                                    onDraftChange={setCellDraft}
+                                                    onDraftChange={(message) =>
+                                                        reportDraft(
+                                                            `${rowKey}:${cell.path}`,
+                                                            message,
+                                                        )
+                                                    }
                                                     onChange={(next) =>
                                                         replaceRow(
                                                             index,
@@ -348,28 +447,6 @@ export function RowTable({
                                             </div>
                                         ))}
                                 </div>
-                                <ItemMenu
-                                    label={`${rowName} ${index + 1} actions`}
-                                    actions={[
-                                        {
-                                            label: `Duplicate ${lowerRow}`,
-                                            onSelect: () =>
-                                                insertRow(index + 1, structuredClone(row)),
-                                        },
-                                        {
-                                            label: `Revert ${lowerRow} ${index + 1}`,
-                                            disabled: !original || equal(original, row),
-                                            onSelect: () =>
-                                                original &&
-                                                replaceRow(index, structuredClone(original)),
-                                        },
-                                        {
-                                            label: `Delete ${lowerRow}`,
-                                            danger: true,
-                                            onSelect: () => remove(index),
-                                        },
-                                    ]}
-                                />
                             </div>
                             {matrix && (
                                 <div className="rt-matrix">
@@ -421,6 +498,7 @@ export function RowTable({
                                                     <div
                                                         key={path}
                                                         className="rt-cell"
+                                                        data-cell={`${rowKey}:${path}`}
                                                         data-field={`${rowPath}.${path}`}
                                                         data-modified={changed(path) || undefined}
                                                         style={cellStyle({
@@ -430,6 +508,12 @@ export function RowTable({
                                                             tc: leafIndex + 1,
                                                         })}
                                                     >
+                                                        <span
+                                                            className="rt-cell-leaf"
+                                                            aria-hidden="true"
+                                                        >
+                                                            {leaf.label ?? leaf.key}
+                                                        </span>
                                                         <NumberInput
                                                             aria-label={name}
                                                             aria-invalid={
@@ -464,10 +548,11 @@ export function RowTable({
                                                                     : ''
                                                             }
                                                             onDraftChange={(raw) =>
-                                                                setCellDraft(
+                                                                reportDraft(
+                                                                    `${rowKey}:${path}`,
                                                                     raw === undefined
                                                                         ? undefined
-                                                                        : `${rowName} ${index + 1} · ${name}: ${draftMessage(cellValue)}`,
+                                                                        : `${name}: ${draftMessage(cellValue)}`,
                                                                 )
                                                             }
                                                             onCommit={(next) => {
@@ -510,6 +595,8 @@ export function RowTable({
                                 .map(({ field, path }) => (
                                     <RowLine
                                         key={path}
+                                        cellKey={`${rowKey}:${path}`}
+                                        onDraftChange={reportDraft}
                                         field={field}
                                         fields={entity.fields}
                                         row={row}
@@ -571,9 +658,7 @@ function SelectorCellControl({
                 inputRef={(input) => {
                     input?.classList.toggle('rt-first', first);
                 }}
-                onDraftChange={(message) =>
-                    onDraftChange(message === undefined ? undefined : `${rowLabel} · ${message}`)
-                }
+                onDraftChange={(message) => onDraftChange(message)}
                 onCommit={onChange}
             />
         );
@@ -634,6 +719,8 @@ function SelectorCellControl({
 }
 
 function RowLine({
+    cellKey,
+    onDraftChange,
     field,
     fields,
     row,
@@ -646,6 +733,8 @@ function RowLine({
     supers,
     onChange,
 }: {
+    cellKey: string;
+    onDraftChange(cell: string, message: string | undefined): void;
     field: FieldSpec;
     fields: readonly FieldSpec[];
     row: Record<string, unknown>;
@@ -664,6 +753,7 @@ function RowLine({
         return (
             <div
                 className="rt-line"
+                data-cell={cellKey}
                 data-field={`${rowPath}.${field.key}`}
                 data-modified={modified || undefined}
             >
@@ -687,6 +777,7 @@ function RowLine({
                         row[field.integerWhen.key] === field.integerWhen.value
                     }
                     stackCounts={!!field.stackCounts}
+                    onDraftChange={(message) => onDraftChange(cellKey, message)}
                     onChange={(next) =>
                         onChange(
                             hasParallel && Array.isArray(next)

@@ -1,9 +1,9 @@
 /* Top-anchored: a dialog grows downward from a fixed edge and never re-centres as its content
    changes while typing (J10). */
 dialog {
-    background: #191c22;
+    background: var(--surface-panel);
     color: inherit;
-    border: 1px solid #4a515e;
+    border: 1px solid var(--line-strong-hover);
     border-radius: 4px;
     padding: 16px;
     width: min(760px, calc(100vw - 32px));
@@ -13,7 +13,7 @@ dialog {
     scrollbar-gutter: stable;
 }
 dialog::backdrop {
-    background: #0009;
+    background: var(--backdrop);
 }
 .dialog-heading {
     display: flex;
@@ -26,7 +26,7 @@ dialog::backdrop {
     position: sticky;
     top: -16px;
     z-index: var(--layer-dialog-header);
-    background: #191c22;
+    background: var(--surface-panel);
 }
 .dialog-heading h2 {
     font-size: 13px;
@@ -53,7 +53,7 @@ dialog::backdrop {
     padding: 4px 8px;
 }
 .changes-dialog .collapse {
-    background: #16191e;
+    background: var(--surface-inset);
 }
 .change-row {
     display: grid;
@@ -84,18 +84,18 @@ dialog::backdrop {
 }
 .diff {
     font-size: var(--text-label-sm);
-    background: #111419;
+    background: var(--surface-canvas);
     padding: 8px;
     max-height: 400px;
     overflow: auto;
 }
 .diff .added {
-    color: #adf5bb;
-    background: #173422;
+    color: var(--diff-added-text);
+    background: var(--diff-added-bg);
 }
 .diff .removed {
-    color: #ffbab5;
-    background: #3b2328;
+    color: var(--diff-removed-text);
+    background: var(--diff-removed-bg);
 }
 /* Result lists have a fixed height, so typing a query never resizes the dialog (J10, N6). */
 .picker-results {
@@ -118,7 +118,7 @@ dialog::backdrop {
     text-align: left;
     background: transparent;
     border-color: transparent;
-    border-bottom-color: #2a2e35;
+    border-bottom-color: var(--line);
     padding: 6px 8px;
 }
 .picker-results > button:has(.badge),
@@ -147,7 +147,7 @@ dialog::backdrop {
     color: var(--muted);
     font-size: var(--text-label-sm);
     padding: 8px;
-    background: #20242a;
+    background: var(--surface-raised);
     position: sticky;
     top: 0;
     z-index: var(--layer-control);
@@ -223,7 +223,7 @@ progress {
 @keyframes highlight-change {
     0%,
     35% {
-        background: #164652;
+        background: color-mix(in srgb, var(--info) 30%, var(--surface-panel));
         outline: 1px solid var(--info);
         outline-offset: 2px;
     }
@@ -248,4 +248,104 @@ progress {
 }
 .merge-conflicts code {
     overflow-wrap: anywhere;
+}
+
+/* Phone More sheet and the shortcut sheet: top-anchored like every dialog. */
+.more-sheet {
+    width: min(480px, calc(100vw - 16px));
+    margin-block: max(8px, env(safe-area-inset-top)) auto;
+    padding: 12px;
+}
+.more-sheet-body {
+    display: grid;
+    gap: 4px;
+}
+.more-sheet-section {
+    display: grid;
+    gap: 6px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--text-label);
+    overflow-wrap: anywhere;
+}
+.more-sheet-section:last-child {
+    border-bottom: 0;
+}
+.more-sheet-source {
+    font-size: 13px;
+}
+.more-sheet-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.more-sheet-section > button,
+.more-sheet-row > button {
+    min-height: var(--hit);
+    text-align: left;
+}
+.shortcuts-dialog {
+    width: min(560px, calc(100vw - 16px));
+}
+.shortcut-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+}
+.shortcut-row {
+    display: grid;
+    grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: baseline;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--text-label);
+}
+.shortcut-row > dd {
+    margin: 0;
+}
+/* Review summary line: counts, stepping, Discard all and the Save… handoff. */
+.changes-summary {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+}
+.changes-steps,
+.changes-save {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.changes-save {
+    margin-left: auto;
+}
+.hold-notes {
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    border-left: 2px solid var(--warning);
+    background: var(--surface-inset);
+    font-size: var(--text-label);
+}
+.hold-notes > ul {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.hold-notes li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 2px 0;
+}
+.save-method {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0;
+    font-weight: 500;
+}
+.save-submit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
 }

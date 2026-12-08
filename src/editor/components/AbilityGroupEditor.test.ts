@@ -45,15 +45,13 @@ describe('cooldown group member details', () => {
                 onChange: () => {},
             }),
         );
-        expect(html.match(/class="member-detail-icon member-detail-icon-card"/g)).toHaveLength(2);
-        expect(html.match(/class="member-detail-card-name"/g)).toHaveLength(2);
-        expect(html.match(/class="member-detail-card-hash mono"/g)).toHaveLength(2);
-        expect(html).toContain('Show details for Firebolt (hash 1)');
-        expect(html).toContain('Show details for Manifest name (hash 2)');
-        expect(html).not.toContain('identity-text');
-        expect(html.indexOf('Base cooldown')).toBeLessThan(
-            html.indexOf('class="cooldown-group-members"'),
-        );
+        // One member row each: the full source name (never hover-only) and Open.
+        expect(html.match(/class="group-member-row"/g)).toHaveLength(2);
+        expect(html).toContain('<span class="group-member-name">Firebolt</span>');
+        expect(html).toContain('<span class="group-member-name">Source name</span>');
+        expect(html).toContain('aria-label="Open Source name"');
+        expect(html).not.toContain('identity-hash');
+        expect(html.indexOf('Base cooldown')).toBeLessThan(html.indexOf('class="group-members"'));
     });
 
     it('includes each schema-defined relevant value and marks optional values as absent', () => {

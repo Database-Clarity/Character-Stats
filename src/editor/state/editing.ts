@@ -363,6 +363,33 @@ export function savedNestedRow(
     return originals.length === 1 ? originals[0] : undefined;
 }
 
+/**
+ * The saved row a working row reverts to. When the row's identity (`key`, such as `Match`) was
+ * edited, no saved row matches it any more; then the saved row at the same index is used, as long
+ * as the row count is unchanged and no current row still claims that saved row's identity.
+ * `fallback` tells the caller to name the restored row explicitly.
+ */
+export function savedRowMatch(
+    rows: readonly unknown[],
+    saved: readonly unknown[],
+    row: Record<string, unknown>,
+    key: string | undefined,
+    index: number,
+): { row: Record<string, unknown>; fallback: boolean } | undefined {
+    const exact = savedNestedRow(rows, saved, row, key, index);
+    if (exact) return { row: exact, fallback: false };
+    if (!key || rows.length !== saved.length) return undefined;
+    const candidate = saved[index];
+    if (!isRecord(candidate)) return undefined;
+    const claimed = rows.some(
+        (entry) =>
+            isRecord(entry) &&
+            entry[key] !== undefined &&
+            identityValue(entry[key]) === identityValue(candidate[key]),
+    );
+    return claimed ? undefined : { row: candidate, fallback: true };
+}
+
 export function updateParallelArrays(
     row: Record<string, unknown>,
     fields: readonly FieldSpec[],

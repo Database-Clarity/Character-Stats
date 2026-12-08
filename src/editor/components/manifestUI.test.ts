@@ -44,7 +44,7 @@ describe('manifest availability and picker states', () => {
             createElement(HashIdentity, { hash: 123456, name: 'Shared name', compact: true }),
         );
         expect(compact).toContain(
-            '<span title="Shared name">Shared name</span><small class="mono muted identity-hash" title="123456">123456</small>',
+            '<span>Shared name</span><small class="mono muted identity-hash">123456</small>',
         );
 
         const full = renderToStaticMarkup(

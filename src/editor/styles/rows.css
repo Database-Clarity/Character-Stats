@@ -231,7 +231,7 @@
     border: 1px solid var(--line-strong);
     border-radius: 3px;
     background: var(--surface-overlay);
-    box-shadow: 0 8px 24px #0008;
+    box-shadow: 0 8px 24px var(--shadow-color);
 }
 .selector-sheet-list {
     margin: 0;
@@ -277,7 +277,8 @@
 /* Row tables: every objectArray (Rules, Effects). A rule is three fixed lines: the selector
    line, then PvE and PvP across one column per value. Row height never changes from typing (Z1).
    Cells use 12px mono so a full 12-character value (0.6910167818) and the clear slot fit (V1)
-   even in the 416px editor at 1024px; narrower containers transpose the matrix instead. */
+   even in the 416px editor at 1024px; narrower containers transpose the matrix (PvE | PvP cells,
+   labels once in the sticky header), and phones under 346px stack each value's cells. */
 .row-table {
     --rt-gap: 3px;
     --rt-index: 40px;
@@ -292,18 +293,25 @@
     top: 0;
     z-index: var(--layer-sticky);
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        'title add'
+        'cols cols'
+        'leaves leaves'
+        'status status';
+    align-items: center;
     margin: 0 -4px;
     padding: 4px 4px 0;
     border-bottom: 1px solid var(--line-strong);
     background: var(--panel);
 }
 .rt-title {
+    grid-area: title;
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     min-height: var(--row);
-    /* The field's revert button sits in this gutter when the table is modified. */
-    padding-right: 36px;
 }
 .rt-title > strong {
     font-size: var(--text-label);
@@ -316,32 +324,56 @@
 .rt-line-label {
     position: relative;
 }
+/* The field's revert button sits in the right gutter of the title line when the table changed. */
 .rt-add {
-    margin-left: auto;
+    grid-area: add;
+    margin-right: var(--revert-gutter);
     font-size: var(--text-label-sm);
 }
+/* Column names take up to two balanced lines; the height is the same for one or two lines. */
 .rt-columns {
+    grid-area: cols;
     display: grid;
     grid-template-columns: var(--rt-label) repeat(var(--rt-cols), minmax(var(--rt-cell), 1fr));
     gap: var(--rt-gap);
     align-items: end;
-    min-height: 22px;
-    color: var(--muted);
+    min-height: 30px;
+    padding-bottom: 2px;
+    color: var(--text-2);
     font-size: var(--text-label-sm);
 }
 .rt-column {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 4px;
     min-width: 0;
+    padding-right: max(0px, calc(8px - var(--rt-gap)));
 }
 .rt-column-name {
+    display: -webkit-box;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    line-height: 13px;
+    text-wrap: balance;
+}
+.rt-column > .field-help-root {
+    flex: none;
+}
+.rt-leaf-head {
+    grid-area: leaves;
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--rt-gap);
+    align-items: center;
+    height: 20px;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
 }
 .rt-status {
+    grid-area: status;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -356,12 +388,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+/* Undo has its own fixed slot at the end of the status line, shown whenever a delete can be
+   undone (even while a cell shows a draft message). */
 .rt-undo {
     flex: none;
     min-height: 20px;
     padding: 0 8px;
     font-size: var(--text-label-sm);
     line-height: 18px;
+}
+.rt-undo[hidden] {
+    display: none;
 }
 .rt-rows {
     margin: 0;
@@ -383,14 +420,20 @@
 .rt-row[data-added]:not([data-invalid]) {
     border-left-color: var(--status-added);
 }
+/* The index menu and the selectors share one flex line; narrow tables wrap the selectors after the
+   first (Ability on the index line, Subclass and Super split the next line). */
 .rt-selector-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--rt-gap);
     min-width: 0;
 }
 .rt-selector-line > .item-menu {
     flex: none;
+}
+.rt-selectors {
+    display: contents;
 }
 .rt-index {
     width: var(--rt-index);
@@ -408,19 +451,32 @@
 .rt-row:is(:hover, :focus-within) .menu-trigger {
     color: inherit;
 }
-.rt-selectors {
-    display: flex;
-    flex: 1 1 auto;
-    gap: var(--rt-gap);
-    min-width: 0;
-}
+/* "Any equipped super" fits in 19ch; the first selector (Ability) takes the rest. A first enum
+   rendered as a select (Effects Type) stays at 26ch so a segmented Posture fits beside it. */
 .rt-selector {
+    --sel-scale: 1;
     position: relative;
-    flex: 1 1 0;
+    flex: 0 1 calc(max(19, var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale));
     min-width: 0;
 }
-.rt-selector:first-child {
-    flex-grow: 2;
+/* A stored name longer than the default width widens its selector; the line wraps instead of
+   cutting the name off (V1). The first selector also takes any free space. */
+.rt-selector:first-of-type {
+    flex: 1 1 calc(max(19, var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale));
+}
+@media (pointer: coarse) {
+    .rt-selector {
+        --sel-scale: 1.3;
+    }
+}
+.rt-selector:first-of-type:has(> select) {
+    flex: 0 1 26ch;
+}
+.rt-selector:has(> .segmented-choice) {
+    flex: 1 1 auto;
+}
+.rt-selector-line > .item-menu {
+    align-self: flex-start;
 }
 .rt-selector > select,
 .rt-selector > input {
@@ -437,15 +493,16 @@
     grid-row: var(--nr);
     grid-column: var(--nc);
     padding-left: 2px;
-    color: var(--muted);
+    color: var(--text-2);
     font-size: var(--text-label-sm);
 }
 .rt-col-label {
     display: none;
     grid-column: 1 / -1;
     margin-top: 2px;
+    text-align: start;
     overflow: hidden;
-    color: var(--muted);
+    color: var(--text-2);
     font-size: var(--text-label-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -455,6 +512,12 @@
     grid-row: var(--nr);
     grid-column: var(--nc);
     min-width: 0;
+}
+/* The activity label inside a cell is only shown in the stacked phone layout. */
+.rt-cell-leaf {
+    display: none;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
 }
 .rt-cell > .stepped-number-input {
     max-width: none;
@@ -484,7 +547,7 @@
     align-items: center;
     gap: 4px;
     min-width: 12ch;
-    color: var(--muted);
+    color: var(--text-2);
     font-size: var(--text-label-sm);
 }
 .rt-line-field {
@@ -493,28 +556,61 @@
 .rt-empty {
     padding: 12px 4px;
 }
-/* Selectors after the first wrap to their own line in narrow tables. */
+/* Narrow tables: the first selector shares the index line, the others split the next line. */
 @container (max-width: 459px) {
-    .rt-selectors {
+    .rt-selector-line {
         flex-wrap: wrap;
     }
-    .rt-selector:first-child {
-        flex-basis: 100%;
+    .rt-selector:first-of-type,
+    .rt-selector:first-of-type:has(> select) {
+        flex: 1 1
+            max(
+                calc(100% - var(--rt-index) - var(--rt-gap)),
+                calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale))
+            );
+    }
+    .rt-selector:not(:first-of-type) {
+        flex: 1 1
+            max(calc(50% - var(--rt-gap)), calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale)));
+    }
+}
+@media (pointer: coarse) {
+    @container (max-width: 640px) {
+        .rt-selector-line {
+            flex-wrap: wrap;
+        }
+        .rt-selector:first-of-type,
+        .rt-selector:first-of-type:has(> select) {
+            flex: 1 1
+                max(
+                    calc(100% - var(--rt-index) - var(--rt-gap)),
+                    calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale))
+                );
+        }
+        .rt-selector:not(:first-of-type) {
+            flex: 1 1
+                max(
+                    calc(50% - var(--rt-gap)),
+                    calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale))
+                );
+        }
     }
 }
 /* Too narrow for one column per value: transpose to one line per value with PvE | PvP cells, so
-   every stored value still shows all of its characters (V1). Thresholds follow the column count. */
+   every stored value still shows all of its characters (V1). The PvE | PvP labels move into the
+   sticky header. Thresholds follow the column count. */
 @container (max-width: 142px) {
     .rt-head[data-cols='1'] .rt-columns {
         display: none;
     }
+    .rt-head[data-cols='1'] .rt-leaf-head {
+        display: grid;
+    }
     .rt-rows[data-cols='1'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        padding-left: 6px;
     }
     .rt-rows[data-cols='1'] .rt-leaf-label {
-        grid-row: var(--tr);
-        grid-column: var(--tc);
+        display: none;
     }
     .rt-rows[data-cols='1'] .rt-col-label {
         display: block;
@@ -529,13 +625,14 @@
     .rt-head[data-cols='2'] .rt-columns {
         display: none;
     }
+    .rt-head[data-cols='2'] .rt-leaf-head {
+        display: grid;
+    }
     .rt-rows[data-cols='2'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        padding-left: 6px;
     }
     .rt-rows[data-cols='2'] .rt-leaf-label {
-        grid-row: var(--tr);
-        grid-column: var(--tc);
+        display: none;
     }
     .rt-rows[data-cols='2'] .rt-col-label {
         display: block;
@@ -550,13 +647,14 @@
     .rt-head[data-cols='3'] .rt-columns {
         display: none;
     }
+    .rt-head[data-cols='3'] .rt-leaf-head {
+        display: grid;
+    }
     .rt-rows[data-cols='3'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        padding-left: 6px;
     }
     .rt-rows[data-cols='3'] .rt-leaf-label {
-        grid-row: var(--tr);
-        grid-column: var(--tc);
+        display: none;
     }
     .rt-rows[data-cols='3'] .rt-col-label {
         display: block;
@@ -571,13 +669,14 @@
     .rt-head[data-cols='4'] .rt-columns {
         display: none;
     }
+    .rt-head[data-cols='4'] .rt-leaf-head {
+        display: grid;
+    }
     .rt-rows[data-cols='4'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        padding-left: 6px;
     }
     .rt-rows[data-cols='4'] .rt-leaf-label {
-        grid-row: var(--tr);
-        grid-column: var(--tc);
+        display: none;
     }
     .rt-rows[data-cols='4'] .rt-col-label {
         display: block;
@@ -593,13 +692,14 @@
         .rt-head[data-cols='1'] .rt-columns {
             display: none;
         }
+        .rt-head[data-cols='1'] .rt-leaf-head {
+            display: grid;
+        }
         .rt-rows[data-cols='1'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            padding-left: 6px;
         }
         .rt-rows[data-cols='1'] .rt-leaf-label {
-            grid-row: var(--tr);
-            grid-column: var(--tc);
+            display: none;
         }
         .rt-rows[data-cols='1'] .rt-col-label {
             display: block;
@@ -614,13 +714,14 @@
         .rt-head[data-cols='2'] .rt-columns {
             display: none;
         }
+        .rt-head[data-cols='2'] .rt-leaf-head {
+            display: grid;
+        }
         .rt-rows[data-cols='2'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            padding-left: 6px;
         }
         .rt-rows[data-cols='2'] .rt-leaf-label {
-            grid-row: var(--tr);
-            grid-column: var(--tc);
+            display: none;
         }
         .rt-rows[data-cols='2'] .rt-col-label {
             display: block;
@@ -635,13 +736,14 @@
         .rt-head[data-cols='3'] .rt-columns {
             display: none;
         }
+        .rt-head[data-cols='3'] .rt-leaf-head {
+            display: grid;
+        }
         .rt-rows[data-cols='3'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            padding-left: 6px;
         }
         .rt-rows[data-cols='3'] .rt-leaf-label {
-            grid-row: var(--tr);
-            grid-column: var(--tc);
+            display: none;
         }
         .rt-rows[data-cols='3'] .rt-col-label {
             display: block;
@@ -656,13 +758,14 @@
         .rt-head[data-cols='4'] .rt-columns {
             display: none;
         }
+        .rt-head[data-cols='4'] .rt-leaf-head {
+            display: grid;
+        }
         .rt-rows[data-cols='4'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            padding-left: 6px;
         }
         .rt-rows[data-cols='4'] .rt-leaf-label {
-            grid-row: var(--tr);
-            grid-column: var(--tc);
+            display: none;
         }
         .rt-rows[data-cols='4'] .rt-col-label {
             display: block;
@@ -671,6 +774,46 @@
         .rt-rows[data-cols='4'] .rt-cell {
             grid-row: var(--tr);
             grid-column: var(--tc);
+        }
+    }
+}
+/* Phones under 346px (two 12-character cells plus clear slots no longer fit side by side): each
+   value is a label line followed by full-width PvE and PvP cells with a 32px inline label. */
+@container (max-width: 231px) {
+    .rt-head:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
+        display: none;
+    }
+    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-matrix {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        align-items: center;
+    }
+    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell-leaf {
+        display: block;
+    }
+}
+@media (pointer: coarse) {
+    @container (max-width: 345px) {
+        .rt-head:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
+            display: none;
+        }
+        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-matrix {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell {
+            display: grid;
+            grid-template-columns: 32px minmax(0, 1fr);
+            align-items: center;
+        }
+        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell-leaf {
+            display: block;
         }
     }
 }

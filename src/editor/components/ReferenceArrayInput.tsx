@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { validateField, type FieldSpec } from '../../core';
 import { useManifest, type ManifestTable } from '../manifest';
 import { HashIdentity, ManifestPicker } from './ManifestUI';
@@ -26,32 +26,45 @@ function summarize(refs: unknown[], nameOf: (hash: number) => string | undefined
 function ChipList({
     summary,
     open,
+    clear,
     children,
 }: {
     summary: string | undefined;
     /** Opens the collapsed list when an entry needs attention or was just added. */
     open: boolean;
+    /** "Clear all" for a long optional list (inside the collapsed list only). */
+    clear?: ReactNode;
     children: ReactNode;
 }) {
     return summary === undefined ? (
         <div className="reference-chips">{children}</div>
     ) : (
         <details className="reference-details" open={open || undefined}>
-            <summary title={summary}>{summary}</summary>
+            <summary>{summary}</summary>
             <div className="reference-chips">{children}</div>
+            {clear}
         </details>
     );
 }
 
+/**
+ * An identity list (`AlsoMatches`): one action line (`+ Add reference`, an inline hash box and
+ * Add) above the chips. Each chip's × removes it, and removing the last one unsets an optional
+ * list. Duplicate and range problems are reported to the field's meta line (`onNotice`).
+ */
 export function ReferenceArrayInput({
     spec,
     value,
     table,
+    describedBy,
+    onNotice,
     onChange,
 }: {
     spec: FieldSpec;
     value: unknown;
     table?: ManifestTable | undefined;
+    describedBy?: string | undefined;
+    onNotice?(message: string | undefined): void;
     onChange(value: unknown): void;
 }) {
     const { lookup } = useManifest();
@@ -79,6 +92,15 @@ export function ReferenceArrayInput({
               );
     const canAdd =
         manual.trim() !== '' && candidateIssues.every((issue) => issue.severity !== 'error');
+    const notice =
+        duplicateError ??
+        candidateIssues.find((issue) => issue.message.startsWith('Duplicate'))?.message;
+    const report = useRef(onNotice);
+    report.current = onNotice;
+    useEffect(() => {
+        report.current?.(notice);
+    }, [notice]);
+    useEffect(() => () => report.current?.(undefined), []);
     function add(hash: number) {
         if (spec.uniqueItems && refs.includes(hash)) {
             setDuplicateError(`Duplicate ${label} reference: ${hash}`);
@@ -93,23 +115,56 @@ export function ReferenceArrayInput({
     }
     return (
         <div className="reference-array">
-            <div className="array-actions">
+            <div className="array-actions reference-actions">
                 <button type="button" disabled={full} onClick={() => setPicker(true)}>
                     + Add reference
                 </button>
-                {!spec.required && (
-                    <button
-                        type="button"
-                        className="array-toggle"
-                        disabled={value === undefined}
-                        onClick={() => onChange(undefined)}
-                    >
-                        Remove {label.toLowerCase()}
-                    </button>
-                )}
+                <NumberInput
+                    aria-label={`Hash to add to ${label}`}
+                    aria-describedby={describedBy}
+                    placeholder="hash"
+                    inputMode="numeric"
+                    allowEmpty
+                    steppers={false}
+                    step={1}
+                    constraints={{ min: 0, max: 4294967295 }}
+                    value={manual}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter' && canAdd && !full) {
+                            event.preventDefault();
+                            add(Number(manual));
+                        }
+                    }}
+                    onChangeValue={(next) => {
+                        setManual(next);
+                        setDuplicateError(undefined);
+                    }}
+                />
+                <button
+                    type="button"
+                    className="slot-action"
+                    disabled={full || !canAdd}
+                    onClick={() => add(Number(manual))}
+                >
+                    Add
+                </button>
             </div>
             {value !== undefined && (
-                <ChipList summary={collapsible ? summary : undefined} open={added || unknown > 0}>
+                <ChipList
+                    summary={collapsible ? summary : undefined}
+                    open={added || unknown > 0}
+                    clear={
+                        !spec.required && (
+                            <button
+                                type="button"
+                                className="reference-clear"
+                                onClick={() => onChange(undefined)}
+                            >
+                                Clear all {refs.length}
+                            </button>
+                        )
+                    }
+                >
                     {refs.map((hash, index) => (
                         <div className="reference-chip" key={index}>
                             <HashIdentity
@@ -132,34 +187,6 @@ export function ReferenceArrayInput({
                     ))}
                 </ChipList>
             )}
-            <div className="manual-hash">
-                <label className="inline">
-                    Manual hash
-                    <NumberInput
-                        aria-label={`Manual ${label} hash`}
-                        inputMode="numeric"
-                        allowEmpty
-                        step={1}
-                        constraints={{ min: 0, max: 4294967295 }}
-                        value={manual}
-                        onChangeValue={(next) => {
-                            setManual(next);
-                            setDuplicateError(undefined);
-                        }}
-                    />
-                </label>
-                <button
-                    type="button"
-                    disabled={full || !canAdd}
-                    onClick={() => add(Number(manual))}
-                >
-                    Add hash
-                </button>
-            </div>
-            <p className="field-note error" role="status">
-                {duplicateError ??
-                    candidateIssues.find((issue) => issue.message.startsWith('Duplicate'))?.message}
-            </p>
             {picker && (
                 <ManifestPicker
                     title={`Add ${label}`}

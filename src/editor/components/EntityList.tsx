@@ -29,7 +29,7 @@ import { statFilePath } from '../state/paths';
 import { ManifestPicker, collectionFilter } from './ManifestUI';
 import { type ItemAction } from './ItemMenu';
 import { ConfirmDialog } from './ConfirmDialog';
-import { useDockedContext } from './EditorPrimitives';
+import { scrollingAncestor, useDockedContext } from './EditorPrimitives';
 import { ContextPanel, CooldownContextSummary, useCooldownContextState } from './ContextPanel';
 import { EntityRows } from './EntityRows';
 import { ItemEditorPane } from './ItemEditorPane';
@@ -293,6 +293,58 @@ export function EntityList({
         setFormSession((session) => selectEntityFormSession(session, key));
         onNavigate(key, mode);
     }
+    /** The neighbouring item in list order (the draft row is not part of stepping). */
+    function neighbour(direction: 1 | -1): string | undefined {
+        if (selected === null || selected === 'draft') return undefined;
+        const keys = wheelKeys.current.filter((key) => key !== 'draft');
+        const index = keys.indexOf(selected);
+        return index < 0 ? undefined : keys[index + direction];
+    }
+    /**
+     * Steps to the previous or next item without moving focus (the buttons cancel mousedown). A
+     * field that had focus is focused again in the new item at the same viewport offset (N2).
+     */
+    function stepItem(direction: 1 | -1) {
+        const key = neighbour(direction);
+        if (key === undefined) return;
+        const active = document.activeElement;
+        const body = layout.current?.querySelector<HTMLElement>('.item-editor .editor-body');
+        const fieldElement =
+            active instanceof HTMLElement && body?.contains(active)
+                ? active.closest<HTMLElement>('[data-field]')
+                : null;
+        const field = fieldElement?.dataset.field;
+        const top = fieldElement?.getBoundingClientRect().top;
+        setFormSession((session) => selectEntityFormSession(session, key));
+        onNavigate(key, 'click');
+        if (!field || top === undefined) return;
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+                const target = layout.current?.querySelector<HTMLElement>(
+                    `.item-editor .editor-body [data-field="${CSS.escape(field)}"]`,
+                );
+                if (!target) return;
+                const scroller = scrollingAncestor(target);
+                if (scroller) scroller.scrollTop += target.getBoundingClientRect().top - top;
+                target
+                    .querySelector<HTMLElement>('input, select, textarea, button')
+                    ?.focus({ preventScroll: true });
+            }),
+        );
+    }
+    const stepRef = useRef(stepItem);
+    stepRef.current = stepItem;
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
+            if (document.querySelector('dialog[open]')) return;
+            event.preventDefault();
+            stepRef.current(event.key === 'PageDown' ? 1 : -1);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
     function openMember(targetCollection: string, key: string) {
         if (targetCollection === collection) {
             focusAfter(key);
@@ -325,7 +377,8 @@ export function EntityList({
     }
     function selectGroup(memberIds: string[], triggerKey: string) {
         groupTriggerKey.current = triggerKey;
-        focusAfter(null);
+        // Fine pointers land in the first shared field (W2c); touch keeps the keyboard closed.
+        focusAfter(null, window.matchMedia('(pointer: fine)').matches ? 'field' : 'heading');
         setFormSession((session) => selectEntityFormSession(session, null));
         onNavigateGroup([...memberIds].sort());
     }
@@ -603,6 +656,10 @@ export function EntityList({
                         if (editorValue) restoreSaved(editorValue);
                     }}
                     onUseManifestName={useManifestName}
+                    onStep={{
+                        previous: neighbour(-1) === undefined ? undefined : () => stepItem(-1),
+                        next: neighbour(1) === undefined ? undefined : () => stepItem(1),
+                    }}
                     onChange={changeValue}
                 />
             )}

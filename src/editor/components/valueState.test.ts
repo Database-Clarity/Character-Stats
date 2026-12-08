@@ -82,7 +82,7 @@ describe('leafState', () => {
     });
     it('shows the inherited PvE value in an empty PvP', () => {
         expect(leafState(pvp, undefined, { pve: 0.6910167818 }, pair)).toEqual({
-            placeholder: '= 0.6910167818',
+            placeholder: '0.6910167818',
             clearable: false,
             inherited: 0.6910167818,
             note: 'Uses PvE',
@@ -90,7 +90,7 @@ describe('leafState', () => {
     });
     it('inherits zero, which is a real value', () => {
         expect(leafState(pvp, undefined, { pve: 0 }, pair)).toMatchObject({
-            placeholder: '= 0',
+            placeholder: '0',
             inherited: 0,
         });
     });

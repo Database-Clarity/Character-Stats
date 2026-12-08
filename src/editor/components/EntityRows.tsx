@@ -232,6 +232,7 @@ export const EntityRows = memo(function EntityRows({
                     onClick={() => onNavigate(id)}
                 >
                     <HashIdentity
+                        row
                         hash={Number(item[idKey])}
                         name={String(item.Name)}
                         table={tables.get(item)}
@@ -275,21 +276,19 @@ export const EntityRows = memo(function EntityRows({
                     <span className="muted mono">{activeCount}</span>
                     <div className="toolbar">
                         <button
-                            className="icon-button"
-                            aria-label={`Add ${entityName} draft`}
-                            title="Create draft"
+                            className="list-add"
+                            aria-label={`Add a blank ${entityName} draft`}
                             onClick={onAdd}
                         >
-                            +
+                            + Blank
                         </button>
                         <button
-                            className="icon-button"
+                            className="list-add"
                             disabled={!!draft}
                             aria-label="Add from manifest"
-                            title="Add from manifest"
                             onClick={onAddFromManifest}
                         >
-                            ◈+
+                            + Manifest
                         </button>
                     </div>
                 </div>
@@ -340,8 +339,39 @@ export const EntityRows = memo(function EntityRows({
                                 const isEditing =
                                     editingGroup?.length === ids.length &&
                                     ids.every((id) => editingGroup.includes(id));
+                                const editButton = canEditGroup(groupRows) && onEditGroup && (
+                                    // A sibling of the details, placed in the header row by CSS, so
+                                    // it stays available while the group is collapsed.
+                                    <button
+                                        className="cooldown-group-edit"
+                                        {...roving(editKey(String(cooldown)))}
+                                        aria-pressed={isEditing}
+                                        aria-label={`Edit shared fields for all ${active.length} entries with ${group.name.toLowerCase()} ${withUnit(cooldown)}`}
+                                        onClick={() => {
+                                            if (!groupBy) return;
+                                            const currentIds = rows
+                                                .filter(
+                                                    (row) =>
+                                                        !row.deleted &&
+                                                        groupValue(
+                                                            groupBy,
+                                                            row.item[groupBy.key],
+                                                        ) === cooldown,
+                                                )
+                                                .map(rowKey);
+                                            if (currentIds.length > 1)
+                                                onEditGroup(currentIds, editKey(String(cooldown)));
+                                        }}
+                                    >
+                                        Edit
+                                    </button>
+                                );
                                 return (
-                                    <li className="cooldown-group" key={cooldown}>
+                                    <li
+                                        className={`cooldown-group${editButton ? ' has-edit' : ''}`}
+                                        key={cooldown}
+                                    >
+                                        {editButton}
                                         <details
                                             open={!closed.has(String(cooldown))}
                                             onToggle={groupToggle(String(cooldown))}
@@ -350,38 +380,9 @@ export const EntityRows = memo(function EntityRows({
                                                 <strong>{group.name}</strong>
                                                 <span className="mono">{withUnit(cooldown)}</span>
                                                 <span className="muted">
-                                                    {plural(active.length, 'entry', 'entries')}
+                                                    · {plural(active.length, 'entry', 'entries')}
                                                 </span>
                                             </summary>
-                                            {canEditGroup(groupRows) && onEditGroup && (
-                                                <button
-                                                    className="cooldown-group-edit"
-                                                    {...roving(editKey(String(cooldown)))}
-                                                    aria-pressed={isEditing}
-                                                    aria-label={`Edit shared fields for all ${active.length} entries with ${group.name.toLowerCase()} ${withUnit(cooldown)}`}
-                                                    title={`Edit shared fields for all ${active.length} entries in this group`}
-                                                    onClick={() => {
-                                                        if (!groupBy) return;
-                                                        const currentIds = rows
-                                                            .filter(
-                                                                (row) =>
-                                                                    !row.deleted &&
-                                                                    groupValue(
-                                                                        groupBy,
-                                                                        row.item[groupBy.key],
-                                                                    ) === cooldown,
-                                                            )
-                                                            .map(rowKey);
-                                                        if (currentIds.length > 1)
-                                                            onEditGroup(
-                                                                currentIds,
-                                                                editKey(String(cooldown)),
-                                                            );
-                                                    }}
-                                                >
-                                                    Edit group ({active.length})
-                                                </button>
-                                            )}
                                             <ul>{visible.map(renderRow)}</ul>
                                         </details>
                                     </li>

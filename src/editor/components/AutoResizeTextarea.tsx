@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from 'react';
+import { useLayoutEffect, useRef, type Ref, type TextareaHTMLAttributes } from 'react';
 
 export interface AutoResizeTarget {
     style: { height: string };
@@ -15,9 +15,15 @@ export function resizeTextarea(textarea: AutoResizeTarget): void {
 export function AutoResizeTextarea({
     value,
     style,
+    ref: forwarded,
     ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> | undefined }) {
     const ref = useRef<HTMLTextAreaElement>(null);
+    const setRef = (element: HTMLTextAreaElement | null) => {
+        ref.current = element;
+        if (typeof forwarded === 'function') forwarded(element);
+        else if (forwarded) forwarded.current = element;
+    };
     useLayoutEffect(() => {
         if (ref.current) resizeTextarea(ref.current);
     }, [value]);
@@ -47,7 +53,7 @@ export function AutoResizeTextarea({
     return (
         <textarea
             {...props}
-            ref={ref}
+            ref={setRef}
             value={value}
             style={{ ...style, overflowY: 'hidden', resize: 'none' }}
         />

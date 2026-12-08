@@ -1,8 +1,18 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import {
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type ReactNode,
+    type Ref,
+} from 'react';
 import type { FieldSpec } from '../../core';
 import { ManifestIcon, useManifest } from '../manifest';
 import { Modal } from './Modal';
 import { filterSelectorOptions, resolveSelectorText, type SelectorOption } from './selectorOptions';
+import { selectorBlurAction, selectorKeyAction, type SelectorKeyAction } from './selectorKeys';
 
 const coarsePointer = () =>
     typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -11,7 +21,9 @@ const coarsePointer = () =>
  * A selector over a closed set (abilities of this stat, registered Supers, playable subclasses).
  * At rest the box shows the chosen name; on focus the same box filters, and the listbox opens as
  * an overlay of fixed height, so nothing around it moves. Empty means "any". A pasted hash that is
- * not in the set stays an invalid draft and is never written.
+ * not in the set stays an invalid draft and is never written. Backspace and Delete only edit the
+ * filter text: nothing is written until Enter, an option click or blur (`selectorKeyAction`), and
+ * Escape restores the stored value.
  */
 export function SelectorCombobox({
     id,
@@ -44,7 +56,11 @@ export function SelectorCombobox({
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
     const [sheet, setSheet] = useState(false);
-    const [draftText, setDraftText] = useState<string>();
+    // An unresolved typed draft belongs to the value it was typed over; a new value drops it.
+    const [typed, setTyped] = useState<{ text: string; over: unknown }>();
+    const draftText = typed && Object.is(typed.over, value) ? typed.text : undefined;
+    const setDraftText = (text: string | undefined) =>
+        setTyped(text === undefined ? undefined : { text, over: value });
     const input = useRef<HTMLInputElement | null>(null);
     const table = itemRef === 'subclass' ? 'item' : undefined;
     const nameOf = (option: SelectorOption) =>
@@ -69,9 +85,13 @@ export function SelectorCombobox({
         draftText === undefined
             ? undefined
             : `Not a registered ${lowerLabel}: ${draftText.trim()} · Esc restores`;
+    const reportDraft = useRef(onDraftChange);
+    reportDraft.current = onDraftChange;
     useEffect(() => {
-        onDraftChange?.(draft);
+        reportDraft.current?.(draft);
     }, [draft]);
+    // A removed row's cell must not leave its message behind in the table status.
+    useEffect(() => () => reportDraft.current?.(undefined), []);
     function setRefs(element: HTMLInputElement | null) {
         input.current = element;
         if (typeof inputRef === 'function') inputRef(element);
@@ -104,6 +124,7 @@ export function SelectorCombobox({
         >
             <li
                 role="option"
+                id={`${inSheet ? `${listId}-sheet` : listId}-any`}
                 aria-selected={value === undefined}
                 data-active={active === 0 || undefined}
                 className="selector-option selector-any"
@@ -119,7 +140,7 @@ export function SelectorCombobox({
                 <li
                     key={option.hash}
                     role="option"
-                    id={`${listId}-${option.hash}`}
+                    id={`${inSheet ? `${listId}-sheet` : listId}-${option.hash}`}
                     aria-selected={option.hash === value}
                     data-active={active === index + 1 || undefined}
                     className="selector-option"
@@ -150,6 +171,46 @@ export function SelectorCombobox({
         </ul>
     );
     const activeOption = active > 0 ? filtered[active - 1] : undefined;
+    const activeId = (list: string) =>
+        active === 0 ? `${list}-any` : activeOption ? `${list}-${activeOption.hash}` : undefined;
+    function run(
+        action: SelectorKeyAction,
+        event?: { preventDefault(): void; stopPropagation(): void },
+    ) {
+        if (action.type === 'default') return false;
+        event?.preventDefault();
+        switch (action.type) {
+            case 'open':
+                setOpen(true);
+                setActive(action.active);
+                break;
+            case 'move':
+                setActive(action.active);
+                break;
+            case 'choose':
+                commit(action.active === 0 ? undefined : filtered[action.active - 1]?.hash);
+                setSheet(false);
+                break;
+            case 'resolve':
+                resolveTyped(query ?? '');
+                break;
+            case 'restore':
+                event?.stopPropagation();
+                setQuery(null);
+                setDraftText(undefined);
+                setOpen(false);
+                break;
+        }
+        return true;
+    }
+    const keyState = {
+        open,
+        query,
+        draft: !!draft,
+        active,
+        count: filtered.length + 1,
+        selected: selected ? filtered.indexOf(selected) + 1 : 0,
+    };
     return (
         <div className={`selector-combobox${open ? ' is-open' : ''}`}>
             <span className="selector-icon" aria-hidden="true">
@@ -171,11 +232,9 @@ export function SelectorCombobox({
                 spellCheck={false}
                 aria-label={label}
                 aria-expanded={open}
-                aria-controls={listId}
+                aria-controls={open ? listId : undefined}
                 aria-autocomplete="list"
-                aria-activedescendant={
-                    open && activeOption ? `${listId}-${activeOption.hash}` : undefined
-                }
+                aria-activedescendant={open ? activeId(listId) : undefined}
                 aria-invalid={
                     invalid || !!draft || (typeof value === 'number' && !selected) || undefined
                 }
@@ -198,51 +257,11 @@ export function SelectorCombobox({
                     setActive(event.target.value.trim() ? 1 : 0);
                 }}
                 onBlur={() => {
-                    if (query !== null) resolveTyped(query);
-                    else setOpen(false);
+                    if (!run(selectorBlurAction(query))) setOpen(false);
                 }}
                 onKeyDown={(event) => {
                     if (event.nativeEvent.isComposing) return;
-                    const count = filtered.length + 1;
-                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                        event.preventDefault();
-                        if (!open) {
-                            setOpen(true);
-                            setActive(selected ? filtered.indexOf(selected) + 1 : 0);
-                            return;
-                        }
-                        setActive(
-                            (current) =>
-                                (current + (event.key === 'ArrowDown' ? 1 : -1) + count) % count,
-                        );
-                    } else if (event.key === 'Enter') {
-                        if (open) {
-                            event.preventDefault();
-                            commit(active === 0 ? undefined : filtered[active - 1]?.hash);
-                        } else if (query !== null) {
-                            event.preventDefault();
-                            resolveTyped(query);
-                        }
-                    } else if (event.key === 'Escape') {
-                        if (open || query !== null || draft) {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            setQuery(null);
-                            setDraftText(undefined);
-                            setOpen(false);
-                        }
-                    } else if (
-                        event.key === 'Backspace' &&
-                        (event.currentTarget.value === '' ||
-                            (event.currentTarget.selectionStart === 0 &&
-                                event.currentTarget.selectionEnd ===
-                                    event.currentTarget.value.length)) &&
-                        query === null &&
-                        value !== undefined
-                    ) {
-                        event.preventDefault();
-                        commit(undefined);
-                    }
+                    run(selectorKeyAction(event.key, keyState), event);
                 }}
             />
             {open && listbox(false)}
@@ -254,9 +273,16 @@ export function SelectorCombobox({
                         setQuery(null);
                     }}
                     query={query ?? ''}
+                    listId={`${listId}-sheet`}
+                    activeId={activeId(`${listId}-sheet`)}
                     onQuery={(next) => {
                         setQuery(next);
-                        setActive(0);
+                        setActive(next.trim() ? 1 : 0);
+                    }}
+                    onKeyDown={(event) => {
+                        // The sheet list is always open; Escape closes the sheet (Modal).
+                        if (event.key === 'Escape') return;
+                        run(selectorKeyAction(event.key, { ...keyState, open: true }), event);
                     }}
                 >
                     {listbox(true)}
@@ -270,13 +296,19 @@ export function SelectorCombobox({
 function SelectorSheet({
     label,
     query,
+    listId,
+    activeId,
     onQuery,
+    onKeyDown,
     onClose,
     children,
 }: {
     label: string;
     query: string;
+    listId: string;
+    activeId: string | undefined;
     onQuery(query: string): void;
+    onKeyDown(event: KeyboardEvent<HTMLInputElement>): void;
     onClose(): void;
     children: ReactNode;
 }) {
@@ -287,9 +319,15 @@ function SelectorSheet({
                 <input
                     data-autofocus
                     type="search"
+                    role="combobox"
+                    aria-expanded="true"
+                    aria-controls={listId}
+                    aria-autocomplete="list"
+                    aria-activedescendant={activeId}
                     value={query}
                     placeholder="Name or hash…"
                     onChange={(event) => onQuery(event.target.value)}
+                    onKeyDown={onKeyDown}
                 />
             </label>
             <div className="picker-results">{children}</div>

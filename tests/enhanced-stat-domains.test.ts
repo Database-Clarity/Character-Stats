@@ -334,7 +334,10 @@ describe('enhanced stat curve domains', () => {
         );
 
         expect(html).toContain('100–200');
-        expect(html).toContain('PvE overshield (HP) segment 1 point 0 stat value');
+        // The first Linear point is the segment's From boundary, which accepts stat 100.
+        expect(html).toMatch(
+            /aria-label="PvE overshield \(HP\) segment 1 From stat value"[^>]*value="100"/,
+        );
         expect(html).toContain('min="100"');
         expect(html).toContain('max="200"');
     });

@@ -113,3 +113,80 @@ export function formatMovementSpeed(speed: number): string {
     const rounded = Math.round((speed + Number.EPSILON * Math.max(1, Math.abs(speed))) * 100) / 100;
     return rounded.toFixed(2);
 }
+
+export interface FormattedDelta {
+    /** `increase`/`decrease` only describe the sign; every delta renders in the neutral colour. */
+    direction: 'increase' | 'decrease' | 'mixed' | 'zero' | 'approx';
+    arrow: string;
+    text: string;
+    accessibleLabel: string;
+}
+
+/**
+ * Display text for a computed difference, at the same precision as the values it compares
+ * (`digits` fraction digits): exact zero is `—`, a non-zero difference that rounds to zero is
+ * `≈ 0`, and the sign and arrow carry the direction (never a colour). A range (`max`) shows both
+ * ends. `unit` is appended when given.
+ */
+export function formatDelta(
+    delta: number,
+    digits: number,
+    {
+        max,
+        unit,
+        baseline = 'no sources',
+        trim = false,
+    }: {
+        max?: number;
+        unit?: string;
+        baseline?: string;
+        /** Drop trailing zeros, for values that are shown without them (cooldown seconds). */
+        trim?: boolean;
+    } = {},
+): FormattedDelta {
+    const suffix = unit ? ` ${unit}` : '';
+    const scale = 10 ** digits;
+    const round = (value: number) =>
+        Math.round((Math.abs(value) + Number.EPSILON * Math.max(1, Math.abs(value))) * scale) /
+        scale;
+    const amount = (value: number) =>
+        trim ? String(Number(round(value).toFixed(digits))) : round(value).toFixed(digits);
+    const high = max ?? delta;
+    if (delta === 0 && high === 0)
+        return {
+            direction: 'zero',
+            arrow: '',
+            text: '—',
+            accessibleLabel: `Same as with ${baseline}`,
+        };
+    if (round(delta) === 0 && round(high) === 0)
+        return {
+            direction: 'approx',
+            arrow: '',
+            text: '≈ 0',
+            accessibleLabel: `Less than ${(1 / scale).toFixed(digits)}${suffix} different from ${baseline}`,
+        };
+    const signed = (value: number) => `${value < 0 ? '−' : '+'}${amount(value)}`;
+    if (Math.sign(delta) * Math.sign(high) < 0) {
+        const text = `${signed(delta)} to ${signed(high)}${suffix}`;
+        return {
+            direction: 'mixed',
+            arrow: '↕',
+            text,
+            accessibleLabel: `Mixed change compared with ${baseline}: ${text}`,
+        };
+    }
+    const direction = delta > 0 || high > 0 ? 'increase' : 'decrease';
+    const sign = direction === 'increase' ? '+' : '−';
+    const low = amount(delta);
+    const top = amount(high);
+    const text = low === top ? `${sign}${low}${suffix}` : `${sign}${low}–${top}${suffix}`;
+    return {
+        direction,
+        arrow: direction === 'increase' ? '↑' : '↓',
+        text,
+        accessibleLabel: `${direction === 'increase' ? 'Increase' : 'Decrease'} of ${
+            low === top ? low : `${low} to ${top}`
+        }${suffix} compared with ${baseline}`,
+    };
+}

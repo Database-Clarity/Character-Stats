@@ -153,7 +153,7 @@ export function StatControl({
     );
 }
 /** The nearest element (itself included) that scrolls vertically; null means the viewport. */
-function scrollingAncestor(element: HTMLElement | null): HTMLElement | null {
+export function scrollingAncestor(element: HTMLElement | null): HTMLElement | null {
     for (let node = element; node; node = node.parentElement) {
         const overflow = getComputedStyle(node).overflowY;
         if (overflow === 'auto' || overflow === 'scroll') return node;
@@ -340,18 +340,69 @@ export function FieldName({
             <span>{spec.label ?? spec.key}</span>
             {markOptional && !spec.required && <span className="field-optional">optional</span>}
             {spec.published === false && (
-                <span
-                    className="field-optional field-unpublished"
-                    title="Kept in sources but not exported."
-                >
-                    unpublished
-                </span>
+                <span className="field-optional field-unpublished">unpublished · not exported</span>
             )}
             {spec.label !== undefined && spec.label !== spec.key && (
                 <span className="field-key" aria-hidden="true">
                     {spec.key}
                 </span>
             )}
+        </span>
+    );
+}
+
+/**
+ * A one-line status or meta text that may be cut off. An issue (error or warning) is a button
+ * whose click, tap or Enter opens the complete text in a popover, so no message is hover-only.
+ */
+export function StatusText({
+    text,
+    tone,
+    className = '',
+}: {
+    text: string;
+    tone?: string | undefined;
+    className?: string;
+}) {
+    const [open, setOpen] = useState(false);
+    const root = useRef<HTMLSpanElement>(null);
+    const id = useId();
+    useEffect(() => {
+        if (!open) return;
+        const close = (event: PointerEvent) => {
+            if (!root.current?.contains(event.target as Node)) setOpen(false);
+        };
+        document.addEventListener('pointerdown', close);
+        return () => document.removeEventListener('pointerdown', close);
+    }, [open]);
+    useEffect(() => setOpen(false), [text]);
+    if (tone !== 'error' && tone !== 'warning')
+        return <span className={`status-text ${className}`}>{text}</span>;
+    return (
+        <span className={`status-text-root ${className}`} ref={root}>
+            <button
+                type="button"
+                className="status-text status-text-button"
+                aria-expanded={open}
+                aria-controls={id}
+                onClick={() => setOpen(!open)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Escape' && open) {
+                        event.stopPropagation();
+                        setOpen(false);
+                    }
+                }}
+            >
+                {text}
+            </button>
+            <span
+                id={id}
+                role="note"
+                className="field-help-popover status-text-popover"
+                hidden={!open}
+            >
+                {text}
+            </span>
         </span>
     );
 }

@@ -119,11 +119,22 @@ export function NumberInput({
     const nextValue = (direction: -1 | 1) =>
         boundedStepNumericValue(stepBase, step, direction, bounds);
     const canStep = (direction: -1 | 1) =>
-        !props.disabled && !props.readOnly && nextValue(direction) !== inputValue;
+        !props.disabled &&
+        !props.readOnly &&
+        !(value === '' && inherited === undefined && allowEmpty) &&
+        nextValue(direction) !== inputValue;
     const draftRaw = invalidDraft?.raw;
+    const reportDraft = useRef(onDraftChange);
+    reportDraft.current = onDraftChange;
     useEffect(() => {
-        onDraftChange?.(draftRaw);
+        reportDraft.current?.(draftRaw);
     }, [draftRaw]);
+    // An unmounted cell (a deleted row) must not leave its draft message behind.
+    useEffect(() => () => reportDraft.current?.(undefined), []);
+    // Empty with nothing to inherit: no stepping (arrows, wheel and steppers agree), so a key press
+    // never writes a value the user did not type.
+    const stepsFromNothing = value === '' && inherited === undefined && allowEmpty;
+    const inheritedShown = clearable && inputValue === '' && inherited !== undefined;
     function change(raw: string, badInput = false) {
         const result = commitNumeric(raw, { required: !allowEmpty }, badInput);
         if (result.kind === 'draft') {
@@ -152,6 +163,7 @@ export function NumberInput({
                 event.getModifierState('AltGraph') ||
                 element.disabled ||
                 element.readOnly ||
+                stepsFromNothing ||
                 (inputValue === '' && inherited === undefined)
             ) {
                 wheel.current.delta = 0;
@@ -182,7 +194,7 @@ export function NumberInput({
     });
     return (
         <div
-            className={`stepped-number-input${clearable ? ' is-clearable' : ''}${steppers ? '' : ' no-steppers'}`}
+            className={`stepped-number-input${clearable ? ' is-clearable' : ''}${steppers ? '' : ' no-steppers'}${inheritedShown ? ' is-inherited' : ''}`}
         >
             <input
                 ref={setRefs}
@@ -222,6 +234,11 @@ export function NumberInput({
             {invalidDraft && (
                 <span className="sr-only" id={errorId}>
                     Enter a number or press Escape to restore the previous value.
+                </span>
+            )}
+            {inheritedShown && (
+                <span className="number-inherit" aria-hidden="true">
+                    =
                 </span>
             )}
             {clearable && (

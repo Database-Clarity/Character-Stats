@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
     isRecord,
     isSubclassHash,
@@ -10,7 +10,7 @@ import { CurveEditor } from './CurveEditor';
 import { useManifest, type ManifestEntry, type ManifestTable } from '../manifest';
 import { manifestTableFor } from '../manifest/types';
 import { HashIdentity, ManifestPicker } from './ManifestUI';
-import { Modified, FieldHelp, fieldHelpText } from './EditorPrimitives';
+import { Modified, FieldHelp, StatusText, fieldHelpText } from './EditorPrimitives';
 import { equal, numericDefault, updateNestedField } from '../state/editing';
 import { EntityForm } from './EntityForm';
 import { numberStep } from './numberStep';
@@ -22,6 +22,7 @@ import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { sentenceCase } from './textFormat';
 import { Segmented } from './Segmented';
 import { RowTable } from './RowTable';
+import { firstDraft, withDraft, type DraftMap } from './tableStatus';
 import { SelectorCombobox } from './SelectorCombobox';
 import { selectorOptions } from './selectorOptions';
 import {
@@ -86,17 +87,12 @@ function FieldRow({
                         <span id={`${id}-label`}>{label}</span>
                     )}
                     {spec.published === false && (
-                        <span className="field-unpublished">unpublished</span>
+                        <span className="field-unpublished">unpublished · not exported</span>
                     )}
                     <FieldHelp label={label} text={fieldHelpWithOptions(spec)} />
                 </div>
-                <div
-                    className="field-meta"
-                    id={`${id}-meta`}
-                    data-severity={meta.severity}
-                    title={meta.text}
-                >
-                    {meta.text}
+                <div className="field-meta" id={`${id}-meta`} data-severity={meta.severity}>
+                    <StatusText text={meta.text} tone={meta.severity} />
                 </div>
             </div>
             <div
@@ -139,10 +135,13 @@ export function NumberArrayInput({
     invalid,
     compact = false,
     labelPrefix,
+    onDraftChange,
 }: {
     spec: FieldSpec;
     value: unknown;
     onChange(value: unknown): void;
+    /** The first invalid cell draft (`Values index 2: Enter a number…`), or undefined. */
+    onDraftChange?(message: string | undefined): void;
     stackCounts?: boolean;
     integerValues?: boolean;
     seed?: number[] | undefined;
@@ -162,6 +161,14 @@ export function NumberArrayInput({
     const optional = !spec.required;
     const unit = stackCounts ? 'stacks' : (spec.indexLabel ?? 'index').toLowerCase();
     const cellName = (i: number) => `${name} ${unit} ${stackCounts ? i + 1 : i}`;
+    const [drafts, setDrafts] = useState<DraftMap>(() => new Map());
+    const report = useRef(onDraftChange);
+    report.current = onDraftChange;
+    const draft = firstDraft(drafts);
+    useEffect(() => {
+        report.current?.(draft);
+    }, [draft]);
+    useEffect(() => () => report.current?.(undefined), []);
     function focusCell(index: number) {
         requestAnimationFrame(() => {
             const input = cells.current.get(index);
@@ -202,6 +209,17 @@ export function NumberArrayInput({
                                 constraints={spec.items}
                                 steppers={!compact}
                                 value={Number.isFinite(number) ? number : ''}
+                                onDraftChange={(raw) =>
+                                    setDrafts((current) =>
+                                        withDraft(
+                                            current,
+                                            String(i),
+                                            raw === undefined
+                                                ? undefined
+                                                : `${cellName(i)}: ${draftMessage(number)}`,
+                                        ),
+                                    )
+                                }
                                 onCommit={(next) => {
                                     if (next === undefined) return;
                                     onChange(array.map((n, index) => (index === i ? next : n)));
@@ -223,7 +241,33 @@ export function NumberArrayInput({
                 </div>
             )}
             <div className="array-actions">
-                {!spec.lengthOf && (
+                {spec.lengthOf ? (
+                    // A parallel array has no per-cell ×: one fixed slot adds or removes it whole.
+                    optional && (
+                        <button
+                            type="button"
+                            className="array-toggle"
+                            style={{
+                                minInlineSize: `${Math.max(addLabel.length, removeLabel.length) + 3}ch`,
+                            }}
+                            onClick={() => {
+                                if (set) resize(undefined);
+                                else {
+                                    const next = seed
+                                        ? [...seed]
+                                        : Array.from({ length: spec.minItems ?? 1 }, () =>
+                                              numericDefault(spec, true),
+                                          );
+                                    onChange(next);
+                                    focusCell(0);
+                                }
+                            }}
+                        >
+                            {set ? removeLabel : addLabel}
+                        </button>
+                    )
+                ) : (
+                    // Other arrays: removing the last cell (×) unsets an optional array.
                     <button
                         type="button"
                         disabled={spec.maxItems !== undefined && array.length >= spec.maxItems}
@@ -236,30 +280,6 @@ export function NumberArrayInput({
                         }}
                     >
                         {addLabel}
-                    </button>
-                )}
-                {optional && (
-                    <button
-                        type="button"
-                        className="array-toggle"
-                        style={{
-                            minInlineSize: `${Math.max(addLabel.length, removeLabel.length) + 3}ch`,
-                        }}
-                        disabled={!spec.lengthOf && !set}
-                        onClick={() => {
-                            if (set) resize(undefined);
-                            else {
-                                const next = seed
-                                    ? [...seed]
-                                    : Array.from({ length: spec.minItems ?? 1 }, () =>
-                                          numericDefault(spec, true),
-                                      );
-                                onChange(next);
-                                focusCell(0);
-                            }
-                        }}
-                    >
-                        {set || !spec.lengthOf ? removeLabel : addLabel}
                     </button>
                 )}
             </div>
@@ -289,13 +309,17 @@ function ActivityRow({
     modified: boolean;
     onChange(value: unknown): void;
 }) {
-    const [draft, setDraft] = useState<string>();
+    const [drafts, setDrafts] = useState<DraftMap>(() => new Map());
+    const draft = firstDraft(drafts);
     const leaves = spec.entity!.fields;
     const current = isRecord(value) ? value : {};
     const previous = isRecord(saved) ? saved : {};
-    const note =
-        (spec.label !== undefined && spec.label !== spec.key ? spec.key : '') +
-        (spec.required ? '' : `${spec.label !== spec.key ? ' · ' : ''}optional`);
+    const note = [
+        spec.label !== undefined && spec.label !== spec.key ? spec.key : '',
+        spec.required ? '' : 'optional',
+    ]
+        .filter(Boolean)
+        .join(' · ');
     const leafLabel = (path: string) => {
         const key = path.slice(spec.key.length + 1);
         const leaf = leaves.find((item) => item.key === key);
@@ -360,10 +384,14 @@ function ActivityRow({
                                             : ''
                                     }
                                     onDraftChange={(raw) =>
-                                        setDraft(
-                                            raw === undefined
-                                                ? undefined
-                                                : `${leaf.label ?? leaf.key}: ${draftMessage(leafValue)}`,
+                                        setDrafts((current) =>
+                                            withDraft(
+                                                current,
+                                                leaf.key,
+                                                raw === undefined
+                                                    ? undefined
+                                                    : `${leaf.label ?? leaf.key}: ${draftMessage(leafValue)}`,
+                                            ),
                                         )
                                     }
                                     onCommit={(next) => {
@@ -515,21 +543,26 @@ export function FieldInput({
     const state = leafState(spec, value, siblings, siblingSpecs);
     const meta = firstMeta(issues, draft, extra, changed, saved, state.note);
     const errorIssues = issues.some((issue) => issue.severity === 'error');
+    const enumValues = spec.kind === 'enum' ? (spec.values ?? []) : [];
+    const enumChoices = [
+        ...(spec.required ? [] : [{ value: '', label: 'Not set' }]),
+        ...enumValues.map((entry) => ({
+            value: entry.value,
+            label: sentenceCase(entry.value),
+            description: entry.description,
+        })),
+    ];
+    // Segmented (a labelled radio group) only when it has 2–4 choices and the stored value is one
+    // of them; otherwise a <select> that the row label points at.
+    const segmentedEnum =
+        spec.kind === 'enum' &&
+        enumChoices.length <= 4 &&
+        (value === undefined || enumValues.some((entry) => entry.value === value));
     function leafControl(): ReactNode {
         if (spec.kind === 'enum') {
-            const values = spec.values ?? [];
-            const choices = [
-                ...(spec.required ? [] : [{ value: '', label: 'Not set' }]),
-                ...values.map((entry) => ({
-                    value: entry.value,
-                    label: sentenceCase(entry.value),
-                    description: entry.description,
-                })),
-            ];
-            if (
-                choices.length <= 4 &&
-                (value === undefined || values.some((v) => v.value === value))
-            )
+            const values = enumValues;
+            const choices = enumChoices;
+            if (segmentedEnum)
                 return (
                     <Segmented
                         id={id}
@@ -569,6 +602,8 @@ export function FieldInput({
                     spec={spec}
                     value={value}
                     table={spec.itemRef === 'any' ? undefined : 'item'}
+                    describedBy={`${id}-meta`}
+                    onNotice={setDraft}
                     onChange={onChange}
                 />
             );
@@ -590,6 +625,7 @@ export function FieldInput({
                         siblings[spec.integerWhen.key] === spec.integerWhen.value
                     }
                     stackCounts={!!spec.stackCounts}
+                    onDraftChange={setDraft}
                 />
             );
         if (spec.kind === 'string' || spec.kind === 'localeRef') {
@@ -602,10 +638,21 @@ export function FieldInput({
                 value: String(value ?? ''),
             };
             const update = (text: string) => onChange(!spec.required && !text ? undefined : text);
+            // Single-line values wrap instead of scrolling, so a long name or locale ID always
+            // shows every character (V1); Enter never inserts a line break.
             return spec.multiline ? (
                 <AutoResizeTextarea {...props} rows={2} onChange={(e) => update(e.target.value)} />
             ) : (
-                <input {...props} onChange={(e) => update(e.target.value)} />
+                <AutoResizeTextarea
+                    {...props}
+                    rows={1}
+                    className="single-line-text"
+                    spellCheck={spec.kind !== 'localeRef'}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.preventDefault();
+                    }}
+                    onChange={(e) => update(e.target.value.replace(/[\r\n]+/g, ' '))}
+                />
             );
         }
         if (spec.kind === 'hash' && options)
@@ -730,7 +777,7 @@ export function FieldInput({
                     id={id}
                     spec={spec}
                     meta={meta}
-                    labelFor={spec.kind !== 'enum' || (spec.values?.length ?? 0) > 4}
+                    labelFor={!segmentedEnum}
                     control={leafControl()}
                     action={extra?.action}
                 />

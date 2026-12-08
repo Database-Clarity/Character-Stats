@@ -39,11 +39,14 @@ export function ValidationStatus({
     onOpenChange,
     onGo,
     onStep,
+    variant = 'chip',
 }: {
     open: boolean;
     onOpenChange(open: boolean): void;
     onGo(target: ChangeTarget): void;
     onStep(direction: 1 | -1): void;
+    /** `slot`: the phone bottom-bar slot (value above an 11px label); stepping lives in the panel. */
+    variant?: 'chip' | 'slot';
 }) {
     const issues = useEditorSelector((state) => state.issues);
     const sources = useEditorSelector((state) => state.sources);
@@ -71,46 +74,68 @@ export function ValidationStatus({
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [open, onOpenChange]);
+    const trigger = (
+        <button
+            type="button"
+            className={variant === 'slot' ? 'bar-slot status-slot' : 'status-chip-label'}
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={`Validation: ${summary}`}
+            onClick={() => onOpenChange(!open)}
+        >
+            {variant === 'slot' ? (
+                <>
+                    <span className={`bar-slot-value ${label.tone}`} aria-hidden="true">
+                        {label.glyph}
+                        {label.text !== 'Valid' && ` ${label.text}`}
+                    </span>
+                    <span className="bar-slot-label" aria-hidden="true">
+                        {label.text === 'Valid' ? 'Valid' : 'Issues'}
+                    </span>
+                </>
+            ) : (
+                <>
+                    <span aria-hidden="true" className={label.tone}>
+                        {label.glyph}
+                    </span>
+                    <span aria-hidden="true">{label.text}</span>
+                </>
+            )}
+            {recoveryNotice && !recoveryError && (
+                <span className="status-chip-dot" aria-hidden="true" />
+            )}
+        </button>
+    );
+    const step = (direction: 1 | -1, glyph: string, name: string, keys: string) => (
+        <button
+            type="button"
+            className="status-chip-step"
+            aria-label={`${name} issue`}
+            aria-keyshortcuts={keys}
+            disabled={!navigable.length}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onStep(direction)}
+        >
+            {glyph}
+        </button>
+    );
     return (
-        <div className={`status-chip status-chip-${label.tone}`}>
-            <button
-                type="button"
-                className="status-chip-step"
-                aria-label="Previous issue"
-                aria-keyshortcuts="Shift+F8"
-                disabled={!navigable.length}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => onStep(-1)}
-            >
-                ‹
-            </button>
-            <button
-                type="button"
-                className="status-chip-label"
-                aria-expanded={open}
-                aria-controls={panelId}
-                aria-label={`Validation: ${summary}`}
-                onClick={() => onOpenChange(!open)}
-            >
-                <span aria-hidden="true" className={label.tone}>
-                    {label.glyph}
-                </span>
-                <span aria-hidden="true">{label.text}</span>
-                {recoveryNotice && !recoveryError && (
-                    <span className="status-chip-dot" aria-hidden="true" />
-                )}
-            </button>
-            <button
-                type="button"
-                className="status-chip-step"
-                aria-label="Next issue"
-                aria-keyshortcuts="F8"
-                disabled={!navigable.length}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => onStep(1)}
-            >
-                ›
-            </button>
+        <div
+            className={
+                variant === 'slot'
+                    ? `status-slot-root status-chip-${label.tone}`
+                    : `status-chip status-chip-${label.tone}`
+            }
+        >
+            {variant === 'slot' ? (
+                trigger
+            ) : (
+                <>
+                    {step(-1, '‹', 'Previous', 'Shift+F8')}
+                    {trigger}
+                    {step(1, '›', 'Next', 'F8')}
+                </>
+            )}
             <span className="sr-only" role="status" aria-live="polite">
                 {summary}
             </span>
@@ -135,6 +160,22 @@ export function ValidationStatus({
                             : 'Sources valid'}
                     </h2>
                     <span className="muted status-panel-keys">F8 next · Shift+F8 previous</span>
+                    <span className="status-panel-steps">
+                        <button
+                            type="button"
+                            disabled={!navigable.length}
+                            onClick={() => onStep(-1)}
+                        >
+                            ‹ Previous
+                        </button>
+                        <button
+                            type="button"
+                            disabled={!navigable.length}
+                            onClick={() => onStep(1)}
+                        >
+                            Next ›
+                        </button>
+                    </span>
                     <button
                         type="button"
                         className="icon-button"

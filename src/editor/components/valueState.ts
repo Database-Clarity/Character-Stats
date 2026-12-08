@@ -49,7 +49,10 @@ export function numericInputMode(
 }
 
 export interface LeafState {
-    /** Text shown in an empty input, or `''`. */
+    /**
+     * Text shown in an empty input, or `''`. An inherited value is the bare number: the input's
+     * reserved clear slot shows `=` while it is inherited (and × once a value is set).
+     */
     placeholder: string;
     /** The clear (×) button is visible: the field is optional and holds a value (0 included). */
     clearable: boolean;
@@ -84,7 +87,7 @@ export function leafState(
         const sourceLabel = sourceSpec?.label ?? spec.fallbackTo;
         if (typeof source === 'number' && Number.isFinite(source))
             return {
-                placeholder: `= ${formatValue(source)}`,
+                placeholder: formatValue(source),
                 clearable: false,
                 inherited: source,
                 note: `Uses ${sourceLabel}`,

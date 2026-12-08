@@ -221,7 +221,7 @@ export function StatView({
                         })}
                     </div>
                     <div className="tab-row-slot" ref={setTabRowSlot} />
-                    <span className="tab-row-meta mono muted" title={file}>
+                    <span className="tab-row-meta mono muted">
                         {file}
                         {!movement && <> · Hash {spec.hash}</>}
                     </span>

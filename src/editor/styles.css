@@ -61,70 +61,97 @@
 .movement-source-heading > strong {
     font-size: var(--text-label-sm);
 }
-.movement-summary-heading > span,
-.movement-source-heading > small {
-    color: var(--muted);
+.movement-summary-heading > span {
+    color: var(--text-2);
     font-size: var(--text-caption);
 }
 .movement-stats {
     display: grid;
-    gap: 2px;
-    margin: 6px 0 0;
+    margin: 4px 0 0;
     padding: 0;
     list-style: none;
 }
+/* Label · value · delta on one line; every delta slot is reserved (— when equal). */
 .movement-stat {
     display: grid;
-    grid-template-columns: 64px minmax(72px, 1fr) 72px minmax(84px, 1.1fr);
-    align-items: center;
-    gap: 2px 4px;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 8px;
     min-width: 0;
     padding: 3px 4px;
-    border-bottom: 1px solid #2a2e35;
+    border-bottom: 1px solid var(--line);
     font-variant-numeric: tabular-nums;
 }
 .movement-stat-label {
     min-width: 0;
-    color: #c3c8d2;
+    color: var(--text);
     font-size: var(--text-label-sm);
 }
 .movement-stat-value {
     min-width: 0;
-}
-.movement-stat-value > strong {
     font-size: var(--text-label-sm);
     white-space: nowrap;
 }
-.movement-stat-cap {
-    font-size: var(--text-caption-xs);
-    white-space: nowrap;
-}
+/* Deltas are computed data: neutral text, direction in the sign and arrow only (F8). */
 .movement-delta {
     justify-self: end;
+    color: var(--text-2);
     font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
-.movement-delta--increase {
-    color: var(--accent);
+.movement-matrix {
+    width: 100%;
+    margin: 4px 0 0;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: var(--text-label-sm);
+    font-variant-numeric: tabular-nums;
 }
-.movement-delta--decrease {
-    color: var(--error);
+.movement-matrix th,
+.movement-matrix td {
+    padding: 3px 4px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    vertical-align: top;
 }
-.movement-delta--neutral {
-    color: var(--muted);
+.movement-matrix th:first-child {
+    width: 72px;
+    text-align: left;
+    font-weight: 400;
 }
-.movement-stat-note {
-    grid-column: 1 / -1;
-    color: var(--muted);
+.movement-matrix thead th {
+    color: var(--text-2);
+    font-weight: 400;
+}
+.movement-matrix td {
+    white-space: nowrap;
+}
+.movement-cell-value {
+    display: block;
+    font-weight: 600;
+}
+.movement-matrix .movement-delta {
+    display: block;
+}
+.movement-cap {
+    color: var(--text-2);
+    font-weight: 400;
+}
+.movement-notes {
+    /* A fixed note area (about five lines, scrolling when longer): cap notes that appear when a
+       source is chosen never move the source list below it. */
+    height: 76px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    margin-top: 4px;
+    color: var(--text-2);
     font-size: var(--text-caption);
     line-height: 1.35;
 }
-.movement-stat-error {
-    grid-column: 2 / -1;
-    color: var(--error);
-    font-size: var(--text-caption);
-    overflow-wrap: anywhere;
+.movement-notes > p {
+    margin: 2px 0 0;
 }
 .movement-source-selection {
     display: flex;
@@ -133,20 +160,30 @@
     min-height: 0;
     padding: 6px 8px 8px;
 }
-.movement-source-selection > .help {
-    flex-shrink: 0;
-    margin: 4px 0 6px;
-}
 .movement-source-list {
     flex: 1;
 }
-/* Every source row has the same two lines whether it is active or not (J28): its controls are
-   always rendered and disabled until the source is ticked. */
+.movement-source-group {
+    margin: 4px 0 8px;
+    padding: 0;
+    border: 0;
+}
+.movement-source-group > legend {
+    padding: 0;
+    color: var(--text-2);
+    font-size: var(--text-caption);
+}
+/* Every source row keeps the same lines whether it is active or not (J28): its controls are
+   always rendered and disabled until the source is chosen. */
 .movement-source {
     display: grid;
     gap: 2px;
     padding: 4px 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
+}
+.movement-source-none {
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
 }
 .movement-source-toggle {
     margin: 0;
@@ -189,7 +226,7 @@
 }
 .movement-stack-options > span {
     margin-right: 4px;
-    color: var(--muted);
+    color: var(--text-2);
 }
 .movement-stack-options > button {
     min-width: 24px;
@@ -229,7 +266,6 @@
         padding-top: 6px;
     }
     .sidebar h2,
-    .sidebar-footer .help,
     .sidebar-source {
         display: none;
     }
@@ -259,8 +295,14 @@
         line-height: 14px;
     }
     .sidebar-footer {
-        padding: 8px;
+        padding: 8px 2px;
         text-align: center;
+    }
+    .shortcuts-link {
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        min-height: 44px;
     }
     .entity-layout,
     .movement-preview-layout {
@@ -308,7 +350,7 @@
         height: var(--sheet-h);
         border-top: 1px solid var(--line-strong);
         background: var(--surface-inset);
-        box-shadow: 0 -8px 24px #0008;
+        box-shadow: 0 -8px 24px var(--shadow-color);
     }
     /* In the sheet the whole panel scrolls as one pane, so no inner list collapses to 0px. */
     .context-open > .context-slot > .context,
@@ -360,7 +402,7 @@
         height: var(--sheet-h);
         border-top: 1px solid var(--line-strong);
         border-left: 0;
-        box-shadow: 0 -8px 24px #0008;
+        box-shadow: 0 -8px 24px var(--shadow-color);
     }
     .status-panel-keys {
         display: none;
@@ -403,9 +445,6 @@
     .topbar > .toolbar {
         margin-left: auto;
     }
-    .topbar .toolbar > .reason-button {
-        display: none;
-    }
     .manifest-status {
         justify-content: center;
         inline-size: var(--hit);
@@ -414,28 +453,85 @@
     .manifest-status-text {
         display: none;
     }
-    .primary-actions {
+    /* Five equal slots, each a value or glyph above an 11px label: at 320px every slot is 64px
+       wide and 52px tall, and nothing can overflow. Hidden while a text field has focus, so it
+       never sits on top of the keyboard. */
+    .bottom-bar {
         position: fixed;
         right: 0;
         bottom: 0;
         left: 0;
         z-index: var(--layer-context-controls);
-        justify-content: space-around;
-        gap: 8px;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         height: calc(52px + env(safe-area-inset-bottom));
-        padding: 4px 8px env(safe-area-inset-bottom);
-        border-top: 1px solid var(--border);
-        background: var(--surface-header);
+        padding: 0 0 env(safe-area-inset-bottom);
+        border-top: 1px solid var(--line-strong);
+        background: var(--surface-raised);
     }
-    .primary-actions > .status-chip {
-        margin-left: 0;
+    .bottom-bar > *,
+    .bottom-bar > .reason-button {
+        display: flex;
+        min-width: 0;
     }
-    .quick-jump-button {
-        flex: 0 0 auto;
+    .bar-slot {
+        position: relative;
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        width: 100%;
+        min-width: 0;
+        height: 52px;
+        min-height: 52px;
+        padding: 4px 2px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: var(--text-2);
     }
-    .quick-jump-button kbd,
-    .change-step {
-        display: none;
+    .bar-slot:hover:not(:disabled) {
+        border: 0;
+    }
+    .bar-slot-value {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 18px;
+        max-width: 100%;
+        overflow: hidden;
+        color: var(--text);
+        font: 600 14px / 18px var(--font-mono);
+        white-space: nowrap;
+    }
+    .bar-slot-label {
+        font-size: 11px;
+        line-height: 13px;
+        white-space: nowrap;
+    }
+    .bar-slot.has-changes .bar-slot-value {
+        color: var(--info);
+    }
+    .save-slot:not(.is-unavailable) .bar-slot-value,
+    .save-slot:not(.is-unavailable) .bar-slot-label {
+        color: var(--accent);
+    }
+    .bar-slot.is-unavailable {
+        opacity: 1;
+    }
+    .bar-slot.is-unavailable > * {
+        color: var(--text-3);
+    }
+    .bottom-bar .reason-popover {
+        top: auto;
+        right: 4px;
+        bottom: calc(100% + 6px);
+    }
+    .status-slot .status-chip-dot {
+        top: 8px;
+        right: calc(50% - 16px);
     }
     .workspace:has(
             :is(
@@ -444,7 +540,7 @@
                 select
             ):focus
         )
-        .primary-actions {
+        .bottom-bar {
         visibility: hidden;
     }
     .sidebar {
@@ -524,12 +620,38 @@
         top: var(--editor-header);
     }
     .editor-body {
-        padding: 8px;
+        padding: 6px;
     }
     .field {
         grid-template-columns: minmax(0, 1fr);
         gap: 2px;
-        padding-right: 40px;
+    }
+    /* The rule table header is one line (title, status, + Rule) plus the 20px PvE | PvP line, so
+       pinned chrome stays at most 120px with the sticky editor header (F13). */
+    .rt-head {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            'title status add'
+            'cols cols cols'
+            'leaves leaves leaves';
+        column-gap: 8px;
+        padding-top: 0;
+    }
+    .rt-leaf-head {
+        height: 18px;
+    }
+    /* The header holds ‹ List, the name, ‹ › and ⋯: the summary drops its label word so its
+       values keep the room (the label stays available to screen readers). */
+    .context-summary-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .rt-status {
+        height: auto;
     }
     .hash-identity > :first-child {
         width: 20px;
@@ -552,7 +674,6 @@
 
 /* Touch: keyboard-only hints go away. */
 @media (hover: none) {
-    .sidebar-footer .help,
     .quick-jump-button kbd,
     .plot-hint {
         display: none;
@@ -574,6 +695,7 @@
         --editor-header: 56px;
         /* 44px rather than 36px so the clear button meets the 44px target rule too. */
         --clear-slot: 44px;
+        --revert-gutter: calc(var(--hit) + 4px);
     }
     /* !important: iOS zooms the page when a focused control has text under 16px. */
     input,
@@ -622,7 +744,6 @@
     .array-actions,
     .rt-selectors,
     .activity-pair,
-    .manual-hash,
     .movement-stack-options,
     .plot-legend-actions {
         gap: 8px;
@@ -636,7 +757,8 @@
     .stepped-number-input.is-clearable > input[type='number'] {
         padding-right: calc(var(--clear-slot) + 4px);
     }
-    .number-clear {
+    .number-clear,
+    .number-inherit {
         right: 2px;
     }
     /* A 16px glyph with a 44px hit area that does not take 44px of layout. */
@@ -666,6 +788,10 @@
     }
     .list-footer > button,
     .list-footer > .icon-button,
+    .cooldown-group-edit,
+    .plot-toggle,
+    .slot-action,
+    .skip-link,
     .rt-undo,
     .plot-action-button,
     .plot-mini-button,
@@ -677,6 +803,12 @@
     }
     .rt-status {
         height: var(--hit);
+    }
+    .cooldown-group-edit {
+        top: 0;
+    }
+    .cooldown-group.has-edit > details > summary {
+        padding-right: 64px;
     }
     .row-table {
         --rt-index: 48px;
@@ -738,8 +870,8 @@
     }
 }
 span[role='img'] {
-    background-color: #303640 !important;
-    border-color: #505969 !important;
+    background-color: var(--surface-hover) !important;
+    border-color: var(--line-strong-hover) !important;
     position: relative;
 }
 span[role='img']::after {
@@ -748,7 +880,7 @@ span[role='img']::after {
     inset: 0;
     display: grid;
     place-items: center;
-    color: #b2bac7;
+    color: var(--text-2);
     font-size: 14px;
 }
 

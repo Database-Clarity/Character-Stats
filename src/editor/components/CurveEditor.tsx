@@ -1,6 +1,6 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { expandCurve, isRecord, validateField, type Curve, type FieldSpec } from '../../core';
-import { Collapse, FieldHelp, FieldName, fieldHelpText } from './EditorPrimitives';
+import { Collapse, FieldHelp, FieldName, StatusText, fieldHelpText } from './EditorPrimitives';
 import CurveModeToggle from './CurveModeToggle';
 import CurvePlot from './CurvePlot';
 import SegmentList from './SegmentList';
@@ -15,6 +15,7 @@ import { numberStep } from './numberStep';
 import { NumberInput } from './NumberInput';
 import { changedValueIndices } from './curveChanges';
 import { numericInputMode } from './valueState';
+import { addHoldNote, dismissHoldNote, holdNoteText, useHoldNotes } from '../state/holdNotes';
 
 export function CurveEditor({
     spec,
@@ -33,11 +34,13 @@ export function CurveEditor({
 }) {
     const id = useId(),
         domain = spec.domain!;
-    const [showSaved, setCompare] = useState(false),
-        [message, setMessage] = useState('');
+    const fieldLabel = spec.label ?? spec.key;
+    const [showSaved, setShowSaved] = useState(true),
+        [message, setMessage] = useState(''),
+        [boundaryStatus, setBoundaryStatus] = useState<string>(),
+        [ghostX, setGhostX] = useState<number>();
     const hasSaved =
         isRecord(saved) && (Array.isArray(saved.Values) || Array.isArray(saved.Segments));
-    const compare = hasSaved && showSaved;
     function update(next: unknown) {
         if (isRecord(next) && isRecord(value) && alternateCurveFormats.has(value))
             alternateCurveFormats.set(next, alternateCurveFormats.get(value));
@@ -50,8 +53,16 @@ export function CurveEditor({
             return [];
         }
     }
+    // Saved values always feed the plot, so the value axis is the union of working and saved values
+    // whether or not the overlay is drawn (N1). The overlay is automatic once the curve differs.
     const current = useMemo(() => samples(value), [value, domain]),
-        original = useMemo(() => (compare ? samples(saved) : []), [compare, saved, domain]);
+        original = useMemo(() => (hasSaved ? samples(saved) : []), [hasSaved, saved, domain]);
+    const differs =
+        hasSaved &&
+        (current.length !== original.length ||
+            current.some((sample, index) => !Object.is(sample, original[index])));
+    const compare = differs && showSaved;
+    const holdNotes = useHoldNotes().filter((note) => note.file === file && note.path === path);
     const precision =
         isRecord(value) && typeof value.Round === 'number' ? value.Round : (spec.precision ?? 3);
     const segmented = isRecord(value) && Array.isArray(value.Segments);
@@ -83,6 +94,17 @@ export function CurveEditor({
         isRecord(value) && Array.isArray(value.Values) ? value.Values : [],
     );
 
+    // A verify note ends once its hold point is edited or removed (or the segment changes shape).
+    useEffect(() => {
+        for (const note of holdNotes) {
+            const segment = segments[note.segment];
+            const kept =
+                isEditableSegment(segment) &&
+                segment.Type === 'Linear' &&
+                segment.Points.some(([x, y]) => x === note.x && y === note.y);
+            if (!kept) dismissHoldNote(note.key);
+        }
+    });
     function setSegments(next: unknown[]) {
         update({
             Domain: domain,
@@ -156,8 +178,6 @@ export function CurveEditor({
                 <CurveModeToggle
                     segmented={segmented}
                     round={isRecord(value) ? String(value.Round ?? '') : ''}
-                    compare={compare}
-                    hasSaved={hasSaved}
                     roundChanged={
                         isRecord(value) &&
                         value.Round !== (isRecord(saved) ? saved.Round : undefined)
@@ -165,67 +185,139 @@ export function CurveEditor({
                     fieldLabel={spec.label ?? spec.key}
                     onModeChange={mode}
                     onRoundChange={setRound}
-                    onCompareChange={setCompare}
                 />
             )}
             <p className="help curve-description sr-only">{fieldHelpText(spec)}</p>
-            <CurvePlot
-                plot={plot}
-                domain={domain}
-                compare={compare}
-                fieldLabel={spec.label ?? spec.key}
-                {...(spec.reciprocalLabel ? { reciprocalLabel: spec.reciprocalLabel } : {})}
-                {...(plotSegments ? { segments: plotSegments } : {})}
-                {...(hasSaved ? { onCompareChange: setCompare } : {})}
-            />
-            {segmented ? (
-                <SegmentList
-                    file={file}
-                    path={path}
-                    fieldLabel={spec.label ?? spec.key}
-                    segments={segments}
-                    saved={isRecord(saved) && Array.isArray(saved.Segments) ? saved.Segments : []}
-                    domain={domain}
-                    precision={precision}
-                    itemConstraints={spec.items ?? {}}
-                    onChange={setSegments}
-                />
-            ) : (
-                <div className="raw-values">
-                    {cells.map((n, i) => (
-                        <label key={i}>
-                            {domain[0] + i}
-                            <NumberInput
-                                data-changed={changedValues.has(i) || undefined}
-                                step={numberStep(n, { ...spec, precision })}
-                                aria-label={`${spec.label ?? spec.key} value ${domain[0] + i}`}
-                                inputMode={numericInputMode(spec.items, false)}
-                                constraints={spec.items}
-                                aria-invalid={!Number.isFinite(n) || undefined}
-                                value={Number.isFinite(n) ? Number(n) : ''}
-                                onChangeValue={(raw) =>
-                                    update({
-                                        Values: cells.map((v, j) => (i === j ? Number(raw) : v)),
+            {/* Two columns from an 860px card (plot beside the segment table), stacked below. */}
+            <div className="curve-layout" data-curve-path={path}>
+                <div className="curve-layout-grid">
+                    <div className="curve-plot-col">
+                        <CurvePlot
+                            plot={plot}
+                            domain={domain}
+                            compare={compare}
+                            fieldLabel={fieldLabel}
+                            {...(spec.reciprocalLabel
+                                ? { reciprocalLabel: spec.reciprocalLabel }
+                                : {})}
+                            {...(plotSegments ? { segments: plotSegments } : {})}
+                            {...(ghostX !== undefined ? { ghostX } : {})}
+                            savedState={!hasSaved ? 'none' : differs ? 'differs' : 'same'}
+                            showSaved={showSaved}
+                            onShowSavedChange={setShowSaved}
+                        />
+                    </div>
+                    <div className="curve-edit-col">
+                        {segmented ? (
+                            <SegmentList
+                                file={file}
+                                path={path}
+                                fieldLabel={fieldLabel}
+                                segments={segments}
+                                saved={
+                                    isRecord(saved) && Array.isArray(saved.Segments)
+                                        ? saved.Segments
+                                        : []
+                                }
+                                domain={domain}
+                                precision={precision}
+                                itemConstraints={spec.items ?? {}}
+                                onChange={setSegments}
+                                onDraftBoundary={setGhostX}
+                                onStatus={setBoundaryStatus}
+                                onHold={(segment, hold) =>
+                                    addHoldNote({
+                                        file,
+                                        path,
+                                        fieldLabel,
+                                        segment,
+                                        x: hold.x,
+                                        y: hold.y,
+                                        fromX: hold.fromX,
                                     })
                                 }
                             />
-                        </label>
-                    ))}
+                        ) : (
+                            <div className="raw-values">
+                                {cells.map((n, i) => (
+                                    <label key={i}>
+                                        {domain[0] + i}
+                                        <NumberInput
+                                            data-changed={changedValues.has(i) || undefined}
+                                            step={numberStep(n, { ...spec, precision })}
+                                            aria-label={`${fieldLabel} value ${domain[0] + i}`}
+                                            inputMode={numericInputMode(spec.items, false)}
+                                            constraints={spec.items}
+                                            aria-invalid={!Number.isFinite(n) || undefined}
+                                            value={Number.isFinite(n) ? Number(n) : ''}
+                                            onChangeValue={(raw) =>
+                                                update({
+                                                    Values: cells.map((v, j) =>
+                                                        i === j ? Number(raw) : v,
+                                                    ),
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+                    </div>
                 </div>
-            )}
-            {/* Reserved status line: a half-finished edit never inserts an issue block (J21). */}
-            <p
-                className={`curve-status ${message || issues.length ? 'error' : 'muted'}`}
+            </div>
+            {/* Reserved status line: a half-finished edit never inserts an issue block (J21).
+                Priority: a boundary draft's reason, a conversion message, the first issue, a
+                hold point to verify, then coverage. */}
+            <div
+                className={`curve-status ${boundaryStatus || message || issues.length ? 'error' : holdNotes.length ? 'warning' : 'muted'}`}
                 role="status"
-                title={message || issues.map((issue) => issue.message).join(' · ') || undefined}
             >
-                {message ||
-                    (issues.length
-                        ? `${issues[0]!.message}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`
-                        : segmented
-                          ? `Covers ${domain[0]}–${domain[1]} · ${segments.length} segment${segments.length === 1 ? '' : 's'}`
-                          : `${domain[1] - domain[0] + 1} values`)}
-            </p>
+                <StatusText
+                    className="curve-status-text"
+                    tone={
+                        boundaryStatus || message || issues.length
+                            ? 'error'
+                            : holdNotes.length
+                              ? 'warning'
+                              : undefined
+                    }
+                    text={
+                        boundaryStatus ||
+                        message ||
+                        (issues.length
+                            ? `${issues[0]!.message}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`
+                            : holdNotes[0]
+                              ? `Segment ${holdNotes[0].segment + 1}: ${holdNoteText(holdNotes[0])}`
+                              : segmented
+                                ? `Covers ${domain[0]}–${domain[1]} · ${segments.length} segment${segments.length === 1 ? '' : 's'}`
+                                : `${domain[1] - domain[0] + 1} values`)
+                    }
+                />
+                {!boundaryStatus && !message && !issues.length && holdNotes[0] && (
+                    <span className="curve-status-actions">
+                        <button
+                            type="button"
+                            className="plot-action-button"
+                            onClick={() => {
+                                const note = holdNotes[0]!;
+                                const input = document.querySelector<HTMLElement>(
+                                    `[data-curve-path="${CSS.escape(path)}"] [data-segment="${note.segment}"] input`,
+                                );
+                                input?.focus();
+                            }}
+                        >
+                            Go
+                        </button>
+                        <button
+                            type="button"
+                            className="plot-action-button"
+                            onClick={() => dismissHoldNote(holdNotes[0]!.key)}
+                        >
+                            Dismiss
+                        </button>
+                    </span>
+                )}
+            </div>
             <details className="view-json">
                 <summary>View JSON</summary>
                 <pre>{JSON.stringify(value, null, 2)}</pre>

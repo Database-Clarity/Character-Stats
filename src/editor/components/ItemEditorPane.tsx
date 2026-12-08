@@ -41,6 +41,7 @@ export function ItemEditorPane({
     onDiscardDraft,
     onRestoreDeleted,
     onUseManifestName,
+    onStep,
     onChange,
 }: {
     spec: EntitySpec;
@@ -75,6 +76,8 @@ export function ItemEditorPane({
     onDiscardDraft(): void;
     onRestoreDeleted(): void;
     onUseManifestName(): void;
+    /** Previous/next item in list order (‹ › in the header at every width, Alt+PageUp/PageDown). */
+    onStep?: { previous?: (() => void) | undefined; next?: (() => void) | undefined } | undefined;
     onChange(value: Record<string, unknown>): void;
 }) {
     const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
@@ -128,7 +131,7 @@ export function ItemEditorPane({
                       action: (
                           <button
                               type="button"
-                              className="field-action"
+                              className="field-action slot-action"
                               disabled={!nameMismatch}
                               onClick={onUseManifestName}
                           >
@@ -202,7 +205,37 @@ export function ItemEditorPane({
                             <button onClick={onDiscardDraft}>Discard</button>
                         </>
                     ) : (
-                        editorValue && <ItemMenu label="Selected item actions" actions={actions} />
+                        editorValue && (
+                            <>
+                                {onStep && (
+                                    <span className="item-step" role="group" aria-label="Items">
+                                        <button
+                                            type="button"
+                                            className="icon-button"
+                                            aria-label="Previous item"
+                                            aria-keyshortcuts="Alt+PageUp"
+                                            disabled={!onStep.previous}
+                                            onMouseDown={(event) => event.preventDefault()}
+                                            onClick={onStep.previous}
+                                        >
+                                            ‹
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="icon-button"
+                                            aria-label="Next item"
+                                            aria-keyshortcuts="Alt+PageDown"
+                                            disabled={!onStep.next}
+                                            onMouseDown={(event) => event.preventDefault()}
+                                            onClick={onStep.next}
+                                        >
+                                            ›
+                                        </button>
+                                    </span>
+                                )}
+                                <ItemMenu label="Selected item actions" actions={actions} />
+                            </>
+                        )
                     )}
                 </div>
             </header>

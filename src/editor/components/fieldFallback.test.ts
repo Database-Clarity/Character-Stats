@@ -17,8 +17,9 @@ import { MovementContext } from './MovementContext';
 describe('declarative nested field controls', () => {
     it('previews validated working data and blocks invalid movement instead of showing a fallback', () => {
         const html = renderToStaticMarkup(createElement(MovementContext, { value: movementData }));
-        expect(html).toContain('7.00 m/s');
-        expect(html).not.toContain('Cap: ');
+        // The speed matrix shows m/s once in its header; each cell is the bare value.
+        expect(html).toMatch(/data-stat-key="walk"[^>]*><span class="movement-cell-value">7\.00</);
+        expect(html).not.toContain('Capped by');
         expect(html).toContain('Preview class');
         for (const key of [
             'mobility',
@@ -50,11 +51,10 @@ describe('declarative nested field controls', () => {
             Rules: { ...movementData.Rules, ForwardSpeedCap: 7 },
         };
         const html = renderToStaticMarkup(createElement(MovementContext, { value: capped }));
-        expect(html).toContain('7.00 m/s');
-        expect(html).toContain('title="ForwardSpeedCap"');
-        expect(html).toContain('Capped: Forward');
-        expect(html).not.toContain('Cap: none');
-        expect(html).not.toContain('Capped: none');
+        expect(html).toMatch(/data-stat-key="sprint"[^>]*>.*?7\.00 m\/s/);
+        // The cap reason is visible text (from a label map), never a title.
+        expect(html).toContain('Capped by the forward speed cap: sprint.');
+        expect(html).not.toContain('title="ForwardSpeedCap"');
     });
     it('shows readable activation labels for movement sources', () => {
         const html = renderToStaticMarkup(createElement(MovementContext, { value: movementData }));
@@ -138,7 +138,7 @@ describe('declarative nested field controls', () => {
         expect(html).toContain('<select');
         if (spec.kind === 'objectArray') {
             expect(html).toContain('Values stacks 1');
-            expect(html).toContain('aria-label="Move effect 1"');
+            expect(html).toContain('aria-label="Effect 1 actions"');
             expect(html).toContain('data-field="Effects.0.Values"');
             // BoostedValues is unset: one add action, no Enabled checkbox and no stale [].
             expect(html).toContain('+ Boosted values');
@@ -166,7 +166,7 @@ describe('declarative nested field controls', () => {
         // Subclass is a closed selector over the playable subclasses, not a manifest search.
         expect(html).toContain('placeholder="Any subclass"');
         expect(html).not.toContain('Pick subclass');
-        expect(html).toContain('aria-label="Move rule 1"');
+        expect(html).toContain('aria-label="Rule 1 actions"');
         expect(html).toContain('data-field="Rules.0.ChunkEnergyOverride.pvp"');
         // Zero is stored and shown; the PvE cell of a PvP-only value reads as unset, not "= PvE".
         expect(html).toMatch(/aria-label="Chunk energy override PvP"[^>]+value="0"/);

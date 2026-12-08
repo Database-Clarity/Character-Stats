@@ -16,12 +16,15 @@ export function HashIdentity({
     hash,
     name,
     compact = false,
+    row = false,
     table,
     note,
 }: {
     hash: number;
     name?: string | undefined;
     compact?: boolean;
+    /** One list-row line: icon · name … muted item type, without the hash (still searchable). */
+    row?: boolean;
     table?: ManifestTable | undefined;
     /** Muted suffix after the name, e.g. the class of a repeated subclass name. */
     note?: string | undefined;
@@ -29,15 +32,32 @@ export function HashIdentity({
     const { lookup } = useManifest();
     const entry = lookup(hash, table);
     const resolved = identityLabel(hash, name || entry?.name);
+    const icon = (size: number) =>
+        entry?.table === 'class' &&
+        !entry.icon &&
+        entry.classType !== undefined &&
+        entry.classType !== 3 ? (
+            <ClassIcon type={entry.classType} name={entry.name} size={size} />
+        ) : (
+            <ManifestIcon hash={hash} {...(table ? { table } : {})} size={size} />
+        );
+    if (row)
+        return (
+            <span className="hash-identity row-identity">
+                <span className="identity-icon" aria-hidden="true">
+                    {icon(20)}
+                </span>
+                <span className="row-identity-name">
+                    {resolved ?? 'Unknown hash'}
+                    {!entry && hash !== 0 && !name && (
+                        <span className="warning"> · unknown hash</span>
+                    )}
+                </span>
+                {entry?.typeName && <small className="row-identity-type">{entry.typeName}</small>}
+            </span>
+        );
     return (
-        <span
-            className={`hash-identity ${compact ? 'compact' : ''}`}
-            title={
-                entry?.name && entry.name !== resolved
-                    ? `Manifest: ${entry.name}`
-                    : (resolved ?? 'Unknown hash')
-            }
-        >
+        <span className={`hash-identity ${compact ? 'compact' : ''}`}>
             <span className="identity-icon" aria-hidden="true">
                 {entry?.table === 'class' &&
                 !entry.icon &&
@@ -53,17 +73,14 @@ export function HashIdentity({
                 )}
             </span>
             <span className="identity-text">
-                <span title={resolved ?? 'Unknown hash'}>
+                <span>
                     {resolved ?? 'Unknown hash'}
                     {note && <span className="muted"> · {note}</span>}
                     {!entry && hash !== 0 && !name && (
                         <span className="warning"> · unknown hash</span>
                     )}
                 </span>
-                <small
-                    className="mono muted identity-hash"
-                    title={`${hash}${!compact && entry?.typeName ? ` · ${entry.typeName}` : ''}`}
-                >
+                <small className="mono muted identity-hash">
                     {hash}
                     {!compact && entry?.typeName ? ` · ${entry.typeName}` : ''}
                 </small>

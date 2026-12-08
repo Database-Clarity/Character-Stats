@@ -24,9 +24,16 @@ import {
     isPreviewOverride,
     previewCollections,
     previewEntityIssue,
+    formatDelta,
 } from './previewData';
 
 /** Preview settings shared by the docked panel, its sheet and the one-line header summary. */
+/** Cooldown Δ at the precision of the seconds beside it (up to 3 decimals), neutral in colour. */
+function cooldownDelta(delta: number) {
+    const formatted = formatDelta(delta, 3, { trim: true, baseline: 'the base cooldown' });
+    return <span aria-label={formatted.accessibleLabel}>{formatted.text}</span>;
+}
+
 export function useCooldownContextState() {
     const [statValue, setStatValue] = useState(100);
     const [activity, setActivity] = useState<ActivityMode>('PVE');
@@ -481,10 +488,12 @@ export function ContextPanel({
                                                         <td className="mono">
                                                             {row.before ?? '—'} → {row.after}
                                                         </td>
-                                                        <td className="mono info">
+                                                        <td className="mono delta-cell">
                                                             {row.before === undefined
                                                                 ? '—'
-                                                                : `${row.after - row.before > 0 ? '+' : ''}${Number((row.after - row.before).toFixed(3))}`}
+                                                                : cooldownDelta(
+                                                                      row.after - row.before,
+                                                                  )}
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -561,11 +570,11 @@ export function ContextPanel({
                                                     <td className="mono">
                                                         {row.before ?? '—'} → {row.after ?? '—'}
                                                     </td>
-                                                    <td className="mono info">
+                                                    <td className="mono delta-cell">
                                                         {row.before === undefined ||
                                                         row.after === undefined
                                                             ? '—'
-                                                            : `${row.after - row.before > 0 ? '+' : ''}${Number((row.after - row.before).toFixed(3))}`}
+                                                            : cooldownDelta(row.after - row.before)}
                                                     </td>
                                                 </tr>
                                             ))}

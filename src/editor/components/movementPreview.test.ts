@@ -115,16 +115,18 @@ describe('movement preview calculations', () => {
         expect(formatMovementDelta(-0.5, 'm/s')).toMatchObject({
             direction: 'decrease',
             arrow: '↓',
-            text: '-0.50 m/s',
+            text: '−0.50 m/s',
         });
         expect(formatMovementDelta(0, 'mobility')).toMatchObject({
-            direction: 'neutral',
-            arrow: '—',
-            text: '0 Mobility',
+            direction: 'zero',
+            text: '—',
             accessibleLabel: 'Same as with no sources',
         });
-        expect(formatMovementDelta(0.0000004, 'm/s').direction).toBe('neutral');
-        expect(formatMovementDelta(0.000001, 'm/s').text).toBe('+0.000001 m/s');
+        // Same precision as the value (2 dp for m/s): a tiny change reads as ≈ 0, not 6 digits.
+        expect(formatMovementDelta(0.0000004, 'm/s').direction).toBe('approx');
+        expect(formatMovementDelta(0.000001, 'm/s').text).toBe('≈ 0');
+        expect(formatMovementDelta(0.2805, 'm/s').text).toBe('+0.28 m/s');
+        expect(formatMovementDelta(3, 'mobility').text).toBe('+3 Mobility');
         expect(formatMovementDelta(0.16, 'm', 0.17)).toMatchObject({
             direction: 'increase',
             arrow: '↑',
@@ -240,11 +242,11 @@ describe('exclusive WhileHeld source reconciliation', () => {
 
 describe('hold-jump range with mixed endpoint deltas', () => {
     it.each([
-        [-0.02, 0.03, '-0.02 to +0.03 m'],
-        [0.03, -0.02, '+0.03 to -0.02 m'],
+        [-0.02, 0.03, '−0.02 to +0.03 m'],
+        [0.03, -0.02, '+0.03 to −0.02 m'],
     ] as const)('reports each endpoint independently', (first, last, text) => {
         expect(formatMovementDelta(first, 'm', last)).toEqual({
-            direction: 'neutral',
+            direction: 'mixed',
             arrow: '↕',
             text,
             accessibleLabel: 'Mixed change compared with no sources: ' + text,
