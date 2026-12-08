@@ -201,9 +201,147 @@ main > * {
     margin-top: 12px;
 }
 
-:is(.deck, .strip, .integration) {
+:is(.deck, .strip, .integration, .edit-bar) {
     border: 1px solid var(--line);
     background: var(--chrome);
+}
+
+/* WYSIWYG-lite edit toolbar & inline export/import drawer. */
+.edit-bar {
+    border-left: 3px solid var(--blue);
+    padding: 8px 10px;
+}
+
+.edit-bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.edit-bar-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    min-width: 0;
+}
+
+.edit-bar-title {
+    color: #fff;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.edit-bar-hint {
+    color: var(--dim2);
+    font-size: 12px;
+}
+
+.edit-glyph-hint {
+    display: inline-block;
+    padding: 0 4px;
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-size: 11px;
+    line-height: 15px;
+}
+
+.edit-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.edit-count {
+    color: var(--dim);
+    font-size: 11px;
+    margin-right: 4px;
+}
+
+.edit-count[data-dirty='true'] {
+    color: #9ec0fa;
+}
+
+.edit-confirm {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.edit-bar button.danger {
+    border-color: rgb(240 160 140 / 0.55);
+    background: rgb(240 160 140 / 0.14);
+    color: var(--pvp);
+}
+
+.edit-bar button.edit-done {
+    border-color: rgb(98 151 239 / 0.6);
+    background: rgb(98 151 239 / 0.18);
+    color: #fff;
+}
+
+.edit-bar button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.edit-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
+.edit-drawer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+}
+
+.edit-drawer-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.edit-drawer-note {
+    color: var(--dim2);
+}
+
+.edit-code {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: #101218;
+    color: var(--text);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 11px;
+    line-height: 16px;
+    resize: vertical;
+}
+
+.edit-import {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.edit-import-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.edit-error {
+    color: var(--pvp);
+    font-size: 12px;
 }
 
 /*
@@ -786,6 +924,20 @@ select {
     /* A focused field scrolls clear of the sheet and dock as the keyboard opens. */
     main[data-sheet='true'] .deck :is(input, select) {
         scroll-margin-bottom: calc(var(--dock) + var(--sheet-max) + 16px);
+    }
+
+    .bar {
+        gap: 6px;
+        padding-inline: 10px;
+    }
+
+    .bar h1 small {
+        display: none;
+    }
+
+    .bar button {
+        min-width: 0;
+        padding: 0 8px;
     }
 
     /* Each group has the full width here, so control text can grow to 14px. */

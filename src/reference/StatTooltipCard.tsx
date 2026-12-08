@@ -1,7 +1,11 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { FORMATTING_TOKENS } from '../core/locale';
 import { statIcons, type StatId } from './data';
+import type { DisplayLineMeta, LineDefaults, LineOverride, ReferenceDraft } from './draft';
 import { GameIcon } from './GameIcon';
+import { InlineEdit } from './InlineEdit';
+import type { Loadout } from './loadout';
+import { SummaryEditor } from './SummaryEditor';
 import type { Activity, Cell, Effect, Layout, Line, Tone, TooltipModel } from './tooltip';
 import './tooltip.css';
 
@@ -84,14 +88,197 @@ function effectLines(effects: Effect[]) {
     return lines;
 }
 
-function TipLine({ line, onHold }: { line: Line; onHold: ((hash: number) => void) | undefined }) {
+export interface TooltipEditorProps {
+    loadout: Loadout;
+    draft: ReferenceDraft;
+    lineMeta: (DisplayLineMeta | undefined)[];
+    editCount: number;
+    onUpdateLine: (lineId: string, patch: Partial<LineOverride>, defaults: LineDefaults) => void;
+    onResetLine: (lineId: string) => void;
+    onMoveLine: (lineId: string, delta: -1 | 1) => void;
+    onChangeLocale: (localeId: string, value: string) => void;
+    onResetLocale: (localeId: string) => void;
+    onResetCard: () => void;
+}
+
+function RowToolsBar({
+    meta,
+    line,
+    onUpdateLine,
+    onResetLine,
+    onMoveLine,
+}: {
+    meta: DisplayLineMeta;
+    line: Line;
+    onUpdateLine: TooltipEditorProps['onUpdateLine'];
+    onResetLine: TooltipEditorProps['onResetLine'];
+    onMoveLine: TooltipEditorProps['onMoveLine'];
+}) {
+    const canHaveHint = (line.kind === 'row' && !line.continued) || line.kind === 'head';
+    const hasHint = canHaveHint && Boolean(line.hint);
+    return (
+        <div className="ln-tools" role="toolbar" aria-label="Row actions">
+            {(meta.canMoveUp || meta.canMoveDown) && (
+                <>
+                    <button
+                        type="button"
+                        className="mini"
+                        disabled={!meta.canMoveUp}
+                        title="Move up"
+                        onClick={() => onMoveLine(meta.id, -1)}
+                    >
+                        ↑ Up
+                    </button>
+                    <button
+                        type="button"
+                        className="mini"
+                        disabled={!meta.canMoveDown}
+                        title="Move down"
+                        onClick={() => onMoveLine(meta.id, 1)}
+                    >
+                        ↓ Down
+                    </button>
+                </>
+            )}
+            <button
+                type="button"
+                className="mini"
+                aria-pressed={meta.hidden}
+                onClick={() => onUpdateLine(meta.id, { hidden: !meta.hidden }, meta.defaults)}
+            >
+                {meta.hidden ? 'Show row' : 'Hide row'}
+            </button>
+            {canHaveHint && !hasHint && (
+                <button
+                    type="button"
+                    className="mini"
+                    onClick={() => onUpdateLine(meta.id, { hint: 'note' }, meta.defaults)}
+                >
+                    + Add hint
+                </button>
+            )}
+            {meta.modified && (
+                <button type="button" className="mini" onClick={() => onResetLine(meta.id)}>
+                    Reset
+                </button>
+            )}
+        </div>
+    );
+}
+
+function TipLine({
+    line,
+    primaryLine,
+    onHold,
+    meta,
+    editor,
+    divider,
+    toolsOpen,
+    renderToolsAfter,
+    onToggleTools,
+}: {
+    line: Line;
+    primaryLine?: Line | undefined;
+    onHold: ((hash: number) => void) | undefined;
+    meta?: DisplayLineMeta | undefined;
+    editor?: TooltipEditorProps | undefined;
+    divider?: boolean | undefined;
+    toolsOpen?: boolean | undefined;
+    renderToolsAfter?: boolean | undefined;
+    onToggleTools?: (() => void) | undefined;
+}) {
+    const editing = Boolean(editor && meta);
+    const isPrimary = Boolean(editing && meta && !meta.isContinuation);
+    const hidden = Boolean(meta?.hidden);
+    const modified = Boolean(meta?.modified);
+
+    const wrapEditable = (content: ReactNode) => {
+        if (!editing || !meta || !editor) return content;
+        return (
+            <div
+                className="ln-edit-item"
+                data-hidden={hidden}
+                data-modified={modified}
+                data-continuation={Boolean(meta.isContinuation)}
+                data-divider={Boolean(divider)}
+            >
+                <div className="ln-edit-main">
+                    {isPrimary ? (
+                        <button
+                            type="button"
+                            className="ln-handle"
+                            aria-label={`Row actions for ${'label' in line ? line.label : 'note'}`}
+                            aria-expanded={Boolean(toolsOpen)}
+                            aria-pressed={Boolean(toolsOpen)}
+                            data-modified={modified}
+                            data-hidden={hidden}
+                            title="Move, hide, or reset row"
+                            onClick={onToggleTools}
+                        >
+                            ≡
+                        </button>
+                    ) : (
+                        <span className="ln-handle-spacer" aria-hidden />
+                    )}
+                    <div className="ln-edit-content">{content}</div>
+                </div>
+                {renderToolsAfter && toolsOpen && (
+                    <RowToolsBar
+                        meta={meta}
+                        line={primaryLine ?? line}
+                        onUpdateLine={editor.onUpdateLine}
+                        onResetLine={editor.onResetLine}
+                        onMoveLine={editor.onMoveLine}
+                    />
+                )}
+            </div>
+        );
+    };
+
     switch (line.kind) {
         case 'head':
-            return (
+            return wrapEditable(
                 <div className={`ln head ${line.layout}${toneClass(line.tone)}`} role="row">
                     <span className="lbl" role="columnheader">
-                        <b className="name">{line.label}</b>
-                        <Hint text={line.hint} />
+                        {isPrimary && meta && editor ? (
+                            <>
+                                <InlineEdit
+                                    className="name"
+                                    value={line.label}
+                                    ariaLabel={`Edit heading ${meta.defaults.label ?? line.label}`}
+                                    modified={
+                                        meta.defaults.label !== undefined &&
+                                        line.label !== meta.defaults.label
+                                    }
+                                    onCommit={(next) =>
+                                        editor.onUpdateLine(meta.id, { label: next }, meta.defaults)
+                                    }
+                                />
+                                {line.hint !== undefined && (
+                                    <InlineEdit
+                                        className="hint-edit"
+                                        value={line.hint}
+                                        allowEmpty
+                                        placeholder="+ hint"
+                                        ariaLabel={`Edit hint for ${line.label}`}
+                                        modified={line.hint !== (meta.defaults.hint ?? '')}
+                                        onCommit={(next) =>
+                                            editor.onUpdateLine(
+                                                meta.id,
+                                                { hint: next },
+                                                meta.defaults,
+                                            )
+                                        }
+                                    />
+                                )}
+                                {hidden && <i className="tag">Hidden</i>}
+                            </>
+                        ) : (
+                            <>
+                                <b className="name">{line.label}</b>
+                                <Hint text={line.hint} />
+                            </>
+                        )}
                     </span>
                     {line.columns.map((column, index) => (
                         <span
@@ -99,13 +286,31 @@ function TipLine({ line, onHold }: { line: Line; onHold: ((hash: number) => void
                             className={'cell' + columnClass(line.layout, index)}
                             role="columnheader"
                         >
-                            {column}
+                            {isPrimary && meta && editor && line.layout === 'pair' ? (
+                                <InlineEdit
+                                    className="col-edit"
+                                    value={column}
+                                    ariaLabel={`Edit column ${column}`}
+                                    modified={column !== meta.defaults.columns?.[index]}
+                                    onCommit={(next) => {
+                                        const cols = [...line.columns];
+                                        cols[index] = next;
+                                        editor.onUpdateLine(
+                                            meta.id,
+                                            { columns: cols },
+                                            meta.defaults,
+                                        );
+                                    }}
+                                />
+                            ) : (
+                                column
+                            )}
                         </span>
                     ))}
-                </div>
+                </div>,
             );
         case 'row':
-            return (
+            return wrapEditable(
                 <div
                     className={
                         `ln row ${line.layout}` +
@@ -133,8 +338,41 @@ function TipLine({ line, onHold }: { line: Line; onHold: ((hash: number) => void
                             : {})}
                     >
                         {line.tag && <ActivityTag activity={line.tag} />}
-                        {!line.continued && <span className="name">{line.label}</span>}
-                        <Hint text={line.hint} />
+                        {!line.continued &&
+                            (isPrimary && meta && editor ? (
+                                <InlineEdit
+                                    className="name"
+                                    value={line.label}
+                                    ariaLabel={`Edit label ${meta.defaults.label ?? line.label}`}
+                                    modified={
+                                        meta.defaults.label !== undefined &&
+                                        line.label !== meta.defaults.label
+                                    }
+                                    onCommit={(next) =>
+                                        editor.onUpdateLine(meta.id, { label: next }, meta.defaults)
+                                    }
+                                />
+                            ) : (
+                                <span className="name">{line.label}</span>
+                            ))}
+                        {!line.continued && isPrimary && meta && editor ? (
+                            line.hint !== undefined ? (
+                                <InlineEdit
+                                    className="hint-edit"
+                                    value={line.hint}
+                                    allowEmpty
+                                    placeholder="+ hint"
+                                    ariaLabel={`Edit hint for ${line.label}`}
+                                    modified={line.hint !== (meta.defaults.hint ?? '')}
+                                    onCommit={(next) =>
+                                        editor.onUpdateLine(meta.id, { hint: next }, meta.defaults)
+                                    }
+                                />
+                            ) : null
+                        ) : (
+                            <Hint text={line.hint} />
+                        )}
+                        {isPrimary && hidden && <i className="tag">Hidden</i>}
                     </span>
                     {line.cells.map((cell, index) => (
                         <ValueCell
@@ -143,10 +381,10 @@ function TipLine({ line, onHold }: { line: Line; onHold: ((hash: number) => void
                             column={columnClass(line.layout, index)}
                         />
                     ))}
-                </div>
+                </div>,
             );
         case 'mod':
-            return (
+            return wrapEditable(
                 <div className="ln mod" role="row">
                     <span className="mod-name" role="rowheader">
                         {line.items.map((item, index) => (
@@ -159,6 +397,7 @@ function TipLine({ line, onHold }: { line: Line; onHold: ((hash: number) => void
                             </Fragment>
                         ))}
                         {line.note && <small>{line.note}</small>}
+                        {isPrimary && hidden && <i className="tag">Hidden</i>}
                     </span>
                     <span className="mod-effects" role="cell">
                         {effectLines(line.effects).map(({ tag, texts }) => (
@@ -173,13 +412,28 @@ function TipLine({ line, onHold }: { line: Line; onHold: ((hash: number) => void
                             </span>
                         ))}
                     </span>
-                </div>
+                </div>,
             );
         case 'held':
-            return (
+            return wrapEditable(
                 <div className="ln held" role="row">
                     <span className="lbl" role="rowheader">
-                        {line.label}
+                        {isPrimary && meta && editor ? (
+                            <InlineEdit
+                                className="name"
+                                value={line.label}
+                                ariaLabel={`Edit label ${meta.defaults.label ?? line.label}`}
+                                modified={
+                                    meta.defaults.label !== undefined &&
+                                    line.label !== meta.defaults.label
+                                }
+                                onCommit={(next) =>
+                                    editor.onUpdateLine(meta.id, { label: next }, meta.defaults)
+                                }
+                            />
+                        ) : (
+                            line.label
+                        )}
                     </span>
                     <span className="held-options" role="cell">
                         <span className="seg mini" role="group" aria-label={line.label}>
@@ -196,13 +450,31 @@ function TipLine({ line, onHold }: { line: Line; onHold: ((hash: number) => void
                             ))}
                         </span>
                     </span>
-                </div>
+                </div>,
             );
         case 'note':
-            return (
+            return wrapEditable(
                 <small className="ln note" role="row">
-                    <span role="cell">{line.text}</span>
-                </small>
+                    <span role="cell">
+                        {isPrimary && meta && editor ? (
+                            <InlineEdit
+                                className="note-edit"
+                                multiline
+                                value={line.text}
+                                ariaLabel="Edit tooltip note"
+                                modified={
+                                    meta.defaults.text !== undefined &&
+                                    line.text !== meta.defaults.text
+                                }
+                                onCommit={(next) =>
+                                    editor.onUpdateLine(meta.id, { text: next }, meta.defaults)
+                                }
+                            />
+                        ) : (
+                            line.text
+                        )}
+                    </span>
+                </small>,
             );
     }
 }
@@ -236,10 +508,20 @@ interface CardProps {
     onHold?: (hash: number) => void;
     /** Shows a close button in the header. The touch sheet passes it. */
     onClose?: () => void;
+    /** Enables WYSIWYG-lite inline editing on this card. */
+    editor?: TooltipEditorProps | undefined;
 }
 
 /** One stat's tooltip. The strip popover, the touch sheet, and the grid all render this. */
-export function StatTooltipCard({ model, compare, summary = false, onHold, onClose }: CardProps) {
+export function StatTooltipCard({
+    model,
+    compare,
+    summary = false,
+    onHold,
+    onClose,
+    editor,
+}: CardProps) {
+    const [activeToolsId, setActiveToolsId] = useState<string | null>(null);
     const split = model.pvpValue !== undefined;
     return (
         <article
@@ -247,6 +529,7 @@ export function StatTooltipCard({ model, compare, summary = false, onHold, onClo
             data-stat={model.stat}
             data-compare={compare}
             data-enhanced={model.enhanced}
+            data-editing={Boolean(editor)}
             aria-label={
                 split
                     ? `${model.stat} ${model.value} in PvE, ${model.pvpValue} in PvP, of ${model.max}`
@@ -259,6 +542,16 @@ export function StatTooltipCard({ model, compare, summary = false, onHold, onClo
                     <span className="tip-name">
                         <h3>{model.stat}</h3>
                         {model.hidden && <i className="tag">Hidden</i>}
+                        {editor && editor.editCount > 0 && (
+                            <button
+                                type="button"
+                                className="mini tip-reset"
+                                title={`Reset all ${model.stat} edits`}
+                                onClick={editor.onResetCard}
+                            >
+                                Reset ({editor.editCount})
+                            </button>
+                        )}
                     </span>
                     {model.subtitle && (
                         <small className="tip-sub">
@@ -293,23 +586,71 @@ export function StatTooltipCard({ model, compare, summary = false, onHold, onClo
             </header>
             <div className="tip-body" role="table" aria-label={model.stat + ' effects'}>
                 {/* A line that changes its label is a new line, not the old one with new text. */}
-                {model.lines.map((line, index) => (
-                    <TipLine
-                        key={index + line.kind + ('label' in line ? line.label : '')}
-                        line={line}
-                        onHold={onHold}
-                    />
-                ))}
+                {model.lines.map((line, index) => {
+                    const meta = editor?.lineMeta[index];
+                    const nextMeta = editor?.lineMeta[index + 1];
+                    const hasNextContinuation = Boolean(
+                        meta && nextMeta && nextMeta.id === meta.id && nextMeta.isContinuation,
+                    );
+                    const blockPrimaryMeta =
+                        meta?.isContinuation && index > 0 ? editor?.lineMeta[index - 1] : meta;
+                    const primaryLine =
+                        meta?.isContinuation && index > 0 ? model.lines[index - 1] : line;
+                    const divider =
+                        index > 0 &&
+                        !meta?.isContinuation &&
+                        (line.kind === 'head' || (line.kind === 'row' && Boolean(line.total)));
+                    const key = meta
+                        ? meta.id + (meta.isContinuation ? ':cont' : '')
+                        : index + line.kind + ('label' in line ? line.label : '');
+                    return (
+                        <TipLine
+                            key={key}
+                            line={line}
+                            primaryLine={primaryLine}
+                            onHold={onHold}
+                            meta={
+                                meta?.isContinuation && blockPrimaryMeta
+                                    ? { ...blockPrimaryMeta, isContinuation: true }
+                                    : meta
+                            }
+                            editor={editor}
+                            divider={divider}
+                            toolsOpen={Boolean(meta && activeToolsId === meta.id)}
+                            renderToolsAfter={Boolean(meta && !hasNextContinuation)}
+                            onToggleTools={
+                                meta && !meta.isContinuation
+                                    ? () =>
+                                          setActiveToolsId((current) =>
+                                              current === meta.id ? null : meta.id,
+                                          )
+                                    : undefined
+                            }
+                        />
+                    );
+                })}
             </div>
-            {summary && model.summary.length > 0 && (
-                <section className="tip-summary" aria-label={model.stat + ' summary text'}>
-                    <h4 className="label">
-                        Summary text <small>locale/en.json, filled in for this loadout</small>
-                    </h4>
-                    {model.summary.map((text, index) => (
-                        <p key={index}>{paragraph(text)}</p>
-                    ))}
-                </section>
+            {editor ? (
+                <SummaryEditor
+                    model={model}
+                    loadout={editor.loadout}
+                    draft={editor.draft}
+                    renderParagraph={paragraph}
+                    onChangeLocale={editor.onChangeLocale}
+                    onResetLocale={editor.onResetLocale}
+                />
+            ) : (
+                summary &&
+                model.summary.length > 0 && (
+                    <section className="tip-summary" aria-label={model.stat + ' summary text'}>
+                        <h4 className="label">
+                            Summary text <small>locale/en.json, filled in for this loadout</small>
+                        </h4>
+                        {model.summary.map((text, index) => (
+                            <p key={index}>{paragraph(text)}</p>
+                        ))}
+                    </section>
+                )
             )}
         </article>
     );

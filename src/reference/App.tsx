@@ -1,11 +1,36 @@
-import { useCallback, useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    useSyncExternalStore,
+    type CSSProperties,
+} from 'react';
 import logo from '../editor/assets/clarity-logo.svg';
 import { statIds, type StatId } from './data';
+import {
+    applyDraftToModel,
+    countDraftEdits,
+    emptyDraft,
+    loadDraft,
+    moveLineOrder,
+    resetLineOverride,
+    resetLocaleOverride,
+    resetStatOrder,
+    saveDraft,
+    setLineOverride,
+    setLocaleOverride,
+    type AppliedTooltipModel,
+    type LineDefaults,
+    type LineOverride,
+    type ReferenceDraft,
+} from './draft';
+import { EditBar } from './EditBar';
 import { IntegrationNote } from './IntegrationNote';
 import { LoadoutDeck } from './LoadoutDeck';
 import { holdWeapon, presets, type Loadout } from './loadout';
 import { StatStrip, TooltipSheet } from './StatStrip';
-import { LegendCard, StatTooltipCard } from './StatTooltipCard';
+import { LegendCard, StatTooltipCard, type TooltipEditorProps } from './StatTooltipCard';
 import { buildTooltip, type TooltipModel } from './tooltip';
 
 // The widths at which the page fits four, three and two tooltips across. styles.css sets the
@@ -46,36 +71,139 @@ export default function App() {
     const [loadout, setLoadout] = useState<Loadout>(presets[0]!.loadout);
     const [compare, setCompare] = useState(true);
     const [showSummary, setShowSummary] = useState(false);
+    const [editMode, setEditMode] = useState(false);
+    const [draft, setDraft] = useState<ReferenceDraft>(() => loadDraft());
     const [pinned, setPinned] = useState<StatId | null>(null);
     const [hovered, setHovered] = useState<StatId | null>(null);
     const [focused, setFocused] = useState<StatId | null>(null);
     const columns = useSyncExternalStore(watchColumns, columnCount);
     const sheet = columns === 1;
-    const models = useMemo(
+
+    useEffect(() => {
+        saveDraft(draft);
+    }, [draft]);
+
+    const editCount = useMemo(() => countDraftEdits(draft), [draft]);
+
+    const rawModels = useMemo(
         () =>
             Object.fromEntries(
-                statIds.map((stat) => [stat, buildTooltip(loadout, stat, { compare })]),
+                statIds.map((stat) => [
+                    stat,
+                    buildTooltip(loadout, stat, { compare, localeOverrides: draft.locale }),
+                ]),
             ) as Record<StatId, TooltipModel>,
-        [loadout, compare],
+        [loadout, compare, draft.locale],
     );
+
+    const applied = useMemo(
+        () =>
+            Object.fromEntries(
+                statIds.map((stat) => [stat, applyDraftToModel(rawModels[stat], draft, editMode)]),
+            ) as Record<StatId, AppliedTooltipModel>,
+        [rawModels, draft, editMode],
+    );
+
+    // Popovers and touch sheets always render the clean view-mode result (hidden rows omitted).
+    const previewModels = useMemo(
+        () =>
+            Object.fromEntries(
+                statIds.map((stat) => [
+                    stat,
+                    editMode
+                        ? applyDraftToModel(rawModels[stat], draft, false).model
+                        : applied[stat].model,
+                ]),
+            ) as Record<StatId, TooltipModel>,
+        [rawModels, draft, editMode, applied],
+    );
+
     const hold = useCallback(
         (hash: number) => setLoadout((current) => holdWeapon(current, hash)),
         [],
     );
+
+    const handleUpdateLine = useCallback(
+        (lineId: string, patch: Partial<LineOverride>, defaults: LineDefaults) => {
+            setDraft((current) => setLineOverride(current, lineId, patch, defaults));
+        },
+        [],
+    );
+
+    const handleResetLine = useCallback((lineId: string) => {
+        setDraft((current) => resetLineOverride(current, lineId));
+    }, []);
+
+    const handleChangeLocale = useCallback((localeId: string, value: string) => {
+        setDraft((current) => setLocaleOverride(current, localeId, value));
+    }, []);
+
+    const handleResetLocale = useCallback((localeId: string) => {
+        setDraft((current) => resetLocaleOverride(current, localeId));
+    }, []);
+
+    const handleResetCard = useCallback((stat: StatId) => {
+        setDraft((current) => {
+            let next = resetStatOrder(current, stat);
+            const linePrefix = stat + '.';
+            const localePrefix = stat === 'Mobility' ? 'Movement.' : stat + '.';
+            const nextLines = { ...next.lines };
+            for (const key of Object.keys(nextLines)) {
+                if (key.startsWith(linePrefix)) delete nextLines[key];
+            }
+            const nextLocale = { ...next.locale };
+            for (const key of Object.keys(nextLocale)) {
+                if (key.startsWith(localePrefix)) delete nextLocale[key];
+            }
+            next = { ...next, lines: nextLines, locale: nextLocale };
+            return next;
+        });
+    }, []);
+
     // A pin holds its tooltip open while the pointer goes to the loadout controls.
     const open = sheet ? null : (pinned ?? hovered ?? focused);
     const sheetStat = sheet ? pinned : null;
     const cards = [
-        ...statIds.map((stat) => (
-            <div className="slot" key={stat} data-linked={open === stat}>
-                <StatTooltipCard
-                    model={models[stat]}
-                    compare={compare}
-                    summary={showSummary}
-                    onHold={hold}
-                />
-            </div>
-        )),
+        ...statIds.map((stat) => {
+            const state = applied[stat];
+            const minIndex = state.model.lines[0]?.kind === 'head' ? 1 : 0;
+            const editorProps: TooltipEditorProps | undefined = editMode
+                ? {
+                      loadout,
+                      draft,
+                      lineMeta: state.lineMeta,
+                      editCount: state.editCount,
+                      onUpdateLine: handleUpdateLine,
+                      onResetLine: handleResetLine,
+                      onMoveLine: (lineId, delta) =>
+                          setDraft((current) =>
+                              moveLineOrder(
+                                  current,
+                                  stat,
+                                  state.naturalOrder,
+                                  state.logicalOrder,
+                                  lineId,
+                                  delta,
+                                  minIndex,
+                              ),
+                          ),
+                      onChangeLocale: handleChangeLocale,
+                      onResetLocale: handleResetLocale,
+                      onResetCard: () => handleResetCard(stat),
+                  }
+                : undefined;
+            return (
+                <div className="slot" key={stat} data-linked={open === stat}>
+                    <StatTooltipCard
+                        model={state.model}
+                        compare={compare}
+                        summary={showSummary}
+                        onHold={hold}
+                        editor={editorProps}
+                    />
+                </div>
+            );
+        }),
         <div className="slot" key="legend">
             <LegendCard />
         </div>,
@@ -87,6 +215,14 @@ export default function App() {
                 <h1>
                     Character Stats <small>stat tooltips</small>
                 </h1>
+                <button
+                    type="button"
+                    aria-pressed={editMode}
+                    aria-label="Edit display labels and tooltip texts inline"
+                    onClick={() => setEditMode(!editMode)}
+                >
+                    Edit{editCount > 0 ? ` (${editCount})` : ''}
+                </button>
                 <button
                     type="button"
                     aria-pressed={showSummary}
@@ -105,9 +241,17 @@ export default function App() {
                 </button>
             </header>
             <main data-sheet={sheetStat !== null}>
+                {editMode && (
+                    <EditBar
+                        draft={draft}
+                        onImport={(imported) => setDraft(imported)}
+                        onResetAll={() => setDraft(emptyDraft())}
+                        onDone={() => setEditMode(false)}
+                    />
+                )}
                 <LoadoutDeck loadout={loadout} setLoadout={setLoadout} />
                 <StatStrip
-                    models={models}
+                    models={previewModels}
                     compare={compare}
                     summary={showSummary}
                     open={open}
@@ -122,7 +266,12 @@ export default function App() {
                 <section aria-labelledby="all-tooltips">
                     <h2 className="label" id="all-tooltips">
                         All seven tooltips{' '}
-                        <small>· PvE and PvP together, live for this loadout</small>
+                        <small>
+                            ·{' '}
+                            {editMode
+                                ? 'click any label, hint, or tooltip text to edit in place'
+                                : 'PvE and PvP together, live for this loadout'}
+                        </small>
                     </h2>
                     {/*
                      * Cards are dealt across the columns in reading order, and each column
@@ -145,7 +294,7 @@ export default function App() {
             </main>
             {sheetStat && (
                 <TooltipSheet
-                    models={models}
+                    models={previewModels}
                     compare={compare}
                     summary={showSummary}
                     stat={sheetStat}

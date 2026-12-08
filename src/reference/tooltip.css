@@ -476,3 +476,366 @@ span.stat-icon {
     height: 14px;
     background: var(--blue);
 }
+
+/* WYSIWYG-lite inline editing inside tooltip cards. */
+.tip[data-editing='true'] {
+    border-color: rgb(98 151 239 / 0.45);
+}
+
+.tip .tip-reset {
+    height: 18px;
+    min-width: 0;
+    padding: 0 5px;
+    border-color: rgb(98 151 239 / 0.55);
+    color: #9ec0fa;
+    font-size: 10px;
+    line-height: 16px;
+}
+
+.ln-edit-item {
+    position: relative;
+}
+
+.ln-edit-item[data-divider='true'] {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+}
+
+.ln-edit-item .ln + :is(.total, .head):not(.cont) {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.ln-edit-item[data-hidden='true'] .ln-edit-content {
+    opacity: 0.42;
+}
+
+.ln-edit-item[data-hidden='true'] .lbl .name {
+    text-decoration: line-through;
+}
+
+.ln-edit-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.ln-edit-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.tip .ln-handle {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    min-width: 18px;
+    height: var(--row);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--dim);
+    font-size: 12px;
+    line-height: 1;
+}
+
+.tip .ln-handle[data-modified='true'] {
+    color: var(--blue);
+}
+
+.tip .ln-handle[data-hidden='true'] {
+    color: var(--pvp);
+}
+
+.tip .ln-handle[aria-pressed='true'] {
+    border: 1px solid rgb(98 151 239 / 0.55);
+    background: rgb(98 151 239 / 0.14);
+    color: #fff;
+}
+
+@media (hover: hover) {
+    .tip .ln-handle:hover {
+        background: rgb(255 255 255 / 0.08);
+        color: #fff;
+    }
+}
+
+.ln-handle-spacer {
+    flex: none;
+    width: 18px;
+}
+
+.ln-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 2px 0 4px 22px;
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--blue);
+    background: #15171e;
+}
+
+.tip .ln-tools button.mini {
+    height: 22px;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 20px;
+}
+
+.tip .ln-tools button.mini:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+
+/* Click-to-edit inline text triggers preserve native tooltip typography without shifting layout. */
+.tip .inline-trigger {
+    display: inline;
+    height: auto;
+    min-width: 0;
+    padding: 0 1px;
+    border: 0;
+    border-bottom: 1px dashed rgb(98 151 239 / 0.42);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    text-align: left;
+    text-transform: inherit;
+    white-space: normal;
+    vertical-align: baseline;
+}
+
+.tip .inline-trigger.modified {
+    border-bottom-color: var(--blue);
+    background: rgb(98 151 239 / 0.12);
+}
+
+.tip .inline-trigger.hint-edit {
+    color: var(--dim);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.tip .inline-trigger.col-edit {
+    text-align: right;
+}
+
+.tip .inline-trigger.note-edit {
+    display: inline-block;
+    width: 100%;
+    color: var(--dim);
+}
+
+@media (hover: hover) {
+    .tip .inline-trigger:hover {
+        border-bottom-color: var(--blue);
+        background: rgb(98 151 239 / 0.16);
+        color: #fff;
+    }
+}
+
+.tip .inline-input {
+    display: inline-block;
+    max-width: 100%;
+    height: 20px;
+    min-width: 48px;
+    padding: 0 4px;
+    border: 1px solid var(--blue);
+    border-radius: 0;
+    background: #101218;
+    color: #fff;
+    font: inherit;
+    letter-spacing: normal;
+    line-height: 18px;
+    text-transform: none;
+    vertical-align: baseline;
+}
+
+.tip .inline-input.hint-edit {
+    font-size: 11px;
+}
+
+.tip .inline-input.col-edit {
+    width: 100%;
+    min-width: 0;
+    text-align: right;
+}
+
+.tip .inline-input.multiline {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: 4px 6px;
+    font-size: 11px;
+    line-height: 15px;
+    resize: vertical;
+}
+
+/* Tooltip locale text editor inside each card in edit mode. */
+.tip-summary.editing {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.summary-edit-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.summary-edit-head .label {
+    margin-bottom: 0;
+}
+
+.tip-summary.editing .mini button,
+.tip-summary.editing button.mini {
+    height: 20px;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 10px;
+    line-height: 18px;
+}
+
+.summary-edit-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+}
+
+.summary-edit-entry:first-of-type {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.summary-edit-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.summary-edit-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    min-width: 0;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.summary-edit-key {
+    color: var(--dim);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 10px;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.summary-edit-entry[data-modified='true'] .summary-edit-key {
+    color: #9ec0fa;
+}
+
+.summary-edit-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+}
+
+.summary-live-preview {
+    padding: 6px 8px;
+    border-left: 2px solid rgb(98 151 239 / 0.55);
+    background: #15171e;
+}
+
+.summary-textarea {
+    width: 100%;
+    padding: 6px 7px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: #101218;
+    color: var(--text);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 11px;
+    line-height: 16px;
+    resize: vertical;
+}
+
+.summary-textarea:focus {
+    border-color: var(--blue);
+    outline: none;
+}
+
+.summary-errors {
+    margin: 0;
+    padding: 4px 8px 4px 20px;
+    border: 1px solid rgb(240 160 140 / 0.45);
+    background: rgb(240 160 140 / 0.08);
+    color: var(--pvp);
+    font-size: 11px;
+    line-height: 15px;
+}
+
+.token-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.tip-summary.editing button.token-chip {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 10px;
+    color: var(--dim2);
+}
+
+@media (pointer: coarse) {
+    .tip[data-editing='true'] .ln-handle {
+        width: 22px;
+        min-width: 22px;
+        height: 22px;
+    }
+
+    .ln-handle-spacer {
+        width: 22px;
+    }
+
+    .ln-tools {
+        margin-left: 26px;
+    }
+
+    .tip[data-editing='true'] .ln-tools button.mini,
+    .tip[data-editing='true'] .tip-summary.editing .mini button,
+    .tip[data-editing='true'] .tip-summary.editing button.mini {
+        height: 28px;
+        min-width: 0;
+        padding: 0 8px;
+        font-size: 12px;
+        line-height: 26px;
+    }
+
+    .tip[data-editing='true'] .inline-input {
+        font-size: 14px;
+        line-height: 18px;
+    }
+
+    .tip[data-editing='true'] .summary-textarea {
+        font-size: 12px;
+        line-height: 17px;
+    }
+}

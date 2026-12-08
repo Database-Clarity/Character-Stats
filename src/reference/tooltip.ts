@@ -96,6 +96,18 @@ export type Line =
       }
     | { kind: 'note'; text: string };
 
+/** One locale template that contributed to a tooltip's summary text. */
+export interface SummaryEntry {
+    /** Dot path inside `locale/en.json`, e.g. `Health.BaseStatTooltip`. */
+    localeId: string;
+    /** Short label shown in WYSIWYG-lite edit mode. */
+    label: string;
+    /** Raw template string before placeholder substitution. */
+    template: string;
+    /** Rendered paragraphs for the current loadout. */
+    paragraphs: string[];
+}
+
 /** Stat values compared side by side: ten points below, the current value, ten points above. */
 export type Columns = readonly [number | null, number, number | null];
 
@@ -119,6 +131,8 @@ export interface TooltipModel {
      * one entry per paragraph.
      */
     summary: string[];
+    /** Structured locale entries behind `summary`, used by WYSIWYG-lite editing. */
+    summaryEntries: SummaryEntry[];
 }
 
 export interface TooltipOptions {
@@ -127,6 +141,8 @@ export interface TooltipOptions {
      * enhanced rows. Defaults to true.
      */
     compare?: boolean;
+    /** Live overrides for `locale/en.json` dot paths (used in WYSIWYG-lite edit mode). */
+    localeOverrides?: Readonly<Record<string, string>>;
 }
 
 type Unit = 'time' | 'seconds' | 'percent' | 'rate' | 'hp' | 'scalar';
@@ -562,10 +578,16 @@ function overrideMods(
     });
 }
 
+const resolveText = (id: string, localeOverrides?: Readonly<Record<string, string>>) =>
+    localeOverrides && Object.hasOwn(localeOverrides, id)
+        ? localeOverrides[id]
+        : resolveLocale(locale, id);
+
 // The Grenade locale text holds the only published figure for Grapple's boss-melee bonus.
-const grappleCap = /Grapple melee caps at (\+?[\d.]+%)/.exec(
-    resolveLocale(locale, 'Grenade.EnhancedStatTooltip') ?? '',
-)?.[1];
+const grappleCapFrom = (localeOverrides?: Readonly<Record<string, string>>) =>
+    /Grapple melee caps at (\+?[\d.]+%)/.exec(
+        resolveText('Grenade.EnhancedStatTooltip', localeOverrides) ?? '',
+    )?.[1];
 
 const damageRows = {
     Melee: ['Melee Damage Bonus', 'MeleeDamageIncrease'],
@@ -583,6 +605,7 @@ function abilityLines(
     stat: 'Melee' | 'Grenade' | 'Class',
     columns: Columns,
     enhanced: boolean,
+    localeOverrides?: Readonly<Record<string, string>>,
 ): Line[] {
     const { source } = stats[stat];
     const points = loadout.points[stat];
@@ -671,6 +694,7 @@ function abilityLines(
             ),
         })),
     );
+    const grappleCap = stat === 'Grenade' ? grappleCapFrom(localeOverrides) : undefined;
     if (stat === 'Grenade' && grappleCap && displayName(ability.Name) === 'Grapple') {
         lines.push(
             row(
@@ -683,7 +707,12 @@ function abilityLines(
     return lines;
 }
 
-function superLines(loadout: Loadout, columns: Columns, enhanced: boolean): Line[] {
+function superLines(
+    loadout: Loadout,
+    columns: Columns,
+    enhanced: boolean,
+    localeOverrides?: Readonly<Record<string, string>>,
+): Line[] {
     const { source } = stats.Super;
     const points = loadout.points.Super;
     const ability = selectedAbility(loadout, 'Super') as SuperAbility;
@@ -780,15 +809,18 @@ function superLines(loadout: Loadout, columns: Columns, enhanced: boolean): Line
                 { hint: 'base ' + ability.BaseDuration + 's' },
             ),
         );
-        const caveat = durationCaveat(ability);
+        const caveat = durationCaveat(ability, localeOverrides);
         if (caveat) lines.push({ kind: 'note', text: caveat });
     }
     return lines;
 }
 
 /** Everything after the templated first sentence of a timed Super's duration text. */
-export function durationCaveat(ability: SuperAbility): string | undefined {
-    const text = resolveLocale(locale, ability.EnhancedDurationTooltip ?? '');
+export function durationCaveat(
+    ability: SuperAbility,
+    localeOverrides?: Readonly<Record<string, string>>,
+): string | undefined {
+    const text = resolveText(ability.EnhancedDurationTooltip ?? '', localeOverrides);
     const caveat = text?.split('. ').slice(1).join('. ');
     return caveat && !caveat.includes('{{') ? caveat : undefined;
 }
@@ -933,7 +965,10 @@ export function mobilityMods(loadout: Loadout): Mod[] {
         .map((source) => sourceMod(source, BaseSprintSpeed));
 }
 
-function mobilityModel(loadout: Loadout): TooltipModel {
+function mobilityModel(
+    loadout: Loadout,
+    localeOverrides?: Readonly<Record<string, string>>,
+): TooltipModel {
     const { Rules } = movement;
     const character = movement.Classes.find(({ Name }) => Name === loadout.guardian)!;
     const active = resolveMovement(loadout).filter((source) => source.active);
@@ -1041,7 +1076,29 @@ function mobilityModel(loadout: Loadout): TooltipModel {
             { layout: 'pair', hint: 'hold: 30 fps to uncapped' },
         ),
     ];
-    const text = (id: string) => resolveLocale(locale, 'Movement.' + id);
+    const text = (id: string) => resolveText('Movement.' + id, localeOverrides);
+    const rawEntries: { localeId: string; label: string; template: string | undefined }[] = [
+        { localeId: 'Movement.Overview', label: 'Overview', template: text('Overview') },
+        {
+            localeId: 'Movement.Classes.' + character.ClassHash + '.Description',
+            label: character.Name + ' baseline',
+            template: text('Classes.' + character.ClassHash + '.Description'),
+        },
+        ...active.map(({ entry }) => ({
+            localeId: 'Movement.Sources.' + entry.Hash + '.Description',
+            label: displayName(entry.Name),
+            template: text('Sources.' + entry.Hash + '.Description'),
+        })),
+    ];
+    const summaryEntries: SummaryEntry[] = rawEntries
+        .filter(
+            (entry): entry is { localeId: string; label: string; template: string } =>
+                entry.template !== undefined,
+        )
+        .map((entry) => ({
+            ...entry,
+            paragraphs: entry.template.split('\n\n'),
+        }));
     return {
         stat: 'Mobility',
         value: jump.PVE.mobility,
@@ -1051,11 +1108,58 @@ function mobilityModel(loadout: Loadout): TooltipModel {
         hidden: true,
         columns: [null, jump.PVE.mobility, null],
         lines,
-        summary: [
-            text('Overview'),
-            text('Classes.' + character.ClassHash + '.Description'),
-            ...active.map(({ entry }) => text('Sources.' + entry.Hash + '.Description')),
-        ].filter((paragraph) => paragraph !== undefined),
+        summary: summaryEntries.flatMap((entry) => entry.paragraphs),
+        summaryEntries,
+    };
+}
+
+/**
+ * Renders one stat locale key (`BaseStatTooltip`, `EnhancedStatTooltip`, or `Overview`) with
+ * live placeholder values for the current loadout. Used by both normal tooltips and WYSIWYG-lite
+ * editing when inspecting a non-active template variant.
+ */
+export function renderStatLocaleEntry(
+    loadout: Loadout,
+    stat: Stat,
+    key: 'BaseStatTooltip' | 'EnhancedStatTooltip' | 'Overview',
+    localeOverrides?: Readonly<Record<string, string>>,
+): SummaryEntry | undefined {
+    const { source, spec } = stats[stat];
+    const rawValue = loadout.points[stat];
+    // Previewing EnhancedStatTooltip while below 101 samples at 150 so placeholders show real bonuses.
+    const sampleValue = key === 'EnhancedStatTooltip' && rawValue <= 100 ? 150 : rawValue;
+    const id = stat + '.' + key;
+    const template = resolveText(id, localeOverrides);
+    if (template === undefined) return undefined;
+    const context: Record<string, string | number> = {};
+    let renderable = template;
+    if (stat !== 'Health' && stat !== 'Weapons') {
+        const ability = selectedAbility(loadout, stat);
+        context.AbilityName = displayName(ability.Name);
+        const [pve, pvp] = activities.map((activity) =>
+            trim(
+                loadoutCooldown(source, ability, sampleValue, loadoutOptions(loadout, activity))
+                    .cooldown,
+                1,
+            ),
+        ) as [string, string];
+        context.Cooldown = pve;
+        if (pve !== pvp) {
+            renderable = renderable.replaceAll('{{Cooldown}}{{Time}}', '{{Cooldown}}');
+            context.Cooldown = pve + 's (PvE) / ' + pvp + 's (PvP)';
+        }
+    }
+    const labelMap: Record<typeof key, string> = {
+        BaseStatTooltip: 'Base tooltip (0–100)',
+        EnhancedStatTooltip:
+            rawValue <= 100 ? 'Enhanced tooltip (preview at 150)' : 'Enhanced tooltip (101–200)',
+        Overview: 'Stat overview',
+    };
+    return {
+        localeId: id,
+        label: labelMap[key],
+        template,
+        paragraphs: renderTooltip(renderable, source, spec, sampleValue, context).split('\n\n'),
     };
 }
 
@@ -1064,56 +1168,74 @@ function mobilityModel(loadout: Loadout): TooltipModel {
  * text through 100 and the enhanced text above it, plus the charge text for an ability whose
  * stored charges recharge at different rates and the duration text for an enhanced timed Super.
  */
-function summaryText(loadout: Loadout, stat: Stat): string[] {
+function summaryEntriesForStat(
+    loadout: Loadout,
+    stat: Stat,
+    localeOverrides?: Readonly<Record<string, string>>,
+): SummaryEntry[] {
     const { source, spec } = stats[stat];
     const value = loadout.points[stat];
-    const paragraphs = [
-        resolveLocale(locale, stat + (value > 100 ? '.EnhancedStatTooltip' : '.BaseStatTooltip')),
-    ];
-    const context: Record<string, string | number> = {};
+    const entries: SummaryEntry[] = [];
+    const mainKey = value > 100 ? 'EnhancedStatTooltip' : 'BaseStatTooltip';
+    const main = renderStatLocaleEntry(loadout, stat, mainKey, localeOverrides);
+    if (main) entries.push(main);
     if (stat !== 'Health' && stat !== 'Weapons') {
         const ability = selectedAbility(loadout, stat);
-        context.AbilityName = displayName(ability.Name);
-        const [pve, pvp] = activities.map((activity) =>
-            trim(
-                loadoutCooldown(source, ability, value, loadoutOptions(loadout, activity)).cooldown,
-                1,
-            ),
-        ) as [string, string];
-        context.Cooldown = pve;
-        if (pve !== pvp) {
-            // The text has one cooldown followed by its unit. Two cooldowns each bring their own.
-            paragraphs[0] = paragraphs[0]?.replaceAll('{{Cooldown}}{{Time}}', '{{Cooldown}}');
-            context.Cooldown = pve + 's (PvE) / ' + pvp + 's (PvP)';
-        }
+        const context: Record<string, string | number> = {
+            AbilityName: displayName(ability.Name),
+        };
         const charges = ('ChargeBasedScaling' in ability && ability.ChargeBasedScaling) || [];
         if (chargesScale(charges)) {
-            paragraphs.push(resolveLocale(locale, 'ChargeBasedScaling'));
-            Object.assign(context, formatChargeList(charges));
+            const template = resolveText('ChargeBasedScaling', localeOverrides);
+            if (template !== undefined) {
+                Object.assign(context, formatChargeList(charges));
+                entries.push({
+                    localeId: 'ChargeBasedScaling',
+                    label: 'Charge scaling',
+                    template,
+                    paragraphs: renderTooltip(template, source, spec, value, context).split('\n\n'),
+                });
+            }
         }
         if ('BaseDuration' in ability && ability.BaseDuration !== undefined && value > 100) {
-            paragraphs.push(resolveLocale(locale, ability.EnhancedDurationTooltip ?? ''));
-            context.BaseDuration = ability.BaseDuration;
-            context.SuperDuration = trim(effectiveSuperDuration(source, ability, value)!, 2);
+            const durationId = ability.EnhancedDurationTooltip ?? '';
+            const template = resolveText(durationId, localeOverrides);
+            if (durationId && template !== undefined) {
+                const durationContext = {
+                    ...context,
+                    BaseDuration: ability.BaseDuration,
+                    SuperDuration: trim(effectiveSuperDuration(source, ability, value)!, 2),
+                };
+                entries.push({
+                    localeId: durationId,
+                    label: displayName(ability.Name) + ' duration',
+                    template,
+                    paragraphs: renderTooltip(template, source, spec, value, durationContext).split(
+                        '\n\n',
+                    ),
+                });
+            }
         }
     }
-    return paragraphs
-        .filter((paragraph) => paragraph !== undefined)
-        .flatMap((paragraph) =>
-            renderTooltip(paragraph, source, spec, value, context).split('\n\n'),
-        );
+    return entries;
 }
 
-function armorLines(loadout: Loadout, stat: Stat, columns: Columns, enhanced: boolean): Line[] {
+function armorLines(
+    loadout: Loadout,
+    stat: Stat,
+    columns: Columns,
+    enhanced: boolean,
+    localeOverrides?: Readonly<Record<string, string>>,
+): Line[] {
     switch (stat) {
         case 'Health':
             return healthLines(loadout, columns, enhanced);
         case 'Super':
-            return superLines(loadout, columns, enhanced);
+            return superLines(loadout, columns, enhanced, localeOverrides);
         case 'Weapons':
             return weaponsLines(loadout, columns, enhanced);
         default:
-            return abilityLines(loadout, stat, columns, enhanced);
+            return abilityLines(loadout, stat, columns, enhanced, localeOverrides);
     }
 }
 
@@ -1124,14 +1246,15 @@ function armorLines(loadout: Loadout, stat: Stat, columns: Columns, enhanced: bo
 export function buildTooltip(
     loadout: Loadout,
     stat: StatId,
-    { compare = true }: TooltipOptions = {},
+    { compare = true, localeOverrides }: TooltipOptions = {},
 ): TooltipModel {
-    if (stat === 'Mobility') return mobilityModel(loadout);
+    if (stat === 'Mobility') return mobilityModel(loadout, localeOverrides);
     const value = loadout.points[stat];
     const columns = neighborColumns(value, MAX_STAT);
     const ability =
         stat === 'Health' || stat === 'Weapons' ? undefined : selectedAbility(loadout, stat);
     const icon = ability && iconFor(ability.Hash);
+    const summaryEntries = summaryEntriesForStat(loadout, stat, localeOverrides);
     return {
         stat,
         value,
@@ -1141,7 +1264,8 @@ export function buildTooltip(
         ...(ability ? { subtitle: displayName(ability.Name) } : {}),
         ...(icon ? { subtitleIcon: icon } : {}),
         columns,
-        lines: armorLines(loadout, stat, columns, showsEnhanced(value, compare)),
-        summary: summaryText(loadout, stat),
+        lines: armorLines(loadout, stat, columns, showsEnhanced(value, compare), localeOverrides),
+        summary: summaryEntries.flatMap((entry) => entry.paragraphs),
+        summaryEntries,
     };
 }
