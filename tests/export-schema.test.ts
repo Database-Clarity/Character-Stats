@@ -266,7 +266,10 @@ describe('exports and generated schema', () => {
             ...fields.slice(0, 4),
             'RequiredPieces',
             'PerkHash',
-            ...fields.slice(4),
+            'Activation',
+            'HeldWeaponCategories',
+            'HeldAmmoType',
+            'Effects',
             'BoostRequiresAll',
         ]);
         expect(definitions.MovementSource!.properties.AlsoMatches!.uniqueItems).toBe(true);

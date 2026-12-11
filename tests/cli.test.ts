@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rm, access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
     defaultConfig,
@@ -80,9 +81,19 @@ async function releaseBytes(out: string): Promise<Buffer[]> {
             'update.json',
             'CHANGELOGS.md',
             'versions/2/CharacterStatInfo.json',
-            'versions/2/CharacterStatInfo-NI.json',
+            'versions/2/CharacterStatInfo.json.gz',
         ].map((path) => readFile(join(out, path))),
     );
+}
+
+async function exportFiles(out: string): Promise<{ json: string; gzipped: string }> {
+    const directory = join(out, 'versions', '2');
+    return {
+        json: await readFile(join(directory, 'CharacterStatInfo.json'), 'utf8'),
+        gzipped: gunzipSync(await readFile(join(directory, 'CharacterStatInfo.json.gz'))).toString(
+            'utf8',
+        ),
+    };
 }
 
 describe('CLI build and update serialization', () => {
@@ -150,13 +161,15 @@ describe('CLI build and update serialization', () => {
         });
         expect(result).toEqual({ changed: true, version: '2.0.0' });
 
-        const pretty = await readFile(join(out, 'versions', '2', 'CharacterStatInfo.json'), 'utf8'),
-            mini = await readFile(join(out, 'versions', '2', 'CharacterStatInfo-NI.json'), 'utf8'),
+        const { json, gzipped } = await exportFiles(out),
             update = await readFile(join(out, 'update.json'), 'utf8'),
             changelog = await readFile(join(out, 'CHANGELOGS.md'), 'utf8');
-        expect(JSON.parse(pretty)).toEqual(JSON.parse(mini));
-        expect(pretty).toContain('    "');
-        expect(mini).not.toContain('\n');
+        // v2 publishes only the minified JSON and a gzip copy of exactly the same bytes.
+        expect(json).toBe(JSON.stringify(JSON.parse(json)));
+        expect(gzipped).toBe(json);
+        await expect(
+            access(join(out, 'versions', '2', 'CharacterStatInfo-NI.json')),
+        ).rejects.toThrow();
         expect(update).toContain(`"lastUpdate": ${releaseTimestamp}`);
         expect(JSON.parse(update)).toMatchObject({ schemaVersion: '2.0.0' });
         expect(changelog).toContain('## v2.0.0 - February 4, 2025');
@@ -232,32 +245,51 @@ describe('CLI build and update serialization', () => {
         expect(await releaseBytes(out)).toEqual(before);
     });
 
-    it('repairs missing minified exports and rejects malformed published JSON', async () => {
+    it('repairs a missing or stale gzip export and rejects malformed published files', async () => {
         const root = await project(),
             out = join(root, 'out'),
-            prettyPath = join(out, 'versions', '2', 'CharacterStatInfo.json'),
-            miniPath = join(out, 'versions', '2', 'CharacterStatInfo-NI.json');
+            jsonPath = join(out, 'versions', '2', 'CharacterStatInfo.json'),
+            gzipPath = join(out, 'versions', '2', 'CharacterStatInfo.json.gz');
         await buildData({ root, outDir: out, now: () => releaseTimestamp });
-        await rm(miniPath);
+        await rm(gzipPath);
 
         const repairNow = vi.fn(() => releaseTimestamp + 1n),
             repaired = await buildData({ root, outDir: out, now: repairNow });
         expect(repaired).toEqual({ changed: true, version: '2.0.1' });
         expect(repairNow).toHaveBeenCalledOnce();
-        const pretty = await readFile(prettyPath, 'utf8'),
-            mini = await readFile(miniPath, 'utf8');
-        expect(JSON.parse(pretty)).toEqual(JSON.parse(mini));
+        const { json, gzipped } = await exportFiles(out);
+        expect(gzipped).toBe(json);
         expect(await readFile(join(out, 'CHANGELOGS.md'), 'utf8')).toContain(
             '- Regenerated consumer exports to restore missing or inconsistent output.',
         );
 
+        // A readable gzip whose contents no longer match the JSON export is regenerated too.
+        await writeFile(gzipPath, gzipSync(Buffer.from('{"stale":true}', 'utf8')));
+        expect(await buildData({ root, outDir: out, now: () => releaseTimestamp + 2n })).toEqual({
+            changed: true,
+            version: '2.0.2',
+        });
+        expect((await exportFiles(out)).gzipped).toBe(json);
+
+        // An indented JSON export is rewritten in the minified v2 format.
+        await writeFile(jsonPath, JSON.stringify(JSON.parse(json), null, 4) + '\n');
+        expect(await buildData({ root, outDir: out, now: () => releaseTimestamp + 3n })).toEqual({
+            changed: true,
+            version: '2.0.3',
+        });
+        expect(await readFile(jsonPath, 'utf8')).toBe(json);
+
         const updateBeforeMalformedInput = await readFile(join(out, 'update.json'));
-        await writeFile(miniPath, '{');
-        const malformedNow = vi.fn(() => releaseTimestamp + 2n);
-        await expect(buildData({ root, outDir: out, now: malformedNow })).rejects.toThrow(
+        await writeFile(gzipPath, 'not gzip');
+        const corruptNow = vi.fn(() => releaseTimestamp + 4n);
+        await expect(buildData({ root, outDir: out, now: corruptNow })).rejects.toThrow();
+        expect(corruptNow).not.toHaveBeenCalled();
+        await writeFile(gzipPath, gzipSync(Buffer.from(json, 'utf8')));
+        await writeFile(jsonPath, '{');
+        await expect(buildData({ root, outDir: out, now: corruptNow })).rejects.toThrow(
             SyntaxError,
         );
-        expect(malformedNow).not.toHaveBeenCalled();
+        expect(corruptNow).not.toHaveBeenCalled();
         expect(await readFile(join(out, 'update.json'))).toEqual(updateBeforeMalformedInput);
     });
 
@@ -369,9 +401,11 @@ describe('CLI build and update serialization', () => {
         expect(await readFile(join(legacyDir, 'CharacterStatInfo.json'), 'utf8')).toBe(oldPretty);
         expect(await readFile(join(legacyDir, 'CharacterStatInfo-NI.json'), 'utf8')).toBe(oldMini);
         expect(await readFile(join(root, 'CHANGELOGS.md'), 'utf8')).toBe(history);
-        expect(
-            await readFile(join(out, 'versions', '2', 'CharacterStatInfo.json'), 'utf8'),
-        ).toBeDefined();
+        const { json, gzipped } = await exportFiles(out);
+        expect(gzipped).toBe(json);
+        await expect(
+            access(join(out, 'versions', '2', 'CharacterStatInfo-NI.json')),
+        ).rejects.toThrow();
         const changelog = await readFile(join(out, 'CHANGELOGS.md'), 'utf8');
         expect(changelog.match(/^## v2\.0\.0 - /gm)).toHaveLength(1);
         expect(changelog).toContain('## v2.0.0 - February 4, 2025');
@@ -385,10 +419,8 @@ describe('CLI build and update serialization', () => {
             out = join(root, 'published');
         await buildData({ root, outDir: out, now: () => releaseTimestamp });
         const versionDir = join(out, 'versions', '2'),
-            prettyPath = join(versionDir, 'CharacterStatInfo.json'),
-            miniPath = join(versionDir, 'CharacterStatInfo-NI.json'),
-            previousPretty = await readFile(prettyPath, 'utf8'),
-            previousMini = await readFile(miniPath, 'utf8');
+            jsonPath = join(versionDir, 'CharacterStatInfo.json'),
+            previousJson = await readFile(jsonPath, 'utf8');
         await writeFile(join(out, 'update.json'), '{"lastUpdate": 123, "schemaVersion": "2.0.5"}');
 
         const result = await withSchemaVersion('2.1.0', () =>
@@ -396,9 +428,8 @@ describe('CLI build and update serialization', () => {
         );
 
         expect(result).toEqual({ changed: true, version: '2.1.0' });
-        expect(await readFile(prettyPath, 'utf8')).toBe(previousPretty);
-        expect(await readFile(miniPath, 'utf8')).toBe(previousMini);
-        expect(JSON.parse(previousPretty)).toEqual(JSON.parse(previousMini));
+        expect(await readFile(jsonPath, 'utf8')).toBe(previousJson);
+        expect((await exportFiles(out)).gzipped).toBe(previousJson);
         expect(JSON.parse(await readFile(join(out, 'update.json'), 'utf8')).schemaVersion).toBe(
             '2.1.0',
         );
@@ -414,9 +445,15 @@ describe('CLI build and update serialization', () => {
         await writeFile(join(root, 'update.json'), '{"lastUpdate": 1, "schemaVersion": "2.1.0"}');
         await mkdir(join(root, 'versions', '2'), { recursive: true });
         await writeFile(join(root, 'versions', '2', 'CharacterStatInfo.json'), '{}');
-        await writeFile(join(root, 'versions', '2', 'CharacterStatInfo-NI.json'), '{}');
+        await writeFile(
+            join(root, 'versions', '2', 'CharacterStatInfo.json.gz'),
+            gzipSync(Buffer.from('{}', 'utf8')),
+        );
         await withSchemaVersion('2.0.0', async () => {
             await expect(buildData({ root, outDir: out })).rejects.toThrow('Refusing');
+        });
+        await withSchemaVersion('1.10.0', async () => {
+            await expect(buildData({ root, outDir: out })).rejects.toThrow('v2 and later');
         });
         await expect(access(out)).rejects.toThrow();
 

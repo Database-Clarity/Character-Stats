@@ -30,9 +30,10 @@ Please check out our website's [Partnerships page](https://www.d2clarity.com/par
 
 - JSON schema for the database with documentation: <https://github.com/Database-Clarity/Character-Stats/blob/master/schema.json>
 - TypeScript declarations (`CharacterStatInfo` and `UpdateInfo`, generated from the schema, with the property documentation as JSDoc): <https://github.com/Database-Clarity/Character-Stats/blob/master/character-stats.d.ts> (also served as `https://character-stats.d2clarity.com/character-stats.d.ts`). Copy it into your project and `import type { CharacterStatInfo } from './character-stats'`.
-- Main Database contents:
-  - With Indentation (human-readable): `https://character-stats.d2clarity.com/versions/[major]/CharacterStatInfo.json` for v2 and later
-  - Without Indentation (smaller file size): `https://character-stats.d2clarity.com/versions/[major]/CharacterStatInfo-NI.json` for v2 and later
+- Main Database contents (v2 and later):
+  - Minified JSON: `https://character-stats.d2clarity.com/versions/[major]/CharacterStatInfo.json`
+  - Gzip-compressed copy of the same JSON bytes (smallest download; decompress it yourself): `https://character-stats.d2clarity.com/versions/[major]/CharacterStatInfo.json.gz`
+  - v2 no longer publishes an indented copy or a `-NI` file. Legacy v1 directories keep their original `CharacterStatInfo.json` and `CharacterStatInfo-NI.json` files unchanged.
 - Versioning using the `update.json` file found here: `https://character-stats.d2clarity.com/update.json`
 
 Old `database-clarity.github.io/Character-Stats` URLs keep working via redirect, but the new URLs avoid the extra hop.

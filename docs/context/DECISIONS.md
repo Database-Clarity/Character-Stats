@@ -8,14 +8,16 @@ Record of deliberate decisions made during v2 development so future sessions sta
 - **Excluded (out of scope):**
   - Conditional combat/ability procs (e.g., kills, hits, sprinting, being Amplified/Radiant/Invisible/Surrounded, Critical Health, charged Super, active buffs like Heart of Inmost Light, Crown of Tempests, Nezarec's Sin, Fr0st-EE5, Vesper of Radius, Hallowfire Heart, Contraverse Hold, Sunbracers, Verity's Brow, Graviton Forfeit, Flow State, Spark of Recharge, etc.).
   - Weapon-stat-dependent movement penalties (Handling-scaled ADS movement penalties and hip-fire overweight multipliers) and Sword guarding.
+  - Movement penalties for holding a heavy weapon, such as the One Thousand Voices and Sleeper Simulant strafe and jump penalties. `WhileHeld` covers weapon frame and synergy bonuses (Lightweight Frame, MIDA) and Exotic armor that activates while a kind of weapon is readied. Core keeps `Posture` and `JumpHeightMultiplier` support for future data.
+- `WhileHeld` Exotic armor records the readied weapon it needs: `HeldWeaponCategories` (`DestinyItemCategoryDefinition` hashes, any one matches) and `HeldAmmoType` (`Primary`, `Special` or `Heavy`, because the Manifest has no item category for Primary weapons). A weapon's own perks and frames leave both unset. `movementSourceAppliesToHeldWeapon` evaluates them.
 
-## 2. Exotic armor identity: always use Intrinsic plug hashes
+## 2. Exotic identity: the current Exotic item hash is primary
 
-- Every Exotic armor piece in Destiny 2 has multiple equippable armor item hashes across Armor 1.0, Armor 2.0, and Armor 3.0 (Edge of Fate), while **all versions share a single Exotic intrinsic plug hash** (`DestinyInventoryItemDefinition`, `plugCategoryIdentifier: 'intrinsics'`).
-- **Rule:** All Exotic armor entries across both `sources/movement.json` and `sources/stats/*.json` use the **Exotic intrinsic plug hash** as `Hash`. Override names use the intrinsic name.
-  Keep the original armor item hash in `AlsoMatches`. Matches through both identities
-  apply the override once.
-- Subclass Aspects, Fragments, and Exotic Class Item perks (`Spirit of ...`) use their own plug manifest hashes. Subclass-level overrides (e.g., `Prismatic Titan - Subclass`, `Warlock`) use their subclass/class manifest hash.
+- Every Exotic armor piece in Destiny 2 has multiple equippable armor item hashes across Armor 1.0, Armor 2.0, and Armor 3.0 (Edge of Fate), while all versions share a single Exotic intrinsic plug hash (`DestinyInventoryItemDefinition`, `plugCategoryIdentifier: 'intrinsics'`). Exotic weapons likewise have an item hash and an intrinsic plug.
+- **Rule:** Every Exotic armor and Exotic weapon entry across both `sources/movement.json` and `sources/stats/*.json` uses the **current Exotic item hash** (the Armor 3.0 or current weapon item, the one with a `collectibleHash`) as `Hash`, and the Exotic item name as `Name`.
+  `AlsoMatches` lists the older item versions **and** the intrinsic plug hash, so apps that match equipped item hashes and apps that match socketed plug hashes both find the entry. Matches through several identities apply the entry once. Verify hashes against the live Bungie Manifest.
+- This replaces the earlier rule that made the intrinsic plug the primary `Hash`.
+- Subclass Aspects, Fragments, and Exotic Class Item perks (`Spirit of ...`) use their own plug manifest hashes. Subclass-level overrides (e.g., `Prismatic Titan - Subclass`, `Warlock`) use their subclass/class manifest hash. Weapon perks shared by many weapons (Lightweight Frame, MIDA Synergy) keep a plug hash as `Hash`; MIDA Synergy (Macro-Tool) also matches the MIDA Macro-Tool item.
 
 ## 3. Mobility `0–100` scale & jump height over raw jump velocity
 
@@ -30,7 +32,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
 ## 4. Exact core calculations; round only where specified
 
 - Core movement helpers (`movementSpeed`, `movementJumpHeight`) return exact unrounded values; display rounding happens in the UI/preview layer (e.g., `formatMovementSpeed` rounds to 2 decimals).
-- Display rounding is half away from zero on the decimal value, with an epsilon nudge for binary floating-point noise (`formatDecimal` in `src/core/format.ts`): 7.225 m/s shows as `7.23`, never `7.22`. The partner reference uses it for every value; the editor's identical `formatMovementSpeed` can switch to it.
+- Display rounding is half away from zero on the decimal value, with an epsilon nudge for binary floating-point noise (`formatDecimal` in `src/core/format.ts`): 7.225 m/s shows as `7.23`, never `7.22`. The partner reference uses it for every value, and the editor re-exports core `formatMovementSpeed` from `previewData.ts`.
 - Cooldown helpers (`calculateCooldown`, `effectiveCooldown`) round final cooldown seconds to 3 decimals (`roundValue(..., 3)`). Super duration rounds to 2 decimals.
 - `CooldownScalars` and `EnergyGainScalar` curves use `Round: 4` in source JSON.
 
@@ -72,8 +74,8 @@ Record of deliberate decisions made during v2 development so future sessions sta
 
 - Direction has three values, `Forward`, `Backward`, and `Sideways`. Posture is independent.
   The latter two directions share the base strafe multiplier and cap. Longitudinal perks
-  apply forward and backward in either posture. Heavy Fusion Rifle speed penalties apply
-  backward and sideways while standing.
+  apply forward and backward in either posture. An effect with a `Posture` applies only in
+  that posture (core support kept; the repository data has no such effect today).
 - Armor-set sources use `RefType: 'equipableItemSet'` and store both the set and granted perk
   hashes. Core applies their effects at the specified `RequiredPieces` threshold using
   the explicit input count `equippedPieces`. Consumers count equipped armor pieces

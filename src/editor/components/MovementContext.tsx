@@ -8,6 +8,7 @@ import { Segmented } from './Segmented';
 import {
     calculateMovementStats,
     formatMovementDelta,
+    isExclusiveWhileHeld,
     MOVEMENT_DIRECTIONS,
     MOVEMENT_MATRIX,
     movementStackCount,
@@ -146,9 +147,12 @@ function MovementControls({
     }
 
     const radioName = useId();
-    const whileHeld = source.Sources.filter((entry) => entry.Activation === 'WhileHeld');
+    const whileHeldWeapon = source.Sources.filter(isExclusiveWhileHeld);
+    const whileHeldConditional = source.Sources.filter(
+        (entry) => entry.Activation === 'WhileHeld' && !isExclusiveWhileHeld(entry),
+    );
     const always = source.Sources.filter((entry) => entry.Activation !== 'WhileHeld');
-    const heldActive = whileHeld.find((entry) => active[entry.Hash] !== undefined);
+    const heldActive = whileHeldWeapon.find((entry) => active[entry.Hash] !== undefined);
     function toggle(entry: MovementSource['Sources'][number], enabled: boolean) {
         setActiveState((current) =>
             setMovementSourceActive(current, source.Sources, entry.Hash, enabled),
@@ -156,7 +160,7 @@ function MovementControls({
     }
     const sourceRow = (entry: MovementSource['Sources'][number]) => {
         const state = active[entry.Hash];
-        const held = entry.Activation === 'WhileHeld';
+        const held = isExclusiveWhileHeld(entry);
         const stackCount = movementStackCount(entry, state?.boosted ?? false);
         // Constant per source (never depends on whether it is active), so rows never grow.
         const hasControls =
@@ -302,9 +306,9 @@ function MovementControls({
                     <strong>Active sources</strong>
                 </header>
                 <div className="scroll-pane movement-source-list">
-                    {whileHeld.length > 0 && (
+                    {whileHeldWeapon.length > 0 && (
                         <fieldset className="movement-source-group">
-                            <legend>While held · one at a time</legend>
+                            <legend>While held · weapon (one at a time)</legend>
                             <label className="check movement-source-toggle movement-source-none">
                                 <input
                                     type="radio"
@@ -325,7 +329,13 @@ function MovementControls({
                                 />
                                 None
                             </label>
-                            {whileHeld.map(sourceRow)}
+                            {whileHeldWeapon.map(sourceRow)}
+                        </fieldset>
+                    )}
+                    {whileHeldConditional.length > 0 && (
+                        <fieldset className="movement-source-group">
+                            <legend>While holding a matching weapon</legend>
+                            {whileHeldConditional.map(sourceRow)}
                         </fieldset>
                     )}
                     {always.length > 0 && (

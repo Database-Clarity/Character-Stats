@@ -103,7 +103,7 @@ sources/*.json + locale/en.json -> src/core (registries) -> src/cli  -> versions
   values. Unknown movement values are written as 0 Mobility/additive or a ×1 multiplier, with
   `Notes: "Value unknown — needs testing"`.
 - Keep core calculation results exact. Round only for display, for example with
-  `formatMovementSpeed` in `src/editor/components/previewData.ts`.
+  `formatMovementSpeed` in `src/core/format.ts` (re-exported by the editor's `previewData.ts`).
 - TypeScript runs with `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
   Omit an optional property rather than assigning `undefined` to it.
 - When behavior changes, update the matching doc (`docs/DEVELOPMENT.md`,

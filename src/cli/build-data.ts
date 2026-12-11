@@ -2,6 +2,7 @@ import { copyFile, mkdir, readFile, rename, rm, unlink, writeFile } from 'node:f
 import { dirname, resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import {
     defaultConfig,
     isSchemaVersion,
@@ -42,14 +43,23 @@ export function parseArgs(args: string[]): Pick<BuildOptions, 'outDir' | 'releas
     return result;
 }
 
-async function readOptional(path: string): Promise<string | undefined> {
+async function readOptional(path: string): Promise<string | undefined>;
+async function readOptional(path: string, encoding: null): Promise<Buffer | undefined>;
+async function readOptional(
+    path: string,
+    encoding: 'utf8' | null = 'utf8',
+): Promise<string | Buffer | undefined> {
     try {
-        return await readFile(path, 'utf8');
+        return encoding ? await readFile(path, encoding) : await readFile(path);
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         return undefined;
     }
 }
+
+/** v2+ publishes the minified export and a gzip copy of the same bytes; v1 exports are frozen. */
+const exportFile = 'CharacterStatInfo.json';
+const compressedFile = exportFile + '.gz';
 
 function versionParts(version: string, legacy = false): [number, number, number] {
     if (!(isSchemaVersion(version) || (legacy && /^1\.(0|[1-9]\d*)$/.test(version)))) {
@@ -186,7 +196,7 @@ function releaseChangelog(
 async function writeRelease(
     out: string,
     expectedUpdate: string | undefined,
-    files: readonly (readonly [string, string])[],
+    files: readonly (readonly [string, string | Uint8Array])[],
 ): Promise<void> {
     await mkdir(out, { recursive: true });
     const stage = join(out, '.build-data-lock');
@@ -257,6 +267,7 @@ export async function buildData(
     if (!isRecord(update)) throw new Error('update.json must contain an object');
     const [major, minor, configuredPatch] = versionParts(defaultConfig.schemaVersion);
     if (configuredPatch !== 0) throw new Error('Code-defined schemaVersion patch must be 0');
+    if (major < 2) throw new Error('build:data publishes schema v2 and later');
     const published = update.schemaVersion;
     if (updateText !== undefined && published === undefined) {
         throw new Error('update.json schemaVersion is required');
@@ -270,25 +281,20 @@ export async function buildData(
     }
     const baselineChanged = !prior || major !== prior[0] || minor !== prior[1];
     let previous: Record<string, unknown> | undefined;
-    let previousCompact: unknown;
     let previousText: string | undefined;
-    let previousCompactText: string | undefined;
+    let previousCompressed: Buffer | undefined;
+    let previousCompressedText: string | undefined;
     if (published !== undefined && prior) {
-        const directory = prior[0] >= 2 ? String(prior[0]) : published;
-        previousText = await readFile(
-            join(baseline, 'versions', directory, 'CharacterStatInfo.json'),
-            'utf8',
-        );
+        // Legacy v1 releases live under their exact X.Y directory; v2+ under the major number.
+        const directory = join(baseline, 'versions', prior[0] >= 2 ? String(prior[0]) : published);
+        previousText = await readFile(join(directory, exportFile), 'utf8');
         const value: unknown = JSON.parse(previousText);
         if (!isRecord(value)) throw new Error('Previous published export must contain an object');
         previous = value;
-        previousCompactText = await readOptional(
-            join(baseline, 'versions', directory, 'CharacterStatInfo-NI.json'),
-        );
-        if (previousCompactText !== undefined) {
-            previousCompact = JSON.parse(previousCompactText);
-            if (!isRecord(previousCompact)) {
-                throw new Error('Previous minified export must contain an object');
+        if (prior[0] >= 2) {
+            previousCompressed = await readOptional(join(directory, compressedFile), null);
+            if (previousCompressed !== undefined) {
+                previousCompressedText = gunzipSync(previousCompressed).toString('utf8');
             }
         }
     }
@@ -303,24 +309,23 @@ export async function buildData(
     const directory = join(out, 'versions', String(major));
     const changelogPath = join(out, 'CHANGELOGS.md');
     const updatePath = join(out, 'update.json');
-    const prettyPath = join(directory, 'CharacterStatInfo.json');
-    const compactPath = join(directory, 'CharacterStatInfo-NI.json');
+    const exportPath = join(directory, exportFile);
+    const compressedPath = join(directory, compressedFile);
     if (
-        previous &&
         published !== undefined &&
         updateText !== undefined &&
         previousText !== undefined &&
-        previousCompactText !== undefined &&
+        previousCompressed !== undefined &&
         !baselineChanged &&
-        isDeepStrictEqual(previous, consumerData) &&
-        isDeepStrictEqual(previousCompact, consumerData)
+        previousText === minified &&
+        previousCompressedText === minified
     ) {
         if (baseline !== out) {
             const changelog =
                 (await readOptional(join(baseline, 'CHANGELOGS.md'))) ?? '# Changelogs\n';
             await writeRelease(out, outputUpdateText, [
-                [prettyPath, previousText],
-                [compactPath, previousCompactText],
+                [exportPath, previousText],
+                [compressedPath, previousCompressed],
                 [changelogPath, changelog],
                 [updatePath, updateText],
             ]);
@@ -348,8 +353,8 @@ export async function buildData(
     );
     const metadata = serializeUpdate(version, timestamp, update);
     await writeRelease(out, outputUpdateText, [
-        [prettyPath, JSON.stringify(consumerData, null, 4) + '\n'],
-        [compactPath, minified],
+        [exportPath, minified],
+        [compressedPath, gzipSync(Buffer.from(minified, 'utf8'), { level: 9 })],
         [changelogPath, updatedChangelog],
         [updatePath, metadata],
     ]);

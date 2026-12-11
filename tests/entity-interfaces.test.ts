@@ -92,6 +92,8 @@ const movementSourceKeys = {
     RequiredPieces: true,
     PerkHash: true,
     Activation: true,
+    HeldWeaponCategories: true,
+    HeldAmmoType: true,
     Effects: true,
     AlsoMatches: true,
     BoostRequiresAll: true,

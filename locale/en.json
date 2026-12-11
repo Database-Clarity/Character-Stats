@@ -30,7 +30,7 @@
     "Class": {
         "Overview": "Class governs your Class Ability's passive cooldown and how much Class Ability Energy you gain from eligible external sources.\n\nWhen enhanced, casting your Class Ability grants you an Overshield and eligible Class ability damage increases.",
         "BaseStatTooltip": "Your Class Ability has a {{Cooldown}}{{Time}} passive cooldown and eligible external sources of Class Ability Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.",
-        "EnhancedStatTooltip": "Your Class Ability has a {{Cooldown}}{{Time}} passive cooldown and eligible external sources of Class Ability Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.\n\n{{Enhancement}} Casting your Class Ability grants {{PVEOvershieldHP}}{{HP}} raw Overshield HP in PvE ({{PVEOvershieldDamageResistance}}{{Percent}} damage resistance against combatants) and {{PVPOvershieldHP}}{{HP}} raw Overshield HP in PvP ({{PVPOvershieldDamageResistance}}{{Percent}} damage resistance against Guardians). Your eligible Class ability damage increases by {{PVEClassAbilityDamageIncrease}}{{Percent}} in PvE and {{PVPClassAbilityDamageIncrease}}{{Percent}} in PvP."
+        "EnhancedStatTooltip": "Your Class Ability has a {{Cooldown}}{{Time}} passive cooldown and eligible external sources of Class Ability Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.\n\n{{Enhancement}} Casting your Class Ability grants {{PVEOvershieldHP}}{{HP}} raw Overshield HP in PvE ({{PVEOvershieldDamageResistance}}{{Percent}} damage resistance against combatants) and {{PVPOvershieldHP}}{{HP}} raw Overshield HP in PvP ({{PVPOvershieldDamageResistance}}{{Percent}} damage resistance against Players). Your eligible Class ability damage increases by {{PVEClassAbilityDamageIncrease}}{{Percent}} in PvE and {{PVPClassAbilityDamageIncrease}}{{Percent}} in PvP."
     },
     "Weapons": {
         "Overview": "Weapons grants you passive Reload Speed and Handling bonuses and increases your weapons' damage against Minor and Elite combatants.\n\nWhen enhanced, it increases your weapons' damage against Minibosses, Champions, Bosses, and Players. It also grants you a chance for ammo bricks to contain more ammo.",
@@ -58,26 +58,23 @@
             }
         },
         "Sources": {
-            "117669763": {
-                "Description": "The Dance grants +30 Mobility, 4.5% faster forward movement and sprint speed, and 10% faster sideways strafe speed while a Primary weapon is readied and not aiming down sights."
-            },
-            "377257911": {
-                "Description": "Grants +20 Mobility and an 11.02% forward movement speed multiplier while held."
+            "53126580": {
+                "Description": "Peacekeepers grants +30 Mobility and the non-stacking 8.5 m/s sprint boost while a Submachine Gun is readied."
             },
             "1133590731": {
                 "Description": "Enhanced Athletics grants +30|+50|+60 Mobility with 1|2|3 mods equipped."
             },
+            "1331482397": {
+                "Description": "MIDA Multi-Tool grants +20 Mobility and an 11.02% forward movement speed multiplier while held."
+            },
+            "1437375562": {
+                "Description": "Dunemarchers grants the non-stacking 8.5 m/s sprint boost."
+            },
             "1458010786": {
                 "Description": "Grants Lightweight benefits while held: +20 Mobility and a 6.25% forward movement speed multiplier."
             },
-            "1657056865": {
-                "Description": "Ahamkara's Eye reduces strafe and backward walking speed by 16.67% and initial ground jump height by roughly 21% while One Thousand Voices is readied."
-            },
-            "1694242448": {
-                "Description": "Illegally Modded Holster grants the non-stacking 8.5 m/s sprint boost while a Hand Cannon is readied."
-            },
-            "1694242450": {
-                "Description": "Hydraulic Boosters grants the non-stacking 8.5 m/s sprint boost."
+            "1709794165": {
+                "Description": "Radiant Dance Machines grants +30 Mobility, 4.5% faster forward movement and sprint speed, and 10% faster sideways strafe speed while a Primary weapon is readied and not aiming down sights."
             },
             "1888623310": {
                 "Description": "While MIDA Multi-Tool is equipped, MIDA Synergy shotguns grant +20 Mobility and an 11.02% forward movement speed multiplier while held."
@@ -88,17 +85,14 @@
             "2272984656": {
                 "Description": "Echo of Dilation doubles crouched movement speed up to the 4 m/s crouch cap."
             },
-            "3241194941": {
-                "Description": "Mecha Holster grants +30 Mobility and the non-stacking 8.5 m/s sprint boost while a Submachine Gun is readied."
+            "2405271937": {
+                "Description": "St0mp-EE5 grants the non-stacking 8.5 m/s sprint boost."
             },
-            "3241194942": {
-                "Description": "Linear Actuators grants the non-stacking 8.5 m/s sprint boost."
+            "2405271939": {
+                "Description": "Lucky Pants grants the non-stacking 8.5 m/s sprint boost while a Hand Cannon is readied."
             },
-            "3347978673": {
-                "Description": "Strange Protractor grants the non-stacking 8.5 m/s sprint boost and maximizes crouched movement speed at the 4 m/s crouch cap."
-            },
-            "3884127242": {
-                "Description": "Dornröschen reduces strafe and backward walking speed by 16.67% and initial ground jump height by roughly 22% while Sleeper Simulant is readied."
+            "3337759189": {
+                "Description": "Transversive Steps grants the non-stacking 8.5 m/s sprint boost and maximizes crouched movement speed at the 4 m/s crouch cap."
             }
         }
     }

@@ -9,6 +9,7 @@ import type { ManifestTable } from '../manifest';
 import { plural } from './textFormat';
 import { focusDraftError } from '../state/draftValidation';
 import { DraftValidationContext } from './draftValidation';
+import { useStickyHeaderOffset } from './useStickyHeader';
 
 export function ItemEditorPane({
     spec,
@@ -84,6 +85,8 @@ export function ItemEditorPane({
     const [attempts, setAttempts] = useState(0);
     const errorSummary = useRef<HTMLSpanElement>(null);
     const body = useRef<HTMLDivElement>(null);
+    const header = useRef<HTMLElement>(null);
+    useStickyHeaderOffset(header);
     useEffect(() => {
         if (!isDraft) {
             setTouched(new Set());
@@ -116,23 +119,20 @@ export function ItemEditorPane({
     const name = String(editorValue?.Name ?? '');
     const nameMismatch =
         !!manifestName && !name.toLowerCase().startsWith(manifestName.toLowerCase());
+    // The action exists only while the name differs from the manifest, so a matching name keeps
+    // the whole value cell (no disabled text squeezing it on phones).
     const fieldExtras: Record<string, FieldExtra> | undefined =
-        editorValue && spec.fields.some((field) => field.key === 'Name')
+        editorValue && nameMismatch && spec.fields.some((field) => field.key === 'Name')
             ? {
                   Name: {
-                      ...(nameMismatch
-                          ? {
-                                meta: {
-                                    text: `Manifest name: ${manifestName}`,
-                                    severity: 'warning' as const,
-                                },
-                            }
-                          : {}),
+                      meta: {
+                          text: `Manifest name: ${manifestName}`,
+                          severity: 'warning' as const,
+                      },
                       action: (
                           <button
                               type="button"
-                              className="field-action slot-action"
-                              disabled={!nameMismatch}
+                              className="field-action"
                               onClick={onUseManifestName}
                           >
                               Use manifest name
@@ -143,7 +143,7 @@ export function ItemEditorPane({
             : undefined;
     return (
         <section className="item-editor">
-            <header className="pane-header editor-header">
+            <header className="pane-header editor-header" ref={header}>
                 <button className="list-back" type="button" onClick={onBack}>
                     ‹ List
                 </button>

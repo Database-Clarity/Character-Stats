@@ -9,6 +9,9 @@ import type {
     BaseActivityValue,
     ActivityValue,
     RuleMatch,
+    HeldWeaponAmmoType,
+    MovementEffect,
+    MovementSourceEntry,
 } from './entities';
 import type { StatSource, MovementSource } from './sources';
 import { evaluateCurve, roundValue, type Curve } from './curves';
@@ -279,6 +282,87 @@ export interface MovementJumpHeightResult {
     holdMax: number;
 }
 
+/** The readied weapon, as a caller reads it from the Bungie Manifest. */
+export interface HeldWeapon {
+    /** `itemCategoryHashes` of the weapon's `DestinyInventoryItemDefinition`. */
+    itemCategoryHashes?: readonly number[];
+    /** The weapon's `equippingBlock.ammoType` (`DestinyAmmunitionType` 1, 2, 3). */
+    ammoType?: HeldWeaponAmmoType;
+}
+
+export interface MovementSourceOptions {
+    stacks?: number;
+    /** The caller's assertion that every `BoostRequiresAll` hash is equipped. */
+    boosted?: boolean;
+}
+
+const additiveMovementEffects: ReadonlySet<MovementEffectType> = new Set([
+    'Mobility',
+    'SprintBoost',
+    'StrafeAdditive',
+    'CrouchAdditive',
+]);
+
+function sourceStacks(stacks = 1): number {
+    if (!Number.isSafeInteger(stacks) || stacks < 1)
+        throw new Error('Source stacks must be a positive integer');
+    return stacks;
+}
+
+/** The effect's value at `stacks` (saturating at the last entry), boosted when asserted. */
+function movementEffectValue(
+    entry: MovementSourceEntry,
+    effect: MovementEffect,
+    stacks: number,
+    boosted: boolean | undefined,
+): number {
+    const values =
+        boosted && entry.BoostRequiresAll?.length
+            ? (effect.BoostedValues ?? effect.Values)
+            : effect.Values;
+    const value = values[Math.min(stacks, values.length) - 1];
+    if (value === undefined || !Number.isFinite(value))
+        throw new Error('Invalid movement effect values');
+    return value;
+}
+
+/**
+ * Whether the source changes anything at this stack count and boost state: a nonzero Mobility,
+ * sprint boost or additive value, or a multiplier other than 1. Unpaired MIDA Synergy
+ * (Macro-Tool) has no effect until `boosted` is set.
+ */
+export function movementSourceHasEffect(
+    entry: MovementSourceEntry,
+    options: MovementSourceOptions = {},
+): boolean {
+    const stacks = sourceStacks(options.stacks);
+    return entry.Effects.some((effect) => {
+        const value = movementEffectValue(entry, effect, stacks, options.boosted);
+        return additiveMovementEffects.has(effect.Type) ? value !== 0 : value !== 1;
+    });
+}
+
+/**
+ * Whether a `WhileHeld` source is active with this weapon readied. `Always` sources and
+ * `WhileHeld` sources without weapon requirements (the weapon's own perks) always apply;
+ * otherwise the weapon must belong to a listed category and use the listed ammo type.
+ */
+export function movementSourceAppliesToHeldWeapon(
+    entry: MovementSourceEntry,
+    heldWeapon?: HeldWeapon,
+): boolean {
+    if (entry.Activation === 'Always') return true;
+    const categories = entry.HeldWeaponCategories;
+    if (!categories?.length && entry.HeldAmmoType === undefined) return true;
+    if (!heldWeapon) return false;
+    if (
+        categories?.length &&
+        !categories.some((hash) => heldWeapon.itemCategoryHashes?.includes(hash))
+    )
+        return false;
+    return entry.HeldAmmoType === undefined || heldWeapon.ammoType === entry.HeldAmmoType;
+}
+
 function resolveMovementContext(
     input: MovementJumpHeightInput,
     source: MovementSource,
@@ -328,19 +412,10 @@ function resolveMovementContext(
                 throw new Error('Equipped set pieces must be a nonnegative integer');
             if (entry.RequiredPieces === undefined || pieces < entry.RequiredPieces) continue;
         }
-        const stacks = active.stacks ?? 1;
-        if (!Number.isSafeInteger(stacks) || stacks < 1)
-            throw new Error('Source stacks must be a positive integer');
-        // boosted is the caller's assertion that every BoostRequiresAll hash is equipped.
+        const stacks = sourceStacks(active.stacks);
         for (const effect of entry.Effects) {
             if (effect.Posture !== undefined && effect.Posture !== posture) continue;
-            const values =
-                active.boosted && entry.BoostRequiresAll?.length
-                    ? (effect.BoostedValues ?? effect.Values)
-                    : effect.Values;
-            const value = values[Math.min(stacks, values.length) - 1];
-            if (value === undefined || !Number.isFinite(value))
-                throw new Error('Invalid movement effect values');
+            const value = movementEffectValue(entry, effect, stacks, active.boosted);
             if (effect.Type === 'Mobility') mobility += value;
             else if (effect.Type === 'SprintBoost') sprintBoost = Math.max(sprintBoost, value);
             else if (effect.Type === 'StrafeAdditive') strafeAdditive += value;

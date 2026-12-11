@@ -13,14 +13,20 @@
     --gold-dim: #aa8741;
     --blue: #6297ef;
     --gold: #e5b34b;
-    /* Every tooltip line is one row tall, so a tooltip's height is a line count. */
-    --row: 18px;
+    /* The two activities, shown side by side: one color each, both at full contrast. */
+    --pve: #8fd3c0;
+    --pvp: #f0a08c;
+    /* The least height of a tooltip line. Lines grow with their text and never clip it. */
+    --row: 20px;
     --ctl: 24px;
     --mini: 18px;
     --bar: 37px;
     --dock: 0px;
-    --tip-w: 320px;
-    --page-w: 1316px;
+    /* A tooltip's width as a popover, and the width of each of the page's four columns. */
+    --tip-w: 384px;
+    --page-w: 1572px;
+    /* The most a phone's tooltip sheet takes of the screen. */
+    --sheet-max: 62dvh;
     color-scheme: dark;
     scrollbar-gutter: stable;
     background: var(--canvas);
@@ -42,7 +48,7 @@ body {
     -webkit-text-size-adjust: 100%;
 }
 
-:is(h1, h2, h3, p, dl, dd, pre) {
+:is(h1, h2, h3, h4, p, dl, dd, pre) {
     margin: 0;
     font-size: inherit;
 }
@@ -104,6 +110,7 @@ button {
 .label {
     color: var(--dim);
     font-size: 10px;
+    font-weight: 400;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -194,12 +201,285 @@ main > * {
     margin-top: 12px;
 }
 
-:is(.deck, .strip, .integration) {
+:is(.deck, .strip, .integration, .edit-bar) {
     border: 1px solid var(--line);
     background: var(--chrome);
 }
 
-/* Loadout deck: presets, then three groups of six fixed rows. */
+/* Owner-only live-sync edit toolbar. */
+.edit-bar {
+    border-left: 3px solid var(--blue);
+    padding: 8px 10px;
+}
+
+.edit-bar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.edit-bar-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    min-width: 0;
+}
+
+.sync-pill {
+    display: inline-block;
+    padding: 0 5px;
+    border: 1px solid var(--line);
+    color: var(--dim2);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    line-height: 16px;
+    text-transform: uppercase;
+}
+
+.sync-pill[data-state='live'] {
+    border-color: rgb(143 211 192 / 0.55);
+    background: rgb(143 211 192 / 0.1);
+    color: var(--pve);
+}
+
+.sync-pill[data-state='error'] {
+    border-color: rgb(240 160 140 / 0.55);
+    background: rgb(240 160 140 / 0.1);
+    color: var(--pvp);
+}
+
+.edit-bar-target {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #fff;
+}
+
+.edit-branch-select {
+    flex: none;
+    max-width: 180px;
+}
+
+.edit-user {
+    color: var(--dim2);
+}
+
+.edit-bar-hint {
+    color: var(--dim2);
+    font-size: 12px;
+}
+
+.edit-bar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.edit-confirm {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.edit-bar button.danger {
+    border-color: rgb(240 160 140 / 0.55);
+    background: rgb(240 160 140 / 0.14);
+    color: var(--pvp);
+}
+
+.edit-bar button.edit-done {
+    border-color: rgb(98 151 239 / 0.6);
+    background: rgb(98 151 239 / 0.18);
+    color: #fff;
+}
+
+.edit-bar button.edit-save-btn {
+    border-color: rgb(143 211 192 / 0.6);
+    background: rgb(143 211 192 / 0.16);
+    color: var(--pve);
+    font-weight: 600;
+}
+
+.edit-bar button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.edit-signin-link {
+    display: inline-flex;
+    align-items: center;
+    height: var(--ctl);
+    padding: 0 8px;
+    border: 1px solid rgb(98 151 239 / 0.55);
+    background: rgb(98 151 239 / 0.14);
+    color: #fff;
+    text-decoration: none;
+}
+
+.edit-save-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
+.edit-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    font-size: 12px;
+}
+
+.edit-status.error {
+    border-color: rgb(240 160 140 / 0.5);
+    background: rgb(240 160 140 / 0.08);
+    color: var(--pvp);
+}
+
+.edit-status.ok {
+    border-color: rgb(143 211 192 / 0.45);
+    background: rgb(143 211 192 / 0.08);
+    color: var(--pve);
+}
+
+.edit-commit-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+.edit-files {
+    color: var(--dim2);
+    font-size: 11px;
+}
+
+.edit-files code {
+    color: var(--text);
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+
+.edit-commit-input,
+.edit-branch-input {
+    height: var(--ctl);
+    padding: 0 7px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: #101218;
+    color: var(--text);
+    font: inherit;
+}
+
+.edit-commit-input {
+    flex: 1 1 220px;
+    min-width: 160px;
+}
+
+.edit-branch-input {
+    width: 170px;
+}
+
+.edit-branch-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--dim2);
+    white-space: nowrap;
+}
+
+.phrase-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
+.phrase-drawer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+}
+
+.phrase-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 6px 12px;
+}
+
+.phrase-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.phrase-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+    color: var(--dim2);
+    font-size: 11px;
+    line-height: 15px;
+}
+
+.phrase-row[data-modified='true'] .phrase-label > span {
+    color: #9ec0fa;
+}
+
+.phrase-tokens {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 10px;
+    color: var(--dim);
+}
+
+.phrase-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.phrase-input {
+    flex: 1;
+    min-width: 0;
+    height: var(--ctl);
+    padding: 0 7px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: #101218;
+    color: var(--text);
+    font: inherit;
+}
+
+.phrase-input:focus {
+    border-color: var(--blue);
+    outline: none;
+}
+
+.phrase-input-wrap button.mini {
+    flex: none;
+    height: var(--ctl);
+    min-width: 0;
+    padding: 0 7px;
+}
+
+/*
+ * Loadout deck: presets, then five groups. Each group is as tall as its own rows, and a row is
+ * as tall as its text: a long note wraps instead of being cut.
+ */
 .presets {
     display: flex;
     flex-wrap: wrap;
@@ -215,12 +495,12 @@ main > * {
 
 .presets button {
     flex: 1 1 150px;
-    max-width: 200px;
+    max-width: 230px;
 }
 
 .deck-groups {
     display: grid;
-    grid-template-columns: 284px 268px minmax(0, 1fr);
+    grid-template-columns: 284px 268px repeat(3, minmax(0, 1fr));
     gap: 1px;
     background: var(--line);
 }
@@ -233,37 +513,30 @@ main > * {
 
 .group-rows {
     display: grid;
-    grid-template-rows: repeat(6, var(--ctl));
-    gap: 4px 12px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(var(--ctl), auto);
+    align-content: start;
+    gap: 4px 14px;
     margin-top: 4px;
 }
 
-/* Overrides, the movement caption, then movement sources fill three columns of six cells. */
-.mods {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-flow: column;
+/* A wide modifier group lays its rows out in as many columns as fit. */
+.mods .group-rows {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
 }
 
-:is(.mods-empty, .mods-caption) {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
+.mods-empty {
+    align-self: center;
 }
 
-.mods-caption small {
-    margin-left: 6px;
-}
-
-:is(.field, .stat-row, .check, .source) {
+:is(.field, .stat-row, .opt) {
     display: flex;
     align-items: center;
     gap: 7px;
     min-width: 0;
 }
 
-:is(.field span, .stat-row label) {
+:is(.field-name, .stat-row label) {
     flex: none;
     width: 56px;
     color: var(--dim);
@@ -366,10 +639,50 @@ select {
     box-shadow: 0 0 0 2px var(--blue);
 }
 
-.check {
+/*
+ * One modifier or weapon: a checkbox, the item's icon, its name and a note, then any small
+ * buttons. The name stays whole and the note wraps under it when the row is short of room.
+ */
+.opt > label {
+    display: flex;
     flex: 1;
-    height: var(--ctl);
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    min-height: var(--ctl);
     cursor: pointer;
+}
+
+.opt-text {
+    flex: 1;
+    min-width: 0;
+    padding: 2px 0;
+    line-height: 15px;
+}
+
+.opt-name {
+    margin-right: 6px;
+    white-space: nowrap;
+}
+
+/* Each note wraps whole, and a weapon's notes start under its name. */
+.opt-text small {
+    display: inline-block;
+    margin-right: 4px;
+}
+
+.weapons .opt-name {
+    display: block;
+}
+
+/* What an equipped item is still waiting for. Quiet: it is a hint, not an error. */
+.opt-text .need {
+    color: var(--dim2);
+    font-style: italic;
+}
+
+.opt-text .met {
+    color: var(--text);
 }
 
 /* Square checkboxes in the deck's flat style: a blue fill and a check mark when checked. */
@@ -391,24 +704,6 @@ select {
         no-repeat center;
 }
 
-/* Name and note share one line, so the ellipsis cuts the note before the name. */
-.check-text {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.check-text small {
-    margin-left: 2px;
-}
-
-.check-suffix {
-    flex: none;
-    white-space: nowrap;
-}
-
 /* Stat strip. Its tooltip is an overlay, so opening or switching it never moves the page. */
 .strip {
     position: relative;
@@ -425,7 +720,9 @@ select {
     height: 100%;
 }
 
+/* Mobility can hold two values, one per activity. */
 .strip-slot:nth-child(7) {
+    width: 118px;
     border-left: 1px solid var(--line);
 }
 
@@ -467,21 +764,47 @@ select {
     font-size: 15px;
 }
 
+.strip-stat b.split {
+    font-size: 14px;
+}
+
+.split [data-activity='PvE'] {
+    color: var(--pve);
+}
+
+.split [data-activity='PvP'] {
+    color: var(--pvp);
+}
+
+.split i {
+    margin: 0 3px;
+    color: var(--dim2);
+    font-style: normal;
+    font-weight: 400;
+}
+
 .strip-stat .label {
     line-height: 12px;
 }
 
-/* The popover floats: a caret points at its stat and a lighter border sets it apart. */
+/*
+ * The popover floats: a caret points at its stat and a lighter border sets it apart. It takes
+ * the pointer, so the held-weapon switch inside it can be clicked.
+ */
 .popover {
     position: absolute;
     top: calc(100% + 8px);
     left: 0;
+    width: var(--tip-w);
     box-shadow: 0 10px 28px rgb(0 0 0 / 0.7);
-    pointer-events: none;
 }
 
 .popover .tip {
     border-color: rgb(255 255 255 / 0.35);
+}
+
+.popover .tip[data-enhanced='true'] {
+    border-top-color: var(--gold);
 }
 
 .popover::before {
@@ -498,6 +821,14 @@ select {
     transform: rotate(45deg);
 }
 
+/* Covers the gap under the strip, so the pointer reaches the popover without leaving it. */
+.popover::after {
+    position: absolute;
+    inset: -8px 0 auto;
+    height: 8px;
+    content: '';
+}
+
 .popover[data-enhanced='true']::before {
     border-color: var(--gold);
 }
@@ -512,17 +843,25 @@ select {
     left: auto;
 }
 
-/* All seven tooltips and the legend. Each slot reserves its tallest tooltip: 51px plus lines. */
+/*
+ * All seven tooltips and the legend, dealt into columns. Each card is as tall as its lines and
+ * sits right under the one above it, so no column waits for a taller neighbor.
+ */
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, var(--tip-w));
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     align-items: start;
     gap: 12px;
     margin-top: 6px;
 }
 
+.grid-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
 .slot {
-    min-height: calc(51px + var(--lines) * var(--row));
     transition: opacity 120ms;
 }
 
@@ -547,7 +886,7 @@ select {
 }
 
 .integration summary {
-    padding: calc((var(--ctl) - var(--row)) / 2 + 1px) 10px;
+    padding: 3px 10px;
     color: var(--dim);
     cursor: pointer;
 }
@@ -583,19 +922,14 @@ select {
 }
 
 /*
- * Bottom sheet: the pinned tooltip on a phone, docked above the stat bar. It is as tall as the
- * tallest tooltip (--sheet-lines), so switching stats never changes its size: 44px header, 15px
- * of card frame and 16px of padding.
+ * Bottom sheet: the pinned tooltip on a phone, docked above the stat bar. It is as tall as its
+ * tooltip, up to --sheet-max, and scrolls beyond that.
  */
-:is(main, .sheet) {
-    --sheet-h: min(calc(75px + var(--sheet-lines) * var(--row)), 62dvh);
-}
-
 .sheet {
     position: fixed;
     inset: auto 0 calc(var(--dock) + env(safe-area-inset-bottom));
     z-index: 4;
-    height: var(--sheet-h);
+    max-height: var(--sheet-max);
     overflow-y: auto;
     border-top: 1px solid rgb(255 255 255 / 0.3);
     background: var(--chrome);
@@ -604,56 +938,54 @@ select {
 }
 
 .sheet-body {
-    min-height: 100%;
     padding: 8px;
 }
 
-/* The card fills the sheet, so a shorter tooltip leaves room inside the card, not below it. */
-.sheet .tip {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(var(--sheet-h) - 16px);
-}
-
-.sheet .tip-body {
-    flex: 1;
-}
-
 .sheet .tip-head {
-    height: 44px;
+    min-height: 44px;
+    padding-block: 0;
     padding-right: 0;
 }
 
-/* Three tooltips across: Subclass and Stats side by side, Modifiers below at full width. */
-@media (max-width: 1365px) {
+/*
+ * Three tooltips across. Subclass and Stats share the deck's first row and the three modifier
+ * groups its second.
+ */
+@media (max-width: 1623px) {
     :root {
-        --page-w: 984px;
+        --page-w: 1176px;
     }
 
     .deck-groups {
-        grid-template-columns: minmax(284px, 2fr) minmax(0, 3fr);
+        grid-template-columns: repeat(6, minmax(0, 1fr));
     }
 
-    .modifiers {
-        grid-column: 1 / -1;
+    .group {
+        grid-column: span 3;
+    }
+
+    .group.mods {
+        grid-column: span 2;
     }
 }
 
-/* Two tooltips across. */
-@media (max-width: 1039px) {
+/* Two tooltips across. Weapons take a row of their own, in columns. */
+@media (max-width: 1227px) {
     :root {
-        --page-w: 652px;
+        --page-w: 780px;
     }
 
     .strip > small,
-    .compare-word {
+    .bar-word {
         display: none;
     }
 
-    /* Two wider Modifiers columns keep source names whole. */
-    .mods {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: repeat(9, var(--ctl));
+    .group.mods {
+        grid-column: span 3;
+    }
+
+    .group.weapons {
+        grid-column: 1 / -1;
     }
 
     .integration-body {
@@ -694,21 +1026,10 @@ select {
     }
 }
 
-/* Touch tablets and laptops: room for 44px subclass buttons, and two wider Modifiers columns. */
-@media (pointer: coarse) and (min-width: 720px) {
+/* Touch tablets and laptops: room for 44px subclass buttons. */
+@media (pointer: coarse) and (min-width: 1624px) {
     .deck-groups {
-        grid-template-columns: 316px 284px minmax(0, 1fr);
-    }
-
-    .mods {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: repeat(9, var(--ctl));
-    }
-}
-
-@media (pointer: coarse) and (min-width: 720px) and (max-width: 1365px) {
-    .deck-groups {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: 316px 284px repeat(3, minmax(0, 1fr));
     }
 }
 
@@ -727,21 +1048,40 @@ select {
         padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom));
     }
 
+    /* Room to scroll the end of the page clear of the tallest sheet. */
     main[data-sheet='true'] {
-        padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom) + var(--sheet-h));
+        padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom) + var(--sheet-max));
     }
 
     /* A focused field scrolls clear of the sheet and dock as the keyboard opens. */
     main[data-sheet='true'] .deck :is(input, select) {
-        scroll-margin-bottom: calc(var(--dock) + var(--sheet-h) + 16px);
+        scroll-margin-bottom: calc(var(--dock) + var(--sheet-max) + 16px);
+    }
+
+    .bar {
+        gap: 6px;
+        padding-inline: 10px;
+    }
+
+    .bar h1 small {
+        display: none;
+    }
+
+    .bar button {
+        min-width: 0;
+        padding: 0 8px;
     }
 
     /* Each group has the full width here, so control text can grow to 14px. */
-    :is(.deck, .bar .seg) :is(button, .check, .field span, .stat-row label, .mods-empty) {
+    :is(.deck, .bar) :is(button, .opt-name, .field-name, .stat-row label, .mods-empty) {
         font-size: 14px;
     }
 
-    :is(.field span, .stat-row label) {
+    .deck :is(.mini button, button.mini) {
+        font-size: 13px;
+    }
+
+    :is(.field-name, .stat-row label) {
         width: 64px;
     }
 
@@ -756,17 +1096,21 @@ select {
     }
 
     .presets button {
+        height: auto;
+        min-height: var(--ctl);
         max-width: none;
+        padding: 6px 8px;
+        line-height: 1.25;
+        white-space: normal;
+        text-align: center;
     }
 
     .deck-groups {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .mods {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: repeat(var(--cells), var(--ctl));
-        grid-auto-flow: row;
+    :is(.group, .group.mods, .group.weapons) {
+        grid-column: auto;
     }
 
     .strip {
@@ -779,8 +1123,10 @@ select {
         border-width: 1px 0 0;
     }
 
-    .strip-slot {
+    .strip-slot,
+    .strip-slot:nth-child(7) {
         flex: 1;
+        width: auto;
         min-width: 0;
     }
 
@@ -795,15 +1141,20 @@ select {
         grid-row: auto;
     }
 
+    .strip-stat b.split {
+        font-size: 12px;
+    }
+
+    .split i {
+        margin: 0 1px;
+    }
+
     .strip-stat .label {
         display: none;
     }
 }
 
-/*
- * The narrowest phones: 8px gutters (and 46px value columns, in tooltip.css) give a tooltip's
- * labels nearly the room they have on desktop. Six 44px subclass buttons fit in two rows.
- */
+/* The narrowest phones: 8px gutters. Six 44px subclass buttons fit in two rows of three. */
 @media (max-width: 359px) {
     main {
         width: calc(100% - 16px);
@@ -813,19 +1164,13 @@ select {
         padding-inline: 8px;
     }
 
-    :is(.deck, .bar .seg) :is(button, .check, .field span, .stat-row label, .mods-empty) {
+    :is(.deck, .bar) :is(button, .opt-name, .field-name, .stat-row label, .mods-empty) {
         font-size: 13px;
-    }
-
-    .subclass .group-rows {
-        grid-template-rows: repeat(7, var(--ctl));
     }
 
     .seg.wrap {
         display: grid;
-        grid-row: span 2;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        align-content: start;
     }
 
     .seg.wrap button {

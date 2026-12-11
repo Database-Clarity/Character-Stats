@@ -621,10 +621,11 @@
     ],
     "Overrides": [
         {
-            "Hash": 2445247031,
-            "Name": "Barri-nade",
+            "Hash": 523456396,
+            "Name": "Arbor Warden",
             "AlsoMatches": [
-                90009855
+                90009855,
+                2445247031
             ],
             "Rules": [
                 {
@@ -785,10 +786,11 @@
             "Notes": "Added in Update 9.7.0 (Monument of Triumph). Overrides Solar Gambler's and Acrobat's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x)."
         },
         {
-            "Hash": 2471523345,
-            "Name": "Glacial Fortification",
+            "Hash": 4165710258,
+            "Name": "Hoarfrost-Z",
             "AlsoMatches": [
-                1322544481
+                1322544481,
+                2471523345
             ],
             "Rules": [
                 {
@@ -818,10 +820,11 @@
             "Notes": "Overrides Rally Barricade cooldown to Towering Barricade (101.3s) while keeping a 1.0x chunk energy scalar."
         },
         {
-            "Hash": 185514250,
-            "Name": "Glacial Guard",
+            "Hash": 1734674241,
+            "Name": "Icefall Mantle",
             "AlsoMatches": [
-                1467044898
+                1467044898,
+                185514250
             ],
             "Rules": [
                 {
@@ -876,10 +879,11 @@
             "Notes": "Requires a Stasis Super (Stasis or Prismatic Titan). Replaces Barricades with Glacial Guard at a 70s base cooldown and 0.5x chunk energy scalar (class ability recharge tier 3)."
         },
         {
-            "Hash": 692285813,
-            "Name": "Light Shift",
+            "Hash": 508515818,
+            "Name": "Mask of Bakris",
             "AlsoMatches": [
-                1619425569
+                1619425569,
+                692285813
             ],
             "Rules": [
                 {

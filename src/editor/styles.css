@@ -423,35 +423,43 @@
     :root {
         --sheet-bottom: calc(52px + env(safe-area-inset-bottom));
     }
+    /* The bottom padding clears the fixed 52px bottom bar plus 24px, so the last field, segmented
+       control or Add button always scrolls fully above it. */
     .workspace {
         display: block;
         height: var(--vv-h, 100dvh);
         overflow-x: hidden;
         overflow-y: auto;
         overscroll-behavior: contain;
-        padding-bottom: calc(52px + env(safe-area-inset-bottom));
+        padding-bottom: calc(52px + env(safe-area-inset-bottom) + 24px);
         scrollbar-gutter: stable;
     }
+    /* A 44px bar: logo, Clarity and the data source on the left, the manifest state (glyph and
+       word, the same fixed 92px button as on desktop) on the right. */
     .topbar {
         display: flex;
-        height: var(--topbar);
-        gap: 4px;
+        height: 44px;
+        gap: 8px;
         padding: 0 8px;
     }
     .topbar > .brand {
-        flex: 0 0 auto;
+        flex: 0 1 auto;
+        gap: 6px;
         justify-content: flex-start;
+        padding-left: 0;
+    }
+    .topbar > .brand > strong {
+        display: inline;
+    }
+    .topbar > .brand > span:not(.brand-source) {
+        display: none;
+    }
+    .topbar > .brand > .brand-source {
+        display: block;
     }
     .topbar > .toolbar {
+        flex: none;
         margin-left: auto;
-    }
-    .manifest-status {
-        justify-content: center;
-        inline-size: var(--hit);
-        padding: 0;
-    }
-    .manifest-status-text {
-        display: none;
     }
     /* Five equal slots, each a value or glyph above an 11px label: at 320px every slot is 64px
        wide and 52px tall, and nothing can overflow. Hidden while a text field has focus, so it
@@ -543,33 +551,70 @@
         .bottom-bar {
         visibility: hidden;
     }
+    /* The stat strip: one cell per stat, a 20px icon above an 11px label. Cells share the width
+       equally but never get narrower than their label or the touch target, so no name is ever
+       cut ("Movemer") whatever the phone's font: all seven fit from 320px (10px labels below
+       350px), and a wider font scrolls the strip sideways instead of clipping. */
     .sidebar {
-        flex-direction: row;
-        padding: 0;
+        display: grid;
+        grid-auto-columns: minmax(max-content, 1fr);
+        grid-auto-flow: column;
+        padding: 0 4px;
         overflow-x: auto;
+        overflow-y: hidden;
         border-right: 0;
         border-bottom: 1px solid var(--border);
+        scrollbar-width: none;
     }
     .sidebar h2,
-    .sidebar-footer,
-    .sidebar > button > :first-child {
+    .sidebar-footer {
         display: none;
     }
     .sidebar > button {
-        flex: none;
-        flex-direction: row;
+        position: relative;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
         width: auto;
-        min-height: 40px;
-        padding: 4px 10px;
+        min-width: 44px;
+        min-height: 48px;
+        padding: 6px 4px;
         border-left: 0;
         border-bottom: 2px solid transparent;
-        font-size: var(--text-label);
+        font-size: var(--text-label-sm);
+        line-height: 12px;
+        text-align: center;
+    }
+    .sidebar > button > .stat-icon {
+        display: block;
+    }
+    .sidebar > button > .stat-label {
+        flex: none;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: clip;
+        white-space: nowrap;
     }
     .sidebar > button[aria-current] {
         border-bottom-color: var(--accent);
     }
+    @media (max-width: 419px) {
+        .sidebar > button {
+            min-width: 42px;
+            padding: 6px 2px;
+            font-size: 10px;
+        }
+    }
+    /* Over the icon's top-right corner, out of the label's way; it never resizes the cell. */
     .sidebar > button > .count-badge {
-        position: static;
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        min-inline-size: 16px;
+        padding: 0 3px;
+        font-size: 10px;
+        line-height: 14px;
     }
     .main,
     .stat-view,
@@ -615,16 +660,17 @@
         min-width: var(--hit);
         font-size: var(--text-label-sm);
     }
-    /* The rule table header sticks below the sticky editor header. */
+    /* The rule table header sticks below the sticky editor header, whose measured height (two
+       rows on phones) the pane publishes as --sticky-header. */
     .rt-head {
-        top: var(--editor-header);
+        top: var(--sticky-header, var(--editor-header));
     }
     .editor-body {
-        padding: 6px;
+        padding: 4px 6px 12px;
     }
     .field {
         grid-template-columns: minmax(0, 1fr);
-        gap: 2px;
+        gap: 6px;
     }
     /* The rule table header is one line (title, status, + Rule) plus the 20px PvE | PvP line, so
        pinned chrome stays at most 120px with the sticky editor header (F13). */
@@ -653,9 +699,13 @@
     .rt-status {
         height: auto;
     }
-    .hash-identity > :first-child {
+    .hash-identity > .identity-icon {
         width: 20px;
         height: 20px;
+    }
+    .editor-title .hash-identity > .identity-icon {
+        width: 24px;
+        height: 24px;
     }
     .text-controls {
         flex-wrap: wrap;
@@ -672,6 +722,101 @@
     }
 }
 
+/* Phones (portrait): the editor header is two rows. Row 1 holds ‹ List and the item actions;
+   row 2 the full-width identity (the name wraps, it is never cut) and the context summary under
+   it. Landscape phones and wider panes keep the one-row header. */
+@media (max-width: 699px) {
+    .editor-header {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            'back . actions'
+            'heading heading heading';
+        align-items: center;
+        gap: 6px 8px;
+        height: auto;
+        min-height: var(--editor-header);
+        padding: 6px 10px 8px;
+    }
+    .editor-header > .list-back {
+        grid-area: back;
+        min-height: var(--control-sm);
+        height: var(--control-sm);
+        padding: 0 10px;
+        font-size: 13px;
+    }
+    .editor-header > .editor-heading {
+        grid-area: heading;
+        gap: 4px;
+    }
+    .editor-header > .toolbar {
+        grid-area: actions;
+        justify-self: end;
+        margin-left: 0;
+    }
+    .editor-header .icon-button,
+    .editor-header .menu-trigger {
+        min-width: var(--control-sm);
+        min-height: var(--control-sm);
+        height: var(--control-sm);
+    }
+    .editor-heading,
+    .editor-heading.cooldown-group-title {
+        grid-template: none / minmax(0, 1fr);
+        grid-auto-rows: auto;
+    }
+    .editor-heading > * {
+        grid-area: auto;
+    }
+    .editor-heading > :is(.editor-status, .context-summary, .editor-subline) {
+        align-self: start;
+        margin-left: 0;
+    }
+    .editor-heading:has(> .context-summary) > .editor-subline,
+    .editor-heading:has(> .context-summary) .identity-hash,
+    .editor-heading.has-status .identity-hash {
+        display: none;
+    }
+    .editor-heading > .editor-title {
+        padding-block: 0;
+        overflow-wrap: anywhere;
+    }
+    .editor-title .hash-identity {
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 20px;
+    }
+    .editor-title .identity-text {
+        line-height: 20px;
+    }
+    .editor-title .identity-text > span {
+        overflow: visible;
+        white-space: normal;
+    }
+    .editor-heading > .context-summary {
+        align-items: center;
+        width: 100%;
+        min-height: 28px;
+        margin-top: 0;
+        padding: 2px 0;
+        font-size: 12px;
+        line-height: 16px;
+        white-space: normal;
+    }
+    .context-summary-text {
+        overflow: visible;
+        text-overflow: clip;
+    }
+    .context-summary::after {
+        content: '›' / '';
+        flex: none;
+        margin-left: auto;
+        padding-left: 8px;
+        font-size: 16px;
+        line-height: 16px;
+    }
+}
+
 /* Touch: keyboard-only hints go away. */
 @media (hover: none) {
     .quick-jump-button kbd,
@@ -680,22 +825,21 @@
     }
 }
 
-/* Coarse pointers: one token set drives 44px targets, 8px gaps and 16px input text (no iOS zoom
-   on focus). Nothing is hover-only, and vertical drags on sliders and plots always scroll. */
+/* Coarse pointers: compact, proportional mobile targets (36px form controls, 32px icon buttons)
+   and 16px input text (no iOS zoom on focus). Primary nav stays 44–52px. */
 @media (pointer: coarse) {
     :root {
-        --control-sm: 44px;
-        --control: 44px;
-        --control-lg: 44px;
-        --row: 44px;
-        --hit: 44px;
-        --gap: 8px;
-        --topbar: 48px;
-        --pane-header: 48px;
-        --editor-header: 56px;
-        /* 44px rather than 36px so the clear button meets the 44px target rule too. */
-        --clear-slot: 44px;
-        --revert-gutter: calc(var(--hit) + 4px);
+        --control-sm: 32px;
+        --control: 36px;
+        --control-lg: 36px;
+        --row: 40px;
+        --hit: 36px;
+        --gap: 6px;
+        --topbar: 44px;
+        --pane-header: 40px;
+        --editor-header: 44px;
+        --clear-slot: 32px;
+        --revert-gutter: 36px;
     }
     /* !important: iOS zooms the page when a focused control has text under 16px. */
     input,
@@ -703,22 +847,57 @@
     textarea {
         font-size: 16px !important;
     }
-    :is(
-        button,
-        select,
-        summary,
-        input:not([type='checkbox']):not([type='radio']):not([type='range'])
-    ) {
-        min-height: var(--hit);
+    :where(input:not([type='checkbox']):not([type='radio']):not([type='range'])) {
+        height: var(--control);
+        min-height: var(--control);
+        padding: 0 10px;
+        line-height: 20px;
+    }
+    input[type='number'] {
+        padding: 0 6px;
+    }
+    select {
+        height: var(--control);
+        min-height: var(--control);
+        padding: 0 10px;
+        line-height: normal;
+    }
+    textarea.single-line-text {
+        min-height: var(--control);
+        padding: 7px 10px;
+        line-height: 20px;
+    }
+    :is(button, summary),
+    .collapse > summary {
+        min-height: var(--control);
+        padding: 0 12px;
+        font-size: 13px;
+    }
+    .collapse > summary {
+        padding: 6px 10px;
+    }
+    .placeholder-insert {
+        height: auto;
+        min-height: var(--control-sm);
+    }
+    .array-actions > button {
+        font-size: 13px;
     }
     .icon-button,
     .revert-field,
     .status-chip-step,
     .more-menu-trigger,
     .group-member-open {
-        min-width: var(--hit);
-        height: var(--hit);
-        min-height: var(--hit);
+        min-width: var(--control-sm);
+        height: var(--control-sm);
+        min-height: var(--control-sm);
+        padding: 0;
+    }
+    .reference-chip > .icon-button {
+        min-width: 28px;
+        width: 28px;
+        height: 28px;
+        min-height: 28px;
     }
     input[type='checkbox'],
     input[type='radio'] {
@@ -833,9 +1012,9 @@
     }
     .context-summary {
         align-self: stretch;
-        align-items: flex-end;
-        min-height: var(--hit);
-        padding-bottom: 2px;
+        align-items: center;
+        min-height: 28px;
+        padding: 2px 0;
     }
     .movement-source-controls {
         min-height: var(--hit);
@@ -845,13 +1024,58 @@
         min-height: var(--hit);
     }
     .manifest-status {
-        min-height: var(--hit);
+        min-height: var(--control-sm);
     }
     .hash-identity-slot {
-        height: var(--hit);
+        min-height: 24px;
     }
     .field-meta {
         font-size: 12px;
+    }
+    /* Issue text in a fixed meta or status line stays a line of text: the generic 44px button
+       height above would centre it outside the 14-24px line, where it is clipped away. The rule
+       table status line is 44px tall on touch, so its issue keeps the full target. */
+    .status-text-button {
+        min-height: 0 !important;
+    }
+    .rt-status .status-text-button {
+        min-height: var(--hit) !important;
+    }
+    /* Segment type: "Expression" in 16px touch text needs about 112px. */
+    .segment-line {
+        grid-template-columns:
+            2ch minmax(112px, 136px) minmax(6ch, 8ch) auto minmax(6ch, 8ch)
+            minmax(var(--hit), 1fr);
+    }
+}
+
+/* A narrow curve card (320px phones): # · type · ⋯ on the first line, From – To under the type,
+   so no segment control is pushed past the card edge. */
+@container curve (max-width: 299px) {
+    .segment-line {
+        grid-template-columns: 2ch minmax(0, 1fr) auto minmax(0, 1fr) var(--hit);
+        grid-template-areas:
+            'index type type type menu'
+            '. from sep to .';
+        row-gap: 4px;
+    }
+    .segment-line > .segment-index {
+        grid-area: index;
+    }
+    .segment-line > select {
+        grid-area: type;
+    }
+    .segment-line > .segment-bound:nth-child(3) {
+        grid-area: from;
+    }
+    .segment-line > .segment-bound-sep {
+        grid-area: sep;
+    }
+    .segment-line > .segment-bound:nth-child(5) {
+        grid-area: to;
+    }
+    .segment-line > .item-menu {
+        grid-area: menu;
     }
 }
 

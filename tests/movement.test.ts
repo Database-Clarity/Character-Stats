@@ -3,10 +3,13 @@ import movementData from '../sources/movement.json';
 import english from '../locale/en.json';
 import {
     movementJumpHeight as calculateMovementJumpHeight,
+    movementSourceAppliesToHeldWeapon,
+    movementSourceHasEffect,
     movementSpeed as calculateMovementSpeed,
     validateSources,
     type MovementJumpHeightInput,
     type MovementSource,
+    type MovementSourceEntry,
     type MovementSpeedInput,
 } from '../src/core';
 import { fixture } from './fixtures';
@@ -26,6 +29,22 @@ const titan = 3655393761,
     hunter = 671679327,
     warlock = 2271682572;
 const data = () => structuredClone(movementData) as unknown as MovementSource;
+/** A weapon-held penalty shaped like the Heavy Fusion Rifle intrinsics (not in repository data). */
+const heavyPenalty = (jump: number): MovementSourceEntry => ({
+    Hash: 123,
+    Name: 'Heavy weapon penalty',
+    RefType: 'item',
+    Activation: 'WhileHeld',
+    Effects: [
+        { Type: 'StrafeMultiplier', Posture: 'Standing', Values: [0.8333333] },
+        { Type: 'JumpHeightMultiplier', Values: [jump] },
+    ],
+});
+const withSource = (entry: MovementSourceEntry) => {
+    const source = data();
+    source.Sources.push(entry);
+    return source;
+};
 const input = (changes: Partial<MovementSpeedInput> = {}): MovementSpeedInput => ({
     classHash: titan,
     activity: 'PVE',
@@ -78,7 +97,7 @@ describe('movement calculator', () => {
         expect(movementSpeed(input({ posture: 'Crouched', sources }), source).speed).toBe(0);
     });
     it('applies MIDA Multi-Tool and boosted MIDA Synergy', () => {
-        const multiTool = movementSpeed(input({ sources: [{ hash: 377257911 }] }));
+        const multiTool = movementSpeed(input({ sources: [{ hash: 1331482397 }] }));
         expect(multiTool.mobility).toBe(20);
         expect(multiTool.speed).toBeCloseTo(6 * 1.1102, 12);
 
@@ -191,7 +210,7 @@ describe('movement calculator', () => {
         });
         // Non-stacking 8.5 m/s SprintBoost raises Titan/Warlock base sprint to 8.5, does not stack with itself,
         // is redundant on Hunter (base 8.6), and stacks with ForwardMultiplier up to ForwardSpeedCap.
-        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 3241194942 }] }))).toEqual({
+        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 1437375562 }] }))).toEqual({
             mobility: 0,
             speed: 8.5,
         });
@@ -199,20 +218,20 @@ describe('movement calculator', () => {
             movementSpeed(
                 input({
                     sprint: true,
-                    sources: [{ hash: 3241194942 }, { hash: 3347978673 }],
+                    sources: [{ hash: 1437375562 }, { hash: 3337759189 }],
                 }),
             ),
         ).toEqual({ mobility: 0, speed: 8.5 });
         expect(
             movementSpeed(
-                input({ classHash: hunter, sprint: true, sources: [{ hash: 1694242450 }] }),
+                input({ classHash: hunter, sprint: true, sources: [{ hash: 2405271937 }] }),
             ),
         ).toEqual({ mobility: 70, speed: 8.6 });
         expect(
             movementSpeed(
                 input({
                     sprint: true,
-                    sources: [{ hash: 3241194942 }, { hash: 1458010786 }],
+                    sources: [{ hash: 1437375562 }, { hash: 1458010786 }],
                 }),
             ),
         ).toEqual({ mobility: 20, speed: 9, cappedBy: 'ForwardSpeedCap' });
@@ -238,14 +257,14 @@ describe('movement calculator', () => {
     });
     it('applies CrouchAdditive, CrouchMultiplier, Peacekeepers, and StrafeAdditive', () => {
         // Peacekeepers: +30 Mobility (30 -> 6.2 m/s), SprintBoost 8.5
-        const pk = movementSpeed(input({ sources: [{ hash: 3241194941 }] }));
+        const pk = movementSpeed(input({ sources: [{ hash: 53126580 }] }));
         expect(pk.mobility).toBe(30);
         expect(pk.speed).toBeCloseTo(6.2, 12);
-        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 3241194941 }] })).speed).toBe(
+        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 53126580 }] })).speed).toBe(
             8.5,
         );
         // Transversive Steps (+5 crouch additive) & Echo of Dilation (x2 crouch, Always) hit CrouchSpeedCap
-        for (const hash of [3347978673, 2272984656]) {
+        for (const hash of [3337759189, 2272984656]) {
             expect(movementSpeed(input({ posture: 'Crouched', sources: [{ hash }] }))).toEqual({
                 mobility: 0,
                 speed: 4,
@@ -338,28 +357,22 @@ describe('movement calculator', () => {
         expect(lightweightJump.tap).toBeGreaterThan(1.385);
         expect(lightweightJump.holdMin).toBeGreaterThan(1.87);
         expect(lightweightJump.holdMax).toBeGreaterThan(2.066);
-        // Sleeper Simulant (0.78x) and One Thousand Voices (0.79x) reduce ground jump apex heights
-        const sleeperJump = movementJumpHeight({
-            classHash: titan,
-            activity: 'PVE',
-            sources: [{ hash: 3884127242 }],
-        });
-        expect(sleeperJump.tap).toBeCloseTo(1.385 * 0.78, 12);
-        expect(sleeperJump.holdMin).toBeCloseTo(1.87 * 0.78, 12);
-        expect(sleeperJump.holdMax).toBeCloseTo(2.066 * 0.78, 12);
-        const onkJump = movementJumpHeight({
-            classHash: titan,
-            activity: 'PVE',
-            sources: [{ hash: 1657056865 }],
-        });
-        expect(onkJump.tap).toBeCloseTo(1.385 * 0.79, 12);
-        expect(onkJump.holdMin).toBeCloseTo(1.87 * 0.79, 12);
-        expect(onkJump.holdMax).toBeCloseTo(2.066 * 0.79, 12);
+        // A JumpHeightMultiplier scales every ground jump apex height
+        for (const jump of [0.78, 0.79]) {
+            const penalized = movementJumpHeight(
+                { classHash: titan, activity: 'PVE', sources: [{ hash: 123 }] },
+                withSource(heavyPenalty(jump)),
+            );
+            expect(penalized.tap).toBeCloseTo(1.385 * jump, 12);
+            expect(penalized.holdMin).toBeCloseTo(1.87 * jump, 12);
+            expect(penalized.holdMax).toBeCloseTo(2.066 * jump, 12);
+        }
         // JumpHeightMultiplier does not change walk or sprint speed
-        expect(movementSpeed(input({ sources: [{ hash: 3884127242 }] })).speed).toBe(5.6);
-        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 3884127242 }] })).speed).toBe(
-            8,
-        );
+        const penalty = withSource(heavyPenalty(0.78));
+        expect(movementSpeed(input({ sources: [{ hash: 123 }] }), penalty).speed).toBe(5.6);
+        expect(
+            movementSpeed(input({ sprint: true, sources: [{ hash: 123 }] }), penalty).speed,
+        ).toBe(8);
     });
     it('keeps GroundedMultiplier applicable to sprint', () => {
         const source = data();
@@ -545,7 +558,7 @@ describe('movement source validation', () => {
             expect(['Always', 'WhileHeld']).toContain(entry.Activation);
             expect(['item', 'equipableItemSet']).toContain(entry.RefType);
         }
-        expect(data().Sources.find((entry) => entry.Hash === 117669763)?.Activation).toBe(
+        expect(data().Sources.find((entry) => entry.Hash === 1709794165)?.Activation).toBe(
             'WhileHeld',
         );
         expect(data().Sources.find((entry) => entry.Hash === 2272984656)?.Activation).toBe(
@@ -619,27 +632,41 @@ describe('movement source validation', () => {
             movementSpeed(input({ direction: 'Backward', posture: 'Crouched', sources })).speed,
         ).toBeCloseTo(2.9803125, 12);
     });
-    it.each([1657056865, 3884127242])(
-        'limits the Heavy Fusion penalty to standing backward and sideways for %i',
-        (hash) => {
-            for (const direction of ['Backward', 'Sideways'] as const) {
-                const sources = [{ hash }];
-                expect(movementSpeed(input({ direction, sources })).speed).toBeCloseTo(
-                    3.966666508,
-                    12,
-                );
-                expect(
-                    movementSpeed(input({ direction, posture: 'Crouched', sources })).speed,
-                ).toBeCloseTo(2.618, 12);
+    it('limits a standing strafe penalty to standing backward and sideways movement', () => {
+        const penalty = withSource(heavyPenalty(0.78));
+        const sources = [{ hash: 123 }];
+        for (const direction of ['Backward', 'Sideways'] as const) {
+            expect(movementSpeed(input({ direction, sources }), penalty).speed).toBeCloseTo(
+                3.966666508,
+                12,
+            );
+            expect(
+                movementSpeed(input({ direction, posture: 'Crouched', sources }), penalty).speed,
+            ).toBeCloseTo(2.618, 12);
+        }
+        expect(movementSpeed(input({ sources }), penalty).speed).toBe(5.6);
+    });
+    it('drops weapon-held movement penalties from repository data', () => {
+        const hashes = data().Sources.flatMap((entry) => [
+            entry.Hash,
+            ...(entry.AlsoMatches ?? []),
+        ]);
+        // One Thousand Voices and Sleeper Simulant intrinsics
+        expect(hashes).not.toContain(1657056865);
+        expect(hashes).not.toContain(3884127242);
+        for (const entry of data().Sources) {
+            for (const effect of entry.Effects) {
+                expect(effect.Type).not.toBe('JumpHeightMultiplier');
+                expect(effect.Posture).toBeUndefined();
             }
-        },
-    );
+        }
+    });
     it.each([
-        { hash: 377257911, boosted: false, base: 6, longitudinal: 1.1102, sideways: 1 },
+        { hash: 1331482397, boosted: false, base: 6, longitudinal: 1.1102, sideways: 1 },
         { hash: 2213377102, boosted: false, base: 6, longitudinal: 1.0625, sideways: 1 },
         { hash: 2213377102, boosted: true, base: 6, longitudinal: 1.1102, sideways: 1 },
         { hash: 1888623310, boosted: true, base: 6, longitudinal: 1.1102, sideways: 1 },
-        { hash: 117669763, boosted: false, base: 6.2, longitudinal: 1.045, sideways: 1.1 },
+        { hash: 1709794165, boosted: false, base: 6.2, longitudinal: 1.045, sideways: 1.1 },
     ])(
         'applies longitudinal and sideways modifiers separately in both postures for $hash',
         ({ hash, boosted, base, longitudinal, sideways }) => {
@@ -719,37 +746,21 @@ describe('movement source validation', () => {
         const repo = data();
         const titan = 3655393761;
         const hunter = 671679327;
-        // Sleeper Simulant & One Thousand Voices slow strafe while leaving forward/sprint unchanged
-        for (const intrinsic of [3884127242, 1657056865]) {
-            const strafe = movementSpeed(
-                {
-                    classHash: titan,
-                    activity: 'PVE',
-                    sources: [{ hash: intrinsic }],
-                    direction: 'Sideways',
-                    posture: 'Standing',
-                },
-                repo,
-            );
-            const forward = movementSpeed(
-                {
-                    classHash: titan,
-                    activity: 'PVE',
-                    sources: [{ hash: intrinsic }],
-                    direction: 'Forward',
-                    posture: 'Standing',
-                },
-                repo,
-            );
-            expect(strafe.speed).toBeCloseTo(5.6 * 0.85 * 0.8333333, 6);
-            expect(forward.speed).toBeCloseTo(5.6, 10);
-        }
+        // A standing strafe penalty slows strafe while leaving forward/sprint unchanged
+        const penalty = withSource(heavyPenalty(0.78));
+        const strafe = movementSpeed(
+            input({ sources: [{ hash: 123 }], direction: 'Sideways' }),
+            penalty,
+        );
+        const forward = movementSpeed(input({ sources: [{ hash: 123 }] }), penalty);
+        expect(strafe.speed).toBeCloseTo(5.6 * 0.85 * 0.8333333, 6);
+        expect(forward.speed).toBeCloseTo(5.6, 10);
         // Radiant Dance Machines hip-fire bonus (+30 Mobility, 1.045x forward/sprint, 1.1x strafe)
         const rdmForward = movementSpeed(
             {
                 classHash: hunter,
                 activity: 'PVP',
-                sources: [{ hash: 117669763 }],
+                sources: [{ hash: 1709794165 }],
                 direction: 'Forward',
                 posture: 'Standing',
             },
@@ -761,7 +772,7 @@ describe('movement source validation', () => {
             {
                 classHash: hunter,
                 activity: 'PVP',
-                sources: [{ hash: 117669763 }],
+                sources: [{ hash: 1709794165 }],
                 direction: 'Forward',
                 posture: 'Standing',
                 sprint: true,
@@ -773,7 +784,7 @@ describe('movement source validation', () => {
             {
                 classHash: titan,
                 activity: 'PVE',
-                sources: [{ hash: 117669763 }],
+                sources: [{ hash: 1709794165 }],
                 direction: 'Sideways',
                 posture: 'Standing',
             },
@@ -781,5 +792,187 @@ describe('movement source validation', () => {
         );
         expect(rdmStrafe.mobility).toBe(30);
         expect(rdmStrafe.speed).toBeCloseTo(6.2 * 0.85 * 1.1, 10);
+    });
+});
+
+describe('Exotic movement identities', () => {
+    it.each([
+        [2405271937, 'St0mp-EE5', [193869520, 1245809814, 1694242450]],
+        [2405271939, 'Lucky Pants', [193869522, 1245809812, 1694242448]],
+        [1437375562, 'Dunemarchers', [1160559849, 3790373072, 3241194942]],
+        [53126580, 'Peacekeepers', [3539357319, 3790373075, 3241194941]],
+        [3337759189, 'Transversive Steps', [138282166, 2954558333, 3347978673]],
+        [1709794165, 'Radiant Dance Machines', [1702288800, 117669763]],
+        [1331482397, 'MIDA Multi-Tool', [377257911]],
+        [1888623310, 'MIDA Synergy (Macro-Tool)', [2699423382]],
+    ] as const)(
+        'keys %i (%s) by its item hash and matches every alias once',
+        (hash, name, aliases) => {
+            const entry = data().Sources.find((source) => source.Hash === hash)!;
+            expect(entry.Name).toBe(name);
+            expect(entry.AlsoMatches).toEqual(aliases);
+            const expected = movementSpeed(input({ sources: [{ hash, boosted: true }] }));
+            for (const alias of aliases) {
+                expect(movementSpeed(input({ sources: [{ hash: alias, boosted: true }] }))).toEqual(
+                    expected,
+                );
+                expect(() =>
+                    movementSpeed(input({ sources: [{ hash }, { hash: alias }] })),
+                ).toThrow('Duplicate active movement source');
+            }
+            expect(
+                (english.Movement.Sources as Record<string, { Description: string }>)[hash]
+                    ?.Description,
+            ).toMatch(hash === 1888623310 ? /MIDA/ : new RegExp('^' + name + ' grants'));
+        },
+    );
+});
+
+describe('held weapon requirements', () => {
+    const entry = (hash: number) => data().Sources.find((source) => source.Hash === hash)!;
+    const peacekeepers = () => entry(53126580),
+        luckyPants = () => entry(2405271939),
+        radiantDanceMachines = () => entry(1709794165);
+    const smg = 3954685534,
+        handCannon = 6,
+        autoRifle = 5;
+
+    it('records the readied weapon each WhileHeld Exotic armor piece needs', () => {
+        expect(peacekeepers()).toMatchObject({ HeldWeaponCategories: [smg] });
+        expect(luckyPants()).toMatchObject({ HeldWeaponCategories: [handCannon] });
+        expect(radiantDanceMachines()).toMatchObject({ HeldAmmoType: 'Primary' });
+        expect(radiantDanceMachines().HeldWeaponCategories).toBeUndefined();
+        for (const source of data().Sources) {
+            if (source.Activation === 'Always') {
+                expect(source.HeldWeaponCategories).toBeUndefined();
+                expect(source.HeldAmmoType).toBeUndefined();
+            }
+        }
+    });
+
+    it('applies Always sources and weapon intrinsics regardless of the held weapon', () => {
+        for (const hash of [2405271937, 1458010786, 1331482397, 2213377102]) {
+            expect(movementSourceAppliesToHeldWeapon(entry(hash))).toBe(true);
+            expect(
+                movementSourceAppliesToHeldWeapon(entry(hash), {
+                    itemCategoryHashes: [autoRifle],
+                    ammoType: 'Heavy',
+                }),
+            ).toBe(true);
+        }
+    });
+
+    it('matches held weapon categories and ammo types', () => {
+        expect(movementSourceAppliesToHeldWeapon(peacekeepers())).toBe(false);
+        expect(
+            movementSourceAppliesToHeldWeapon(peacekeepers(), {
+                itemCategoryHashes: [1, smg],
+                ammoType: 'Primary',
+            }),
+        ).toBe(true);
+        expect(
+            movementSourceAppliesToHeldWeapon(peacekeepers(), { itemCategoryHashes: [handCannon] }),
+        ).toBe(false);
+        expect(
+            movementSourceAppliesToHeldWeapon(luckyPants(), { itemCategoryHashes: [handCannon] }),
+        ).toBe(true);
+        expect(
+            movementSourceAppliesToHeldWeapon(radiantDanceMachines(), { ammoType: 'Primary' }),
+        ).toBe(true);
+        expect(
+            movementSourceAppliesToHeldWeapon(radiantDanceMachines(), { ammoType: 'Special' }),
+        ).toBe(false);
+        expect(
+            movementSourceAppliesToHeldWeapon(radiantDanceMachines(), {
+                itemCategoryHashes: [smg],
+            }),
+        ).toBe(false);
+        // Both requirements must hold when a source sets both.
+        const both = { ...peacekeepers(), HeldAmmoType: 'Special' as const };
+        expect(
+            movementSourceAppliesToHeldWeapon(both, {
+                itemCategoryHashes: [smg],
+                ammoType: 'Primary',
+            }),
+        ).toBe(false);
+        expect(
+            movementSourceAppliesToHeldWeapon(both, {
+                itemCategoryHashes: [smg],
+                ammoType: 'Special',
+            }),
+        ).toBe(true);
+    });
+
+    it('accepts held weapon requirements only on WhileHeld sources', () => {
+        const source = fixture();
+        source.movement = data();
+        expect(validateSources(source).filter((issue) => issue.severity === 'error')).toEqual([]);
+        const athletics = source.movement.Sources.find(({ Hash }) => Hash === 1133590731)!;
+        athletics.HeldWeaponCategories = [smg];
+        athletics.HeldAmmoType = 'Heavy';
+        const pk = source.movement.Sources.find(({ Hash }) => Hash === 53126580)!;
+        pk.HeldWeaponCategories = [];
+        (pk as unknown as Record<string, unknown>).HeldAmmoType = 'Rocket';
+        const errors = validateSources(source).filter((issue) => issue.severity === 'error');
+        expect(errors).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    path: expect.stringMatching(/Sources\[\d+\]\.HeldWeaponCategories$/),
+                    message: 'Only valid for WhileHeld',
+                }),
+                expect.objectContaining({
+                    path: expect.stringMatching(/Sources\[\d+\]\.HeldAmmoType$/),
+                    message: 'Only valid for WhileHeld',
+                }),
+                expect.objectContaining({
+                    path: expect.stringMatching(/HeldAmmoType$/),
+                    message: 'Expected one of: Primary, Special, Heavy',
+                }),
+            ]),
+        );
+        expect(errors.some((issue) => /HeldWeaponCategories/.test(issue.path))).toBe(true);
+        expect(errors).toHaveLength(4);
+    });
+});
+
+describe('movement source effects', () => {
+    const entry = (hash: number) => data().Sources.find((source) => source.Hash === hash)!;
+
+    it('reports MIDA Macro-Tool as a no-op until MIDA Multi-Tool is equipped', () => {
+        const macroTool = entry(1888623310);
+        expect(movementSourceHasEffect(macroTool)).toBe(false);
+        expect(movementSourceHasEffect(macroTool, { boosted: false })).toBe(false);
+        expect(movementSourceHasEffect(macroTool, { boosted: true })).toBe(true);
+    });
+
+    it('treats nonzero additive values and multipliers other than 1 as effects', () => {
+        for (const source of data().Sources) {
+            if (source.Hash !== 1888623310) expect(movementSourceHasEffect(source)).toBe(true);
+        }
+        const base: MovementSourceEntry = {
+            Hash: 1,
+            Name: 'Neutral',
+            RefType: 'item',
+            Activation: 'Always',
+            Effects: [
+                { Type: 'Mobility', Values: [0, 10] },
+                { Type: 'SprintBoost', Values: [0] },
+                { Type: 'StrafeAdditive', Values: [0] },
+                { Type: 'CrouchAdditive', Values: [0] },
+                { Type: 'JumpHeightMultiplier', Values: [1] },
+                { Type: 'GroundedMultiplier', Values: [1, 1] },
+            ],
+        };
+        expect(movementSourceHasEffect(base)).toBe(false);
+        expect(movementSourceHasEffect(base, { stacks: 2 })).toBe(true);
+        // Stacks past the last recorded value saturate, as in the calculator.
+        expect(movementSourceHasEffect(base, { stacks: 5 })).toBe(true);
+        expect(() => movementSourceHasEffect(base, { stacks: 0 })).toThrow('positive integer');
+        // BoostedValues apply only when the source has boost requirements.
+        const boostedWithoutRequirement: MovementSourceEntry = {
+            ...base,
+            Effects: [{ Type: 'ForwardMultiplier', Values: [1], BoostedValues: [1.1] }],
+        };
+        expect(movementSourceHasEffect(boostedWithoutRequirement, { boosted: true })).toBe(false);
     });
 });

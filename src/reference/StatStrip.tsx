@@ -1,11 +1,16 @@
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { statIds, type StatId } from './data';
+import type { DisplayLineMeta, ReferenceLayout } from './draft';
 import { StatIcon, StatTooltipCard } from './StatTooltipCard';
-import { RESERVED_LINES, type TooltipModel } from './tooltip';
+import type { TooltipModel } from './tooltip';
 
 interface Props {
     models: Record<StatId, TooltipModel>;
+    layout?: ReferenceLayout | undefined;
+    lineMetaByStat?: Record<StatId, (DisplayLineMeta | undefined)[]> | undefined;
     compare: boolean;
+    /** Shows each tooltip's summary text. */
+    summary: boolean;
     /** The stat whose popover is open: the pinned, hovered, or keyboard-focused one. */
     open: StatId | null;
     pinned: StatId | null;
@@ -14,6 +19,8 @@ interface Props {
     onPin: (stat: StatId | null) => void;
     onHover: (stat: StatId | null) => void;
     onFocusStat: (stat: StatId | null) => void;
+    /** Readies a weapon from the Mobility tooltip. */
+    onHold: (hash: number) => void;
     /** Narrow screens dock the strip at the bottom and show the pinned tooltip in a sheet. */
     sheet: boolean;
 }
@@ -23,9 +30,15 @@ interface Props {
 const OPEN_DELAY = 120;
 const CLOSE_DELAY = 80;
 
+/** A stat's value as speech: Mobility can differ between the two activities. */
+const spokenValue = ({ value, pvpValue }: TooltipModel) =>
+    pvpValue === undefined ? String(value) : `${value} in PvE, ${pvpValue} in PvP`;
+
 /** The seven stats as a character header shows them, each with its tooltip attached. */
 export function StatStrip(props: Props) {
-    const { models, compare, open, pinned, focused, onPin, onHover, onFocusStat, sheet } = props;
+    const { models, layout, lineMetaByStat, compare, summary, open, pinned, focused, sheet } =
+        props;
+    const { onPin, onHover, onFocusStat, onHold } = props;
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const timer = useRef<number | undefined>(undefined);
     const clearTimer = () => window.clearTimeout(timer.current);
@@ -80,7 +93,15 @@ export function StatStrip(props: Props) {
                 const model = models[stat];
                 const shown = !sheet && open === stat;
                 return (
-                    <div className="strip-slot" key={stat}>
+                    <div
+                        className="strip-slot"
+                        key={stat}
+                        // Focus may move into the popover: its tooltip stays open for that.
+                        onBlur={(event) => {
+                            if (!event.currentTarget.contains(event.relatedTarget))
+                                onFocusStat(null);
+                        }}
+                    >
                         <button
                             type="button"
                             className="strip-stat"
@@ -88,7 +109,7 @@ export function StatStrip(props: Props) {
                                 buttons.current[index] = node;
                             }}
                             tabIndex={stat === (pinned ?? focused ?? statIds[0]) ? 0 : -1}
-                            aria-label={`${stat} ${model.value}${model.hidden ? ', hidden stat' : ''}`}
+                            aria-label={`${stat} ${spokenValue(model)}${model.hidden ? ', hidden stat' : ''}`}
                             aria-pressed={pinned === stat}
                             aria-describedby={shown ? 'stat-popover' : undefined}
                             data-open={shown}
@@ -99,15 +120,19 @@ export function StatStrip(props: Props) {
                                 if (event.currentTarget.matches(':focus-visible'))
                                     onFocusStat(stat);
                             }}
-                            onBlur={() => onFocusStat(null)}
                             onKeyDown={(event) => onArrow(event, index)}
                             onClick={() => onPin(pinned === stat ? null : stat)}
                         >
                             <StatIcon stat={stat} size={20} />
-                            {/* Keyed by value, like the tooltip's cells: see ValueCell. */}
-                            <b key={model.value} className={model.enhanced ? 'gold' : undefined}>
-                                {model.value}
-                            </b>
+                            {model.pvpValue === undefined ? (
+                                <b className={model.enhanced ? 'gold' : undefined}>{model.value}</b>
+                            ) : (
+                                <b className="split">
+                                    <span data-activity="PvE">{model.value}</span>
+                                    <i>/</i>
+                                    <span data-activity="PvP">{model.pvpValue}</span>
+                                </b>
+                            )}
                             <span className="label">{stat}</span>
                         </button>
                         {shown && (
@@ -116,8 +141,19 @@ export function StatStrip(props: Props) {
                                 role="tooltip"
                                 id="stat-popover"
                                 data-enhanced={model.enhanced}
+                                // The pointer may rest on the popover: it holds a control.
+                                onPointerEnter={(event) => {
+                                    if (event.pointerType === 'mouse') enter(stat);
+                                }}
                             >
-                                <StatTooltipCard model={model} compare={compare} />
+                                <StatTooltipCard
+                                    model={model}
+                                    compare={compare}
+                                    summary={summary}
+                                    layout={layout}
+                                    lineMeta={lineMetaByStat?.[stat]}
+                                    onHold={onHold}
+                                />
                             </div>
                         )}
                     </div>
@@ -132,35 +168,41 @@ export function StatStrip(props: Props) {
     );
 }
 
-/** The tallest tooltip any stat can show. The sheet takes this height, so switching is still. */
-export const SHEET_LINES = Math.max(...Object.values(RESERVED_LINES));
-
 /**
- * Touch layout: the pinned tooltip in a fixed-height sheet above the docked stat bar. The bar
- * switches stats and closes the sheet; the card's own close button does too.
+ * Touch layout: the pinned tooltip in a sheet above the docked stat bar, as tall as the tooltip
+ * needs up to a share of the screen. The bar switches stats and closes the sheet; the card's own
+ * close button does too.
  */
 export function TooltipSheet({
     models,
+    layout,
+    lineMetaByStat,
     compare,
+    summary,
     stat,
     onPin,
-}: Pick<Props, 'models' | 'compare' | 'onPin'> & { stat: StatId }) {
+    onHold,
+}: Pick<
+    Props,
+    'models' | 'layout' | 'lineMetaByStat' | 'compare' | 'summary' | 'onPin' | 'onHold'
+> & {
+    stat: StatId;
+}) {
     const model = models[stat];
     return (
-        <div
-            className="sheet"
-            role="region"
-            aria-label="Stat tooltip"
-            style={{ '--sheet-lines': SHEET_LINES } as CSSProperties}
-        >
+        <div className="sheet" role="region" aria-label="Stat tooltip">
             <p className="sr-only" aria-live="polite">
-                {`${stat} ${model.value} tooltip`}
+                {`${stat} ${spokenValue(model)} tooltip`}
             </p>
             <div className="sheet-body">
                 <StatTooltipCard
                     key={stat}
                     model={model}
                     compare={compare}
+                    summary={summary}
+                    layout={layout}
+                    lineMeta={lineMetaByStat?.[stat]}
+                    onHold={onHold}
                     onClose={() => onPin(null)}
                 />
             </div>

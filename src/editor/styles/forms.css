@@ -179,12 +179,6 @@
 .long-content {
     container: form / inline-size;
 }
-@container form (max-width: 479px) {
-    .field {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 2px;
-    }
-}
 /* Two fixed lines: the label, and a reserved meta line for the key, issues and notices (Z3). */
 .field-label {
     display: grid;
@@ -217,6 +211,21 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+@container form (max-width: 479px) {
+    .field {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+        padding: 10px 8px;
+    }
+    .field-label {
+        grid-template-rows: auto;
+        gap: 2px;
+        margin-top: 0;
+    }
+    .field-meta[data-empty] {
+        display: none;
+    }
+}
 .field-meta[data-severity] {
     font-family: inherit;
 }
@@ -237,18 +246,6 @@
 .field-value {
     min-width: 0;
     container-type: inline-size;
-}
-/* Narrow value cells: the identity slot and row actions take their own line (constant per width). */
-@container (max-width: 319px) {
-    .hash-row {
-        grid-template-columns: auto auto;
-    }
-    .hash-identity-slot {
-        grid-column: 1 / -1;
-    }
-    .field-value.has-action > :first-child {
-        flex-basis: 100%;
-    }
 }
 .field-value.has-action {
     display: flex;
@@ -388,8 +385,9 @@ button.slot-action:disabled {
 .field-value > .single-line-text {
     max-width: min(100%, 420px);
 }
-.single-line-text {
+textarea.single-line-text {
     min-height: var(--control);
+    padding: 3px 6px;
     line-height: 18px;
     overflow-wrap: anywhere;
 }
@@ -445,6 +443,16 @@ button.slot-action:disabled {
     overflow: hidden;
     font-size: var(--text-label-sm);
     white-space: nowrap;
+}
+/* The name has priority over the hash: the hash ellipsizes first, then the name. */
+.hash-identity-slot .hash-identity.compact .identity-text > span {
+    flex: 0 1 auto;
+}
+.hash-identity-slot .hash-identity.compact .identity-text > .identity-hash {
+    flex: 0 1000 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .identity-skeleton {
     display: block;
@@ -530,11 +538,39 @@ button.slot-action:disabled {
 }
 .reference-actions {
     flex-wrap: nowrap;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 .reference-actions > .stepped-number-input {
     flex: 0 1 15ch;
     min-width: 11ch;
+}
+.reference-actions > .slot-action:disabled {
+    border-color: var(--line);
+    background: var(--surface-inset);
+    color: var(--text-3);
+}
+/* Narrow value cells (phones and narrow desktop editor columns): stack the resolved manifest
+   identity and row actions onto their own full-width line so names never stub to a few letters. */
+@container (max-width: 540px) {
+    .hash-row {
+        grid-template-columns: minmax(0, auto) auto;
+        justify-content: start;
+        row-gap: 6px;
+    }
+    .hash-identity-slot {
+        grid-column: 1 / -1;
+        height: auto;
+        min-height: 24px;
+    }
+}
+@container (max-width: 480px) {
+    .field-value.has-action > :first-child {
+        flex: 1 1 100%;
+        max-width: none;
+    }
+    .reference-actions {
+        flex-wrap: wrap;
+    }
 }
 .reference-clear {
     margin-top: 6px;
@@ -1118,13 +1154,20 @@ button.slot-action:disabled {
 .reference-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     min-width: 0;
     max-width: 100%;
     border: 1px solid var(--border);
     border-radius: 3px;
-    padding: 2px 4px;
+    padding: 3px 4px 3px 8px;
     background: var(--surface-raised);
+}
+.reference-chip > .icon-button {
+    border: 0;
+    background: transparent;
+}
+.reference-chip > .icon-button:hover:not(:disabled) {
+    background: var(--surface-hover);
 }
 .field-name {
     display: inline-flex;

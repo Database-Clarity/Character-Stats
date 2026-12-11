@@ -121,6 +121,8 @@ export interface MovementEffect {
 export type MovementDirection = 'Forward' | 'Backward' | 'Sideways';
 export type MovementPosture = 'Standing' | 'Crouched';
 export type MovementReference = 'item' | 'itemCategory' | 'equipableItemSet';
+/** `DestinyAmmunitionType` of a readied weapon: 1 Primary, 2 Special, 3 Heavy. */
+export type HeldWeaponAmmoType = 'Primary' | 'Special' | 'Heavy';
 
 export interface MovementSourceEntry {
     Hash: number;
@@ -129,6 +131,8 @@ export interface MovementSourceEntry {
     RequiredPieces?: number;
     PerkHash?: number;
     Activation: 'Always' | 'WhileHeld';
+    HeldWeaponCategories?: number[];
+    HeldAmmoType?: HeldWeaponAmmoType;
     Effects: MovementEffect[];
     AlsoMatches?: number[];
     BoostRequiresAll?: number[];
@@ -325,13 +329,14 @@ function overrideEntity(name: string, rule: EntitySpec): EntitySpec {
         aliasesKey: 'AlsoMatches',
         fields: [
             hashField('Hash', {
-                help: 'Manifest hash of the item that triggers the override. Use the intrinsic plug for Exotic armor.',
+                help: 'Manifest hash of the item that triggers the override. For Exotic armor and weapons, use the current Exotic item hash and list older item versions and the intrinsic plug in Also matches.',
             }),
             nameField(),
             integerArrayField('AlsoMatches', {
                 label: 'Also matches',
-                help: 'Other item hashes that activate this same override, such as an Exotic armor item.',
-                description: 'Alternate inventory item hashes that activate this override once.',
+                help: 'Other item hashes that activate this same override, such as older versions of an Exotic item and its intrinsic plug.',
+                description:
+                    'Alternate inventory item or plug hashes (older Exotic item versions and the Exotic intrinsic plug) that activate this override once.',
                 required: false,
                 minItems: 1,
                 uniqueItems: true,
@@ -560,7 +565,7 @@ export const movementSourceSpec: EntitySpec = {
     aliasesKey: 'AlsoMatches',
     fields: [
         hashField('Hash', {
-            help: 'Pick the item, item category, or armor set that grants this effect. Enter 0 for an unverified reference.',
+            help: 'Pick the item, item category, or armor set that grants this effect. For Exotics, use the current Exotic item hash. Enter 0 for an unverified reference.',
             warnIfZero: true,
             refTypeField: 'RefType',
             description: 'Manifest hash in the definition table selected by RefType.',
@@ -587,7 +592,7 @@ export const movementSourceSpec: EntitySpec = {
             },
         ),
         integerArrayField('AlsoMatches', {
-            help: 'Other item or perk hashes that trigger this same source, such as variants of the same perk. The source still applies only once.',
+            help: 'Other item or perk hashes that trigger this same source, such as older versions of an Exotic item, its intrinsic plug, or variants of the same perk. The source still applies only once.',
             label: 'Also matches',
             itemRef: 'item',
             minItems: 1,
@@ -624,6 +629,34 @@ export const movementSourceSpec: EntitySpec = {
                 label: 'Activation',
                 help: 'When this source applies: Always (while equipped) or WhileHeld (only while that weapon is out). Tick sources in the Speed preview to test them.',
                 description: 'When this source applies; callers select active sources.',
+            },
+        ),
+        integerArrayField('HeldWeaponCategories', {
+            label: 'Held weapon categories',
+            help: 'For gear that works only while a certain kind of weapon is readied (such as Peacekeepers with Submachine Guns): the weapon item categories that activate it. Any listed category matches. Leave empty when this source is the weapon or its own perk.',
+            description:
+                'DestinyItemCategoryDefinition hashes of the readied weapon that activate this WhileHeld source; any listed category matches. Omitted when the source is the held weapon itself.',
+            itemRef: 'itemCategory',
+            minItems: 1,
+            uniqueItems: true,
+            items: { min: 1, max: 4294967295 },
+            required: false,
+            onlyWhen: { key: 'Activation', value: 'WhileHeld', optional: true },
+        }),
+        enumField(
+            'HeldAmmoType',
+            [
+                { value: 'Primary', description: 'Primary ammo weapon (DestinyAmmunitionType 1).' },
+                { value: 'Special', description: 'Special ammo weapon (DestinyAmmunitionType 2).' },
+                { value: 'Heavy', description: 'Heavy ammo weapon (DestinyAmmunitionType 3).' },
+            ],
+            {
+                label: 'Held weapon ammo type',
+                help: 'For gear that works only while a weapon of one ammo type is readied (such as Radiant Dance Machines with Primary weapons). The Manifest has no item category for Primary weapons, so use this instead of categories.',
+                description:
+                    'Ammunition type the readied weapon must use to activate this WhileHeld source. When HeldWeaponCategories is also set, both must match.',
+                required: false,
+                onlyWhen: { key: 'Activation', value: 'WhileHeld', optional: true },
             },
         ),
         objectArrayField('Effects', movementEffectSpec, {

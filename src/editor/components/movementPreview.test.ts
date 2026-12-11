@@ -72,11 +72,19 @@ describe('movement preview calculations', () => {
         for (const stat of stats) expect(stat.delta).toBe(0);
     });
 
-    it('previews Sleeper Simulant strafe and ground jump height penalties while keeping sprint unchanged', () => {
+    it('previews standing strafe and ground jump height penalties while keeping sprint unchanged', () => {
         const data = source();
-        const stats = calculateMovementStats(data, titan, 'PVE', {
-            3884127242: selection,
+        data.Sources.push({
+            Hash: 123,
+            Name: 'Heavy weapon penalty',
+            RefType: 'item',
+            Activation: 'WhileHeld',
+            Effects: [
+                { Type: 'StrafeMultiplier', Posture: 'Standing', Values: [0.8333333] },
+                { Type: 'JumpHeightMultiplier', Values: [0.78] },
+            ],
         });
+        const stats = calculateMovementStats(data, titan, 'PVE', { 123: selection });
         expect(row(stats, 'sprint')).toMatchObject({ baseline: 8, value: 8, delta: 0 });
         expect(row(stats, 'walk')).toMatchObject({ baseline: 5.6, value: 5.6, delta: 0 });
         expect(row(stats, 'sideways').value).toBeCloseTo(5.6 * 0.85 * 0.8333333, 12);
@@ -142,7 +150,7 @@ describe('exclusive WhileHeld source selection', () => {
         const firstAlways = alwaysSources[0]!;
         const secondAlways = alwaysSources[1]!;
         const lightweight = data.Sources.find((entry) => entry.Hash === 1458010786)!;
-        const mida = data.Sources.find((entry) => entry.Hash === 377257911)!;
+        const mida = data.Sources.find((entry) => entry.Hash === 1331482397)!;
         expect(lightweight.Activation).toBe('WhileHeld');
         expect(mida.Activation).toBe('WhileHeld');
 
@@ -161,6 +169,19 @@ describe('exclusive WhileHeld source selection', () => {
         expect(active).toEqual({
             [firstAlways.Hash]: selection,
             [secondAlways.Hash]: selection,
+        });
+    });
+
+    it('allows conditional WhileHeld gear (Peacekeepers) to combine with a held weapon', () => {
+        const data = source();
+        const peacekeepers = data.Sources.find((entry) => entry.Hash === 53126580)!;
+        const midaSynergy = data.Sources.find((entry) => entry.Hash === 2213377102)!;
+        let active: ActiveMovementSources = {};
+        active = setMovementSourceActive(active, data.Sources, peacekeepers.Hash, true);
+        active = setMovementSourceActive(active, data.Sources, midaSynergy.Hash, true);
+        expect(active).toEqual({
+            [peacekeepers.Hash]: selection,
+            [midaSynergy.Hash]: selection,
         });
     });
 });
@@ -233,7 +254,7 @@ describe('exclusive WhileHeld source reconciliation', () => {
         const data = source();
         const always = data.Sources.find((entry) => entry.Activation === 'Always')!;
         const reconciled = reconcileWhileHeldSources(
-            { 1458010786: selection, 377257911: selection, [always.Hash]: selection },
+            { 1458010786: selection, 1331482397: selection, [always.Hash]: selection },
             data.Sources,
         );
         expect(reconciled).toEqual({ 1458010786: selection, [always.Hash]: selection });

@@ -4,7 +4,7 @@ const site = 'https://character-stats.d2clarity.com/';
 const repo = 'https://github.com/Database-Clarity/Character-Stats/blob/master/';
 const endpoints = [
     ['update.json', 'lastUpdate and schemaVersion. Poll this, then refetch when it changes.'],
-    ['versions/2/CharacterStatInfo-NI.json', 'The data, minified. Drop -NI for the indented copy.'],
+    ['versions/2/CharacterStatInfo.json', 'The data, minified. Add .gz for a gzip copy.'],
     ['locale/en.json', 'Text for every locale ID. Other languages sit beside it.'],
     ['character-stats.d.ts', 'CharacterStatInfo and UpdateInfo types, generated from the schema.'],
 ] as const;
@@ -68,6 +68,14 @@ export function IntegrationNote() {
                         <code>data.Movement</code>: sum the class base and active{' '}
                         <code>Mobility</code> effects, clamp to <code>MaxMobility</code>, then read{' '}
                         <code>WalkSpeed</code> and the jump curves at that index.
+                    </p>
+                    <p>
+                        A <code>WhileHeld</code> source counts only for the readied weapon. Exotic
+                        armor lists what it needs: match <code>HeldWeaponCategories</code> against
+                        the weapon’s <code>itemCategoryHashes</code> and <code>HeldAmmoType</code>{' '}
+                        against its ammo type. A source with <code>BoostRequiresAll</code> uses{' '}
+                        <code>BoostedValues</code> once every listed item is equipped, so a pair of
+                        weapons needs no setting of its own.
                     </p>
                     <p>
                         <a href={repo + 'README.md'}>README</a>

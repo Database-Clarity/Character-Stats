@@ -211,7 +211,7 @@
                     },
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "Alternate inventory item hashes that activate this override once."
+                    "description": "Alternate inventory item or plug hashes (older Exotic item versions and the Exotic intrinsic plug) that activate this override once."
                 },
                 "Rules": {
                     "type": "array",
@@ -254,7 +254,7 @@
                     },
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "Alternate inventory item hashes that activate this override once."
+                    "description": "Alternate inventory item or plug hashes (older Exotic item versions and the Exotic intrinsic plug) that activate this override once."
                 },
                 "Rules": {
                     "type": "array",
@@ -878,6 +878,40 @@
                     ],
                     "description": "When this source applies; callers select active sources."
                 },
+                "HeldWeaponCategories": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "DestinyItemCategoryDefinition hashes of the readied weapon that activate this WhileHeld source; any listed category matches. Omitted when the source is the held weapon itself."
+                },
+                "HeldAmmoType": {
+                    "type": "string",
+                    "enum": [
+                        "Primary",
+                        "Special",
+                        "Heavy"
+                    ],
+                    "oneOf": [
+                        {
+                            "const": "Primary",
+                            "description": "Primary ammo weapon (DestinyAmmunitionType 1)."
+                        },
+                        {
+                            "const": "Special",
+                            "description": "Special ammo weapon (DestinyAmmunitionType 2)."
+                        },
+                        {
+                            "const": "Heavy",
+                            "description": "Heavy ammo weapon (DestinyAmmunitionType 3)."
+                        }
+                    ],
+                    "description": "Ammunition type the readied weapon must use to activate this WhileHeld source. When HeldWeaponCategories is also set, both must match."
+                },
                 "Effects": {
                     "type": "array",
                     "items": {
@@ -972,6 +1006,48 @@
                                             "PerkHash"
                                         ]
                                     }
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "anyOf": [
+                        {
+                            "required": [
+                                "Activation"
+                            ],
+                            "properties": {
+                                "Activation": {
+                                    "const": "WhileHeld"
+                                }
+                            }
+                        },
+                        {
+                            "not": {
+                                "required": [
+                                    "HeldWeaponCategories"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "anyOf": [
+                        {
+                            "required": [
+                                "Activation"
+                            ],
+                            "properties": {
+                                "Activation": {
+                                    "const": "WhileHeld"
+                                }
+                            }
+                        },
+                        {
+                            "not": {
+                                "required": [
+                                    "HeldAmmoType"
                                 ]
                             }
                         }

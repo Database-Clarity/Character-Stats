@@ -33,8 +33,11 @@ export interface FieldSpec extends NumericConstraints {
     uniqueItems?: boolean;
     lengthOf?: string;
     requires?: string;
-    /** This field is required and available only for the given sibling enum value. */
-    onlyWhen?: { key: string; value: string };
+    /**
+     * This field is available only for the given sibling enum value, and required there unless
+     * `optional` is set (then it may be omitted but is still invalid for other values).
+     */
+    onlyWhen?: { key: string; value: string; optional?: boolean };
     /**
      * When this optional field is omitted, consumers use the value of this sibling field instead
      * (for example `pvp` falls back to `pve`). Editors show the inherited value as a placeholder.
@@ -58,7 +61,7 @@ export interface FieldSpec extends NumericConstraints {
     label?: string;
     multiline?: boolean;
     group?: string;
-    itemRef?: 'ability' | 'subclass' | 'super' | 'sandboxPerk' | 'item' | 'any';
+    itemRef?: 'ability' | 'subclass' | 'super' | 'sandboxPerk' | 'item' | 'itemCategory' | 'any';
     indexLabel?: string;
     stackCounts?: boolean;
     integerWhen?: { key: string; value: string };
