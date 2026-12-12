@@ -55,11 +55,7 @@ export function fieldHelpWithOptions(spec: FieldSpec): string {
     return `${base}\n\n${spec.values.map((entry) => `${sentenceCase(entry.value)}: ${entry.description}`).join('\n')}`;
 }
 
-/**
- * A labelled field row. The label cell has two fixed lines: the label (with its help button) and a
- * reserved meta line that shows the source key at rest and the issue when there is one, so
- * validation, drafts and notices never insert content into the page.
- */
+/** Field labels share space with any key, draft, saved value or validation message. */
 function FieldRow({
     id,
     spec,

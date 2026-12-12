@@ -4,6 +4,8 @@ import { useEditor } from '../state/store';
 import { entityRowKeys, identityKey, type ChangeTarget } from '../state/editing';
 import { statFilePath } from '../state/paths';
 import { isMovementView } from '../state/views';
+import { HashIdentity } from './ManifestUI';
+import { entityManifestTable } from './manifestHelpers';
 import { Modal } from './Modal';
 import { collectionLabel } from './textFormat';
 export function QuickJump({
@@ -15,6 +17,7 @@ export function QuickJump({
 }) {
     const { values } = useEditor(),
         [query, setQuery] = useState('');
+    const terms = query.trim().toLowerCase().split(/\s+/);
     const options = [...statRegistry, movementSpec]
         .flatMap((spec) => {
             const filePath = statFilePath(values, spec.name),
@@ -46,6 +49,9 @@ export function QuickJump({
                         tab,
                         field: '',
                         itemKey: key,
+                        name: String(item.Name ?? ''),
+                        hash: Number(item[identityKey(entity)]),
+                        table: entityManifestTable(entity, item),
                         aliases:
                             entity.aliasesKey && Array.isArray(item[entity.aliasesKey])
                                 ? (item[entity.aliasesKey] as unknown[]).join(' ')
@@ -55,11 +61,11 @@ export function QuickJump({
                 ]),
             ];
         })
-        .filter((option) =>
-            `${option.label} ${option.tab} ${'aliases' in option ? option.aliases : ''}`
-                .toLowerCase()
-                .includes(query.toLowerCase()),
-        )
+        .filter((option) => {
+            const text =
+                `${option.label} ${option.tab} ${'aliases' in option ? option.aliases : ''}`.toLowerCase();
+            return terms.every((term) => text.includes(term));
+        })
         .slice(0, 80);
     return (
         <Modal title="Quick jump" onClose={onClose}>
@@ -84,7 +90,7 @@ export function QuickJump({
                 />
             </label>
             <div
-                className="picker-results"
+                className="picker-results jump-results"
                 onKeyDown={(e) => {
                     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                         e.preventDefault();
@@ -101,7 +107,20 @@ export function QuickJump({
             >
                 {options.map((option, i) => (
                     <button key={i} onClick={() => onGo(option)}>
-                        {option.label}
+                        {'hash' in option ? (
+                            <>
+                                <HashIdentity
+                                    hash={option.hash}
+                                    name={option.name}
+                                    table={option.table}
+                                />
+                                <small className="muted">
+                                    {option.stat} / {collectionLabel(option.tab)}
+                                </small>
+                            </>
+                        ) : (
+                            option.label
+                        )}
                     </button>
                 ))}
                 {options.length === 0 && (

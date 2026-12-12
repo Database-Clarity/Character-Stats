@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CurveSegment, Domain } from '../../core';
 import { domainTicks } from './curveValueRange';
 import {
@@ -764,9 +764,9 @@ function PlotControls({
 }
 
 /**
- * The curve plot with a one-line legend: `― Working copy`, a `Saved` toggle (the saved overlay is
+ * The curve plot with a wrapping legend: `― Working copy`, a `Saved` toggle (the saved overlay is
  * automatic once the curve differs from the branch), an optional `1/y` toggle, one reserved view
- * state slot, and the always-present Reset zoom, View (settings popover) and Enlarge actions.
+ * state slot, and the always-present Reset zoom, View (settings panel) and Enlarge actions.
  */
 export default function CurvePlot({
     plot,
@@ -813,7 +813,8 @@ export default function CurvePlot({
         applyPlotPreferences(domain, loadPlotDefault('inline') ?? builtInInline),
     );
     const [showInlineControls, setShowInlineControls] = useState(false);
-    const viewRoot = useRef<HTMLSpanElement>(null);
+    const settingsId = useId();
+    const viewButton = useRef<HTMLButtonElement>(null);
     const [expanded, setExpanded] = useState(false);
     const [modalView, setModalView] = useState<PlotViewState>(() =>
         applyPlotPreferences(domain, loadPlotDefault('modal') ?? builtInModal),
@@ -898,24 +899,17 @@ export default function CurvePlot({
         savePlotDefault('modal', next);
     }
 
-    useEffect(() => {
-        if (!showInlineControls) return;
-        const close = (event: PointerEvent) => {
-            if (!viewRoot.current?.contains(event.target as Node)) setShowInlineControls(false);
-        };
-        const escape = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setShowInlineControls(false);
-        };
-        document.addEventListener('pointerdown', close);
-        document.addEventListener('keydown', escape);
-        return () => {
-            document.removeEventListener('pointerdown', close);
-            document.removeEventListener('keydown', escape);
-        };
-    }, [showInlineControls]);
-
     return (
-        <div className="plot">
+        <div
+            className="plot"
+            onKeyDown={(event) => {
+                if (event.key === 'Escape' && showInlineControls) {
+                    event.stopPropagation();
+                    setShowInlineControls(false);
+                    viewButton.current?.focus();
+                }
+            }}
+        >
             <PlotSurface
                 plot={plot}
                 domain={domain}
@@ -970,7 +964,7 @@ export default function CurvePlot({
                               : ''}
                     </span>
                 </span>
-                <span className="plot-legend-actions" ref={viewRoot}>
+                <span className="plot-legend-actions">
                     <button
                         type="button"
                         className="plot-action-button slot-action"
@@ -987,12 +981,14 @@ export default function CurvePlot({
                     <button
                         type="button"
                         className="plot-action-button"
+                        ref={viewButton}
+                        aria-controls={settingsId}
                         aria-expanded={showInlineControls}
                         aria-pressed={showInlineControls || inlineCustom}
                         aria-label={`${fieldLabel} plot view settings`}
                         onClick={() => setShowInlineControls((open) => !open)}
                     >
-                        View ▾
+                        {showInlineControls ? 'View ▴' : 'View ▾'}
                     </button>
                     <button
                         type="button"
@@ -1002,32 +998,31 @@ export default function CurvePlot({
                     >
                         Enlarge
                     </button>
-                    <div
-                        className="plot-view-popover"
-                        role="group"
-                        aria-label={`${fieldLabel} plot view settings`}
-                        hidden={!showInlineControls}
-                    >
-                        {showInlineControls && (
-                            <PlotControls
-                                fieldLabel={fieldLabel}
-                                {...(reciprocalLabel ? { reciprocalLabel } : {})}
-                                domain={domain}
-                                view={inlineView}
-                                defaults={inlineDefaults}
-                                hasSavedDefault={savedInlineDefault !== null}
-                                heightRange={INLINE_HEIGHT_RANGE}
-                                hasSegments={hasSegments}
-                                onChange={setInlineView}
-                                onReset={() =>
-                                    setInlineView(applyPlotPreferences(domain, inlineDefaults))
-                                }
-                                onSetDefault={saveInlineAsDefault}
-                                onClearDefault={() => clearPlotDefault('inline')}
-                            />
-                        )}
-                    </div>
                 </span>
+            </div>
+            <div
+                id={settingsId}
+                className="plot-view-panel"
+                role="group"
+                aria-label={`${fieldLabel} plot view settings`}
+                hidden={!showInlineControls}
+            >
+                {showInlineControls && (
+                    <PlotControls
+                        fieldLabel={fieldLabel}
+                        {...(reciprocalLabel ? { reciprocalLabel } : {})}
+                        domain={domain}
+                        view={inlineView}
+                        defaults={inlineDefaults}
+                        hasSavedDefault={savedInlineDefault !== null}
+                        heightRange={INLINE_HEIGHT_RANGE}
+                        hasSegments={hasSegments}
+                        onChange={setInlineView}
+                        onReset={() => setInlineView(applyPlotPreferences(domain, inlineDefaults))}
+                        onSetDefault={saveInlineAsDefault}
+                        onClearDefault={() => clearPlotDefault('inline')}
+                    />
+                )}
             </div>
             {expanded && (
                 <Modal

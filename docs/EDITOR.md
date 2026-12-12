@@ -24,22 +24,19 @@ The editor is a compact full-height workbench. The left sidebar lists **Health**
 icons and change counts (capped at **99+**). It is one Tab stop; Up, Down, Home and End move between stats (Left and Right too in the phone strip). Tabs show a dot when they hold changes, and list rows mark changed items. Each pane scrolls
 independently; the page itself stays in place.
 
-Nothing on screen moves unless you asked for it: status messages, counts, validation and
-notices appear in fixed slots or in overlays, never by pushing the page down. The layout has one
-fixed shape per screen width:
+Pane widths follow the available space. Names and messages wrap within each pane.
 
 - **1280px and wider:** sidebar, item list, editor and a docked context column.
 - **1024–1279px:** a narrow icon rail replaces the sidebar; the context column stays docked.
-- **700–1023px:** rail, list and editor. The editor header's second line shows a one-line context
+- **700–1023px:** rail, list and editor. The editor header's second line shows a context
   result (for example *PvE · Class 100 · 42.21 s · 3 overrides*); select it to open the full context
   as a sheet at the bottom of the screen, and close the sheet with its × or Esc.
 - **Phones and landscape phones:** one column. The top bar shows the Clarity logo, the data source
   (**Local dev** or the repository name) and the Manifest state. The stat strip shows every stat's
   icon above its full name; on the narrowest screens it scrolls sideways rather than cut a name.
   The stat strip and tabs scroll away with the page; only the item header stays at the top. On a
-  phone held upright it has two rows: **‹ List** with **‹ ›** and **⋯**, then the full item name
-  (wrapping rather than cut off) with the context result under it. A
-  collection shows either its list or the selected item; use **‹ List** or browser Back to return.
+  phone held upright, the name wraps between **‹ List** and the item actions, with the
+  context result underneath. A collection shows either its list or the selected item; use **‹ List** or browser Back to return.
   A bottom bar of five equal slots, **Jump**, **Issues** (or **Valid**), **Changes**, **Save** and
   **More**, hides while you type, so it never covers the on-screen keyboard; it fits a 320px screen.
   **More** opens a sheet at the top of the screen with **Publish** (and the reason when it is
@@ -61,13 +58,13 @@ per gap or overlap. Previous/next change (**Alt+Up / Alt+Down**) and **Go to** i
 segment or value input that differs from the saved curve.
 
 Use **Jump...** or **Ctrl+K** (Command+K on macOS) to search stats, tabs, item names, or hashes.
+Search terms can appear in any order. For example, **dodge arc** finds the Arc versions of both dodges.
 Press **/** outside an input to focus the current collection filter (or open Jump). Press **?**
 outside an input, or select **Shortcuts** at the bottom of the sidebar (or **Keyboard shortcuts**
 in the ☰ menu or More sheet), for the list of keyboard shortcuts. The first line of the ☰ menu
 names the data source (*Local dev data (read-only)* or the repository).
 Keyboard hints (shortcut list, **Ctrl K**, plot hover text) are hidden on touch screens. Touch
-screens also hide the number steppers, make every button, input, row and tab at least 44px with
-8px between neighbours, use 16px text in inputs (so the page does not zoom on focus), and let
+screens also hide the number steppers, use 16px text in inputs (so the page does not zoom on focus), and let
 vertical drags on sliders and plots scroll the page. Numeric fields open a keypad matching their
 range: fields that can be negative, such as Movement effect values, keep a keyboard with a minus
 key.
@@ -150,21 +147,19 @@ quiet until you zoom, returns to the full range). The saved curve is drawn autom
 dashed cyan overlay as soon as the working curve differs from it (with the signed delta on hover);
 the **Saved** toggle in the legend hides or shows it, and reads *Saved (same)* while nothing
 changed. The value axis always spans the saved values too, so the overlay never rescales the line,
-and the axis gutter does not move while zooming. The legend is one line: **― Working copy**,
+and the axis gutter does not move while zooming. The legend wraps as needed and includes **― Working copy**,
 **Saved**, **1/y** on cooldown scalar curves (the **Recharge rate (1/y)** reciprocal view), a
 reserved view state (*View · zoomed x 10–50*), then **Reset zoom**, **View ▾** and **Enlarge**.
-**View ▾** opens a popover over the plot (and **Enlarge** a wide inspection modal) with **X width**
+**View ▾** opens settings below the plot. **Enlarge** opens a wide inspection dialog. Both offer **X width**
 (25–100%), **Height**, **X range** start/end, **Zoom out / Zoom in / ‹ Pan / Pan ›**, the
 **Y from 0**, **Points** and **Segments** toggles, **Set as default** / **Clear default**
 (remembered in localStorage separately for inline and enlarged plots) and **Reset view**.
 Under the plot, mouse and trackpad users type a stat value (**x [ 50 ] → y 3.000**, ↑/↓ step it);
 touch screens keep a full-width slider. With the plot focused, **←/→** move the sample.
 
-**Segments** shows one compact row per segment: **#**, **Type**, **From – To** and a **⋯** menu,
-with the value editor on the line below (a Constant **Value**, an Expression that grows to fit,
-**y a → b** for a two-point Linear, or a points table with **+ Point** for longer Linear
-segments; endpoints are the From/To boundaries, interior x values are typed in the table). From
-the 860px card width the plot sits beside the segments. Neighbouring segments share one boundary:
+**Segments** shows the type, **Stat range** and corresponding values for each segment. Use
+**+ Point** to add an intermediate point to a linear segment. Cards at least 760px wide show
+the plot beside these controls. Neighbouring segments share one boundary.
 **To** of a segment is also the start of the next one (its **From** is shown as text), so they
 can never overlap or leave a gap. A boundary is committed only with **Enter**, **Tab** or by
 leaving the box, never while you type (typing *55* never stores *5*); the draft shows as an amber
@@ -174,10 +169,10 @@ Linear segment ends it on its existing line (the value is interpolated, so the c
 change); growing a Linear segment adds a hold point that copies the old end value, and the status
 line reads *x 61–70 copied 6 from x 60 · verify* with **Go** and **Dismiss** until you edit that
 point. These verify notes are kept only for this session, never saved, and are also listed in
-the Changes review. **⋯** offers **Split segment** (which focuses the new boundary) and **Remove
-segment** (its range goes to the previous segment, or to the next one for the first). Segments
+the Changes review. **Split segment** focuses the new boundary. **⋯** offers **Remove segment**
+when another segment can take over the range. Segments
 stored out of order are shown in data order with **Sort segments**; they are never sorted on load.
-**+ Add segment** names the range it will add (*Adds x 51–70 (not covered yet)*).
+**+ Add segment** appears for uncovered ranges and names the range it will add (*Adds x 51–70 (not covered yet)*).
 **Values** edits each integer-domain value numerically. Converting Values to
 Segments preserves every evaluated value exactly; the conversion is checked
 against the expanded array before it is applied. A status line under each curve shows its
@@ -204,9 +199,8 @@ An inline **unpublished** tag beside the field name means the field is kept in s
 
 ### Collections and drafts
 
-Wide screens show **item list | editor | context**. List rows are one 28px line (two 44px lines
-on touch): icon, name and the muted item type; the hash is not shown in the list but stays
-searchable and appears in the editor header. Filter lists by source name, manifest name, or hash.
+Wide screens show **item list | editor | context**. List rows show an icon and the full
+name, plus the item type outside ability groups. Hashes stay searchable. Filter lists by source name, manifest name, or hash.
 Select an item to edit it. **‹ ›** in the editor header (at every width) or **Alt+PageUp /
 Alt+PageDown** step to the previous or next item in list order without moving focus; a field
 that had focus is focused again in the new item at the same place on screen. Editing its **Hash** keeps the
@@ -309,7 +303,7 @@ entry works without the Manifest. Removing the last chip unsets the list; a long
 a one-line summary that also holds **Clear all**. Duplicate hashes are reported on the line under
 the label. Quick jump finds override aliases
 as well as primary hashes. A **Manifest hash** field shows the hash, **Pick item** and the
-resolved name in fixed positions, so the form does not move when the Manifest finishes loading.
+resolved name. In narrow panes the name wraps below the input.
 When the source **Name** differs from the Manifest name, the line under the label shows the
 Manifest name and a **Use manifest name** button appears to copy it (below the input on phones and
 narrow panes, where the resolved name of a **Manifest hash** also takes its own line). Numeric arrays show an input for each value, such as a recharge
@@ -341,7 +335,7 @@ Stats without cooldown scaling, including Super, show **Base cooldown** and
 their fixed cooldown without a cooldown-stat slider.
 **Subclass** and **Equipped Super** set the loadout used for rules with those selectors; they are
 always shown for stats whose overrides can match them. Large tables scroll below their sticky
-header. Below 1024px the context opens as a sheet from the one-line result in the item header.
+header. Below 1024px the context opens as a sheet from the result in the item header.
 
 ### Movement
 
@@ -380,7 +374,7 @@ equal and **≈ 0** when the change rounds to nothing. A speed a cap limits show
 line under the table names the cap (*Capped by the forward speed cap: sprint.*); notes such as the
 Hold jump frame-rate range are visible text there too.
 The open preview and its class, activity, and source selections follow you between **Rules**,
-**Classes**, and **Sources**. Below 1024px the header shows a one-line result
+**Classes**, and **Sources**. Below 1024px the header shows a result
 (*Hunter · PvE · Mobility 70 · Walk 7.00 m/s*); select it to open the preview as a sheet, which
 scrolls as one pane. Validation errors pause the preview and keep those selections.
 Closing the sheet returns focus to the result line.
@@ -395,7 +389,7 @@ base data only and does not apply overrides. Placeholder validation and renderin
 use core; unknown/unavailable placeholders remain visible in the preview. The line under each
 textarea shows how many placeholders the text uses, or the placeholder problems (select them to
 read them in full). Typing **{{** lists this stat's placeholders; ↑/↓ choose, Enter or Tab insert
-the complete **{{Name}}**, Esc closes the list. On touch screens **Insert {{ }}** above the
+the complete **{{Name}}**, Esc closes the list. **Insert placeholder** above the
 textarea opens the same list as a sheet. Text
 values associated with a specific entry can also be edited from that entry's own
 tab. Where an associated entry's name can be resolved, the Text tab shows the name
@@ -408,8 +402,8 @@ Select **Changes (N)** to open the review dock, grouped by stat > tab > item >
 field. Each row shows the field's label with its key in dimmed monospace text, and a
 compact structured diff; arrays identify changed indices and curves changed segment properties
 (*Segment 1 · To 70 → 69*) with old &rarr; new values. Switching a curve between Segments and
-Values shows one line (*Converted Segments → Values (101 values)*). Expand a change for the full old and new
-values in a keyboard-accessible disclosure. **Go to** navigates, expands the target
+Values shows one line (*Converted Segments → Values (101 values)*). Simple edits show **Before** and **After** on separate lines.
+Expand a structured change to see both full values. **Go to** navigates, expands the target
 section, scrolls to it, and briefly highlights it. Top-bar previous / next buttons
 and **Alt+Up / Alt+Down** cycle through changes. Counts represent semantic changes,
 not just files; an added/deleted item counts once. Shared locale strings count

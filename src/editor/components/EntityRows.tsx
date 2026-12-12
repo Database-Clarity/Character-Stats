@@ -379,8 +379,10 @@ export const EntityRows = memo(function EntityRows({
                                             <summary {...roving(groupKey(String(cooldown)))}>
                                                 <strong>{group.name}</strong>
                                                 <span className="mono">{withUnit(cooldown)}</span>
-                                                <span className="muted">
-                                                    · {plural(active.length, 'entry', 'entries')}
+                                                <span className="count-badge">
+                                                    {visible.length === groupRows.length
+                                                        ? active.length
+                                                        : `${visible.length}/${groupRows.length}`}
                                                 </span>
                                             </summary>
                                             <ul>{visible.map(renderRow)}</ul>

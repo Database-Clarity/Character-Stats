@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { FieldSpec } from '../../core';
 import { ManifestIcon, useManifest } from '../manifest';
+import { useAnchoredPopup } from './useAnchoredPopup';
 import { Modal } from './Modal';
 import { filterSelectorOptions, resolveSelectorText, type SelectorOption } from './selectorOptions';
 import { selectorBlurAction, selectorKeyAction, type SelectorKeyAction } from './selectorKeys';
@@ -117,6 +118,8 @@ export function SelectorCombobox({
     }
     const listbox = (inSheet: boolean) => (
         <ul
+            ref={inSheet ? undefined : popup}
+            popover={inSheet ? undefined : 'manual'}
             id={inSheet ? `${listId}-sheet` : listId}
             role="listbox"
             aria-label={`${label} options`}
@@ -173,6 +176,7 @@ export function SelectorCombobox({
     const activeOption = active > 0 ? filtered[active - 1] : undefined;
     const activeId = (list: string) =>
         active === 0 ? `${list}-any` : activeOption ? `${list}-${activeOption.hash}` : undefined;
+    const popup = useAnchoredPopup<HTMLUListElement>(open, activeId(listId));
     function run(
         action: SelectorKeyAction,
         event?: { preventDefault(): void; stopPropagation(): void },
@@ -250,6 +254,12 @@ export function SelectorCombobox({
                     }
                 }}
                 onFocus={(event) => event.currentTarget.select()}
+                onClick={(event) => {
+                    if (!open && !sheet && event.nativeEvent.detail && !coarsePointer()) {
+                        setActive(keyState.selected);
+                        setOpen(true);
+                    }
+                }}
                 onChange={(event) => {
                     setQuery(event.target.value);
                     setDraftText(undefined);

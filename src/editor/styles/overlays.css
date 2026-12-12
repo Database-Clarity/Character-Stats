@@ -69,18 +69,85 @@ dialog::backdrop {
 .change-row strong {
     font-size: var(--text-label);
 }
-.change-values {
-    display: flex;
-    gap: 8px;
-    font-size: var(--text-caption);
-    color: var(--muted);
-    margin-top: 4px;
+
+.changes-dialog .collapse .collapse {
+    border: 0;
+    border-left: 1px solid var(--line-strong);
+    border-radius: 0;
+    margin: 0;
 }
-.change-values span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 46%;
+.changes-dialog .collapse .collapse > summary {
+    background: transparent;
+}
+.changes-dialog :is(summary, li, pre, .field-name) {
+    overflow-wrap: anywhere;
+}
+.changes-dialog pre {
+    white-space: pre-wrap;
+}
+.change-row > div {
+    min-width: 0;
+}
+.change-values {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 6px 0 0;
+}
+.change-values dt {
+    color: var(--text-2);
+    font-size: var(--text-label);
+}
+.change-values dd {
+    margin: 0;
+    padding: 4px 6px;
+    font: 12px/1.5 var(--font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--diff-removed-bg);
+    color: var(--diff-removed-text);
+}
+.change-values dd:last-child {
+    color: var(--diff-added-text);
+    background: var(--diff-added-bg);
+}
+@media (max-width: 600px) {
+    dialog.changes-dialog {
+        width: 100%;
+        max-width: 100%;
+        padding: 12px;
+        margin: 0;
+        height: var(--vv-h, 100dvh);
+        max-height: var(--vv-h, 100dvh);
+    }
+    .changes-dialog .dialog-heading {
+        top: -12px;
+    }
+    .changes-dialog .collapse-body {
+        padding: 2px 0 2px 5px;
+    }
+    .change-row {
+        grid-template-columns: minmax(0, 1fr);
+        position: relative;
+    }
+    .change-row > .row-status {
+        display: none;
+    }
+    .change-row > div > strong {
+        display: block;
+        min-height: var(--control);
+        padding: 6px 74px 0 4px;
+        overflow-wrap: anywhere;
+    }
+    .change-row > button {
+        position: absolute;
+        top: 6px;
+        right: 2px;
+    }
+    .changes-summary > p {
+        flex-basis: 100%;
+    }
 }
 .diff {
     font-size: var(--text-label-sm);
@@ -97,10 +164,9 @@ dialog::backdrop {
     color: var(--diff-removed-text);
     background: var(--diff-removed-bg);
 }
-/* Result lists have a fixed height, so typing a query never resizes the dialog (J10, N6). */
+/* Short result sets shrink below the search field. The dialog stays top-anchored. */
 .picker-results {
-    block-size: min(52dvh, 480px, calc(var(--vv-h, 100dvh) - 240px));
-    min-block-size: 120px;
+    max-block-size: min(52dvh, 480px, max(120px, calc(var(--vv-h, 100dvh) - 240px)));
     overflow: auto;
     scrollbar-gutter: stable;
     padding: 0;
@@ -127,6 +193,29 @@ dialog::backdrop {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+}
+
+.picker-results .identity-text > :is(span, small) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.jump-results > button:has(.hash-identity) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    justify-content: space-between;
+}
+.jump-results .hash-identity {
+    flex: 1 1 270px;
+}
+.jump-results button > small {
+    font-size: var(--text-label);
+}
+@media (max-width: 520px) {
+    .jump-results button > small {
+        margin-left: 36px;
+    }
 }
 .picker-results button:disabled {
     color: var(--muted);

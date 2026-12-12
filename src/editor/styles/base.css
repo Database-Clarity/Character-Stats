@@ -69,8 +69,8 @@
     --pane-header: 40px;
     --editor-header: 48px;
     --rail: 156px;
-    --list: 248px;
-    --outline-rail: 196px;
+    --list: clamp(256px, 18vw, 320px);
+    --outline-rail: clamp(196px, 14vw, 252px);
     --clear-slot: 20px;
     /* Right gutter of a field row and a table header: the revert button lives here. */
     --revert-gutter: 40px;

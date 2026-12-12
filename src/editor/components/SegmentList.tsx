@@ -192,52 +192,58 @@ export default function SegmentList({
                     />
                 );
             })}
-            <div className="segment-add">
-                <button
-                    disabled={!uncovered}
-                    aria-describedby={`${path}-segment-add-note`}
-                    onClick={() => {
-                        if (!uncovered) return;
-                        const value = numericDefault(
-                            {
-                                key: '',
-                                kind: 'numberArray',
-                                items: itemConstraints,
-                                description: '',
-                            },
-                            true,
-                        );
-                        onChange([
-                            ...segments,
-                            {
-                                Type: 'Constant',
-                                From: uncovered[0],
-                                To: uncovered[1],
-                                Value: value,
-                            },
-                        ]);
-                        // Every add action focuses what it created (M5).
-                        requestAnimationFrame(() => {
-                            const added = root.current?.querySelectorAll('.curve-segment');
-                            added?.[added.length - 1]
-                                ?.querySelector<HTMLElement>('select, input')
-                                ?.focus();
-                        });
-                    }}
-                >
-                    + Add segment
-                </button>
-                <span className="muted segment-add-note" id={`${path}-segment-add-note`}>
-                    {uncovered
-                        ? `Adds x ${uncovered[0]}–${uncovered[1]} (not covered yet)`
-                        : 'Every stat value is covered; split a segment to divide its range.'}
-                </span>
-                {!sorted && (
-                    <button type="button" onClick={() => onChange(sortSegments(segments))}>
-                        Sort segments
-                    </button>
-                )}
-            </div>
+            {(uncovered || !sorted) && (
+                <div className="segment-add">
+                    {uncovered && (
+                        <>
+                            <button
+                                aria-describedby={`${path}-segment-add-note`}
+                                onClick={() => {
+                                    const value = numericDefault(
+                                        {
+                                            key: '',
+                                            kind: 'numberArray',
+                                            items: itemConstraints,
+                                            description: '',
+                                        },
+                                        true,
+                                    );
+                                    onChange([
+                                        ...segments,
+                                        {
+                                            Type: 'Constant',
+                                            From: uncovered[0],
+                                            To: uncovered[1],
+                                            Value: value,
+                                        },
+                                    ]);
+                                    // Every add action focuses what it created (M5).
+                                    requestAnimationFrame(() => {
+                                        const added =
+                                            root.current?.querySelectorAll('.curve-segment');
+                                        added?.[added.length - 1]
+                                            ?.querySelector<HTMLElement>('select, input')
+                                            ?.focus();
+                                    });
+                                }}
+                            >
+                                + Add segment
+                            </button>
+                            <span
+                                className="muted segment-add-note"
+                                id={`${path}-segment-add-note`}
+                            >
+                                {`Adds x ${uncovered[0]}–${uncovered[1]} (not covered yet)`}
+                            </span>
+                        </>
+                    )}
+                    {!sorted && (
+                        <button type="button" onClick={() => onChange(sortSegments(segments))}>
+                            Sort segments
+                        </button>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

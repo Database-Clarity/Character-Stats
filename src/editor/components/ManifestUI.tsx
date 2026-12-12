@@ -23,7 +23,7 @@ export function HashIdentity({
     hash: number;
     name?: string | undefined;
     compact?: boolean;
-    /** One list-row line: icon · name … muted item type, without the hash (still searchable). */
+    /** List row with a wrapping name and secondary type. The hash stays searchable. */
     row?: boolean;
     table?: ManifestTable | undefined;
     /** Muted suffix after the name, e.g. the class of a repeated subclass name. */

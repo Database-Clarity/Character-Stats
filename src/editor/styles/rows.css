@@ -216,11 +216,11 @@
     padding-left: 28px;
 }
 .selector-listbox {
-    position: absolute;
-    top: calc(100% + 2px);
-    left: 0;
+    position: fixed;
+    inset: auto;
+    color: var(--text);
     z-index: var(--layer-popup);
-    width: max(100%, 280px);
+    width: 380px;
     max-width: min(420px, calc(100vw - 24px));
     height: min(260px, 40dvh);
     margin: 0;
@@ -257,9 +257,8 @@
 .selector-option-name {
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 .selector-option-note,
 .selector-option-hash {
@@ -293,12 +292,12 @@
     top: 0;
     z-index: var(--layer-sticky);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 10px;
     grid-template-areas:
-        'title add'
-        'status status'
-        'cols cols'
-        'leaves leaves';
+        'title status add'
+        'cols cols cols'
+        'leaves leaves leaves';
     align-items: center;
     margin: 0 -4px;
     padding: 4px 4px 0;
@@ -344,19 +343,15 @@
 }
 .rt-column {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: 4px;
     min-width: 0;
     padding-right: max(0px, calc(8px - var(--rt-gap)));
 }
 .rt-column-name {
-    display: -webkit-box;
     min-width: 0;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    line-height: 13px;
+    overflow-wrap: anywhere;
+    line-height: 15px;
     text-wrap: balance;
 }
 .rt-column > .field-help-root {
@@ -408,9 +403,9 @@
 .rt-row {
     position: relative;
     display: grid;
-    gap: 2px;
+    gap: 5px;
     margin-left: -2px;
-    padding: 4px 0 4px 0;
+    padding: 8px 0;
     border-bottom: 1px solid var(--line);
     border-left: 2px solid transparent;
 }
@@ -586,7 +581,7 @@
             flex: 1 1
                 max(
                     calc(100% - var(--rt-index) - var(--rt-gap)),
-                    calc((var(--sel-ch, 0) + 6) * 1ch)
+                    calc((var(--sel-ch, 0) + 8) * 1ch)
                 );
         }
         .rt-selector:not(:first-of-type) {
@@ -816,6 +811,15 @@
         }
         .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell-leaf {
             display: block;
+        }
+    }
+}
+
+/* Even the empty selector needs room for its full prompt on small touch screens. */
+@media (pointer: coarse) {
+    @container (max-width:345px) {
+        .rt-selector:not(:first-of-type) {
+            flex-basis: 100%;
         }
     }
 }
