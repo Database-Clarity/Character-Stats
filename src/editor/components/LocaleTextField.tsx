@@ -11,6 +11,7 @@ import { LOCALE_FILE } from '../state/paths';
 import { updateLocaleText } from '../state/localeText';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { StatusText } from './EditorPrimitives';
+import { useAnchoredPopup } from './useAnchoredPopup';
 import { Modal } from './Modal';
 import {
     insertPlaceholder,
@@ -50,6 +51,8 @@ export function LocaleTextField({
     const [active, setActive] = useState(0);
     const [sheet, setSheet] = useState(false);
     const matches = open ? placeholderMatches(names, open.query) : [];
+    const showMatches = !!open && matches.length > 0;
+    const popup = useAnchoredPopup<HTMLUListElement>(showMatches, `${listId}-${active}`);
     const setText = (next: string) =>
         dispatch({ type: 'set', file: LOCALE_FILE, value: updateLocaleText(locale, id, next) });
     function track(element: HTMLTextAreaElement) {
@@ -76,14 +79,14 @@ export function LocaleTextField({
                 <div className="text-source">
                     <span className="text-source-head">
                         <label htmlFor={`${errorId}-text`}>English source</label>
-                        {/* Touch: placeholders come from a top-anchored sheet instead of {{. */}
+                        {/* The picker also works without a keyboard. */}
                         <button
                             type="button"
                             className="placeholder-insert"
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => setSheet(true)}
                         >
-                            Insert {'{{ }}'}
+                            Insert placeholder
                         </button>
                     </span>
                     <span className="placeholder-anchor">
@@ -91,11 +94,11 @@ export function LocaleTextField({
                             ref={area}
                             id={`${errorId}-text`}
                             aria-label={label ?? id}
-                            rows={4}
+                            rows={2}
                             value={text}
                             role="combobox"
                             aria-autocomplete="list"
-                            aria-expanded={!!open && matches.length > 0}
+                            aria-expanded={showMatches}
                             aria-controls={open && matches.length ? listId : undefined}
                             aria-activedescendant={
                                 open && matches[active] ? `${listId}-${active}` : undefined
@@ -126,8 +129,10 @@ export function LocaleTextField({
                                 }
                             }}
                         />
-                        {open && matches.length > 0 && (
+                        {showMatches && (
                             <ul
+                                ref={popup}
+                                popover="manual"
                                 id={listId}
                                 role="listbox"
                                 aria-label="Placeholders"

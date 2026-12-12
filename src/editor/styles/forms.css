@@ -163,11 +163,11 @@
 /* The label column scales with the row (not the viewport), so narrow panes keep room for labels. */
 .field {
     display: grid;
-    grid-template-columns: clamp(132px, 34%, 260px) minmax(0, 1fr);
+    grid-template-columns: clamp(142px, 29%, 226px) minmax(0, 1fr);
     gap: 4px 16px;
     /* The right padding always holds the revert button, so a field never moves when it changes. */
     padding: 6px var(--revert-gutter) 6px 4px;
-    align-items: start;
+    align-items: center;
     border-bottom: 1px solid var(--line);
 }
 .field-frame:last-child > .field {
@@ -179,15 +179,28 @@
 .long-content {
     container: form / inline-size;
 }
-/* Two fixed lines: the label, and a reserved meta line for the key, issues and notices (Z3). */
+/* Show metadata only when it has content. Keep labels next to the top of tall controls. */
 .field-label {
     display: grid;
-    grid-template-rows: minmax(18px, auto) var(--meta-line);
+    grid-template-rows: minmax(18px, auto);
     align-content: start;
     min-width: 0;
-    margin: 2px 0 0;
+    margin: 0;
     color: var(--text);
-    font-weight: 400;
+    font-weight: 500;
+}
+.field:has(.reference-array, textarea:not(.single-line-text), .array-editor) > .field-label {
+    align-self: start;
+    padding-top: 4px;
+}
+.field-meta[data-empty] {
+    display: none;
+}
+.field-help-root {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    flex: none;
 }
 .field-label-line {
     display: flex;
@@ -204,26 +217,34 @@
     font-weight: inherit;
 }
 .field-meta {
-    height: var(--meta-line);
-    overflow: hidden;
+    min-height: var(--meta-line);
+    max-height: 7em;
+    overflow: auto;
     color: var(--muted);
     font: 11px / var(--meta-line) var(--font-mono);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+}
+.field-meta .status-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 @container form (max-width: 479px) {
     .field {
         grid-template-columns: minmax(0, 1fr);
         gap: 6px;
-        padding: 10px 8px;
+        padding: 9px 4px;
     }
     .field-label {
-        grid-template-rows: auto;
-        gap: 2px;
-        margin-top: 0;
+        display: flex;
+        align-items: baseline;
+        gap: 3px 8px;
+        flex-wrap: wrap;
+        padding-right: var(--revert-gutter);
     }
-    .field-meta[data-empty] {
-        display: none;
+    .field-meta[data-severity] {
+        flex-basis: 100%;
+    }
+    .field:has(.reference-array, textarea:not(.single-line-text), .array-editor) > .field-label {
+        padding-top: 0;
     }
 }
 .field-meta[data-severity] {
@@ -403,7 +424,9 @@ textarea.single-line-text {
     grid-template-columns: 4ch minmax(0, 1fr);
     align-items: center;
     gap: 6px;
-    width: min(100%, 200px);
+    flex: 1 1 175px;
+    max-width: 210px;
+    min-width: 0;
     padding-left: 4px;
 }
 .activity-cell > label {
@@ -439,20 +462,26 @@ textarea.single-line-text {
     display: flex;
     align-items: center;
     min-width: 0;
-    height: var(--control-lg);
-    overflow: hidden;
-    font-size: var(--text-label-sm);
-    white-space: nowrap;
+    min-height: var(--control-lg);
+    font-size: var(--text-label);
 }
-/* The name has priority over the hash: the hash ellipsizes first, then the name. */
-.hash-identity-slot .hash-identity.compact .identity-text > span {
+
+/* The adjacent input already shows the hash. Give the resolved name the full line. */
+.hash-identity-slot .identity-hash {
+    display: none;
+}
+:is(.hash-identity-slot, .reference-chip, .movement-source) .hash-identity.compact .identity-text {
+    flex-wrap: wrap;
+    gap: 0 6px;
+}
+:is(.hash-identity-slot, .reference-chip, .movement-source)
+    .hash-identity.compact
+    .identity-text
+    > span {
     flex: 0 1 auto;
-}
-.hash-identity-slot .hash-identity.compact .identity-text > .identity-hash {
-    flex: 0 1000 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--text-label);
 }
 .identity-skeleton {
     display: block;
@@ -541,8 +570,8 @@ textarea.single-line-text {
     margin-bottom: 6px;
 }
 .reference-actions > .stepped-number-input {
-    flex: 0 1 15ch;
-    min-width: 11ch;
+    flex: 0 1 130px;
+    min-width: 115px;
 }
 .reference-actions > .slot-action:disabled {
     border-color: var(--line);
@@ -551,7 +580,7 @@ textarea.single-line-text {
 }
 /* Narrow value cells (phones and narrow desktop editor columns): stack the resolved manifest
    identity and row actions onto their own full-width line so names never stub to a few letters. */
-@container (max-width: 540px) {
+@container (max-width: 370px) {
     .hash-row {
         grid-template-columns: minmax(0, auto) auto;
         justify-content: start;
@@ -569,7 +598,18 @@ textarea.single-line-text {
         max-width: none;
     }
     .reference-actions {
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        max-width: 350px;
+    }
+}
+@container (max-width: 307px) {
+    .reference-actions {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .reference-actions > button:first-child {
+        grid-column: 1 / -1;
+        justify-self: start;
     }
 }
 .reference-clear {
@@ -1078,18 +1118,31 @@ textarea.single-line-text {
     height: 100%;
     min-height: 0;
 }
-.text-controls {
+.text-editor > .text-controls {
     display: flex;
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: 8px 24px;
     align-items: center;
     padding: 8px 16px;
 }
 .text-controls .stat-control {
-    width: 300px;
-    flex-shrink: 0;
+    width: min(100%, 390px);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.text-controls .stat-control > label {
+    margin: 0;
+}
+.text-controls .slider-input {
+    flex: 1;
+    min-width: 0;
 }
 .text-controls .inline {
-    grid-template-columns: auto minmax(100px, 220px);
+    grid-template-columns: auto minmax(0, 1fr);
+    flex: 1 1 300px;
+    max-width: 470px;
+    min-width: 0;
     font-size: var(--text-label-sm);
     gap: 12px;
     margin: 0;
@@ -1103,7 +1156,7 @@ textarea.single-line-text {
 }
 .text-entry {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
     gap: 16px;
     align-items: start;
 }
@@ -1116,33 +1169,39 @@ textarea.single-line-text {
     gap: 4px;
 }
 .text-source textarea {
-    min-height: 96px;
-    font-family: var(--font-mono);
-    font-size: var(--text-label);
+    min-height: 64px;
+    font-family: inherit;
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 8px 10px;
 }
 .preview-column {
     min-width: 0;
     align-self: start;
 }
 .preview-column h4 {
-    font-weight: 400;
-    font-size: var(--text-label-sm);
-    color: var(--muted);
+    display: flex;
+    align-items: center;
+    min-height: var(--control-sm);
+    font-weight: 500;
+    font-size: var(--text-label);
+    color: var(--text);
     margin-bottom: 4px;
 }
 .tooltip-preview {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font-size: var(--text-label);
-    line-height: 1.6;
-    padding: 8px 12px;
-    min-height: 96px;
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 9px 12px;
+    min-height: 64px;
     background: var(--surface-plot);
     border-left: 1px solid var(--accent);
 }
 .text-entry-footer {
     height: 20px;
-    margin: 2px 0 8px;
+    margin: 3px 0 0;
     overflow: hidden;
     font-size: var(--text-label-sm);
     line-height: 20px;
@@ -1162,10 +1221,9 @@ textarea.single-line-text {
     white-space: nowrap;
 }
 .reference-chips {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
     gap: 4px;
-    margin-bottom: 8px;
 }
 .reference-details {
     margin-bottom: 8px;
@@ -1191,6 +1249,7 @@ textarea.single-line-text {
     background: var(--surface-raised);
 }
 .reference-chip > .icon-button {
+    margin-left: auto;
     border: 0;
     background: transparent;
 }
@@ -1220,7 +1279,7 @@ textarea.single-line-text {
     font-weight: 400;
     font-style: italic;
 }
-/* Help popovers anchor to the label row or disclosure heading so they never clip at the pane edge. */
+
 .field-label,
 .collapse > summary {
     position: relative;
@@ -1232,6 +1291,9 @@ textarea.single-line-text {
     font-weight: inherit;
 }
 .field-help {
+    min-height: 16px;
+    align-items: center;
+    justify-content: center;
     padding: 0;
     border: 0;
     background: transparent;
@@ -1243,9 +1305,12 @@ textarea.single-line-text {
     background: transparent;
 }
 .field-help-popover {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    box-shadow: var(--shadow-overlay);
     z-index: var(--layer-popup);
     width: max-content;
     max-width: min(360px, calc(100vw - 32px));
@@ -1258,7 +1323,7 @@ textarea.single-line-text {
     font-weight: 400;
     font-style: normal;
     line-height: 17px;
-    white-space: normal;
+    white-space: pre-line;
     text-align: left;
     cursor: auto;
 }
@@ -1268,6 +1333,8 @@ textarea.single-line-text {
 }
 .text-source-head {
     display: flex;
+    min-height: var(--control-sm);
+    font-size: var(--text-label);
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -1284,24 +1351,16 @@ textarea.single-line-text {
     color: var(--info);
     font-size: var(--text-caption);
 }
-@media (pointer: fine) {
-    .placeholder-insert {
-        visibility: hidden;
-    }
-    .text-source:focus-within .placeholder-insert {
-        visibility: visible;
-    }
-}
 .placeholder-anchor {
     position: relative;
     display: block;
 }
 .placeholder-list {
-    position: absolute;
-    top: calc(100% + 2px);
-    left: 0;
+    position: fixed;
+    inset: auto;
+    color: var(--text);
     z-index: var(--layer-popup);
-    width: min(320px, 100%);
+    width: min(320px, calc(100vw - 24px));
     height: min(200px, 40dvh);
     margin: 0;
     padding: 2px 0;
@@ -1349,8 +1408,4 @@ textarea.single-line-text {
     border: 0;
     background: transparent;
     text-decoration: underline dotted;
-}
-.status-text-popover {
-    font-family: inherit;
-    white-space: normal;
 }

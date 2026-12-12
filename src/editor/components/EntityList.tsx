@@ -24,7 +24,7 @@ import {
     selectEntityFormSession,
 } from '../state/editing';
 import { useManifest } from '../manifest';
-import { manifestTableFor } from '../manifest/types';
+import { entityManifestTable } from './manifestHelpers';
 import { statFilePath } from '../state/paths';
 import { ManifestPicker, collectionFilter } from './ManifestUI';
 import { type ItemAction } from './ItemMenu';
@@ -154,13 +154,7 @@ export function EntityList({
             ),
         [superSource, superSpec],
     );
-    function manifestTable(item: Record<string, unknown>) {
-        return referenceType
-            ? manifestTableFor(item[referenceType])
-            : spec.role === 'movementClass'
-              ? 'class'
-              : undefined;
-    }
+    const manifestTable = (item: Record<string, unknown>) => entityManifestTable(spec, item);
     const idKey = identityKey(spec),
         draftKey = `${file}:${collection}`,
         draft = useEditorSelector((state) => state.itemDrafts[draftKey]);

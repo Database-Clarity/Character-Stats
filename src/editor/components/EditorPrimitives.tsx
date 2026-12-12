@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { equal } from '../state/editing';
+import { useAnchoredPopup } from './useAnchoredPopup';
 import { NumberInput } from './NumberInput';
 
 /** Context (cooldown context, Speed preview) is a docked column from 1024px up (classes XL, L). */
@@ -351,6 +352,22 @@ export function FieldName({
     );
 }
 
+function FieldNote({ id, open, text }: { id: string; open: boolean; text: string }) {
+    const ref = useAnchoredPopup<HTMLSpanElement>(open);
+    return (
+        <span
+            ref={ref}
+            id={id}
+            role="note"
+            popover="manual"
+            hidden={!open}
+            className="field-help-popover"
+        >
+            {text}
+        </span>
+    );
+}
+
 /**
  * A one-line status or meta text that may be cut off. An issue (error or warning) is a button
  * whose click, tap or Enter opens the complete text in a popover, so no message is hover-only.
@@ -395,14 +412,7 @@ export function StatusText({
             >
                 {text}
             </button>
-            <span
-                id={id}
-                role="note"
-                className="field-help-popover status-text-popover"
-                hidden={!open}
-            >
-                {text}
-            </span>
+            <FieldNote id={id} open={open} text={text} />
         </span>
     );
 }
@@ -475,9 +485,7 @@ export function FieldHelp({ label, text }: { label: string; text: string }) {
                     <circle cx="12" cy="7" r="1" fill="currentColor" stroke="none" />
                 </svg>
             </button>
-            <span id={id} role="note" className="field-help-popover" hidden={!open}>
-                {text}
-            </span>
+            <FieldNote id={id} open={open} text={text} />
         </span>
     );
 }

@@ -65,15 +65,14 @@ middleware or configuration changes are needed.
   at the parent; edits to rows with unchanged identities are tracked by slot and field. Unpublished
   fields retain their controls and show an inline unpublished tag rendered by `FieldName` from `spec.published === false`.
 - `EntityList` owns the three-pane collection layout, pinned draft row, sorted
-  source/deleted rows, and per-item actions. Rows use `HashIdentity row` (icon · name … type, no
-  hash); a group header is one row with **Edit** placed beside it (a sibling of `<details>`), and
+  source/deleted rows, and per-item actions. Rows show the icon and full wrapping name. The type appears below the name outside ability groups. Group headers have **Edit** placed beside it (a sibling of `<details>`), and
   `AbilityGroupEditor` lists members as rows (full source name, type, Open). `ItemEditorPane` shows
   ‹ › at every width (`onStep`, also Alt+PageUp/PageDown), keeping the focused field's offset. Hash edits keep the selected item and
   focus stable across identity changes. `ItemMenu` is a keyboard-operable menu
   portaled outside scrolling panes, so it cannot be clipped by list boundaries; its row
   triggers stay faintly visible until hover, focus or selection. Item rows, and in grouped lists the group headers and Edit group buttons, are one roving Tab stop via `rovingIndex` (`components/navigationShortcuts.ts`); the row menu opens with Shift+F10, the Menu key or Right Arrow and is off the Tab order. The list and the stat sidebar carry a visually hidden "Use arrow keys to move" hint through `aria-describedby`.
   Context is docked from 1024px up (`useDockedContext`, `DOCKED_CONTEXT_QUERY`). Below that the
-  editor header shows its one-line summary (`CooldownContextSummary` / `MovementSummary`, fed by the
+  editor header shows its summary (`CooldownContextSummary` / `MovementSummary`, fed by the
   same lifted state as the panel: `useCooldownContextState`, `useMovementScenario`) and the summary
   opens the panel as a sheet anchored to the visual viewport. In layout class S the list and the
   editor take turns in one column: selecting an item or group shows its editor, and **‹ List** (or
@@ -84,12 +83,10 @@ middleware or configuration changes are needed.
   one field changed or the item is unsaved. Quick jump and phone selection focus the item
   heading; **+** focuses the new draft's first field. **Undo delete** restores the entry
   with its last working values and selects it.
-- `FieldInput` renders a field row whose label cell has two fixed lines: label (+ help) and a
-  reserved meta line (at rest `keyNote`: the source key only when it differs from the label, plus
-  _optional_, so `Name` / `Notes` never print twice and a required one rests on an empty reserved
-  line; then issue, numeric draft message, `FieldExtra.meta` or _Saved:_). Value cells are
-  `inline-size` containers: at 480px or less the hash identity and a row action (`Use manifest
-name`, rendered only while the name differs from the manifest) take their own full-width line.
+- `FieldInput` pairs each label with help and only renders visible metadata when needed.
+  Unmodified fields show the source key when distinct and optionality where applicable.
+  Warnings, errors, numeric drafts and saved values replace that text. Narrow forms stack
+  controls below labels. The manifest identity wraps below the hash input at 370px or less.
   Activity values (`activityValue`) render as one PvE/PvP row. Every `objectArray` renders as a
   `RowTable` laid out by `rowLayout(entity)` (selector line, activity matrix transposed by a container
   query in narrow panes with the PvE | PvP labels once in the sticky header, stacked below 346px on
@@ -146,8 +143,8 @@ name`, rendered only while the name differs from the manifest) take their own fu
   the 100-200 domain, so the editor can set the base/zero-enhancement value at
   stat 100 while retaining the existing 101-200 values. Optional **View JSON** is read-only.
 - `LocaleTextField` offers `{{` autocomplete (`placeholderComplete.ts`: `placeholderQuery`,
-  `placeholderMatches`, `insertPlaceholder`) over the stat's field keys, and an **Insert {{ }}**
-  sheet on touch.
+  `placeholderMatches`, `insertPlaceholder`) over the stat's field keys, and an **Insert placeholder**
+  picker on both desktop and touch.
 - `TextEditor` uses core locale rendering/placeholder validation and previews
   the base ability without applying overrides. Its preview controls are outside the
   scrolling content (at 600px and below they scroll with the fields); the context slider follows the same structure. `ContextPanel`
@@ -156,7 +153,7 @@ name`, rendered only while the name differs from the manifest) take their own fu
   before/after results. Each comparison passes the individual override to core, including
   unadded drafts, and filters on `appliedOverrides`. Selector controls pass the subclass and equipped Super context to core.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
-  numeric sliders, and IntersectionObserver-based outlines: a fixed 196px rail at 1280px and up,
+  numeric sliders, and IntersectionObserver-based outlines: a 196–252px rail at 1280px and up,
   otherwise an **Outline ▾** popover portaled into the stat's tab-row slot (`TabRowSlotContext`).
   Collapse/Expand all (`toggleSectionsKeepingAnchor`) keeps the first visible section at its offset. Go-to navigation expands target ancestors, focuses and highlights fields.
 - `ManifestUI` uses only the public `manifest/` contract for status, identity
@@ -198,8 +195,8 @@ name`, rendered only while the name differs from the manifest) take their own fu
   is unavailable as text.
 - `PendingChanges` groups semantic changes by stat/tab/item/field and shows
   structured changes by activity, row identity, reference, or curve segment or index.
-  It shows old &rarr; new values with
-  keyboard-accessible expanded old/new details. It keeps stable per-file line diffs
+  Simple changes show wrapping **Before** and **After** values. Structured changes offer
+  keyboard-accessible full details. It keeps stable per-file line diffs
   and confirmed file/all discard.
 - `SaveDialog` serializes with core `serializeSource`; English JSON retains insertion
   order, four spaces, and trailing LF. A save uses one commit and an unforced ref
@@ -267,10 +264,11 @@ name`, rendered only while the name differs from the manifest) take their own fu
 - `FieldHelp` (in `EditorPrimitives`) is the field info button: a real button with a
   popover that opens on click, tap or keyboard, previews on mouse hover, and closes on
   Escape or an outside click. It shows the spec's editor-only `help`, falling back to
-  `description`, and is safe inside `<summary>` headings.
+  `description`, and is safe inside `<summary>` headings. Help, validation messages and
+  keyboard suggestion lists use `useAnchoredPopup` to stay visible outside scrolling panes.
 - `textFormat.ts` holds count pluralization (`1 error`, `2 files`) and the display
   name for collection keys (all ability lists show as **Abilities**; Quick jump
-  still matches the raw key).
+  matches words in any order, including raw keys and alias hashes).
 - `HashInput` is the digits-only text input for `hash` fields (no stepping, at most 10 digits); a
   hash field is a fixed `.hash-row` (input, Pick, an identity slot that always renders). `NumberInput`
   commits through `commitNumeric`, reserves an optional clear (×) slot, steps an empty input from its
@@ -350,21 +348,19 @@ neutral graphite surfaces, 13px base text (11px floor, one `--font-mono` stack),
 quiet `--line-strong` button borders with the brighter `--line-control` reserved for editable controls,
 3px corners, and Clarity green/cyan accents.
 
-**Zero-jump contract.** Nothing moves unless the user's action asked for a structural change;
-status, validation, counts and previews use reserved slots or overlays; pane geometry is constant
-per width class; programmatic focus and scroll only follow explicit navigation; inputs show the
-complete stored value; rendering never writes. `styles.css` defines one geometry per class:
-**XL** ≥1280 (sidebar 156 · list 248 · editor · context), **L** 1024–1279 (rail 64 · list 224 ·
+**Layout.** Keep pane widths stable as values change. Let names, messages and previews wrap.
+Programmatic focus and scroll follow explicit navigation. Rendering never writes. `styles.css` defines one geometry per class:
+**XL** ≥1280 (sidebar 156 · list 256–320 · editor · context), **L** 1024–1279 (rail 64 · list 224 ·
 editor · context 320), **M** 700–1023 (rail · list · editor, context sheet) and **S** <700 or height
 <500 (drill-in column that scrolls as a whole, sticky editor header, bottom bar). In S the stat
 strip is a grid of `minmax(max-content, 1fr)` cells (20px icon above an 11px label, 10px under
 350px, at least 44px wide on touch), so a label is never cut; below 700px the editor header is two
-rows (‹ List and the item actions, then the wrapping identity and the full-width context summary),
+rows (‹ List, the wrapping name and item actions, then a full-width context summary),
 and `useStickyHeaderOffset` publishes its measured height as `--sticky-header` so rule table
 headers pin under it. Keep S in sync
 with `compactShellQuery` in `App.tsx` and `PHONE_LAYOUT_QUERY` in `EditorPrimitives.tsx`. Scroll panes and
-dialogs use `scrollbar-gutter: stable`; dialogs are top-anchored with fixed-height result lists.
-Touch sizing lives in one `@media (pointer: coarse)` block at the end of `styles.css`: 44px targets,
+dialogs use `scrollbar-gutter: stable`; dialogs are top-anchored with height-limited result lists.
+Touch sizing lives in one `@media (pointer: coarse)` block at the end of `styles.css`: 36px controls,
 8px gaps, 16px input text, `touch-action: pan-y` on sliders and plots.
 There are no UI libraries, decorative shadows, or page-level card stacks. The
 logo in `assets/` is also the favicon. Focus rings, explicit labels, native
@@ -415,10 +411,10 @@ selected ability and current overrides.
 Validation: `npm run format`, `npm run typecheck`, `npm test`, `npm run build`,
 `npm run validate`. `scripts/editor-probe.mjs` is the browser round-trip probe: against a dev
 server with local dev data it opens every stat, tab, item and group editor at six viewports
-(1440, 1024, 820 touch, 390, 360 and 320 touch; `s430` and `s412` on request) and fails when the
+(1440, 1024, 820 touch, 390, 360 and 320 touch; `wide`, `s430` and `s412` on request) and fails when the
 Changes count leaves 0 (V2), an input or select clips its value (V1), the page scrolls sideways, a
-touch target is under 44px, a stat button lacks its icon or (from 360px) is cut by the stat strip,
-a manifest identity is cut to a stub under 80px, a phone editor title or context summary is cut,
+touch target is below the size for its role, a stat button lacks its icon or (from 360px) is cut by the stat strip,
+a list name, type, resolved name, editor title or context summary is clipped, help is obscured,
 or the console logs an error. `--screenshots <dir>` saves a PNG per viewport, stat and tab
 (Playwright is not a dependency; see the script header). Run `npm run schema` and check `git diff -- schema.json` when
 changing spec hints. Pure regression tests live in `state/editing.test.ts`,

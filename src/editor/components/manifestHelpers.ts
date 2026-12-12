@@ -1,5 +1,12 @@
 import { isAbilityRole, movementSpec, statRegistry, type EntitySpec } from '../../core';
 import { abilityKindOf, type ManifestEntry, type ManifestStatus } from '../manifest';
+import { manifestTableFor } from '../manifest/types';
+
+export function entityManifestTable(spec: EntitySpec, item: Record<string, unknown>) {
+    const typeField = spec.fields.find((field) => field.refTypeField)?.refTypeField;
+    if (typeField) return manifestTableFor(item[typeField]);
+    return spec.role === 'movementClass' ? 'class' : undefined;
+}
 
 export function identityLabel(hash: number, name?: string): string {
     if (hash === 0) return 'Unset (0)';

@@ -62,37 +62,40 @@ export function TextEditor({
             value: updateLocaleText(locale, id, text, saved),
         });
     }
+    const hasStatControl =
+        spec.fields.some((field) => field.kind === 'curve') ||
+        source.Fields.CooldownScalars !== undefined;
     const labels = new Map(
         ids.map((id) => [id, localeEntryLabel(id, spec.name, spec.collections, entrySource)]),
     );
     return (
         <section className="text-editor">
-            <div className="pinned-controls text-controls">
-                {(spec.fields.some((field) => field.kind === 'curve') ||
-                    source.Fields.CooldownScalars !== undefined) && (
-                    <StatControl
-                        label={`${spec.name} value`}
-                        value={statValue}
-                        onChange={setStatValue}
-                    />
-                )}
-                {abilities.length > 0 && (
-                    <label className="inline">
-                        Preview ability
-                        <select
-                            value={abilityIndex}
-                            onChange={(e) => setAbilityIndex(Number(e.target.value))}
-                        >
-                            {abilities.map((a, i) => (
-                                <option key={i} value={i}>
-                                    {a.Name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                )}
-                <span className="help">English · live preview</span>
-            </div>
+            {(hasStatControl || abilities.length > 0) && (
+                <div className="pinned-controls text-controls">
+                    {hasStatControl && (
+                        <StatControl
+                            label={`${spec.name} value`}
+                            value={statValue}
+                            onChange={setStatValue}
+                        />
+                    )}
+                    {abilities.length > 0 && (
+                        <label className="inline">
+                            Preview ability
+                            <select
+                                value={abilityIndex}
+                                onChange={(e) => setAbilityIndex(Number(e.target.value))}
+                            >
+                                {abilities.map((a, i) => (
+                                    <option key={i} value={i}>
+                                        {a.Name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
+                </div>
+            )}
             <LongPage
                 label="Text"
                 items={ids.map((id) => ({

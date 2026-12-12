@@ -18,7 +18,7 @@ import { selectorOptions } from './selectorOptions';
 import { readPath, rowLayout, type SelectorCell } from './rowLayout';
 import { draftMessage, isRequiredLeaf, leafState, numericInputMode } from './valueState';
 import { numberStep } from './numberStep';
-import { plural, sentenceCase, singular } from './textFormat';
+import { sentenceCase, singular } from './textFormat';
 import { carryRowKey, createRowKeyState, rowKeys, type RowKeyState } from './rowKeys';
 import { tableStatus, withDraft, type DraftMap } from './tableStatus';
 
@@ -127,7 +127,7 @@ export function RowTable({
                   tone: firstIssue.severity,
               }
             : undefined,
-        idle: entity.orderSensitive ? 'Applied in order' : plural(rows.length, lowerRow),
+        idle: entity.orderSensitive && rows.length > 1 ? 'Applied in order' : '',
     });
     const matrix = layout.matrix;
     const leafLabelChars = Math.max(

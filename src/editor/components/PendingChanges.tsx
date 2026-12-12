@@ -132,14 +132,12 @@ function ChangeRows({
                                     <FullChangeValues before={change.before} after={change.after} />
                                 </div>
                             ) : (
-                                <>
-                                    <div className="change-values mono">
-                                        <span>{formatChangeValue(change.before)}</span>
-                                        <span aria-hidden="true">→</span>
-                                        <span>{formatChangeValue(change.after)}</span>
-                                    </div>
-                                    <FullChangeValues before={change.before} after={change.after} />
-                                </>
+                                <dl className="change-values">
+                                    <dt>Before</dt>
+                                    <dd>{formatChangeValue(change.before)}</dd>
+                                    <dt>After</dt>
+                                    <dd>{formatChangeValue(change.after)}</dd>
+                                </dl>
                             );
                         })()}
                     </div>
@@ -270,8 +268,8 @@ export function PendingChanges({
             )}
             <div className="section-bar changes-summary">
                 <p className="muted">
-                    {plural(changes.length, 'change')} · {plural(dirty.length, 'file')} ·{' '}
-                    {plural(drafts.length, 'unadded draft')}
+                    {plural(changes.length, 'change')} · {plural(dirty.length, 'file')}
+                    {drafts.length > 0 && ' · ' + plural(drafts.length, 'unadded draft')}
                 </p>
                 {onStep && (
                     <span className="changes-steps">

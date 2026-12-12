@@ -10,12 +10,11 @@
  *   - V2: rendering never writes, so the Changes count is still 0;
  *   - V1: no input clips its stored value (scrollWidth > clientWidth);
  *   - no horizontal page scroll, no console errors or warnings;
- *   - on touch viewports, no visible control smaller than 44px;
+ *   - on touch viewports, controls meet their role-specific size thresholds;
  *   - every stat button shows its icon (at least 14×14px), and from 360px wide every stat button
  *     sits inside the stat strip with its whole label (no "Movemer");
- *   - no manifest identity next to a hash input or editor title is cut to a stub (an ellipsized
- *     name under 80px, like "Me…"), and on phones the editor title and context summary are never
- *     cut at all.
+ *   - item names, types, resolved identities, titles and context summaries wrap without clipping;
+ *   - plot settings and help notes stay within their visible bounds.
  * `--screenshots <dir>` saves one PNG per viewport, stat and tab (with its first item open) for a
  * visual pass afterwards.
  * Playwright is not a project dependency: install it anywhere and point PLAYWRIGHT_DIR at the
@@ -107,26 +106,16 @@ async function checks(page, viewport, where, touch) {
                     );
             }
         }
-        // Identities: never a stub such as "Me…"; on phones the title and summary never cut.
+        // The end of an ability name often identifies its subclass.
         const truncated = [];
-        const phone = window.innerWidth < 700;
         for (const element of document.querySelectorAll(
-            '.hash-identity-slot .identity-text > span, .editor-title .identity-text > span, .editor-title > strong',
+            '.row-identity-name, .row-identity-type, .hash-identity-slot .identity-text > span, ' +
+                '.editor-title .identity-text > span, .editor-title > strong, .editor-header .context-summary-text',
         )) {
-            if (!visible(element) || !cut(element)) continue;
-            const inTitle = !!element.closest('.editor-title');
-            if (element.clientWidth < 80 || (phone && inTitle))
-                truncated.push(
-                    `${inTitle ? 'editor title' : 'hash identity'} "${text(element)}" cut to ${element.clientWidth}px`,
-                );
+            if (!visible(element) || !element.clientWidth) continue;
+            if (cut(element) || element.scrollHeight > element.clientHeight + 2)
+                truncated.push(`${element.className} "${text(element)}" is clipped`);
         }
-        if (phone)
-            for (const element of document.querySelectorAll(
-                '.editor-header .context-summary-text',
-            )) {
-                if (visible(element) && cut(element))
-                    truncated.push(`context summary "${text(element)}" is cut`);
-            }
         // Clipped icons: no image inside .identity-icon / .hash-identity may overflow its container.
         for (const icon of document.querySelectorAll('.hash-identity .identity-icon')) {
             if (!visible(icon)) continue;
@@ -289,6 +278,23 @@ for (const name of names) {
     if (screenshots) await shot(page, `${name}-plot-settings`);
     await view.press('Escape');
     await panel.waitFor({ state: 'hidden' });
+    const help = page.locator('.curve .field-help').first();
+    await help.click();
+    const note = page.locator('.field-help-popover:visible').first();
+    await note.waitFor();
+    const readable = await note.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return (
+            box.left >= 0 &&
+            box.right <= innerWidth &&
+            box.top >= 0 &&
+            box.bottom <= innerHeight &&
+            element.contains(document.elementFromPoint(box.left + 5, box.top + 5))
+        );
+    });
+    if (!readable) fail(name, 'Field help', 'Note is clipped or obscured');
+    await help.press('Escape');
+    await note.waitFor({ state: 'hidden' });
     let visited = 0;
     const stats = await page.$$eval('.sidebar > button[data-stat-name]', (buttons) =>
         buttons.map((button) => button.dataset.statName),

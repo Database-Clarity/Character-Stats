@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { abilitySpec, overrideSpec, type EntitySpec } from '../../core';
-import { duplicateNameNotes, pickedEntry } from './manifestHelpers';
+import { abilitySpec, movementSourceSpec, overrideSpec, type EntitySpec } from '../../core';
+import { duplicateNameNotes, entityManifestTable, pickedEntry } from './manifestHelpers';
+
+describe('entityManifestTable', () => {
+    it('resolves mixed movement identities consistently for lists and Quick Jump', () => {
+        expect(entityManifestTable(movementSourceSpec, { RefType: 'itemCategory' })).toBe(
+            'itemCategory',
+        );
+        expect(entityManifestTable(movementSourceSpec, { RefType: 'equipableItemSet' })).toBe(
+            'equipableItemSet',
+        );
+        expect(entityManifestTable({ ...abilitySpec, role: 'movementClass' }, {})).toBe('class');
+        expect(entityManifestTable(abilitySpec, {})).toBeUndefined();
+    });
+});
 
 describe('pickedEntry', () => {
     const entry = { hash: 123, name: 'Marksman' };

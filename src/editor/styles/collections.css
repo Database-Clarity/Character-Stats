@@ -1,6 +1,6 @@
 .entity-layout {
     display: grid;
-    grid-template-columns: var(--list) minmax(0, 1.2fr) minmax(320px, 0.8fr);
+    grid-template-columns: var(--list) minmax(0, 1fr) clamp(340px, 28vw, 490px);
     height: 100%;
     min-height: 0;
     position: relative;
@@ -44,34 +44,19 @@
     font: inherit;
     min-width: 0;
 }
-/* Editor header: a fixed two-line heading. Line 2 is the hash (XL/L), the context summary (M/S)
-   or the draft status; swapping them never changes the header height (J13). */
+
+/* Longer titles and preview summaries occupy their own lines. */
 .editor-heading,
 .editor-heading.cooldown-group-title {
     display: grid;
     flex: 1 1 auto;
-    grid-template: minmax(36px, auto) / minmax(0, 1fr);
-    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
     min-width: 0;
 }
 .editor-heading > * {
-    grid-area: 1 / 1;
     min-width: 0;
-}
-.editor-heading > .editor-title {
-    align-self: center;
-}
-.editor-heading > :is(.editor-status, .context-summary, .editor-subline) {
-    align-self: end;
-}
-.editor-heading > :is(.editor-status, .context-summary) {
-    margin-left: 36px;
-}
-.editor-heading:has(> .editor-title > strong) > :is(.editor-status, .context-summary) {
-    margin-left: 0;
-}
-.editor-heading:is(.has-status, .cooldown-group-title) > .editor-title {
-    align-self: start;
+    overflow-wrap: anywhere;
 }
 .editor-status {
     display: none;
@@ -85,7 +70,7 @@
     display: block;
 }
 .editor-heading.has-status .identity-hash {
-    visibility: hidden;
+    display: none;
 }
 .editor-subline {
     font-size: var(--text-label-sm);
@@ -119,7 +104,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-/* Long names ellipsize on one line; the buttons beside them never wrap or shrink. */
+
 .editor-header > .list-back,
 .editor-header > .toolbar {
     flex: none;
@@ -134,13 +119,13 @@
     border-bottom: 0;
     min-height: var(--pane-header);
     padding: 6px 8px 6px 10px;
+    flex-wrap: wrap;
+    gap: 4px 6px;
 }
-/* The list title yields to the two add buttons, which never wrap in a 224px pane. */
+
 .list-controls .pane-header > h2 {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 .list-controls .pane-header > .toolbar {
     flex: none;
@@ -149,7 +134,7 @@
 .list-controls > input {
     margin: 0 8px 8px;
     width: calc(100% - 16px);
-    font-size: var(--text-label-sm);
+    font-size: 13px;
 }
 .item-rows {
     flex: 1;
@@ -162,19 +147,28 @@
 }
 .cooldown-group {
     border-bottom: 1px solid var(--line);
-}
-.cooldown-group {
     position: relative;
 }
-/* One 28px header row: ▾ Cooldown 22.96 s · 6 entries ……… [Edit] (D8). */
+
 .cooldown-group > details > summary {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    flex-wrap: wrap;
+    background: var(--surface-panel);
     min-height: var(--row);
-    padding: 2px 8px;
+    padding: 4px 8px;
     cursor: pointer;
     font-size: var(--text-label-sm);
+}
+.cooldown-group > details > summary::before {
+    content: '›' / '';
+    color: var(--text-2);
+    font-size: 16px;
+    line-height: 1;
+}
+.cooldown-group > details[open] > summary::before {
+    transform: rotate(90deg);
 }
 .cooldown-group.has-edit > details > summary {
     padding-right: 56px;
@@ -343,55 +337,44 @@
     border-bottom: 1px solid var(--line);
     min-height: var(--row);
 }
-/* List rows: icon · name … muted type on one 28px line (two 44px lines on touch); no hash. */
-.row-identity {
-    display: flex;
-    flex: 1 1 auto;
+
+/* Keep the distinguishing suffix (often the subclass) visible in every pane. */
+.hash-identity.row-identity {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 1px 9px;
     align-items: center;
-    gap: 6px;
-    min-width: 0;
+    padding-block: 4px;
+    line-height: 17px;
 }
-.row-identity > .identity-icon {
-    flex: none;
+.hash-identity.row-identity > .identity-icon {
+    grid-row: 1 / span 2;
+    width: 24px;
+    height: 24px;
+}
+.row-identity-name,
+.row-identity-type {
+    overflow-wrap: anywhere;
 }
 .row-identity-name {
-    /* The name keeps its width; the type yields first (it shrinks to nothing before the name). */
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--text-label);
+    font-size: 13px;
+    font-weight: 500;
 }
 .row-identity-type {
-    flex: 0 1 auto;
-    min-width: 5ch;
-    max-width: 11ch;
-    margin-left: auto;
-    overflow: hidden;
-    color: var(--text-3);
     font-size: var(--text-caption);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 14px;
+    color: var(--text-2);
 }
-@media (max-width: 1279px) and (pointer: fine) {
-    .row-identity-type {
-        display: none;
-    }
+/* The group heading and tab already identify the type of ability. */
+.cooldown-group .row-identity-type {
+    display: none;
 }
-@media (pointer: coarse) {
-    .row-identity {
-        display: grid;
-        grid-template-columns: 20px minmax(0, 1fr);
-        gap: 0 8px;
-    }
-    .row-identity > .identity-icon {
-        grid-row: 1 / span 2;
-    }
-    .row-identity-type {
-        min-width: 0;
-        max-width: none;
-    }
+.cooldown-group .row-identity-name {
+    grid-row: span 2;
+}
+.row-select .row-status:empty {
+    display: none;
 }
 .list-add {
     padding: 2px 6px;
@@ -595,15 +578,23 @@
 }
 .editor-header {
     justify-content: space-between;
-    height: var(--editor-header);
+    height: auto;
     min-height: var(--editor-header);
     padding-block: 4px;
 }
 .editor-header > div:first-child {
     min-width: 0;
 }
+.editor-header .identity-text > :is(span, small) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 .editor-header .hash-identity {
-    font-size: 13px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.editor-header .identity-hash {
+    font-weight: 400;
 }
 .editor-body {
     padding: 12px;
@@ -763,13 +754,18 @@
     border-bottom: 1px solid var(--border);
     background: var(--surface-subtle);
 }
-.context-control {
+.context-control,
+label.inline.context-control {
     display: grid;
+    min-width: 0;
     grid-template-columns: 112px minmax(0, 1fr);
     align-items: center;
     gap: 8px;
     margin: 0;
-    font-size: var(--text-label-sm);
+    font-size: var(--text-label);
+}
+.context-control select {
+    font-weight: 400;
 }
 .context-control-label {
     color: var(--text);
@@ -796,11 +792,22 @@
 }
 .context-base {
     display: flex;
+    padding: 10px;
+    background: var(--surface-panel);
+    border-left: 2px solid var(--accent);
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    margin: 0 4px 16px;
+    margin: 0 0 10px;
+}
+.context-base .identity-text > span,
+.context-table .identity-text > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.context-table:has(.help) table:not(:has(tbody tr)) {
+    display: none;
 }
 .context-base > strong {
     color: var(--accent);
