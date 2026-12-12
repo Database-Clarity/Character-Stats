@@ -174,21 +174,8 @@ export function CurveEditor({
                     Create curve
                 </button>
             )}
-            {ready && (
-                <CurveModeToggle
-                    segmented={segmented}
-                    round={isRecord(value) ? String(value.Round ?? '') : ''}
-                    roundChanged={
-                        isRecord(value) &&
-                        value.Round !== (isRecord(saved) ? saved.Round : undefined)
-                    }
-                    fieldLabel={spec.label ?? spec.key}
-                    onModeChange={mode}
-                    onRoundChange={setRound}
-                />
-            )}
             <p className="help curve-description sr-only">{fieldHelpText(spec)}</p>
-            {/* Two columns from an 860px card (plot beside the segment table), stacked below. */}
+            {/* Two columns from a 760px card (plot beside the segment table), stacked below. */}
             <div className="curve-layout" data-curve-path={path}>
                 <div className="curve-layout-grid">
                     <div className="curve-plot-col">
@@ -208,6 +195,20 @@ export function CurveEditor({
                         />
                     </div>
                     <div className="curve-edit-col">
+                        {ready && (
+                            <CurveModeToggle
+                                segmented={segmented}
+                                round={isRecord(value) ? String(value.Round ?? '') : ''}
+                                roundChanged={
+                                    isRecord(value) &&
+                                    value.Round !== (isRecord(saved) ? saved.Round : undefined)
+                                }
+                                fieldLabel={spec.label ?? spec.key}
+                                onModeChange={mode}
+                                onRoundChange={setRound}
+                            />
+                        )}
+
                         {segmented ? (
                             <SegmentList
                                 file={file}

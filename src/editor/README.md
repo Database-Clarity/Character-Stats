@@ -119,9 +119,10 @@ name`, rendered only while the name differs from the manifest) take their own fu
 - `CurveEditor` uses core expansion/validation; converting Values to Segments
   preserves every expanded value exactly and verifies equality before applying. Saved samples
   always feed the plot (the y-axis is the union of working and saved); the overlay is drawn once
-  the curve differs, with a legend **Saved** toggle. From an 860px card (`.curve-layout` container)
-  the plot sits beside `SegmentList`. Segment rows (`SegmentRow`) are one grid line plus a value
-  sub-line; contiguous segments share one boundary edited through `BoundaryInput`, which commits
+  the curve differs, with a legend **Saved** toggle. From a 760px card (`.curve-layout` container)
+  the plot shares the available width with the format toolbar and `SegmentList`. Segment rows
+  (`SegmentRow`) align the stat range with its endpoint values. Use **Split segment** to divide
+  a covered range. **Add segment** appears for uncovered ranges. Contiguous segments share one boundary edited through `BoundaryInput`, which commits
   only on Enter, Tab or blur (`boundaryDraft`), reports its draft x as a ghost line and its error to
   the reserved status line. `curveBoundaries.ts` holds the tested rules: `boundaryLimits` by
   neighbour type, `moveBoundary`/`moveStart` (Linear shrink interpolates on the existing line,
@@ -130,8 +131,8 @@ name`, rendered only while the name differs from the manifest) take their own fu
   `convertCurve` reuses the previous or saved curve, with its rounding, when it expands to the
   same values, so switching back without edits leaves no change.
   `CurvePlot` is an SVG plot with x/y crosshair, saved overlay (with hover delta),
-  drag-to-zoom on the X-axis, a one-line legend of text toggles (`aria-pressed`) with a reserved
-  view-state slot, **Reset zoom**, a **View ▾** popover of text buttons, a typed `x → y` sample
+  drag-to-zoom on the X-axis, a wrapping legend of text toggles (`aria-pressed`) with a reserved
+  view-state slot, **Reset zoom**, a **View ▾** panel of text buttons, a typed `x → y` sample
   readout on fine pointers (a 44px slider on coarse pointers, ←/→ scrub while the plot is focused),
   a ghost line for boundary drafts, and an **Enlarge**
   modal (`curvePlotView.ts` holds the pure zoom/pan/squish/tick-adaptation helpers).
@@ -298,8 +299,8 @@ name`, rendered only while the name differs from the manifest) take their own fu
   boundaries rather than truncating. The scroll observer watches the nearest scrolling ancestor
   (`scrollingAncestor` in `EditorPrimitives.tsx`), because in layout class S the whole workspace
   scrolls instead of `.long-content`.
-- `CurvePlot` keeps its frame fixed: View settings open in a popover over the plot, **Reset zoom** and
-  **Clear default** always render (disabled when unavailable), the legend is one clipped line, the
+- `CurvePlot` keeps View settings in the plot column below the legend, **Reset zoom** and
+  **Clear default** always render (disabled when unavailable), the legend wraps, the
   sample readout is a fixed grid, the value axis always includes saved values and the y gutter is
   sized from the whole domain. `CurveEditor` reports coverage or the first issue in a reserved status
   line; `LocaleTextField` does the same for placeholders.

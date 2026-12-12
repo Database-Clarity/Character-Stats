@@ -36,6 +36,7 @@ const args = Object.fromEntries(
 );
 const base = args.base || 'http://localhost:5190/editor/';
 const VIEWPORTS = {
+    wide: { width: 1906, height: 1006, touch: false },
     xl: { width: 1440, height: 900, touch: false },
     l: { width: 1024, height: 768, touch: false },
     m: { width: 820, height: 1180, touch: true },
@@ -196,10 +197,11 @@ async function checks(page, viewport, where, touch) {
                 const hit = element.classList.contains('field-help')
                     ? box.width + 28
                     : Math.min(box.width, box.height);
-                const minHit = element.closest('.reference-chip') ||
+                const minHit =
+                    element.closest('.reference-chip') ||
                     element.classList.contains('context-summary')
-                    ? 27.5
-                    : 31.5;
+                        ? 27.5
+                        : 31.5;
                 if (hit < minHit)
                     small.push(
                         `${element.tagName.toLowerCase()}.${String(element.className).split(' ')[0]} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 24)}" ${Math.round(box.width)}×${Math.round(box.height)}`,
@@ -268,6 +270,25 @@ for (const name of names) {
     );
     const withoutManifest = page.getByRole('button', { name: 'Continue without manifest' });
     if (await withoutManifest.isVisible().catch(() => false)) await withoutManifest.click();
+    // The closed chart passed checks even when View opened behind the outline rail.
+    const plot = page.locator('.curve-plot-col').first();
+    const view = plot.getByRole('button', { name: /plot view settings/ });
+    await view.click();
+    const panel = plot.locator('.plot-view-panel');
+    await panel.waitFor();
+    const clippedSettings = await plot.evaluate((column) => {
+        const bounds = column.getBoundingClientRect();
+        return [...column.querySelectorAll('.plot-legend, .plot-controls, button, input')]
+            .filter((element) => {
+                const box = element.getBoundingClientRect();
+                return box.width && (box.left < bounds.left - 1 || box.right > bounds.right + 1);
+            })
+            .map((element) => element.getAttribute('aria-label') || element.textContent);
+    });
+    if (clippedSettings.length) fail(name, 'Plot settings', clippedSettings.join(', '));
+    if (screenshots) await shot(page, `${name}-plot-settings`);
+    await view.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
     let visited = 0;
     const stats = await page.$$eval('.sidebar > button[data-stat-name]', (buttons) =>
         buttons.map((button) => button.dataset.statName),

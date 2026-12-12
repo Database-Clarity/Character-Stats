@@ -1041,42 +1041,6 @@
     .rt-status .status-text-button {
         min-height: var(--hit) !important;
     }
-    /* Segment type: "Expression" in 16px touch text needs about 112px. */
-    .segment-line {
-        grid-template-columns:
-            2ch minmax(112px, 136px) minmax(6ch, 8ch) auto minmax(6ch, 8ch)
-            minmax(var(--hit), 1fr);
-    }
-}
-
-/* A narrow curve card (320px phones): # · type · ⋯ on the first line, From – To under the type,
-   so no segment control is pushed past the card edge. */
-@container curve (max-width: 299px) {
-    .segment-line {
-        grid-template-columns: 2ch minmax(0, 1fr) auto minmax(0, 1fr) var(--hit);
-        grid-template-areas:
-            'index type type type menu'
-            '. from sep to .';
-        row-gap: 4px;
-    }
-    .segment-line > .segment-index {
-        grid-area: index;
-    }
-    .segment-line > select {
-        grid-area: type;
-    }
-    .segment-line > .segment-bound:nth-child(3) {
-        grid-area: from;
-    }
-    .segment-line > .segment-bound-sep {
-        grid-area: sep;
-    }
-    .segment-line > .segment-bound:nth-child(5) {
-        grid-area: to;
-    }
-    .segment-line > .item-menu {
-        grid-area: menu;
-    }
 }
 
 /* Menus are portaled out of independently scrolling panes. */

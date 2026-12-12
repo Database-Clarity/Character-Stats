@@ -89,9 +89,7 @@ export function BoundaryInput({
 }
 
 /**
- * One compact segment: `# | Type | From | To | ⋯` on one grid line and the value editor on a
- * full-width sub-line (Constant value, an auto-height Expression, `y a → b` for a two-point
- * Linear, or a compact points table). Boundaries are edited through `BoundaryInput`; the first
+ * Segment type, stat range and corresponding values. Boundaries are edited through `BoundaryInput`; the first
  * and last Linear point x are those boundaries, so only interior x are typed in the table.
  */
 export default function SegmentRow({
@@ -162,8 +160,8 @@ export default function SegmentRow({
     return (
         <div className="curve-segment" data-segment={index}>
             <div className="segment-line">
-                <span className="segment-index mono" aria-hidden="true">
-                    {index + 1}
+                <span className="segment-index" aria-hidden="true">
+                    Segment {index + 1}
                 </span>
                 <select
                     aria-label={`${name} type`}
@@ -188,23 +186,26 @@ export default function SegmentRow({
                     </option>
                     <option>Expression</option>
                 </select>
+                {canRemove && (
+                    <ItemMenu
+                        label={`${name} actions`}
+                        actions={[
+                            {
+                                label: 'Remove segment',
+                                danger: true,
+                                onSelect: onRemove,
+                            },
+                        ]}
+                    />
+                )}
+            </div>
+            <div className="segment-field">
+                <span>Stat range</span>
                 <span className="segment-bound">{from}</span>
                 <span className="segment-bound-sep muted" aria-hidden="true">
                     –
                 </span>
                 <span className="segment-bound">{to}</span>
-                <ItemMenu
-                    label={`${name} actions`}
-                    actions={[
-                        { label: 'Split segment', disabled: !onSplit, onSelect: () => onSplit?.() },
-                        {
-                            label: 'Remove segment',
-                            danger: true,
-                            disabled: !canRemove,
-                            onSelect: onRemove,
-                        },
-                    ]}
-                />
             </div>
             <div className="segment-value">
                 {segment.Type === 'Constant' && (
@@ -218,6 +219,7 @@ export default function SegmentRow({
                 {segment.Type === 'Expression' && (
                     <AutoResizeTextarea
                         className="mono segment-expression"
+                        placeholder="Expression"
                         rows={1}
                         spellCheck={false}
                         data-changed={changed.has('Expression') || undefined}
@@ -230,7 +232,7 @@ export default function SegmentRow({
                 )}
                 {segment.Type === 'Linear' && segment.Points.length === 2 && (
                     <span className="segment-field segment-linear-pair">
-                        <span>y</span>
+                        <span>Values</span>
                         {valueInput('start value', segment.Points[0]![1], 'Points.0.y', (y) =>
                             setPoint(0, 1, y),
                         )}
@@ -329,6 +331,11 @@ export default function SegmentRow({
                             <span className="muted">No integer stat fits between these points</span>
                         )}
                     </span>
+                )}
+                {onSplit && (
+                    <button type="button" aria-label={`${name} split segment`} onClick={onSplit}>
+                        Split segment
+                    </button>
                 )}
             </div>
             {conversion && (
