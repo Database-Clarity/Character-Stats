@@ -54,6 +54,10 @@
     background: var(--surface-selected);
     color: var(--accent);
 }
+/* The empty choice ("Any …") is the absence of a restriction, so it is not marked as a pick. */
+.segment[data-checked][data-empty] > span {
+    color: var(--text);
+}
 .segment:has(> input:focus-visible) {
     outline: 2px solid var(--info);
     outline-offset: -2px;
@@ -273,34 +277,43 @@
     font-size: var(--text-label-sm);
 }
 
-/* Row tables: every objectArray (Rules, Effects). A rule is three fixed lines: the selector
-   line, then PvE and PvP across one column per value. Row height never changes from typing (Z1).
-   Cells use 12px mono so a full 12-character value (0.6910167818) and the clear slot fit (V1)
-   even in the 416px editor at 1024px; narrower containers transpose the matrix (PvE | PvP cells,
-   labels once in the sticky header), and phones under 346px stack each value's cells. */
+/* Row tables: every objectArray (Rules, Effects). A row is a card of two bands: what it matches
+   (the selector line, on a raised strip) and what it sets (the value matrix with its column names
+   directly above the PvE and PvP cells, then labelled lines for arrays). Row height never changes
+   from typing (Z1). Cells use 12px mono so a full 12-character value (0.6910167818) and the clear
+   slot fit (V1) even in the 416px editor at 1024px, and stop growing at 148px so a wide pane does
+   not spread the values apart. Narrower containers transpose the matrix (a PvE | PvP pair of
+   cells under each value's name), and phones under 346px stack each value's cells. */
 .row-table {
     --rt-gap: 3px;
     --rt-index: 40px;
     --rt-cell: calc(87px + var(--clear-slot) + 6px);
+    --rt-cell-max: 148px;
     --rt-label: calc(var(--rt-label-ch) * 7px + 4px);
+    --rt-line-label: 112px;
+    --rt-pad-start: 8px;
+    --rt-pad-end: 6px;
     container-type: inline-size;
     min-width: 0;
     margin: 4px 0 8px;
 }
+/* In an item form the table title starts where the field labels do (their 4px inset). */
+.entity-form .row-table {
+    --rt-pad-start-head: 4px;
+}
+/* Title · + Row · status on one line: the add button stays beside the title, the status takes
+   the rest and leaves the right gutter to the field's revert button. */
 .rt-head {
     position: sticky;
     top: 0;
     z-index: var(--layer-sticky);
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr);
     column-gap: 10px;
-    grid-template-areas:
-        'title status add'
-        'cols cols cols'
-        'leaves leaves leaves';
+    grid-template-areas: 'title add status';
     align-items: center;
-    margin: 0 -4px;
-    padding: 4px 4px 0;
+    margin: 0 0 6px;
+    padding: 4px var(--rt-pad-end-head, 0px) 4px var(--rt-pad-start-head, 0px);
     border-bottom: 1px solid var(--line-strong);
     background: var(--panel);
 }
@@ -319,52 +332,13 @@
     font-size: var(--text-label-sm);
 }
 .rt-title > .field-help-root,
-.rt-column,
+.rt-col-label,
 .rt-line-label {
     position: relative;
 }
-/* The field's revert button sits in the right gutter of the title line when the table changed. */
 .rt-add {
     grid-area: add;
-    margin-right: var(--revert-gutter);
-    font-size: var(--text-label-sm);
-}
-/* Column names take up to two balanced lines; the height is the same for one or two lines. */
-.rt-columns {
-    grid-area: cols;
-    display: grid;
-    grid-template-columns: var(--rt-label) repeat(var(--rt-cols), minmax(var(--rt-cell), 1fr));
-    gap: var(--rt-gap);
-    align-items: end;
-    min-height: 30px;
-    padding-bottom: 2px;
-    color: var(--text-2);
-    font-size: var(--text-label-sm);
-}
-.rt-column {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    padding-right: max(0px, calc(8px - var(--rt-gap)));
-}
-.rt-column-name {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    line-height: 15px;
-    text-wrap: balance;
-}
-.rt-column > .field-help-root {
-    flex: none;
-}
-.rt-leaf-head {
-    grid-area: leaves;
-    display: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 var(--rt-gap);
-    align-items: center;
-    height: 20px;
-    color: var(--text-2);
+    margin: 0;
     font-size: var(--text-label-sm);
 }
 .rt-status {
@@ -374,6 +348,7 @@
     gap: 8px;
     min-width: 0;
     height: var(--status-line);
+    padding-right: var(--revert-gutter);
     font-size: var(--text-label-sm);
 }
 .rt-status-text {
@@ -403,11 +378,14 @@
 .rt-row {
     position: relative;
     display: grid;
-    gap: 5px;
-    margin-left: -2px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--line);
-    border-left: 2px solid transparent;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 0 0 6px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-left-width: 2px;
+    border-right-width: var(--rt-edge-end, 1px);
+    border-radius: var(--rt-radius, 3px);
 }
 .rt-row[data-invalid] {
     border-left-color: var(--error);
@@ -415,20 +393,58 @@
 .rt-row[data-added]:not([data-invalid]) {
     border-left-color: var(--status-added);
 }
-/* The index menu and the selectors share one flex line; narrow tables wrap the selectors after the
-   first (Ability on the index line, Subclass and Super split the next line). */
+.rt-row-broken {
+    justify-items: start;
+    gap: 6px;
+    padding: 6px var(--rt-pad-end) 6px var(--rt-pad-start);
+}
+.rt-row-broken > p {
+    margin: 0;
+}
+/* Band A, the condition: the index menu and the selectors share one flex line on a raised strip;
+   narrow tables wrap the selectors after the first (Ability on the index line, Subclass and Super
+   split the next line). */
 .rt-selector-line {
+    --rt-when: 0px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--rt-gap);
     min-width: 0;
+    padding: 4px var(--rt-pad-end) 4px calc(var(--rt-pad-start) - 2px);
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--rt-band-radius, 2px 2px 0 0);
+    background: var(--surface-raised);
+}
+.rt-selector-line:last-child {
+    border-bottom: 0;
+    border-radius: var(--rt-band-radius, 2px);
 }
 .rt-selector-line > .item-menu {
     flex: none;
+    align-self: flex-start;
 }
+/* "When" introduces selectors that come from a match object; plain selectors have no caption. */
+.rt-selector-line.has-when {
+    --rt-when: calc(34px + var(--rt-gap));
+}
+.rt-when {
+    flex: none;
+    align-self: flex-start;
+    width: 34px;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+    line-height: var(--control);
+}
+/* The selectors wrap inside their own box, so a second line starts under the first selector
+   and not under the index. Narrow tables (below) drop the box to use the whole line. */
 .rt-selectors {
-    display: contents;
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--rt-gap);
+    min-width: 0;
 }
 .rt-index {
     width: var(--rt-index);
@@ -470,37 +486,65 @@
 .rt-selector:has(> .segmented-choice) {
     flex: 1 1 auto;
 }
-.rt-selector-line > .item-menu {
-    align-self: flex-start;
-}
 .rt-selector > select,
 .rt-selector > input {
     width: 100%;
 }
+/* Band B, the effect. Row 1 names each value directly above its cells, then one row per
+   activity; a cell is at most 148px wide and the grid packs from the left, so a name always sits
+   exactly over its own cells. */
 .rt-matrix {
     display: grid;
-    grid-template-columns: var(--rt-label) repeat(var(--rt-cols), minmax(var(--rt-cell), 1fr));
+    grid-template-columns:
+        var(--rt-label)
+        repeat(var(--rt-cols), minmax(var(--rt-cell), var(--rt-cell-max)));
+    justify-content: start;
     gap: 2px var(--rt-gap);
     align-items: center;
     min-width: 0;
+    padding: 6px var(--rt-pad-end) 6px var(--rt-pad-start);
 }
 .rt-leaf-label {
     grid-row: var(--nr);
-    grid-column: var(--nc);
-    padding-left: 2px;
+    grid-column: 1;
     color: var(--text-2);
     font-size: var(--text-label-sm);
 }
+/* Value names take up to two balanced lines and sit on the cells, whatever their length. */
 .rt-col-label {
-    display: none;
-    grid-column: 1 / -1;
-    margin-top: 2px;
-    text-align: start;
-    overflow: hidden;
+    grid-row: 1;
+    grid-column: var(--nc);
+    align-self: end;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 16px;
+    padding-right: 2px;
     color: var(--text-2);
     font-size: var(--text-label-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 14px;
+}
+.rt-col-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+.rt-col-label > .field-help-root {
+    flex: none;
+}
+/* PvE | PvP over the first pair of cells of a transposed table (row 2 of its grid). */
+.rt-leaf-head {
+    display: none;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--rt-gap);
+    align-items: center;
+    height: 16px;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+    line-height: 16px;
 }
 .rt-cell {
     position: relative;
@@ -527,44 +571,104 @@
         border-color: var(--line);
     }
 }
+/* Effect lines (arrays): a fixed label column, so every line's values start at the same x and
+   the labels start where the matrix labels do. */
 .rt-line {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: var(--rt-line-label) minmax(0, 1fr);
+    align-items: start;
     gap: 4px 8px;
     min-width: 0;
-    padding-left: 4px;
+    padding: 6px var(--rt-pad-end) 6px var(--rt-pad-start);
+}
+.rt-matrix + .rt-line,
+.rt-line + .rt-line {
+    padding-top: 0;
 }
 .rt-line-label {
     display: inline-flex;
-    flex: 0 0 auto;
     align-items: center;
     gap: 4px;
-    min-width: 12ch;
+    min-width: 0;
+    min-height: var(--control);
     color: var(--text-2);
     font-size: var(--text-label-sm);
 }
 .rt-line-field {
     display: block;
 }
+.rt-line .number-array-compact .array-element > .stepped-number-input {
+    width: var(--w-value);
+}
+.rt-line .array-index {
+    flex: none;
+    min-width: 2ch;
+    color: var(--text-3);
+}
+.rt-line .array-actions > button {
+    height: 24px;
+    min-height: 24px;
+    padding: 0 6px;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 11px;
+    line-height: 16px;
+}
+.rt-line .array-actions > button:hover:not(:disabled) {
+    color: var(--text);
+}
 .rt-empty {
     padding: 12px 4px;
+}
+/* A line narrower than its label column plus one value cell stacks the label above the values. */
+@container (max-width: 279px) {
+    .rt-line {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .rt-line-label {
+        min-height: 16px;
+    }
 }
 /* Narrow tables: the first selector shares the index line, the others split the next line. */
 @container (max-width: 459px) {
     .rt-selector-line {
         flex-wrap: wrap;
     }
+    .rt-selectors {
+        display: contents;
+    }
     .rt-selector:first-of-type,
     .rt-selector:first-of-type:has(> select) {
         flex: 1 1
             max(
-                calc(100% - var(--rt-index) - var(--rt-gap)),
+                calc(100% - var(--rt-index) - var(--rt-gap) - var(--rt-when)),
                 calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale))
             );
     }
     .rt-selector:not(:first-of-type) {
+        flex: 1 1
+            max(calc(50% - var(--rt-gap)), calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale)));
+    }
+}
+/* Three selectors (Ability · Subclass · Super) run out of room sooner than two: up to 640px (a
+   1440px window with the context panel docked) the third would wrap alone at its 19ch, so the
+   same split applies. Two-selector rows (Type · Posture) keep their one line. :where() keeps
+   these at the specificity of the touch rules below, which still win on touch. */
+@container (min-width: 460px) and (max-width: 640px) {
+    .rt-selectors:has(> .rt-selector:nth-child(3)) {
+        display: contents;
+    }
+    :where(.rt-selectors:has(> .rt-selector:nth-child(3))) > .rt-selector:first-of-type,
+    :where(.rt-selectors:has(> .rt-selector:nth-child(3)))
+        > .rt-selector:first-of-type:has(> select) {
+        flex: 1 1
+            max(
+                calc(100% - var(--rt-index) - var(--rt-gap) - var(--rt-when)),
+                calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale))
+            );
+    }
+    :where(.rt-selectors:has(> .rt-selector:nth-child(3))) > .rt-selector:not(:first-of-type) {
         flex: 1 1
             max(calc(50% - var(--rt-gap)), calc((var(--sel-ch, 0) + 6) * 1ch * var(--sel-scale)));
     }
@@ -574,13 +678,16 @@
         .rt-selector-line {
             flex-wrap: wrap;
         }
+        .rt-selectors {
+            display: contents;
+        }
         /* A stored name too long for the index line takes its own full line (V1). Unscaled: one
            13px ch per character of 16px touch text already over-covers the name. */
         .rt-selector:first-of-type,
         .rt-selector:first-of-type:has(> select) {
             flex: 1 1
                 max(
-                    calc(100% - var(--rt-index) - var(--rt-gap)),
+                    calc(100% - var(--rt-index) - var(--rt-gap) - var(--rt-when)),
                     calc((var(--sel-ch, 0) + 8) * 1ch)
                 );
         }
@@ -594,90 +701,107 @@
     }
 }
 /* Too narrow for one column per value: transpose to one line per value with PvE | PvP cells, so
-   every stored value still shows all of its characters (V1). The PvE | PvP labels move into the
-   sticky header. Thresholds follow the column count. */
-@container (max-width: 142px) {
-    .rt-head[data-cols='1'] .rt-columns {
-        display: none;
-    }
-    .rt-head[data-cols='1'] .rt-leaf-head {
-        display: grid;
-    }
+   every stored value still shows all of its characters (V1). Each value's name sits above its
+   pair of cells, and the PvE | PvP labels sit once above the first pair. Thresholds follow the
+   column count (label + cells + gaps, plus the 17px of card border and band padding). */
+@container (max-width: 159px) {
     .rt-rows[data-cols='1'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: stretch;
+    }
+    .rt-rows[data-cols='1'] .rt-leaf-head {
+        display: grid;
     }
     .rt-rows[data-cols='1'] .rt-leaf-label {
         display: none;
     }
     .rt-rows[data-cols='1'] .rt-col-label {
-        display: block;
         grid-row: var(--tr);
+        grid-column: 1 / -1;
+        align-self: start;
+        margin-top: 10px;
+        font-size: var(--text-label);
+    }
+    .rt-rows[data-cols='1'] .rt-col-first {
+        margin-top: 0;
     }
     .rt-rows[data-cols='1'] .rt-cell {
         grid-row: var(--tr);
         grid-column: var(--tc);
     }
 }
-@container (max-width: 258px) {
-    .rt-head[data-cols='2'] .rt-columns {
-        display: none;
-    }
-    .rt-head[data-cols='2'] .rt-leaf-head {
-        display: grid;
-    }
+@container (max-width: 275px) {
     .rt-rows[data-cols='2'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: stretch;
+    }
+    .rt-rows[data-cols='2'] .rt-leaf-head {
+        display: grid;
     }
     .rt-rows[data-cols='2'] .rt-leaf-label {
         display: none;
     }
     .rt-rows[data-cols='2'] .rt-col-label {
-        display: block;
         grid-row: var(--tr);
+        grid-column: 1 / -1;
+        align-self: start;
+        margin-top: 10px;
+        font-size: var(--text-label);
+    }
+    .rt-rows[data-cols='2'] .rt-col-first {
+        margin-top: 0;
     }
     .rt-rows[data-cols='2'] .rt-cell {
         grid-row: var(--tr);
         grid-column: var(--tc);
     }
 }
-@container (max-width: 374px) {
-    .rt-head[data-cols='3'] .rt-columns {
-        display: none;
-    }
-    .rt-head[data-cols='3'] .rt-leaf-head {
-        display: grid;
-    }
+@container (max-width: 391px) {
     .rt-rows[data-cols='3'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: stretch;
+    }
+    .rt-rows[data-cols='3'] .rt-leaf-head {
+        display: grid;
     }
     .rt-rows[data-cols='3'] .rt-leaf-label {
         display: none;
     }
     .rt-rows[data-cols='3'] .rt-col-label {
-        display: block;
         grid-row: var(--tr);
+        grid-column: 1 / -1;
+        align-self: start;
+        margin-top: 10px;
+        font-size: var(--text-label);
+    }
+    .rt-rows[data-cols='3'] .rt-col-first {
+        margin-top: 0;
     }
     .rt-rows[data-cols='3'] .rt-cell {
         grid-row: var(--tr);
         grid-column: var(--tc);
     }
 }
-@container (max-width: 490px) {
-    .rt-head[data-cols='4'] .rt-columns {
-        display: none;
-    }
-    .rt-head[data-cols='4'] .rt-leaf-head {
-        display: grid;
-    }
+@container (max-width: 507px) {
     .rt-rows[data-cols='4'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: stretch;
+    }
+    .rt-rows[data-cols='4'] .rt-leaf-head {
+        display: grid;
     }
     .rt-rows[data-cols='4'] .rt-leaf-label {
         display: none;
     }
     .rt-rows[data-cols='4'] .rt-col-label {
-        display: block;
         grid-row: var(--tr);
+        grid-column: 1 / -1;
+        align-self: start;
+        margin-top: 10px;
+        font-size: var(--text-label);
+    }
+    .rt-rows[data-cols='4'] .rt-col-first {
+        margin-top: 0;
     }
     .rt-rows[data-cols='4'] .rt-cell {
         grid-row: var(--tr);
@@ -685,88 +809,104 @@
     }
 }
 @media (pointer: coarse) {
-    @container (max-width: 194px) {
-        .rt-head[data-cols='1'] .rt-columns {
-            display: none;
-        }
-        .rt-head[data-cols='1'] .rt-leaf-head {
-            display: grid;
-        }
+    @container (max-width: 216px) {
         .rt-rows[data-cols='1'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            justify-content: stretch;
+        }
+        .rt-rows[data-cols='1'] .rt-leaf-head {
+            display: grid;
         }
         .rt-rows[data-cols='1'] .rt-leaf-label {
             display: none;
         }
         .rt-rows[data-cols='1'] .rt-col-label {
-            display: block;
             grid-row: var(--tr);
+            grid-column: 1 / -1;
+            align-self: start;
+            margin-top: 10px;
+            font-size: var(--text-label);
+        }
+        .rt-rows[data-cols='1'] .rt-col-first {
+            margin-top: 0;
         }
         .rt-rows[data-cols='1'] .rt-cell {
             grid-row: var(--tr);
             grid-column: var(--tc);
         }
     }
-    @container (max-width: 362px) {
-        .rt-head[data-cols='2'] .rt-columns {
-            display: none;
-        }
-        .rt-head[data-cols='2'] .rt-leaf-head {
-            display: grid;
-        }
+    @container (max-width: 384px) {
         .rt-rows[data-cols='2'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            justify-content: stretch;
+        }
+        .rt-rows[data-cols='2'] .rt-leaf-head {
+            display: grid;
         }
         .rt-rows[data-cols='2'] .rt-leaf-label {
             display: none;
         }
         .rt-rows[data-cols='2'] .rt-col-label {
-            display: block;
             grid-row: var(--tr);
+            grid-column: 1 / -1;
+            align-self: start;
+            margin-top: 10px;
+            font-size: var(--text-label);
+        }
+        .rt-rows[data-cols='2'] .rt-col-first {
+            margin-top: 0;
         }
         .rt-rows[data-cols='2'] .rt-cell {
             grid-row: var(--tr);
             grid-column: var(--tc);
         }
     }
-    @container (max-width: 530px) {
-        .rt-head[data-cols='3'] .rt-columns {
-            display: none;
-        }
-        .rt-head[data-cols='3'] .rt-leaf-head {
-            display: grid;
-        }
+    @container (max-width: 552px) {
         .rt-rows[data-cols='3'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            justify-content: stretch;
+        }
+        .rt-rows[data-cols='3'] .rt-leaf-head {
+            display: grid;
         }
         .rt-rows[data-cols='3'] .rt-leaf-label {
             display: none;
         }
         .rt-rows[data-cols='3'] .rt-col-label {
-            display: block;
             grid-row: var(--tr);
+            grid-column: 1 / -1;
+            align-self: start;
+            margin-top: 10px;
+            font-size: var(--text-label);
+        }
+        .rt-rows[data-cols='3'] .rt-col-first {
+            margin-top: 0;
         }
         .rt-rows[data-cols='3'] .rt-cell {
             grid-row: var(--tr);
             grid-column: var(--tc);
         }
     }
-    @container (max-width: 698px) {
-        .rt-head[data-cols='4'] .rt-columns {
-            display: none;
-        }
-        .rt-head[data-cols='4'] .rt-leaf-head {
-            display: grid;
-        }
+    @container (max-width: 720px) {
         .rt-rows[data-cols='4'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            justify-content: stretch;
+        }
+        .rt-rows[data-cols='4'] .rt-leaf-head {
+            display: grid;
         }
         .rt-rows[data-cols='4'] .rt-leaf-label {
             display: none;
         }
         .rt-rows[data-cols='4'] .rt-col-label {
-            display: block;
             grid-row: var(--tr);
+            grid-column: 1 / -1;
+            align-self: start;
+            margin-top: 10px;
+            font-size: var(--text-label);
+        }
+        .rt-rows[data-cols='4'] .rt-col-first {
+            margin-top: 0;
         }
         .rt-rows[data-cols='4'] .rt-cell {
             grid-row: var(--tr);
@@ -774,10 +914,11 @@
         }
     }
 }
-/* Phones under 346px (two 12-character cells plus clear slots no longer fit side by side): each
-   value is a label line followed by full-width PvE and PvP cells with a 32px inline label. */
-@container (max-width: 231px) {
-    .rt-head:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
+/* Phones under 346px of band (two 12-character cells plus clear slots no longer fit side by
+   side): each value is a label line followed by full-width PvE and PvP cells with a 32px inline
+   label. */
+@container (max-width: 248px) {
+    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
         display: none;
     }
     .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-matrix {
@@ -795,8 +936,8 @@
     }
 }
 @media (pointer: coarse) {
-    @container (max-width: 345px) {
-        .rt-head:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
+    @container (max-width: 367px) {
+        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
             display: none;
         }
         .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-matrix {
@@ -817,7 +958,7 @@
 
 /* Even the empty selector needs room for its full prompt on small touch screens. */
 @media (pointer: coarse) {
-    @container (max-width:345px) {
+    @container (max-width: 367px) {
         .rt-selector:not(:first-of-type) {
             flex-basis: 100%;
         }

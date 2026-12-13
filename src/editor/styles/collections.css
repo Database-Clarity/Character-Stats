@@ -692,7 +692,7 @@
     background: var(--surface-inset);
 }
 .context-body {
-    padding: 12px 8px;
+    padding: 12px;
     flex: 1;
 }
 .context-body-with-group {
@@ -769,9 +769,57 @@ label.inline.context-control {
 }
 .context-control-label {
     color: var(--text);
+    font-weight: 500;
 }
 .pinned-controls .help {
     margin: 4px 0 0;
+}
+/* The pinned controls reserve the same scrollbar gutter as the scrolling body under them, so
+   both end on one right edge whether or not that body shows a scrollbar. */
+.context .pinned-controls {
+    container-type: inline-size;
+    overflow: hidden;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+}
+/* Stat slider as one context row: 112px label (with its ⓘ) · slider · 56px number. */
+.context-control.stat-control > label,
+.context-control .stat-control-label > label {
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-label);
+    overflow-wrap: anywhere;
+}
+.stat-control-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+.context-control .slider-input {
+    gap: 8px;
+    min-width: 0;
+}
+.context-control .slider-input > input[type='range'] {
+    flex: 1;
+    min-width: 0;
+}
+.context-control .slider-input > .stepped-number-input {
+    width: 56px;
+}
+/* 56px still fits "200": the 18px steppers sit in a 22px right pad (no steppers on touch). */
+.context-control .slider-input > .stepped-number-input > input[type='number'] {
+    padding-right: 22px;
+    padding-left: 4px;
+}
+/* Very narrow sheets: label above its control so nothing clips. */
+@container (max-width: 259px) {
+    .context-control,
+    label.inline.context-control {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
 }
 .stat-control > label {
     font-size: var(--text-label-sm);
@@ -790,16 +838,47 @@ label.inline.context-control {
 .slider-input > .stepped-number-input > input[type='number'] {
     text-align: center;
 }
+/* Result card: name and caption left, the computed cooldown right. The accent rule marks the
+   selection; the value itself is computed data, so it stays neutral text. */
 .context-base {
-    display: flex;
-    padding: 10px;
-    background: var(--surface-panel);
-    border-left: 2px solid var(--accent);
-    flex-wrap: wrap;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px;
-    margin: 0 0 10px;
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    border-left: 2px solid var(--accent);
+    background: var(--surface-panel);
+}
+.context-base-text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+.context-base .hash-identity {
+    min-width: 0;
+}
+.context-base .identity-text > span {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+}
+/* The editor header already shows the hash and type line. */
+.context-base .identity-hash {
+    display: none;
+}
+.context-base-caption {
+    color: var(--text-2);
+    font-size: var(--text-caption);
+    line-height: 14px;
+}
+.context-base-value {
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 24px;
+    white-space: nowrap;
 }
 .context-base .identity-text > span,
 .context-table .identity-text > span {
@@ -809,12 +888,35 @@ label.inline.context-control {
 .context-table:has(.help) table:not(:has(tbody tr)) {
     display: none;
 }
-.context-base > strong {
-    color: var(--accent);
-    font-size: 16px;
+/* Single ability / override effects: a plain heading over the table, or one muted line. */
+.context-section-heading {
+    margin: 0 0 4px;
+    color: var(--text-2);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: 16px;
 }
-.context-base > small {
-    width: 100%;
+.context-empty {
+    margin: 0;
+    font-size: var(--text-label-sm);
+}
+.context-effects-table {
+    table-layout: auto;
+}
+.context-effects-table th[scope='row'] {
+    min-width: 0;
+}
+/* Base · With · Δ: right-aligned tabular numbers so decimal points line up. */
+.context-effects-table .context-num {
+    width: 1%;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+/* Hashes stay in each row's title; the visible table shows names only, at every width. */
+.context-table .identity-hash {
+    display: none;
 }
 .context .collapse-body {
     padding: 4px;
@@ -1034,4 +1136,122 @@ th {
     color: var(--info);
     font-size: var(--text-caption);
     white-space: nowrap;
+}
+
+/* Speed preview refinements. The base movement rules live in styles.css, which loads after this
+   sheet, so these are scoped under .movement-context to take precedence. */
+.movement-context .movement-summary-baseline {
+    visibility: hidden;
+}
+.movement-context .movement-summary-baseline[data-visible] {
+    visibility: visible;
+}
+/* Every delta slot stays reserved (a hidden non-breaking space when there is no change). */
+.movement-context .movement-delta {
+    line-height: 12px;
+}
+.movement-context .movement-cell-value {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.movement-context .movement-source-group > legend {
+    width: 100%;
+    padding: 8px 0 4px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+.movement-context .movement-source-list {
+    container-type: inline-size;
+}
+/* One row per source: icon and name left, its inline controls right. The hash is in the title. */
+.movement-context .movement-source {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 8px;
+    min-height: var(--hit);
+    padding: 0;
+}
+/* "None" reads at the size of the source names beside it. */
+.movement-context .movement-source-none {
+    min-height: var(--hit);
+    padding: 0;
+    font-size: var(--text-label);
+}
+.movement-context .movement-source-toggle {
+    min-height: var(--hit);
+}
+.movement-context .movement-source .hash-identity {
+    min-width: 0;
+}
+.movement-context .movement-source .identity-text > span {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+.movement-context .movement-source .identity-hash {
+    display: none;
+}
+.movement-context .movement-source-controls {
+    justify-content: flex-end;
+    gap: 4px 10px;
+    min-height: 0;
+    margin-left: 0;
+    overflow: visible;
+}
+.movement-context .movement-pieces {
+    gap: 4px;
+    color: var(--text-2);
+    white-space: nowrap;
+}
+.movement-context .movement-pieces > input {
+    flex: none;
+    width: 44px;
+    padding: 0 4px;
+    text-align: center;
+}
+.movement-pieces-required {
+    font-variant-numeric: tabular-nums;
+}
+.movement-context .movement-boosted {
+    margin: 0;
+    white-space: nowrap;
+}
+@container (max-width: 259px) {
+    .movement-context .movement-source {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .movement-context .movement-source-controls {
+        justify-content: flex-start;
+        margin-left: 21px;
+    }
+}
+/* Touch: every control in the cooldown context and speed preview gets a full hit target. */
+@media (pointer: coarse) {
+    .movement-context .movement-stack-options > button {
+        min-width: var(--control-sm);
+        min-height: var(--control-sm);
+        padding: 0 6px;
+        font-size: 13px;
+    }
+    .movement-context .movement-boosted,
+    .movement-context .movement-source-toggle,
+    .movement-context .movement-source-none {
+        min-height: var(--hit);
+    }
+    .movement-context .movement-source-controls {
+        padding: 2px 0;
+    }
+    .context-control .slider-input > input[type='range'] {
+        min-height: var(--hit);
+    }
+    .context-control .slider-input > .stepped-number-input > input[type='number'] {
+        padding: 0 4px;
+    }
 }

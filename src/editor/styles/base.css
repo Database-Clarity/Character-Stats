@@ -70,7 +70,13 @@
     --editor-header: 48px;
     --rail: 156px;
     --list: clamp(256px, 18vw, 320px);
-    --outline-rail: clamp(196px, 14vw, 252px);
+    --outline-rail: 200px;
+    /* Shared column widths: stat index, value cell, number input, field label, form measure. */
+    --w-stat: 44px;
+    --w-value: 104px;
+    --w-num: 132px;
+    --label-col: 184px;
+    --form-measure: 760px;
     --clear-slot: 20px;
     /* Right gutter of a field row and a table header: the revert button lives here. */
     --revert-gutter: 40px;
@@ -195,6 +201,10 @@ textarea {
     resize: vertical;
     line-height: 1.5;
     min-height: 56px;
+}
+/* A changed control: a cyan rule inside its left edge (the field frame marks the row). */
+:is(input, select, textarea)[data-changed] {
+    box-shadow: inset 2px 0 0 var(--info);
 }
 :focus-visible {
     outline: 2px solid var(--info);
@@ -353,8 +363,22 @@ small {
     gap: 4px;
     min-width: 0;
 }
-.primary-actions > .status-chip {
-    margin-left: auto;
+.primary-actions > .status-chip + .status-chip {
+    margin-left: 4px;
+}
+/* Navigation (Validation, Changes) | commit (Save, Publish) | status (manifest, menu). */
+.topbar-divider {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 8px;
+    background: var(--line-strong);
+}
+.topbar > .toolbar {
+    margin-left: 4px;
+}
+.topbar .more-menu {
+    margin-left: 0;
 }
 .source-label {
     color: var(--muted);
@@ -367,13 +391,14 @@ small {
 }
 .quick-jump-button {
     display: flex;
-    flex: 0 1 240px;
+    flex: 0 1 280px;
+    margin-right: auto;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     min-width: 0;
     overflow: hidden;
-    background: transparent;
+    background: var(--surface-inset);
     color: var(--muted);
     white-space: nowrap;
 }
@@ -444,13 +469,13 @@ kbd {
     display: none;
 }
 /* Unavailable actions stay clickable so the reason can be read (no tooltip-only facts, D11).
-   One quiet style for every ReasonButton, primary or not (F19). */
+   One quiet style for every ReasonButton, primary or not (F19); it keeps button framing. */
 button.is-unavailable,
 button.primary.is-unavailable,
 button.is-unavailable:hover:not(:disabled),
 button.primary.is-unavailable:hover:not(:disabled) {
-    border-color: var(--line);
-    background: transparent;
+    border-color: var(--line-strong);
+    background: var(--surface-panel);
     color: var(--text-3);
     opacity: 1;
     cursor: help;
@@ -477,6 +502,10 @@ button.primary.is-unavailable:hover:not(:disabled) {
     width: 22px;
     padding: 0;
     color: var(--muted);
+}
+/* A dead stepper keeps its slot, so the chip never changes width. */
+.status-chip-step:disabled {
+    visibility: hidden;
 }
 .status-chip-label {
     position: relative;
@@ -596,9 +625,11 @@ button.primary.is-unavailable:hover:not(:disabled) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 34px;
-    min-height: 32px;
-    padding: 4px;
+    min-width: var(--control);
+    height: var(--control);
+    min-height: var(--control);
+    padding: 0;
+    border: 1px solid var(--line-strong);
     background: transparent;
 }
 .more-menu-panel {
@@ -774,8 +805,11 @@ button.primary.is-unavailable:hover:not(:disabled) {
 }
 .tab-row-title {
     flex: none;
-    margin-right: 8px;
+    margin-right: 4px;
+    padding-right: 12px;
+    border-right: 1px solid var(--line-strong);
     font-size: 16px;
+    line-height: 20px;
 }
 .tabs {
     display: flex;
@@ -791,11 +825,13 @@ button.primary.is-unavailable:hover:not(:disabled) {
     align-items: center;
     flex: none;
     min-height: 36px;
-    padding: 6px 16px 6px 10px;
+    /* Symmetric, so the selected underline centres on the label. */
+    padding: 0 12px;
     border: 0;
     border-bottom: 2px solid transparent;
     border-radius: 0;
     background: transparent;
+    color: var(--text-2);
     white-space: nowrap;
 }
 .tabs button[aria-selected='true'] {
@@ -807,8 +843,8 @@ button.primary.is-unavailable:hover:not(:disabled) {
 .tabs button[data-changed]::after {
     content: '';
     position: absolute;
-    top: 9px;
-    right: 5px;
+    top: 8px;
+    right: 3px;
     width: 6px;
     height: 6px;
     border-radius: 50%;
@@ -820,6 +856,7 @@ button.primary.is-unavailable:hover:not(:disabled) {
 }
 .tab-row-meta {
     flex: 0 1 auto;
+    color: var(--text-3);
     min-width: 0;
     max-width: 40%;
     overflow: hidden;
@@ -846,4 +883,223 @@ input::placeholder,
 textarea::placeholder {
     color: var(--text-3);
     opacity: 1;
+}
+
+/* Coarse pointers widen the shared stat and value columns; very narrow phones give some back. */
+@media (pointer: coarse) {
+    :root {
+        --w-stat: 56px;
+        --w-value: 132px;
+    }
+}
+@media (max-width: 360px) {
+    :root {
+        --w-stat: 48px;
+    }
+}
+
+/* Manifest icon placeholder: an inset square while loading, a ◇ when the hash has no icon. */
+.manifest-icon-placeholder {
+    background: var(--surface-control);
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    position: relative;
+}
+.manifest-icon-placeholder[data-state='missing']::after {
+    content: '\25c7';
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-3);
+    font-size: 12px;
+}
+
+/* Loading notice for lazy dialogs: below the top bar, never over the menu trigger. */
+p.dialog-loading {
+    inset: calc(var(--topbar) + 8px) 12px auto auto;
+}
+
+/* Outline: heading row with one Collapse/Expand toggle, quiet entries, an accent rule on the
+   current entry. `nav.outline` outranks the layout rules in forms.css. */
+.outline-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 8px 8px 16px;
+}
+.outline-heading-row > .outline-heading {
+    padding: 0;
+}
+.outline-toggle-all {
+    flex: none;
+    min-height: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-2);
+    font-size: 11px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+.outline-toggle-all:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--surface-panel);
+    color: var(--text);
+}
+nav.outline > button {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-height: var(--control);
+    padding: 5px 8px 5px 10px;
+    border: 0;
+    border-left: 2px solid transparent;
+    color: var(--text-2);
+    font-size: var(--text-label);
+    line-height: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+nav.outline > button:not([aria-current]):hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--surface-panel);
+    color: var(--text);
+}
+nav.outline > button[aria-current],
+nav.outline > button[aria-current]:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--surface-panel);
+    color: var(--text);
+}
+.outline-label {
+    flex: 1;
+    min-width: 0;
+}
+.outline-changed-dot {
+    flex: none;
+    width: 5px;
+    height: 5px;
+    margin: 5px 0 0 auto;
+    border-radius: 50%;
+    background: var(--info);
+}
+.outline-section-caption {
+    padding: 12px 8px 4px 12px;
+    color: var(--text-3);
+    font-size: var(--text-caption);
+    line-height: 16px;
+}
+.outline-section-caption:first-child {
+    padding-top: 0;
+}
+
+/* A long page's pinned controls (Text preview): sticky, so the outline starts level with them. */
+.long-header {
+    position: sticky;
+    top: 0;
+    z-index: var(--layer-sticky);
+    background: var(--surface-canvas);
+    margin: -12px -16px 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--line);
+}
+.long-header > .text-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    align-items: center;
+}
+.long-content:has(> .long-header) > [data-outline] {
+    scroll-margin-top: calc(var(--long-header-h, 0px) + 8px);
+}
+
+/* Placeholders the current preview has no data for. */
+.preview-unresolved {
+    border-bottom: 1px dashed var(--warning);
+    color: var(--warning);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+.text-entry-footer.has-unresolved {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.text-entry-footer.has-unresolved > .status-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.preview-switch {
+    flex: none;
+    min-height: 20px;
+    height: 20px;
+    padding: 0 6px;
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
+    line-height: 18px;
+}
+
+/* Cooldown group header: a quiet bordered Edit button (selection colour only when pressed). */
+button.cooldown-group-edit {
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--text-2);
+}
+button.cooldown-group-edit:hover:not(:disabled) {
+    border-color: var(--line-strong-hover);
+    background: var(--surface-hover);
+    color: var(--text);
+}
+button.cooldown-group-edit[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--surface-selected);
+    color: var(--text);
+}
+@media not all and (pointer: coarse) {
+    button.cooldown-group-edit {
+        top: 3px;
+        min-height: 22px;
+        height: 22px;
+        padding: 0 8px;
+        line-height: 20px;
+    }
+}
+
+/* Item editor with nothing selected: no header, a quiet prompt at the top left. */
+.item-editor > .pane-header.editor-header[hidden] {
+    display: none;
+}
+.editor-empty {
+    max-width: 360px;
+    padding: 24px 16px;
+    color: var(--text-2);
+}
+.editor-empty > h3 {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.editor-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+.editor-empty-hints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 8px 0 0;
+    font-size: var(--text-label-sm);
+}
+.editor-empty-hints > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }

@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
     localeFields,
     localeId,
     resolveLocale,
+    type Ability,
+    type SuperAbility,
     type LocaleData,
     type StatSource,
     type StatSpec,
@@ -13,7 +15,7 @@ import { localeEntryLabel, localeTextIds, updateLocaleText } from '../state/loca
 import { useManifest } from '../manifest';
 import { isPreviewAbility, previewCollections, tooltipAbilityContext } from './previewData';
 import { Collapse, FieldName, LongPage, Modified, StatControl } from './EditorPrimitives';
-import { LocaleTextField } from './LocaleTextField';
+import { LocaleTextField, previewUsesStat } from './LocaleTextField';
 export function TextEditor({
     spec,
     source,
@@ -30,7 +32,12 @@ export function TextEditor({
         [abilityIndex, setAbilityIndex] = useState(0);
     const { lookup, status } = useManifest();
     const saved = (originalValues[LOCALE_FILE] ?? {}) as LocaleData;
-    const abilities = previewCollections(source).abilities.filter(isPreviewAbility),
+    // Stable across keystrokes and slider steps, so each LocaleTextField's memoized preview
+    // work only reruns when the source, the preview ability or the manifest changes.
+    const abilities = useMemo(
+            () => previewCollections(source).abilities.filter(isPreviewAbility),
+            [source],
+        ),
         ability = abilities[abilityIndex];
     const manifestName =
         status.state === 'ready' && ability ? lookup(ability.Hash, 'item')?.name : undefined;
@@ -62,40 +69,23 @@ export function TextEditor({
             value: updateLocaleText(locale, id, text, saved),
         });
     }
-    const hasStatControl =
-        spec.fields.some((field) => field.kind === 'curve') ||
-        source.Fields.CooldownScalars !== undefined;
+    const hasStatControl = previewUsesStat(spec, source);
+    const preview = useMemo(() => {
+        const previewName = (candidate: Ability | SuperAbility) =>
+            (status.state === 'ready' ? lookup(candidate.Hash, 'item')?.name : undefined) ??
+            candidate.Name;
+        return {
+            abilityName: ability ? previewName(ability) : undefined,
+            abilities,
+            abilityNameOf: previewName,
+            onSelectAbility: setAbilityIndex,
+        };
+    }, [abilities, ability, status, lookup]);
     const labels = new Map(
         ids.map((id) => [id, localeEntryLabel(id, spec.name, spec.collections, entrySource)]),
     );
     return (
         <section className="text-editor">
-            {(hasStatControl || abilities.length > 0) && (
-                <div className="pinned-controls text-controls">
-                    {hasStatControl && (
-                        <StatControl
-                            label={`${spec.name} value`}
-                            value={statValue}
-                            onChange={setStatValue}
-                        />
-                    )}
-                    {abilities.length > 0 && (
-                        <label className="inline">
-                            Preview ability
-                            <select
-                                value={abilityIndex}
-                                onChange={(e) => setAbilityIndex(Number(e.target.value))}
-                            >
-                                {abilities.map((a, i) => (
-                                    <option key={i} value={i}>
-                                        {a.Name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                    )}
-                </div>
-            )}
             <LongPage
                 label="Text"
                 items={ids.map((id) => ({
@@ -103,6 +93,38 @@ export function TextEditor({
                     label: labels.get(id) ?? id,
                     title: id,
                 }))}
+                {...(hasStatControl || abilities.length > 0
+                    ? {
+                          header: (
+                              <div className="pinned-controls text-controls">
+                                  {hasStatControl && (
+                                      <StatControl
+                                          label={`${spec.name} value`}
+                                          value={statValue}
+                                          onChange={setStatValue}
+                                      />
+                                  )}
+                                  {abilities.length > 0 && (
+                                      <label className="inline">
+                                          Preview ability
+                                          <select
+                                              value={abilityIndex}
+                                              onChange={(e) =>
+                                                  setAbilityIndex(Number(e.target.value))
+                                              }
+                                          >
+                                              {abilities.map((a, i) => (
+                                                  <option key={i} value={i}>
+                                                      {a.Name}
+                                                  </option>
+                                              ))}
+                                          </select>
+                                      </label>
+                                  )}
+                              </div>
+                          ),
+                      }
+                    : {})}
             >
                 {ids.map((id) => {
                     const text = resolveLocale(locale, id),
@@ -128,6 +150,7 @@ export function TextEditor({
                                         spec={spec}
                                         statValue={statValue}
                                         context={context}
+                                        preview={preview}
                                     />
                                 </Collapse>
                             </Modified>

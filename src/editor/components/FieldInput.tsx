@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
     isRecord,
     isSubclassHash,
@@ -197,7 +197,7 @@ export function NumberArrayInput({
                     {array.map((number, i) => (
                         <div className="array-element" key={i}>
                             <span className="array-index" aria-hidden="true">
-                                {stackCounts ? i + 1 : i}
+                                {stackCounts ? `${i + 1}×` : i}
                             </span>
                             <NumberInput
                                 ref={(input) => {
@@ -249,9 +249,15 @@ export function NumberArrayInput({
                         <button
                             type="button"
                             className="array-toggle"
-                            style={{
-                                minInlineSize: `${Math.max(addLabel.length, removeLabel.length) + 3}ch`,
-                            }}
+                            // A form reserves the wider of the two labels so toggling moves
+                            // nothing beside it; a row-table line ends at the button.
+                            {...(compact
+                                ? {}
+                                : {
+                                      style: {
+                                          minInlineSize: `${Math.max(addLabel.length, removeLabel.length) + 3}ch`,
+                                      },
+                                  })}
                             onClick={() => {
                                 if (set) resize(undefined);
                                 else {
@@ -341,11 +347,26 @@ function ActivityRow({
                         const leafIssues = issues.filter(
                             (issue) => issue.path === `${spec.key}.${leaf.key}`,
                         );
+                        // An inherited leaf names its source ("= PvE") from fallbackTo metadata.
+                        const inherits =
+                            state.inherited !== undefined && leaf.fallbackTo !== undefined
+                                ? (leaves.find((item) => item.key === leaf.fallbackTo)?.label ??
+                                  leaf.fallbackTo)
+                                : undefined;
                         return (
                             <span
                                 className="activity-cell"
                                 key={leaf.key}
                                 data-field={`${fieldPath}.${leaf.key}`}
+                                data-inherits={inherits}
+                                {...(inherits !== undefined
+                                    ? {
+                                          style: {
+                                              '--inherit-label': JSON.stringify(inherits),
+                                              '--inherit-ch': inherits.length,
+                                          } as CSSProperties,
+                                      }
+                                    : {})}
                                 data-modified={
                                     !revertTogether && !equal(leafValue, previous[leaf.key])
                                         ? true
@@ -361,7 +382,7 @@ function ActivityRow({
                                     aria-required={isRequiredLeaf(leaf) || undefined}
                                     {...(state.inherited !== undefined
                                         ? {
-                                              'aria-description': `Inherits ${leaves.find((item) => item.key === leaf.fallbackTo)?.label ?? leaf.fallbackTo}: ${state.inherited}`,
+                                              'aria-description': `Inherits ${inherits ?? leaf.fallbackTo}: ${state.inherited}`,
                                           }
                                         : {})}
                                     placeholder={state.placeholder}
@@ -541,8 +562,10 @@ export function FieldInput({
     const meta = firstMeta(issues, draft, extra, changed, saved, state.note);
     const errorIssues = issues.some((issue) => issue.severity === 'error');
     const enumValues = spec.kind === 'enum' ? (spec.values ?? []) : [];
+    // Leaving an optional enum unset means no restriction, so the choice says so ("Any posture").
+    const unsetLabel = spec.required ? 'Not set' : `Any ${label.toLowerCase()}`;
     const enumChoices = [
-        ...(spec.required ? [] : [{ value: '', label: 'Not set' }]),
+        ...(spec.required ? [] : [{ value: '', label: unsetLabel }]),
         ...enumValues.map((entry) => ({
             value: entry.value,
             label: sentenceCase(entry.value),
@@ -582,7 +605,7 @@ export function FieldInput({
                 >
                     {(!spec.required || !values.some((entry) => entry.value === value)) && (
                         <option value={String(value ?? '')}>
-                            {value === undefined ? 'Not set' : sentenceCase(String(value))}
+                            {value === undefined ? unsetLabel : sentenceCase(String(value))}
                         </option>
                     )}
                     {values.map((entry) => (
@@ -630,24 +653,35 @@ export function FieldInput({
                 />
             );
         if (spec.kind === 'string' || spec.kind === 'localeRef') {
+            // Author-only text (never exported) is a quiet one-line note until it holds text.
+            const authorNote = spec.exported === false;
             const props = {
                 id,
                 'aria-required': isRequiredLeaf(spec),
                 'aria-invalid': issues.length > 0,
                 'aria-describedby': `${id}-meta`,
-                placeholder: isRequiredLeaf(spec) ? '' : '—',
+                placeholder: isRequiredLeaf(spec)
+                    ? ''
+                    : authorNote
+                      ? 'Add a note (not exported)'
+                      : '—',
                 value: String(value ?? ''),
             };
             const update = (text: string) => onChange(!spec.required && !text ? undefined : text);
             // Single-line values wrap instead of scrolling, so a long name or locale ID always
             // shows every character (V1); Enter never inserts a line break.
             return spec.multiline ? (
-                <AutoResizeTextarea {...props} rows={2} onChange={(e) => update(e.target.value)} />
+                <AutoResizeTextarea
+                    {...props}
+                    rows={authorNote ? 1 : 2}
+                    {...(authorNote ? { className: 'author-note' } : {})}
+                    onChange={(e) => update(e.target.value)}
+                />
             ) : (
                 <AutoResizeTextarea
                     {...props}
                     rows={1}
-                    className="single-line-text"
+                    className={`single-line-text${authorNote ? ' author-note' : ''}`}
                     spellCheck={spec.kind !== 'localeRef'}
                     onKeyDown={(e) => {
                         if (e.key === 'Enter') e.preventDefault();

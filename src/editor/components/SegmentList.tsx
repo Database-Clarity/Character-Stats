@@ -19,8 +19,9 @@ import { numericDefault } from '../state/editing';
 import SegmentRow, { BoundaryInput } from './SegmentRow';
 
 /**
- * The segment table. Contiguous segments share one boundary: segment N's To input also sets
- * segment N+1's From (shown as derived text), so the two can never overlap or leave a gap. A
+ * The segment table: one header row, then a compact row per segment on the same grid tracks.
+ * Contiguous segments share one boundary: segment N's To input also sets segment N+1's From
+ * (shown as derived text in a box as wide as an input), so the two can never overlap or leave a gap. A
  * boundary commits only on Enter, Tab or blur (`BoundaryInput`); growing a Linear segment adds a
  * hold point that `onHold` reports as a session-only "verify" note.
  */
@@ -80,6 +81,13 @@ export default function SegmentList({
     }
     return (
         <div className="segment-list" ref={root}>
+            {/* One header for every row: the rows share these grid tracks. */}
+            <div className="segment-head" aria-hidden="true">
+                <span className="segment-head-index">#</span>
+                <span className="segment-head-type">Type</span>
+                <span className="segment-head-range">Stat range</span>
+                <span className="segment-head-value">Value / expression</span>
+            </div>
             {segments.map((segment, index) => {
                 if (!isEditableSegment(segment))
                     return (
@@ -99,7 +107,7 @@ export default function SegmentList({
                 const portions = splitCurveSegment(segment);
                 const name = `${fieldLabel} segment ${index + 1}`;
                 const from = !bounds ? (
-                    <span className="muted">—</span>
+                    <span className="muted segment-derived">—</span>
                 ) : linkedLeft ? (
                     <span className="mono segment-derived" aria-label={`${name} From`}>
                         {bounds[0]}
@@ -124,7 +132,7 @@ export default function SegmentList({
                     />
                 );
                 const to = !bounds ? (
-                    <span className="muted">—</span>
+                    <span className="muted segment-derived">—</span>
                 ) : (
                     <BoundaryInput
                         label={`${name} To stat value`}

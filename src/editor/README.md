@@ -83,6 +83,14 @@ middleware or configuration changes are needed.
   one field changed or the item is unsaved. Quick jump and phone selection focus the item
   heading; **+** focuses the new draft's first field. **Undo delete** restores the entry
   with its last working values and selects it.
+  Outside layout class S, a collection that appears with nothing selected opens an item once per
+  visit (`pickAutoSelectKey` in `navigationShortcuts.ts`): the one last selected in that stat and
+  collection (a module-level memory), else the first listed item. It navigates with `'sync'`, so
+  it adds no history entry, and it stays away while a filter, draft or group edit is active.
+  Removing an item selects its neighbour (`neighbourAfterRemoval`: next, else previous).
+  `ItemEditorPane` has three clean empty states: an empty collection (_No … yet_, named with
+  `collectionLabel`, with **+ Blank** / **+ Manifest** labelled like the list header's buttons), a
+  filter without matches (**Clear filter**), and nothing selected (keyboard hints).
 - `FieldInput` pairs each label with help and only renders visible metadata when needed.
   Unmodified fields show the source key when distinct and optionality where applicable.
   Warnings, errors, numeric drafts and saved values replace that text. Narrow forms stack
@@ -90,7 +98,10 @@ middleware or configuration changes are needed.
   Activity values (`activityValue`) render as one PvE/PvP row. Every `objectArray` renders as a
   `RowTable` laid out by `rowLayout(entity)` (selector line, activity matrix transposed by a container
   query in narrow panes with the PvE | PvP labels once in the sticky header, stacked below 346px on
-  touch, array lines). Rows are keyed by identity (`rowKeys`: a `WeakMap` that carries a row's key to
+  touch, array lines). Each row is a card of two bands: what it matches (the selector line on a
+  raised strip, led by a muted **When** when the selectors come from a match object) and what it sets
+  (an activity matrix with its own PvE/PvP column names directly above the cells). Optional
+  selectors and enums offer an empty _Any &lt;label&gt;_ choice. Rows are keyed by identity (`rowKeys`: a `WeakMap` that carries a row's key to
   its replacement on edit and survives insert, move, remove, restore and duplicate), so a cell draft
   never moves to another row. Cells report drafts to a per-cell map (`tableStatus.ts`:
   `withDraft`, `firstDraft`, `tableStatus` priority focused draft → any draft → undo → first issue);
@@ -116,10 +127,14 @@ middleware or configuration changes are needed.
 - `CurveEditor` uses core expansion/validation; converting Values to Segments
   preserves every expanded value exactly and verifies equality before applying. Saved samples
   always feed the plot (the y-axis is the union of working and saved); the overlay is drawn once
-  the curve differs, with a legend **Saved** toggle. From a 760px card (`.curve-layout` container)
-  the plot shares the available width with the format toolbar and `SegmentList`. Segment rows
-  (`SegmentRow`) align the stat range with its endpoint values. Use **Split segment** to divide
-  a covered range. **Add segment** appears for uncovered ranges. Contiguous segments share one boundary edited through `BoundaryInput`, which commits
+  the curve differs, with a **Saved** toggle that reads **Saved (identical)** while nothing changed.
+  From a 760px card (`.curve-layout` container) the plot column sits beside the edit column (format
+  toolbar with **Segments | Values** and, for segments, **Round**; `SegmentList`; status line;
+  **JSON** toggle) and is sticky while the segment list scrolls; below a 600px viewport height it
+  stays static, and narrower cards stack the plot above the edit column. `SegmentList` renders one
+  column header (#, Type, Stat range, Value / expression) over compact `SegmentRow`s that align the
+  stat range with its endpoint values, with **Split** and **×** inline; a narrow (phone) edit
+  column swaps them for one **⋯** menu. **Add segment** appears for uncovered ranges. Contiguous segments share one boundary edited through `BoundaryInput`, which commits
   only on Enter, Tab or blur (`boundaryDraft`), reports its draft x as a ghost line and its error to
   the reserved status line. `curveBoundaries.ts` holds the tested rules: `boundaryLimits` by
   neighbour type, `moveBoundary`/`moveStart` (Linear shrink interpolates on the existing line,
@@ -127,13 +142,15 @@ middleware or configuration changes are needed.
   previous segment, or the next for the first) and `segmentsSorted`/`sortSegments` (never on load).
   `convertCurve` reuses the previous or saved curve, with its rounding, when it expands to the
   same values, so switching back without edits leaves no change.
-  `CurvePlot` is an SVG plot with x/y crosshair, saved overlay (with hover delta),
-  drag-to-zoom on the X-axis, a wrapping legend of text toggles (`aria-pressed`) with a reserved
-  view-state slot, **Reset zoom**, a **View ▾** panel of text buttons, a typed `x → y` sample
-  readout on fine pointers (a 44px slider on coarse pointers, ←/→ scrub while the plot is focused),
-  a ghost line for boundary drafts, and an **Enlarge**
-  modal (`curvePlotView.ts` holds the pure zoom/pan/squish/tick-adaptation helpers).
-  Users can adjust X-axis width (25–100% to squish aspect ratio without distorting labels),
+  `CurvePlot` is an SVG plot (200px default inline height, `INLINE_DEFAULT_HEIGHT`) with x/y
+  crosshair, saved overlay (with hover delta), drag-to-zoom on the X-axis and a ghost line for
+  boundary drafts. One `.plot-bar` under it holds, in reserved slots, the probe (a typed
+  `x [ 50 ] → y 3.000` readout on fine pointers, a 44px slider on coarse pointers, ←/→ scrub while
+  the plot is focused), the series toggles (`aria-pressed`), and the actions **Reset zoom**,
+  **View ▾** and **Enlarge**. **View ▾** opens an anchored drawer (`.plot-view-panel`, absolutely
+  positioned under the bar's right edge, so opening it never reflows the card); the **Enlarge**
+  modal offers the same controls (`curvePlotView.ts` holds the pure zoom/pan/squish/tick-adaptation
+  helpers). Users can adjust X-axis width (25–100% to squish aspect ratio without distorting labels),
   plot height, X sub-range, Y-from-0 baseline, sample points, segment boundary markers, and
   (on fields declaring the editor-only `reciprocalLabel` hint, such as `CooldownScalars`) a
   `1/y` reciprocal view showing recharge rate. **Set as default** / **Clear default**
@@ -141,21 +158,40 @@ middleware or configuration changes are needed.
   (`clarity:plot-view:inline` / `clarity:plot-view:modal`) and syncs untouched plots. Segment
   controls and raw-domain values are structured inputs. Enhanced-only curves use
   the 100-200 domain, so the editor can set the base/zero-enhancement value at
-  stat 100 while retaining the existing 101-200 values. Optional **View JSON** is read-only.
+  stat 100 while retaining the existing 101-200 values. The **JSON** toggle shows the stored curve
+  read-only.
 - `LocaleTextField` offers `{{` autocomplete (`placeholderComplete.ts`: `placeholderQuery`,
-  `placeholderMatches`, `insertPlaceholder`) over the stat's field keys, and an **Insert placeholder**
-  picker on both desktop and touch.
+  `placeholderMatches`, `insertPlaceholder`) over the stat's field keys, and a **{{ }} Insert**
+  picker on both desktop and touch. The live preview highlights placeholders left unresolved
+  (`splitUnresolvedPlaceholders`), and when the preview ability lacks their data the status line
+  offers **Preview with …** the first ability that resolves them (`findMatchingPreviewAbility`).
+  The preview heading carries a caption of what it is computed from (_· Towering Barricade · Class
+  100_; the stat value only when `previewUsesStat`).
 - `TextEditor` uses core locale rendering/placeholder validation and previews
-  the base ability without applying overrides. Its preview controls are outside the
-  scrolling content (at 600px and below they scroll with the fields); the context slider follows the same structure. `ContextPanel`
-  looks up the cooldown curve's errors in the shared structural validation cache.
+  the base ability without applying overrides. Its stat slider and ability selector are the
+  `LongPage` header, sticky above the entries; the preview abilities and the shared preview object
+  are memoized, so each entry's memoized match search survives keystrokes and slider steps.
+  `ContextPanel` looks up the cooldown curve's errors in the shared structural validation cache.
   The PvE/PvP activity selector controls both the selected ability's cooldown and the
-  before/after results. Each comparison passes the individual override to core, including
+  before/after results, shown as a **Base | With | Δ s** table. The selected ability's computed
+  cooldown is a neutral 20px value marked by an accent left rule (computed data is never coloured
+  as an edit). Each comparison passes the individual override to core, including
   unadded drafts, and filters on `appliedOverrides`. Selector controls pass the subclass and equipped Super context to core.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
-  numeric sliders, and IntersectionObserver-based outlines: a 196–252px rail at 1280px and up,
+  numeric sliders (`StatControl`, with an optional `help` ⓘ outside the label and a `className` for
+  inline layouts such as `context-control`), and outlines: a 196–252px rail at 1280px and up,
   otherwise an **Outline ▾** popover portaled into the stat's tab-row slot (`TabRowSlotContext`).
-  Collapse/Expand all (`toggleSectionsKeepingAnchor`) keeps the first visible section at its offset. Go-to navigation expands target ancestors, focuses and highlights fields.
+  The outline highlight is a scroll-position spy (`outlineSpy.ts`): `activeOutline` picks the last
+  section whose top is above the reading line (the last section at the end of the page), resolving
+  sections that share a row to the first of them, and `outlineTop` measures a section inside a
+  closed `<details>` at that disclosure's summary. Changed entries carry a dot. A single
+  **Collapse all / Expand all** toggle (`toggleSectionsKeepingAnchor`) keeps the first visible
+  section at its offset. Go-to navigation expands target ancestors, focuses and highlights fields.
+- `StatView`'s `FieldsPage` lays out top-level fields with `fieldBlocks.ts`: curves render
+  directly, grouped fields in their section, and each run of consecutive top-level number, integer
+  or enum fields (`isSheetField`) becomes one collapsible two-column **Values** sheet in registry
+  order (a lone scalar keeps its card). The outline shows **Curves** / **Values** captions only when
+  the fields form exactly two runs (`outlineCaptioned`), so an all-curve page has none.
 - `ManifestUI` uses only the public `manifest/` contract for status, identity
   lookup, icons, subclasses, and search. One search shows role-matched Suggested
   results followed by Other matches; disabled/unavailable manifest states explain
@@ -166,11 +202,14 @@ middleware or configuration changes are needed.
   (`contextSelectorFields`), not from the data, so its controls are constant per stat.
 - Movement shows Rules plus Classes/Sources collections. The Rules tab lists the
   `Rules` object's fields directly with an outline, using the same `FieldsPage` as stat
-  Fields tabs. `MovementContext`
+  Fields tabs; its **Rules** header band (title and preview summary) is hidden while the Speed
+  preview is docked, since the active tab already names the page. `MovementContext`
   reads cached structural validation before calling core `movementSpeed` and `movementJumpHeight`, keeping Mobility,
   Sprint, all standing and crouched directions, Tap jump, and the Hold jump range visible together. Class and activity
-  are global settings; every row shows its signed delta (under a **Δ vs no sources** heading) against the same settings
-  with no active optional sources. `Capped:` labels appear only on rows a cap limits, and source rows show readable activation labels; caps and calculation errors remain visible.
+  are global settings; every row shows its signed delta against the same settings with no active
+  optional sources. The **Δ vs no sources** heading appears only while a source is active, and an
+  exactly-zero delta leaves its reserved line blank. Set sources show **Pieces n / required**, and
+  a **Boosted** checkbox carries a screen-reader note naming how many items the boost needs. `Capped:` labels appear only on rows a cap limits, and source rows show readable activation labels; caps and calculation errors remain visible.
   Active sources retain their stack and boosted controls. Set sources expose an equipped piece count;
   selecting a WhileHeld source replaces the previous one, and unchecking it clears
   that selection without removing Always sources. Source rows always render their control
@@ -179,7 +218,8 @@ middleware or configuration changes are needed.
   header summary, like Context on other stats.
   The stats render as Mobility/Sprint lines, a posture × direction table (`MOVEMENT_MATRIX`) and
   Tap/Hold jump lines; every value reserves a delta line formatted by `formatMovementDelta`
-  (`formatDelta` in `previewData.ts`: value precision, `—` for equal, `≈ 0`, neutral colour), and
+  (`formatDelta` in `previewData.ts`: value precision, `—` for equal, `≈ 0`, neutral colour; the
+  movement line leaves an exactly equal value blank), and
   caps (`SPEED_CAP_LABELS`), notes and errors are visible text in a reserved note line. WhileHeld
   sources are radios with a **None** row; Always sources stay checkboxes.
   Rules, Classes, and Sources share the panel's open state and scenario. An invalid edit
@@ -297,10 +337,10 @@ middleware or configuration changes are needed.
   boundaries rather than truncating. The scroll observer watches the nearest scrolling ancestor
   (`scrollingAncestor` in `EditorPrimitives.tsx`), because in layout class S the whole workspace
   scrolls instead of `.long-content`.
-- `CurvePlot` keeps View settings in the plot column below the legend, **Reset zoom** and
-  **Clear default** always render (disabled when unavailable), the legend wraps, the
-  sample readout is a fixed grid, the value axis always includes saved values and the y gutter is
-  sized from the whole domain. `CurveEditor` reports coverage or the first issue in a reserved status
+- `CurvePlot` anchors the View drawer to the plot column under the plot bar. **Reset zoom** and
+  **Saved (identical)** keep their slots while hidden and **Clear default** always renders
+  (disabled when unavailable), so the bar never shifts; the value axis always includes saved values
+  and the y gutter is sized from the whole domain. `CurveEditor` reports coverage or the first issue in a reserved status
   line; `LocaleTextField` does the same for placeholders.
 - First manifest load blocks editing with a modal showing the current loading step
   and indexing progress. Errors (including missing API-key configuration) offer an
@@ -333,6 +373,9 @@ CSS inverts their black fill for the dark UI. The owner-provided
 `refTypeField` selects which Manifest table resolves an identity. The Manifest worker
 indexes armor sets and sandbox perks alongside inventory items. The
 `reciprocalLabel` hint enables a `1/y` reciprocal plot for cooldown scalars.
+`ManifestIcon` renders a `.manifest-icon-placeholder` box of the same size while the manifest
+loads, and a muted ◇ (`data-state="missing"`) when the hash has no icon or the image fails, so rows
+never change height when icons arrive.
 
 Plain CSS is split into base/shell, forms, rows (segmented controls, selector combobox, row
 tables), collections, overlays, and the responsive entry stylesheet. Colours are tokens defined

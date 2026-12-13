@@ -171,6 +171,7 @@ function MovementControls({
             <div
                 className="movement-source"
                 data-active={state ? true : undefined}
+                title={`${entry.Name} · hash ${entry.Hash}`}
                 key={entry.Hash}
             >
                 <label className="check movement-source-toggle">
@@ -193,17 +194,12 @@ function MovementControls({
                 {hasControls && (
                     <div className="movement-source-controls">
                         {entry.RequiredPieces !== undefined && (
-                            <small className="muted movement-source-activation">
-                                {`${entry.RequiredPieces} pieces required`}
-                            </small>
-                        )}
-                        {entry.RequiredPieces !== undefined && (
                             <label className="inline movement-pieces">
-                                Pieces
+                                <span aria-hidden="true">Pieces</span>
                                 <input
                                     type="number"
                                     inputMode="numeric"
-                                    aria-label={`${entry.Name} equipped pieces`}
+                                    aria-label={`${entry.Name} equipped pieces, ${entry.RequiredPieces} required`}
                                     min={0}
                                     step={1}
                                     disabled={!state}
@@ -214,6 +210,9 @@ function MovementControls({
                                             update(entry.Hash, { equippedPieces: pieces });
                                     }}
                                 />
+                                <span className="movement-pieces-required" aria-hidden="true">
+                                    / {entry.RequiredPieces}
+                                </span>
                             </label>
                         )}
                         {stackCount > 1 && (
@@ -240,22 +239,22 @@ function MovementControls({
                             </div>
                         )}
                         {!!entry.BoostRequiresAll?.length && (
-                            <label className="check movement-boosted">
+                            <label
+                                className="check movement-boosted"
+                                title={`Needs all ${entry.BoostRequiresAll.length}`}
+                            >
                                 <input
                                     type="checkbox"
                                     disabled={!state}
-                                    aria-describedby={`boost-${entry.Hash}`}
+                                    aria-describedby={`${radioName}-boost-${entry.Hash}`}
                                     checked={state?.boosted ?? false}
                                     onChange={(e) =>
                                         update(entry.Hash, { boosted: e.target.checked })
                                     }
                                 />
                                 Boosted
-                                <span
-                                    className="muted movement-boost-note"
-                                    id={`boost-${entry.Hash}`}
-                                >
-                                    needs all {entry.BoostRequiresAll.length}
+                                <span className="sr-only" id={`${radioName}-boost-${entry.Hash}`}>
+                                    Needs all {entry.BoostRequiresAll.length}
                                 </span>
                             </label>
                         )}
@@ -297,7 +296,13 @@ function MovementControls({
             >
                 <div className="movement-summary-heading">
                     <strong>Movement stats</strong>
-                    <span id="movement-summary-baseline">Δ vs no sources</span>
+                    <span
+                        id="movement-summary-baseline"
+                        className="movement-summary-baseline"
+                        data-visible={Object.keys(active).length > 0 ? true : undefined}
+                    >
+                        Δ vs no sources
+                    </span>
                 </div>
                 <MovementStats stats={stats} />
             </section>
@@ -360,26 +365,31 @@ function statValue(stat: MovementStat | undefined, withUnit = true): string {
         : `${formatMovementSpeed(stat.value)}${unit}`;
 }
 
-/** The delta line every value reserves: `—` when equal, `≈ 0`, or a signed neutral change. */
+/**
+ * The delta line every value reserves: `≈ 0` or a signed neutral change. When there is nothing to
+ * report (no delta, or exactly equal) the slot holds a hidden non-breaking space, so toggling
+ * sources never changes row height and the matrix is not filled with `—` glyphs.
+ */
 function DeltaLine({ stat }: { stat: MovementStat | undefined }) {
-    const delta =
+    const formatted =
         stat?.delta === undefined
             ? undefined
             : formatMovementDelta(stat.delta, stat.unit, stat.deltaMax);
+    const delta = formatted?.direction === 'zero' ? undefined : formatted;
+    if (!delta)
+        return (
+            <span className="movement-delta" aria-hidden="true">
+                {'\u00a0'}
+            </span>
+        );
     return (
         <span
             className="movement-delta"
-            data-delta-direction={delta?.direction}
-            aria-label={delta?.accessibleLabel}
+            data-delta-direction={delta.direction}
+            aria-label={delta.accessibleLabel}
         >
-            {delta ? (
-                <>
-                    {delta.arrow && <span aria-hidden="true">{delta.arrow} </span>}
-                    {delta.text}
-                </>
-            ) : (
-                '—'
-            )}
+            {delta.arrow && <span aria-hidden="true">{delta.arrow} </span>}
+            {delta.text}
         </span>
     );
 }

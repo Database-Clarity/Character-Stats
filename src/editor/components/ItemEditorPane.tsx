@@ -6,7 +6,7 @@ import { AssociatedEntryText } from './AssociatedEntryText';
 import { HashIdentity } from './ManifestUI';
 import { ItemMenu, type ItemAction } from './ItemMenu';
 import type { ManifestTable } from '../manifest';
-import { plural } from './textFormat';
+import { collectionLabel, plural } from './textFormat';
 import { focusDraftError } from '../state/draftValidation';
 import { DraftValidationContext } from './draftValidation';
 import { useStickyHeaderOffset } from './useStickyHeader';
@@ -42,6 +42,12 @@ export function ItemEditorPane({
     onDiscardDraft,
     onRestoreDeleted,
     onUseManifestName,
+    itemCount,
+    query,
+    queryMatches,
+    onAddBlank,
+    onAddFromManifest,
+    onClearFilter,
     onStep,
     onChange,
 }: {
@@ -77,6 +83,14 @@ export function ItemEditorPane({
     onDiscardDraft(): void;
     onRestoreDeleted(): void;
     onUseManifestName(): void;
+    /** Items in the collection (drafts and deleted items excluded), for the empty state. */
+    itemCount: number;
+    /** The list filter and how many items it matches, for the empty state. */
+    query: string;
+    queryMatches: number;
+    onAddBlank(): void;
+    onAddFromManifest(): void;
+    onClearFilter(): void;
     /** Previous/next item in list order (‹ › in the header at every width, Alt+PageUp/PageDown). */
     onStep?: { previous?: (() => void) | undefined; next?: (() => void) | undefined } | undefined;
     onChange(value: Record<string, unknown>): void;
@@ -143,7 +157,8 @@ export function ItemEditorPane({
             : undefined;
     return (
         <section className="item-editor">
-            <header className="pane-header editor-header" ref={header}>
+            {/* Hidden (not removed) with nothing selected, so the sticky offset keeps measuring. */}
+            <header className="pane-header editor-header" ref={header} hidden={!editorValue}>
                 <button className="list-back" type="button" onClick={onBack}>
                     ‹ List
                 </button>
@@ -276,11 +291,51 @@ export function ItemEditorPane({
                         </>
                     )
                 ) : (
-                    <p className="empty-state">
-                        Select an item from the list.
-                        <br />
-                        <span className="muted">Right-click a row for actions. / to search.</span>
-                    </p>
+                    <div className="editor-empty">
+                        {itemCount === 0 ? (
+                            <>
+                                <h3>No {collectionLabel(collection)} yet</h3>
+                                <div className="editor-empty-actions">
+                                    <button
+                                        type="button"
+                                        aria-label={`Add a blank ${spec.name} draft`}
+                                        onClick={onAddBlank}
+                                    >
+                                        + Blank
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Add from manifest"
+                                        onClick={onAddFromManifest}
+                                    >
+                                        + Manifest
+                                    </button>
+                                </div>
+                            </>
+                        ) : query.trim() && queryMatches === 0 ? (
+                            <>
+                                <h3>No items match “{query.trim()}”</h3>
+                                <div className="editor-empty-actions">
+                                    <button type="button" onClick={onClearFilter}>
+                                        Clear filter
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <h3>Select an item from the list.</h3>
+                                <p className="editor-empty-hints">
+                                    <span>
+                                        <kbd>/</kbd> search
+                                    </span>
+                                    <span>
+                                        <kbd>Alt</kbd>+<kbd>PgUp</kbd>/<kbd>PgDn</kbd> step
+                                    </span>
+                                    <span>Right-click a row for actions</span>
+                                </p>
+                            </>
+                        )}
+                    </div>
                 )}
             </div>
         </section>

@@ -2,7 +2,9 @@ import {
     effectiveCooldown,
     effectiveSuperDuration,
     formatChargeList,
+    renderTooltip,
     type StatSource,
+    type StatSpec,
     collectionItems,
     isAbilityRole,
     isRecord,
@@ -106,6 +108,46 @@ export function tooltipAbilityContext(
         Object.assign(context, formatChargeList(ability.ChargeBasedScaling));
     }
     return context;
+}
+
+/** A `{{…}}` token left in rendered tooltip text: the preview had no data for it. */
+const UNRESOLVED_PLACEHOLDER = /({{[^}]*}})/g;
+
+/** The placeholder tokens that rendering left in `rendered`, in order (duplicates kept). */
+export function findUnresolvedPlaceholders(rendered: string): string[] {
+    return rendered.match(UNRESOLVED_PLACEHOLDER) ?? [];
+}
+
+/** Rendered tooltip text split into plain runs and unresolved placeholder tokens. */
+export function splitUnresolvedPlaceholders(
+    rendered: string,
+): { text: string; unresolved: boolean }[] {
+    return rendered
+        .split(UNRESOLVED_PLACEHOLDER)
+        .map((text, index) => ({ text, unresolved: index % 2 === 1 }))
+        .filter((part) => part.text !== '');
+}
+
+/**
+ * Index of the first preview ability whose tooltip context resolves every placeholder of `text`,
+ * or -1 when none does. Driven only by what each context and the source can render, never by
+ * the locale ID or field names.
+ */
+export function findMatchingPreviewAbility(
+    text: string,
+    source: StatSource,
+    spec: StatSpec,
+    statValue: number,
+    abilities: readonly (Ability | SuperAbility)[],
+    abilityName: (ability: Ability | SuperAbility) => string | undefined = (ability) =>
+        ability.Name,
+): number {
+    if (findUnresolvedPlaceholders(text).length === 0) return -1;
+    return abilities.findIndex((ability) => {
+        const context = tooltipAbilityContext(source, ability, statValue, abilityName(ability));
+        const rendered = renderTooltip(text, source, spec, statValue, context);
+        return findUnresolvedPlaceholders(rendered).length === 0;
+    });
 }
 
 /** Display-only speed formatting; never round values returned by the core calculator. */

@@ -80,3 +80,18 @@ Record of deliberate decisions made during v2 development so future sessions sta
   hashes. Core applies their effects at the specified `RequiredPieces` threshold using
   the explicit input count `equippedPieces`. Consumers count equipped armor pieces
   using Manifest set membership. [Bungie Manifest set definition](https://bungie-net.github.io/multi/schema_Destiny-Definitions-Items-DestinyEquipableItemSetDefinition.html)
+
+## 11. Editor collection and form conventions
+
+- Desktop auto-selection: outside the phone layout, a collection that appears with nothing
+  selected opens the item last selected in that stat and collection, else the first listed item.
+  It navigates with `'sync'` (no browser history entry), runs once per collection visit and never
+  while a filter, draft or group edit is active. Phones start on the list.
+- Optional filter choices read _Any &lt;label&gt;_ (lower-case label, for example _Any ability_,
+  _Any subclass_). An empty optional selector or enum is that choice and matches everything;
+  required ones read _Not set_ instead.
+- Computed context values (cooldowns, deltas, movement results) are neutral text. A result is
+  emphasized by size and an accent left rule, never by the cyan saved/modified colour or by a
+  green/red judgement of the number.
+- Values sheets keep registry order: only consecutive top-level number, integer and enum fields
+  share a sheet, so the editor never reorders fields relative to the registry.

@@ -47,12 +47,13 @@ const cellStyle = (vars: Record<string, number>): CSSProperties =>
 
 /**
  * Every `objectArray` renders as a compact row table derived from its entity spec
- * (`rowLayout`): a selector line, an activity-value matrix (PvE and PvP rows under one column per
- * value; transposed by a container query in narrow panes) and full-width lines for arrays.
- * Row controls live in menus, the sticky header holds `+ {row}` and a reserved status line
- * (`tableStatus`: the focused cell's draft, any draft, undo, then the first table issue), and every
- * cell keeps its `data-field` path for issue and change navigation. Rows are keyed by identity
- * (`rowKeys`), never by position, so a draft never moves to a neighbouring row.
+ * (`rowLayout`). Each row is a card of two bands: what it matches (the selector line, on a raised
+ * strip) and what it sets (an activity-value matrix with its column names directly above the PvE
+ * and PvP cells, transposed by a container query in narrow panes, then labelled lines for arrays).
+ * Row controls live in menus, the sticky header holds `+ {row}` beside the title and a reserved
+ * status line (`tableStatus`: the focused cell's draft, any draft, undo, then the first table
+ * issue), and every cell keeps its `data-field` path for issue and change navigation. Rows are
+ * keyed by identity (`rowKeys`), never by position, so a draft never moves to a neighbouring row.
  */
 export function RowTable({
     spec,
@@ -232,6 +233,9 @@ export function RowTable({
         focusRow(Math.min(undo.index, next.length - 1), '.rt-index');
         setUndo(null);
     }
+    // Column help sits on the first row that renders a matrix, so a malformed first row (shown
+    // as a repair card) never takes the help buttons with it.
+    const helpRow = rows.findIndex(isRecord);
 
     return (
         <div
@@ -253,23 +257,11 @@ export function RowTable({
                 }
             }}
         >
-            <div className="rt-head" data-cols={matrix?.columns.length ?? 0}>
+            <div className="rt-head">
                 <div className="rt-title">
                     <strong>{label}</strong>
                     <span className="muted mono">{rows.length}</span>
                     <FieldHelp label={label} text={tableHelp} />
-                </div>
-                <div className={`rt-status ${status.tone}`} role="status">
-                    <StatusText className="rt-status-text" text={status.text} tone={status.tone} />
-                    <button
-                        type="button"
-                        className="rt-undo"
-                        hidden={!undo}
-                        aria-label={undo ? `Undo delete of ${lowerRow} ${undo.index + 1}` : 'Undo'}
-                        onClick={restore}
-                    >
-                        Undo
-                    </button>
                 </div>
                 <button
                     type="button"
@@ -286,35 +278,29 @@ export function RowTable({
                 >
                     + {rowName}
                 </button>
-                {matrix && (
-                    <div className="rt-columns">
-                        <span className="rt-columns-gutter" aria-hidden="true" />
-                        {matrix.columns.map((column) => (
-                            <span className="rt-column" key={column.key}>
-                                <span className="rt-column-name">{column.label ?? column.key}</span>
-                                <FieldHelp
-                                    label={column.label ?? column.key}
-                                    text={fieldHelpText(column)}
-                                />
-                            </span>
-                        ))}
-                    </div>
-                )}
-                {matrix && (
-                    // Transposed tables show the activity labels once here, not in every row.
-                    <div className="rt-leaf-head" aria-hidden="true">
-                        {matrix.rows.map((leaf) => (
-                            <span key={leaf.key}>{leaf.label ?? leaf.key}</span>
-                        ))}
-                    </div>
-                )}
+                <div className={`rt-status ${status.tone}`} role="status">
+                    <StatusText className="rt-status-text" text={status.text} tone={status.tone} />
+                    <button
+                        type="button"
+                        className="rt-undo"
+                        hidden={!undo}
+                        aria-label={undo ? `Undo delete of ${lowerRow} ${undo.index + 1}` : 'Undo'}
+                        onClick={restore}
+                    >
+                        Undo
+                    </button>
+                </div>
             </div>
             <ol className="rt-rows" data-cols={matrix?.columns.length ?? 0}>
                 {rows.map((row, index) => {
                     const rowKey = keys[index]!;
                     if (!isRecord(row))
                         return (
-                            <li className="rt-row" key={rowKey} data-row-index={index}>
+                            <li
+                                className="rt-row rt-row-broken"
+                                key={rowKey}
+                                data-row-index={index}
+                            >
                                 <p className="error">
                                     Expected an object. Remove this {lowerRow} and add a new one.
                                 </p>
@@ -335,6 +321,12 @@ export function RowTable({
                     const changed = (path: string) =>
                         !!original && !equal(readPath(row, path), readPath(original, path));
                     const rowPath = `${fieldPath}.${index}`;
+                    const selectors = layout.selectors.filter(
+                        ({ field }) =>
+                            !field.onlyWhen || row[field.onlyWhen.key] === field.onlyWhen.value,
+                    );
+                    // Selectors flattened from a match object read as a condition ("When …").
+                    const conditional = selectors.some((cell) => cell.parent !== undefined);
                     return (
                         <li
                             className="rt-row"
@@ -348,7 +340,7 @@ export function RowTable({
                             aria-label={`${rowName} ${index + 1}`}
                             onFocusCapture={() => (focusedRow.current = index)}
                         >
-                            <div className="rt-selector-line">
+                            <div className={`rt-selector-line${conditional ? ' has-when' : ''}`}>
                                 {/* One menu per row on its index: move, duplicate, revert and delete. */}
                                 <ItemMenu
                                     label={`${rowName} ${index + 1} actions`}
@@ -402,65 +394,63 @@ export function RowTable({
                                         },
                                     ]}
                                 />
+                                {conditional && (
+                                    <span className="rt-when" aria-hidden="true">
+                                        When
+                                    </span>
+                                )}
                                 <div className="rt-selectors">
-                                    {layout.selectors
-                                        .filter(
-                                            ({ field }) =>
-                                                !field.onlyWhen ||
-                                                row[field.onlyWhen.key] === field.onlyWhen.value,
-                                        )
-                                        .map((cell, position) => (
-                                            <div
-                                                className="rt-selector"
-                                                key={cell.path}
-                                                style={cellStyle({
-                                                    'sel-ch': selectorChars(
-                                                        cell,
-                                                        readPath(row, cell.path),
-                                                    ),
-                                                })}
-                                                data-cell={`${rowKey}:${cell.path}`}
-                                                data-field={`${rowPath}.${cell.path}`}
-                                                data-modified={changed(cell.path) || undefined}
-                                            >
-                                                <SelectorCellControl
-                                                    cell={cell}
-                                                    first={position === 0}
-                                                    value={readPath(row, cell.path)}
-                                                    rowLabel={`${rowName} ${index + 1}`}
-                                                    invalid={cellIssue(cell.path)}
-                                                    abilities={abilities}
-                                                    supers={supers}
-                                                    onDraftChange={(message) =>
-                                                        reportDraft(
-                                                            `${rowKey}:${cell.path}`,
-                                                            message,
-                                                        )
-                                                    }
-                                                    onChange={(next) =>
-                                                        replaceRow(
-                                                            index,
-                                                            updateNestedField(row, cell.path, next),
-                                                        )
-                                                    }
-                                                />
-                                            </div>
-                                        ))}
+                                    {selectors.map((cell, position) => (
+                                        <div
+                                            className="rt-selector"
+                                            key={cell.path}
+                                            style={cellStyle({
+                                                'sel-ch': selectorChars(
+                                                    cell,
+                                                    readPath(row, cell.path),
+                                                ),
+                                            })}
+                                            data-cell={`${rowKey}:${cell.path}`}
+                                            data-field={`${rowPath}.${cell.path}`}
+                                            data-modified={changed(cell.path) || undefined}
+                                        >
+                                            <SelectorCellControl
+                                                cell={cell}
+                                                first={position === 0}
+                                                value={readPath(row, cell.path)}
+                                                rowLabel={`${rowName} ${index + 1}`}
+                                                invalid={cellIssue(cell.path)}
+                                                abilities={abilities}
+                                                supers={supers}
+                                                onDraftChange={(message) =>
+                                                    reportDraft(`${rowKey}:${cell.path}`, message)
+                                                }
+                                                onChange={(next) =>
+                                                    replaceRow(
+                                                        index,
+                                                        updateNestedField(row, cell.path, next),
+                                                    )
+                                                }
+                                            />
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
                             {matrix && (
                                 <div className="rt-matrix">
+                                    {/* Transposed tables name the activity columns here, right
+                                        above the first pair of cells (row 2 of the grid). */}
+                                    <div className="rt-leaf-head" aria-hidden="true">
+                                        {matrix.rows.map((leaf) => (
+                                            <span key={leaf.key}>{leaf.label ?? leaf.key}</span>
+                                        ))}
+                                    </div>
                                     {matrix.rows.map((leaf, leafIndex) => (
                                         <span
                                             key={leaf.key}
                                             className="rt-leaf-label"
                                             aria-hidden="true"
-                                            style={cellStyle({
-                                                nr: leafIndex + 1,
-                                                nc: 1,
-                                                tr: 1,
-                                                tc: leafIndex + 1,
-                                            })}
+                                            style={cellStyle({ nr: leafIndex + 2 })}
                                         >
                                             {leaf.label ?? leaf.key}
                                         </span>
@@ -470,14 +460,27 @@ export function RowTable({
                                             ? row[column.key]
                                             : {};
                                         const leaves = column.entity!.fields;
+                                        // Each value is named in the row it belongs to, above
+                                        // its cells; the first valid row also carries the help
+                                        // buttons.
                                         return [
                                             <span
                                                 key={`${column.key}-label`}
-                                                className="rt-col-label"
-                                                aria-hidden="true"
-                                                style={cellStyle({ tr: 2 * columnIndex + 2 })}
+                                                className={`rt-col-label${columnIndex === 0 ? ' rt-col-first' : ''}`}
+                                                style={cellStyle({
+                                                    nc: columnIndex + 2,
+                                                    tr: columnIndex === 0 ? 1 : 2 * columnIndex + 2,
+                                                })}
                                             >
-                                                {column.label ?? column.key}
+                                                <span className="rt-col-name" aria-hidden="true">
+                                                    {column.label ?? column.key}
+                                                </span>
+                                                {index === helpRow && (
+                                                    <FieldHelp
+                                                        label={column.label ?? column.key}
+                                                        text={fieldHelpText(column)}
+                                                    />
+                                                )}
                                             </span>,
                                             ...matrix.rows.map((leaf, leafIndex) => {
                                                 const leafSpec =
@@ -502,7 +505,7 @@ export function RowTable({
                                                         data-field={`${rowPath}.${path}`}
                                                         data-modified={changed(path) || undefined}
                                                         style={cellStyle({
-                                                            nr: leafIndex + 1,
+                                                            nr: leafIndex + 2,
                                                             nc: columnIndex + 2,
                                                             tr: 2 * columnIndex + 3,
                                                             tc: leafIndex + 1,
@@ -665,7 +668,7 @@ function SelectorCellControl({
     if (field.kind === 'enum') {
         const values = field.values ?? [];
         const choices = [
-            ...(field.required ? [] : [{ value: '', label: 'Not set' }]),
+            ...(field.required ? [] : [{ value: '', label: `Any ${label.toLowerCase()}` }]),
             ...values.map((entry) => ({ value: entry.value, label: sentenceCase(entry.value) })),
         ];
         if (choices.length <= 4)

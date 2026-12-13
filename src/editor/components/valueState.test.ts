@@ -151,7 +151,7 @@ describe('leafState', () => {
         expect(aliases.label).not.toBe(aliases.key);
         expect(leafState(hash, 53126580, {}).note).toBe('Hash');
         expect(leafState(hash, undefined, {}).note).toBe('Hash');
-        expect(leafState(aliases, undefined, {}).note).toBe('AlsoMatches · optional');
+        expect(leafState(aliases, undefined, {}).note).toBe('AlsoMatches · optional');
         expect(leafState(aliases, [1], {}).note).toBe('AlsoMatches');
     });
     it('builds the resting key note from the label and optionality', () => {
@@ -160,7 +160,7 @@ describe('leafState', () => {
         expect(keyNote({ key: 'RefType', label: 'Reference type' })).toBe('RefType');
         expect(
             keyNote({ key: 'HeldWeaponCategories', label: 'Held weapon categories' }, true),
-        ).toBe('HeldWeaponCategories · optional');
+        ).toBe('HeldWeaponCategories · optional');
     });
     it('explains how to leave an invalid draft', () => {
         expect(draftMessage(42)).toBe('Enter a number · Esc restores 42');

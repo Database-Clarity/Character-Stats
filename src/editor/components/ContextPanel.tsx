@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { contextSelectorFields, subclassOptions } from './selectorOptions';
 import { Segmented } from './Segmented';
 import {
@@ -162,6 +162,7 @@ export function ContextPanel({
         collections,
     } = useMemo(() => previewCollections(source), [source]);
     const selectorFields = useMemo(() => contextSelectorFields(collections), [collections]);
+    const effectsHeadingId = useId();
     const role = collections[collection]?.role;
     const selectedAbility =
         isAbilityRole(role) && isPreviewAbility(selected) ? selected : undefined;
@@ -393,14 +394,13 @@ export function ContextPanel({
                     );
                 })}
                 {scaled && (
-                    <>
-                        <StatControl
-                            label={`${source.Name} value`}
-                            value={statValue}
-                            onChange={setStatValue}
-                        />
-                        <p className="help">Stat above 100 counts as 100.</p>
-                    </>
+                    <StatControl
+                        className="context-control"
+                        label={`${source.Name} value`}
+                        help="Stat above 100 counts as 100."
+                        value={statValue}
+                        onChange={setStatValue}
+                    />
                 )}
             </div>
             <div
@@ -472,7 +472,7 @@ export function ContextPanel({
                                                             row.after,
                                                         ])}
                                                     >
-                                                        <th>
+                                                        <th title={`Hash ${row.override.Hash}`}>
                                                             <HashIdentity
                                                                 hash={row.override.Hash}
                                                                 name={row.override.Name}
@@ -513,84 +513,105 @@ export function ContextPanel({
                         )}
                         {selectedAbility && (
                             <div className="context-base">
-                                <HashIdentity
-                                    hash={selectedAbility.Hash}
-                                    name={selectedAbility.Name}
-                                />
-                                <strong className="mono">
+                                <div className="context-base-text">
+                                    <HashIdentity
+                                        hash={selectedAbility.Hash}
+                                        name={selectedAbility.Name}
+                                    />
+                                    <small className="context-base-caption">
+                                        {scaled
+                                            ? `Cooldown at ${statValue} ${source.Name}`
+                                            : 'Base cooldown'}
+                                        {` · ${activity === 'PVP' ? 'PvP' : 'PvE'}`}
+                                    </small>
+                                </div>
+                                <strong className="mono context-base-value">
                                     {selectedBase ? `${selectedBase.cooldown} s` : 'Invalid data'}
                                 </strong>
-                                <small>
-                                    {scaled
-                                        ? `Cooldown at ${statValue} ${source.Name}`
-                                        : 'Base cooldown'}
-                                </small>
                             </div>
                         )}
-                        {(selectedAbility || selectedOverride) && (
-                            <Collapse
-                                storageKey={`${source.Name}:${collection}:context`}
-                                title={
-                                    selectedAbility ? 'Applicable overrides' : 'Affected abilities'
-                                }
-                            >
-                                <div className="table-scroll context-table">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>{selectedAbility ? 'Override' : 'Ability'}</th>
-                                                <th>
-                                                    Before <span className="mono">→</span> after
-                                                </th>
-                                                <th>Δ (s)</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {rows.map((row) => (
-                                                <tr key={row.key}>
-                                                    <th>
-                                                        {row.member ? (
-                                                            <span className="context-ability">
-                                                                {memberIconGrid(
-                                                                    [row.member],
-                                                                    `Ability affected by ${selectedOverride?.Name ?? 'selected override'}`,
-                                                                )}
-                                                                <span className="context-ability-name">
-                                                                    {row.name}
-                                                                </span>
-                                                            </span>
-                                                        ) : (
-                                                            <HashIdentity
-                                                                hash={row.hash}
-                                                                name={row.name}
-                                                                compact
-                                                            />
-                                                        )}
+                        {(selectedAbility || selectedOverride) &&
+                            (rows.length ? (
+                                <section
+                                    className="context-effects"
+                                    aria-labelledby={effectsHeadingId}
+                                >
+                                    <h3 className="context-section-heading" id={effectsHeadingId}>
+                                        {selectedAbility
+                                            ? 'Applicable overrides'
+                                            : 'Affected abilities'}{' '}
+                                        · {rows.length}
+                                    </h3>
+                                    <div className="table-scroll context-table">
+                                        <table className="context-effects-table">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">
+                                                        {selectedAbility ? 'Override' : 'Ability'}
                                                     </th>
-                                                    <td className="mono">
-                                                        {row.before ?? '—'} → {row.after ?? '—'}
-                                                    </td>
-                                                    <td className="mono delta-cell">
-                                                        {row.before === undefined ||
-                                                        row.after === undefined
-                                                            ? '—'
-                                                            : cooldownDelta(row.after - row.before)}
-                                                    </td>
+                                                    <th scope="col" className="context-num">
+                                                        Base
+                                                    </th>
+                                                    <th scope="col" className="context-num">
+                                                        With
+                                                    </th>
+                                                    <th scope="col" className="context-num">
+                                                        Δ s
+                                                    </th>
                                                 </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                    {!rows.length &&
-                                        !curveIssue &&
-                                        !failures.size &&
-                                        !(selectedAbility && invalidOverrides.length) && (
-                                            <p className="help">
-                                                No effects match the current context.
-                                            </p>
-                                        )}
-                                </div>
-                            </Collapse>
-                        )}
+                                            </thead>
+                                            <tbody>
+                                                {rows.map((row) => (
+                                                    <tr key={row.key}>
+                                                        <th scope="row" title={`Hash ${row.hash}`}>
+                                                            {row.member ? (
+                                                                <span className="context-ability">
+                                                                    {memberIconGrid(
+                                                                        [row.member],
+                                                                        `Ability affected by ${selectedOverride?.Name ?? 'selected override'}`,
+                                                                    )}
+                                                                    <span className="context-ability-name">
+                                                                        {row.name}
+                                                                    </span>
+                                                                </span>
+                                                            ) : (
+                                                                <HashIdentity
+                                                                    hash={row.hash}
+                                                                    name={row.name}
+                                                                    compact
+                                                                />
+                                                            )}
+                                                        </th>
+                                                        <td className="mono context-num">
+                                                            {row.before}
+                                                        </td>
+                                                        <td className="mono context-num">
+                                                            {row.after}
+                                                        </td>
+                                                        <td className="mono context-num delta-cell">
+                                                            {row.before === undefined
+                                                                ? null
+                                                                : cooldownDelta(
+                                                                      row.after - row.before,
+                                                                  )}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                            ) : (
+                                !curveIssue &&
+                                !failures.size &&
+                                !(selectedAbility && invalidOverrides.length) && (
+                                    <p className="muted context-empty">
+                                        {selectedAbility
+                                            ? 'No overrides apply in this context.'
+                                            : 'No abilities affected in this context.'}
+                                    </p>
+                                )
+                            ))}
                     </>
                 )}
             </div>
