@@ -24,7 +24,8 @@ The editor is a compact full-height workbench. The left sidebar lists **Health**
 icons and change counts (capped at **99+**). It is one Tab stop; Up, Down, Home and End move between stats (Left and Right too in the phone strip). Tabs show a dot when they hold changes, and list rows mark changed items. Each pane scrolls
 independently; the page itself stays in place.
 
-Pane widths follow the available space. Names and messages wrap within each pane.
+Pane widths follow the available space. Names and messages wrap within each pane. Outside phones,
+a collection opens an item as soon as you arrive (see *Collections and drafts*).
 
 - **1280px and wider:** sidebar, item list, editor and a docked context column.
 - **1024–1279px:** a narrow icon rail replaces the sidebar; the context column stays docked.
@@ -136,30 +137,41 @@ values**. A required list keeps at least its minimum number of entries.
 
 Fields and Text have an **On this page** outline. At 1280px and wider it is a fixed column beside
 the page; narrower, **Outline ▾** in the tab row opens it as a popover over the page. Select a
-section to jump to it; the outline tracks scrolling. Long names wrap. Sections, segments, locale
-entries, and change groups collapse using their summary row. **Collapse all / Expand all** helps
-with long pages and keeps the section you were reading where it was on screen. Collapse preferences are remembered in localStorage, independently of
-unsaved data; edits themselves are not persisted.
+section to jump to it (a section inside a collapsed sheet opens it first); the outline highlights
+the section at the top of the page as you scroll, and the last one at the end of the page. Long
+names wrap, and changed sections carry a dot. When a page has curves followed by other values, the
+outline groups them under **Curves** and **Values** captions. Sections, segments, locale entries,
+and change groups collapse using their summary row. One **Collapse all / Expand all** button
+helps with long pages and keeps the section you were reading where it was on screen. Collapse
+preferences are remembered in localStorage, independently of unsaved data; edits themselves are
+not persisted.
 
-Curves use an interactive SVG plot with an x/y hover crosshair and drag-to-zoom on the X-axis
-(drag horizontally across the graph to zoom into a sub-range; **Reset zoom** under the plot,
-quiet until you zoom, returns to the full range). The saved curve is drawn automatically as a
-dashed cyan overlay as soon as the working curve differs from it (with the signed delta on hover);
-the **Saved** toggle in the legend hides or shows it, and reads *Saved (same)* while nothing
-changed. The value axis always spans the saved values too, so the overlay never rescales the line,
-and the axis gutter does not move while zooming. The legend wraps as needed and includes **― Working copy**,
-**Saved**, **1/y** on cooldown scalar curves (the **Recharge rate (1/y)** reciprocal view), a
-reserved view state (*View · zoomed x 10–50*), then **Reset zoom**, **View ▾** and **Enlarge**.
-**View ▾** opens settings below the plot. **Enlarge** opens a wide inspection dialog. Both offer **X width**
+On a Fields page, consecutive plain number and choice fields are gathered into one collapsible
+**Values** sheet (two columns where there is room), in the order the fields are defined; a single
+such field keeps its own card, and grouped fields stay in their own section.
+
+Curves use an interactive SVG plot (200px tall by default) with an x/y hover crosshair and
+drag-to-zoom on the X-axis (drag horizontally across the graph to zoom into a sub-range). The saved
+curve is drawn automatically as a dashed cyan overlay as soon as the working curve differs from it
+(with the signed delta on hover). The value axis always spans the saved values too, so the overlay
+never rescales the line, and the axis gutter does not move while zooming. One bar under the plot
+holds the sample probe, the series toggles (**Saved**, which hides or shows the overlay and reads
+**Saved (identical)** while nothing changed, and **1/y** on cooldown scalar curves for the
+**Recharge rate (1/y)** reciprocal view), then **Reset zoom** (shown once you zoom), **View ▾** and
+**Enlarge**; nothing in the bar moves when one of them appears. **View ▾** opens a settings drawer
+anchored under the bar, over the content below, so the card does not grow. **Enlarge** opens a wide
+inspection dialog. Both offer **X width**
 (25–100%), **Height**, **X range** start/end, **Zoom out / Zoom in / ‹ Pan / Pan ›**, the
 **Y from 0**, **Points** and **Segments** toggles, **Set as default** / **Clear default**
 (remembered in localStorage separately for inline and enlarged plots) and **Reset view**.
 Under the plot, mouse and trackpad users type a stat value (**x [ 50 ] → y 3.000**, ↑/↓ step it);
 touch screens keep a full-width slider. With the plot focused, **←/→** move the sample.
 
-**Segments** shows the type, **Stat range** and corresponding values for each segment. Use
-**+ Point** to add an intermediate point to a linear segment. Cards at least 760px wide show
-the plot beside these controls. Neighbouring segments share one boundary.
+**Segments** lists one compact row per segment under a single header (**#**, **Type**, **Stat
+range**, **Value / expression**). Use **+ Point** to add an intermediate point to a linear segment.
+Cards at least 760px wide show the plot beside these controls, and the plot stays in view while a
+long segment list scrolls (except in windows less than 600px tall); narrower cards show the plot
+above them. Neighbouring segments share one boundary.
 **To** of a segment is also the start of the next one (its **From** is shown as text), so they
 can never overlap or leave a gap. A boundary is committed only with **Enter**, **Tab** or by
 leaving the box, never while you type (typing *55* never stores *5*); the draft shows as an amber
@@ -169,8 +181,9 @@ Linear segment ends it on its existing line (the value is interpolated, so the c
 change); growing a Linear segment adds a hold point that copies the old end value, and the status
 line reads *x 61–70 copied 6 from x 60 · verify* with **Go** and **Dismiss** until you edit that
 point. These verify notes are kept only for this session, never saved, and are also listed in
-the Changes review. **Split segment** focuses the new boundary. **⋯** offers **Remove segment**
-when another segment can take over the range. Segments
+the Changes review. **Split** at the end of a row divides the segment and focuses the new
+boundary; **×** removes it when another segment can take over the range. On phones both are in the
+row's **⋯** menu (**Split segment**, **Remove segment**). Segments
 stored out of order are shown in data order with **Sort segments**; they are never sorted on load.
 **+ Add segment** appears for uncovered ranges and names the range it will add (*Adds x 51–70 (not covered yet)*).
 **Values** edits each integer-domain value numerically. Converting Values to
@@ -179,8 +192,9 @@ against the expanded array before it is applied. A status line under each curve 
 coverage, or the first curve issue while an edit is half done. The **Segments** and **Values** buttons change
 the stored format; switching back without edits restores the original curve, including its
 rounding, because the previous or saved curve is reused when it expands to the same values.
-**View JSON** is read-only
-debugging output, not a required editing surface. Core validation checks coverage,
+Segmented curves also show **Round**, the number of decimals their values are rounded to (empty
+uses the field's precision). **JSON** at the end of the status line shows the stored curve as
+read-only debugging output, not a required editing surface. Core validation checks coverage,
 expressions, and numeric constraints. Tick labels retain their natural proportions
 at every plot width; the x/y value label follows the pointer, independently of the
 nearest-value crosshair. Other number inputs open a numeric (integer) or decimal keyboard on phones. Number controls step by one for integers and by 0.01 for
@@ -200,14 +214,19 @@ An inline **unpublished** tag beside the field name means the field is kept in s
 ### Collections and drafts
 
 Wide screens show **item list | editor | context**. List rows show an icon and the full
-name, plus the item type outside ability groups. Hashes stay searchable. Filter lists by source name, manifest name, or hash.
-Select an item to edit it. **‹ ›** in the editor header (at every width) or **Alt+PageUp /
+name, plus the item type outside ability groups (a grey box holds the place of an icon that is
+still loading or missing). Hashes stay searchable. Filter lists by source name, manifest name, or hash.
+Select an item to edit it. Outside phones, opening a collection selects the item you last had
+open there, or else the first item, without adding a browser history step; it does not while you
+filter, edit a group or have a draft. An empty collection says *No … yet* with **+ Blank** and
+**+ Manifest**; a filter with no matches offers **Clear filter**. **‹ ›** in the editor header (at every width) or **Alt+PageUp /
 Alt+PageDown** step to the previous or next item in list order without moving focus; a field
 that had focus is focused again in the new item at the same place on screen. Editing its **Hash** keeps the
 item selected and focused; selection follows the item through identity changes.
 Right-click a row or use its three-dot menu (faintly visible, fully opaque on hover, focus or selection); the editor
 header has the same menu. **Duplicate** opens an isolated draft. **Delete** marks
-saved items as deleted with a strikethrough and a **Restore item** action. The list footer then
+saved items as deleted with a strikethrough and a **Restore item** action. Deleting or reverting an
+item you added (which removes it) selects the next item, or the previous one at the end. The list footer then
 offers **Undo** to bring back the last deleted item with the values it had when deleted; at
 other times the footer shows the item count (and how many match the filter).
 
@@ -256,11 +275,12 @@ properties still use the spec defaults and validation.
 
 ### Override rules and activity values
 
-Each override contains ordered **Rules**, shown as a table. A rule is three lines: its selectors
-(**Ability**, **Subclass**, **Equipped Super**), then a **PvE** and a **PvP** line with one cell per
-effect (**Cooldown override**, **Cooldown scalar**, and the chunk-energy or active-regeneration
-override). Column names and their **ⓘ** help sit in the table header, which stays at the top while
-you scroll; so do **+ Rule** and a status line. In narrow panes each effect gets its own line with
+Each override contains ordered **Rules**, shown as a list of rule cards. A card has two bands:
+what the rule matches, a raised line led by **When** with its selectors (**Ability**, **Subclass**,
+**Equipped Super**), and what it sets, a **PvE** and a **PvP** line with one cell per effect
+(**Cooldown override**, **Cooldown scalar**, and the chunk-energy or active-regeneration override)
+under that rule's own column names. The table header with the **ⓘ** help, **+ Rule** and a status
+line stays at the top while you scroll. In narrow panes each effect gets its own line with
 PvE and PvP cells instead, and the **PvE | PvP** labels move into the sticky header once rather
 than repeating in every rule. On phones narrower than about 360px each effect becomes a label line
 followed by full-width **PvE** and **PvP** cells. Long column names take two lines. On phones the
@@ -314,9 +334,10 @@ multiplier at **Charges stored: 0**.
 The **PvE | PvP** switch changes cooldowns and override comparisons between activities.
 PvP uses activity-specific values where available. The stat slider (labelled with the stat,
 for example *Grenade value*) and adjacent numeric input stay pinned above the scrolling
-content. An ability selection shows its cooldown at the selected stat and one before-to-after
-row with the difference for each applicable override. Differences (**Δ (s)**) are computed data:
-neutral text at the precision of the values beside them, with the sign showing the direction. An override
+content. An ability selection shows its cooldown at the selected stat as a large neutral value
+with a green rule at its left, and a **Base | With | Δ s** table with one row per applicable
+override. Differences (**Δ s**) are computed data: neutral text at the precision of the values
+beside them, with the sign showing the direction. An override
 selection still shows the abilities it affects, each with its icon (hover or click for
 details) and source name; long names wrap. For a cooldown group,
 **Applicable overrides** shows each override's individual effect and affected
@@ -353,7 +374,9 @@ Special or Heavy). Leave both empty for a weapon's own perks; switching to **Alw
 Source **Effects** are a row table: each effect has its **Type** and **Posture** on one line,
 then **Values** (one input per stack count, starting at 1, with **+ Stack**) and optional
 **Boosted values** directly below. **+ Effect** picks the first effect type the source does not
-use yet. Core checks their lengths and effect-type uniqueness.
+use yet. Core checks their lengths and effect-type uniqueness. While the speed preview is docked
+beside the page, the **Rules** tab drops its header band (the tab already names the page); below
+1024px the header stays and holds the preview result.
 
 The speed preview uses the current validated Movement data and core
 `movementSpeed` / `movementJumpHeight`. Pick a class and PvE/PvP (one-click switches) to compare Mobility, Sprint, a speed table of
@@ -362,15 +385,16 @@ frame-rate-dependent Hold jump range. Every value has a reserved delta line unde
 Sources are grouped: **While held · one at a time** are radio buttons with a **None** row (at most
 one is active), and **Always · while equipped** sources are checkboxes. A source with piece, stack
 or **Boosted** controls shows them at all times, greyed out until the source is active, so choosing
-a source never changes the list. For armor sets, use **Equipped pieces** to preview whether the bonus activates. **Boosted** marks the source's prerequisite equipment as equipped. Loadout
+a source never changes the list. For armor sets, set **Pieces n / required** to preview whether the bonus activates. **Boosted** marks the source's prerequisite equipment as equipped. Loadout
 compatibility is not inferred: select only applicable sources, not both
 Lightweight Frame and MIDA Synergy for the same weapon.
 
 The pinned controls/results show effective Mobility and speed
-to two decimal places. The **Δ vs no sources** heading gives each value's signed change against the
-same class and activity with no active optional sources, at the same precision as the value
-(m/s and m to two decimals, Mobility as a whole number), in neutral text with an arrow: **—** when
-equal and **≈ 0** when the change rounds to nothing. A speed a cap limits shows **cap** and the note
+to two decimal places. Once a source is active, the **Δ vs no sources** heading appears and each
+value shows its signed change against the same class and activity with no active optional
+sources, at the same precision as the value (m/s and m to two decimals, Mobility as a whole
+number), in neutral text with an arrow: nothing when exactly equal and **≈ 0** when the change
+rounds to nothing. A speed a cap limits shows **cap** and the note
 line under the table names the cap (*Capped by the forward speed cap: sprint.*); notes such as the
 Hold jump frame-rate range are visible text there too.
 The open preview and its class, activity, and source selections follow you between **Rules**,
@@ -382,15 +406,18 @@ Closing the sheet returns focus to the result line.
 ### English text
 
 **Text** edits English locale strings only. The stat slider (*Grenade value*), numeric
-input, and ability selector remain pinned, except at 600px and below, where they scroll with the fields. Section titles and the outline use readable
+input, and **Preview ability** selector stay at the top of the page while the entries scroll. Section titles and the outline use readable
 names (*Base stat tooltip*) with the locale ID beside them in dimmed monospace text. Each collapsible locale row has its textarea and
 live preview side by side at desktop widths. The preview uses the selected ability's
 base data only and does not apply overrides. Placeholder validation and rendering
-use core; unknown/unavailable placeholders remain visible in the preview. The line under each
-textarea shows how many placeholders the text uses, or the placeholder problems (select them to
-read them in full). Typing **{{** lists this stat's placeholders; ↑/↓ choose, Enter or Tab insert
-the complete **{{Name}}**, Esc closes the list. **Insert placeholder** above the
-textarea opens the same list as a sheet. Text
+use core; unknown/unavailable placeholders remain visible and highlighted in the preview. The
+**Live preview** heading names what it is computed from (*· Towering Barricade · Class 100*; the
+stat value only where it changes the text). The line under each textarea shows how many
+placeholders the text uses, the placeholder problems (select them to read them in full), or how
+many placeholders the preview ability has no data for; then **Preview with …** switches the page to
+an ability that fills them. Typing **{{** lists this stat's placeholders; ↑/↓ choose, Enter or Tab
+insert the complete **{{Name}}**, Esc closes the list. **{{ }} Insert** above the textarea opens the
+same list as a sheet. Text
 values associated with a specific entry can also be edited from that entry's own
 tab. Where an associated entry's name can be resolved, the Text tab shows the name
 while keeping its identifier or fallback visible. Unassociated entries retain

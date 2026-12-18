@@ -514,6 +514,7 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                                 ›
                             </button>
                         </div>
+                        <span className="topbar-divider" aria-hidden="true" />
                         <ReasonButton
                             className="primary save-button"
                             reason={saveReason}
@@ -521,10 +522,6 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                         >
                             Save
                         </ReasonButton>
-                    </div>
-                )}
-                <div className="toolbar">
-                    {!compactShell && (
                         <ReasonButton
                             className="publish-button"
                             reason={publishReason}
@@ -532,7 +529,9 @@ function Workspace({ onDisconnect }: { onDisconnect(): void }) {
                         >
                             Publish
                         </ReasonButton>
-                    )}
+                    </div>
+                )}
+                <div className="toolbar">
                     <ManifestStatusBadge />
                     {!compactShell && (
                         <RepositoryMenu

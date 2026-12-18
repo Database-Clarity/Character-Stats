@@ -1,5 +1,6 @@
 import {
     createContext,
+    Fragment,
     useContext,
     useEffect,
     useId,
@@ -11,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { equal } from '../state/editing';
 import { useAnchoredPopup } from './useAnchoredPopup';
 import { NumberInput } from './NumberInput';
+import { activeOutline, outlineTop } from './outlineSpy';
 
 /** Context (cooldown context, Speed preview) is a docked column from 1024px up (classes XL, L). */
 export const DOCKED_CONTEXT_QUERY = '(min-width: 1024px)';
@@ -120,18 +122,35 @@ export function Modified({
         </div>
     );
 }
+/**
+ * Stat slider with a linked number input. `help` adds an ⓘ beside the label (kept outside the
+ * `<label>` so it never joins the slider's accessible name); `className` lets a host lay the
+ * control out inline, e.g. `context-control` for label · slider · number on one row.
+ */
 export function StatControl({
     value,
     onChange,
     label,
+    help,
+    className,
 }: {
     value: number;
     onChange(value: number): void;
     label: string;
+    help?: string | undefined;
+    className?: string | undefined;
 }) {
+    const labelElement = <label htmlFor={`slider-${label}`}>{label}</label>;
     return (
-        <div className="stat-control">
-            <label htmlFor={`slider-${label}`}>{label}</label>
+        <div className={className ? `stat-control ${className}` : 'stat-control'}>
+            {help ? (
+                <span className="stat-control-label">
+                    {labelElement}
+                    <FieldHelp label={label} text={help} />
+                </span>
+            ) : (
+                labelElement
+            )}
             <div className="slider-input">
                 <input
                     id={`slider-${label}`}
@@ -181,36 +200,109 @@ export function toggleSectionsKeepingAnchor(page: HTMLElement, open: boolean): v
     scroller.scrollTop += anchor.getBoundingClientRect().top - before;
 }
 
+/** One outline entry; `section` starts a new caption group when it differs from the previous. */
+export interface OutlineItem {
+    id: string;
+    label: string;
+    title?: string | undefined;
+    changed?: boolean | undefined;
+    section?: string | undefined;
+}
+
+/** Keys that scroll the page: pressing one ends the lock a click on an outline entry sets. */
+const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' ']);
+
 export function LongPage({
     items,
     children,
     label,
+    header,
 }: {
-    items: { id: string; label: string; title?: string }[];
+    items: OutlineItem[];
     children: ReactNode;
     label: string;
+    header?: ReactNode;
 }) {
     const root = useRef<HTMLDivElement>(null);
+    const headerRef = useRef<HTMLDivElement>(null);
     const [active, setActive] = useState(items[0]?.id);
+    const [hasDetails, setHasDetails] = useState(false);
+    const [anyOpen, setAnyOpen] = useState(false);
+    // Set by an outline click so smooth scrolling (or a short last section) keeps the clicked
+    // entry highlighted until the reader scrolls on their own.
+    const locked = useRef(false);
     const rail = useMediaMatch(OUTLINE_RAIL_QUERY);
     const phone = useMediaMatch(PHONE_LAYOUT_QUERY);
     const slot = useContext(TabRowSlotContext);
     const [popoverOpen, setPopoverOpen] = useState(false);
     const popoverId = useId();
     const popoverRoot = useRef<HTMLDivElement>(null);
+    const itemIds = items.map((i) => i.id);
+    const itemKey = itemIds.join('|');
+    const ids = useRef(itemIds);
+    ids.current = itemIds;
     useEffect(() => {
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const entry = entries
-                    .filter((e) => e.isIntersecting)
-                    .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-                if (entry) setActive((entry.target as HTMLElement).dataset.outline);
-            },
-            { root: scrollingAncestor(root.current), rootMargin: '0px 0px -65% 0px', threshold: 0 },
-        );
-        root.current?.querySelectorAll('[data-outline]').forEach((el) => observer.observe(el));
-        return () => observer.disconnect();
-    }, [items.map((i) => i.id).join('|'), phone]);
+        const page = root.current;
+        if (!page) return;
+        const scroller = scrollingAncestor(page);
+        const target: HTMLElement | Window = scroller ?? window;
+        let frame = 0;
+        const measure = () => {
+            frame = 0;
+            const details = Array.from(page.querySelectorAll('details'));
+            setHasDetails(details.length > 0);
+            setAnyOpen(details.some((element) => element.open));
+            const headerHeight = headerRef.current?.offsetHeight ?? 0;
+            page.style.setProperty('--long-header-h', `${headerHeight}px`);
+            if (locked.current) return;
+            const sections = new Map<string, HTMLElement>();
+            page.querySelectorAll<HTMLElement>('[data-outline]').forEach((element) => {
+                const id = element.dataset.outline;
+                if (id !== undefined && !sections.has(id)) sections.set(id, element);
+            });
+            const present = ids.current.filter((id) => sections.has(id));
+            const tops = present.map((id) => outlineTop(sections.get(id)!));
+            const box = scroller ?? document.scrollingElement ?? document.documentElement;
+            const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
+            const scrollable = box.scrollHeight > box.clientHeight + 2;
+            const atEnd = scrollable && box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
+            // The sections' 8px scroll margin plus 16px slack, below the sticky header.
+            const index = activeOutline(tops, viewTop + headerHeight + 24, atEnd);
+            const id = present[index];
+            if (id !== undefined) setActive(id);
+        };
+        const schedule = () => {
+            if (!frame) frame = requestAnimationFrame(measure);
+        };
+        const unlock = () => {
+            locked.current = false;
+            schedule();
+        };
+        const unlockOnKey = (event: KeyboardEvent) => {
+            if (SCROLL_KEYS.has(event.key)) unlock();
+        };
+        const resize = new ResizeObserver(schedule);
+        resize.observe(page);
+        if (headerRef.current) resize.observe(headerRef.current);
+        target.addEventListener('scroll', schedule, { passive: true });
+        page.addEventListener('toggle', schedule, true);
+        window.addEventListener('wheel', unlock, { passive: true, capture: true });
+        window.addEventListener('touchstart', unlock, { passive: true, capture: true });
+        window.addEventListener('keydown', unlockOnKey, true);
+        // Dragging the scrollbar is a scroll of the reader's own.
+        (scroller ?? window).addEventListener('pointerdown', unlock, true);
+        schedule();
+        return () => {
+            if (frame) cancelAnimationFrame(frame);
+            resize.disconnect();
+            target.removeEventListener('scroll', schedule);
+            page.removeEventListener('toggle', schedule, true);
+            window.removeEventListener('wheel', unlock, true);
+            window.removeEventListener('touchstart', unlock, true);
+            window.removeEventListener('keydown', unlockOnKey, true);
+            (scroller ?? window).removeEventListener('pointerdown', unlock, true);
+        };
+    }, [itemKey, phone, rail, header !== undefined]);
     useEffect(() => {
         if (!popoverOpen) return;
         const close = (event: PointerEvent) => {
@@ -227,7 +319,14 @@ export function LongPage({
             root.current?.querySelectorAll<HTMLElement>('[data-outline]') ?? [],
         ).find((e) => e.dataset.outline === id);
         if (!el) return;
-        el.querySelector('details')?.setAttribute('open', '');
+        setActive(id);
+        locked.current = true;
+        const own = el.querySelector('details');
+        if (own) own.open = true;
+        // A section inside a collapsed sheet: open every enclosing disclosure too.
+        for (let node = el.parentElement; node; node = node.parentElement) {
+            if (node instanceof HTMLDetailsElement) node.open = true;
+        }
         el.scrollIntoView({
             block: 'start',
             behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -246,36 +345,54 @@ export function LongPage({
             }
         }
     }
+    const heading = (
+        <div className="outline-heading-row">
+            <h2 className="outline-heading">On this page</h2>
+            {hasDetails && (
+                <button
+                    type="button"
+                    className="outline-toggle-all"
+                    onClick={() => {
+                        if (!root.current) return;
+                        toggleSectionsKeepingAnchor(root.current, !anyOpen);
+                        setAnyOpen(!anyOpen);
+                    }}
+                >
+                    {anyOpen ? 'Collapse all' : 'Expand all'}
+                </button>
+            )}
+        </div>
+    );
     const nav = (
         <nav className="outline" aria-label={`${label} outline`}>
-            {items.map((item) => (
-                <button
-                    key={item.id}
-                    aria-current={active === item.id ? 'location' : undefined}
-                    onClick={() => goTo(item.id)}
-                >
-                    {item.label}
-                </button>
+            {items.map((item, index) => (
+                <Fragment key={item.id}>
+                    {item.section !== undefined && item.section !== items[index - 1]?.section && (
+                        <div className="outline-section-caption">{item.section}</div>
+                    )}
+                    <button
+                        type="button"
+                        title={item.title}
+                        aria-current={active === item.id ? 'location' : undefined}
+                        onClick={() => goTo(item.id)}
+                    >
+                        <span className="outline-label">{item.label}</span>
+                        {item.changed && (
+                            <>
+                                <span className="outline-changed-dot" aria-hidden="true" />
+                                <span className="sr-only"> (changed)</span>
+                            </>
+                        )}
+                    </button>
+                </Fragment>
             ))}
-            <div className="outline-actions">
-                <button
-                    onClick={() => root.current && toggleSectionsKeepingAnchor(root.current, false)}
-                >
-                    Collapse all
-                </button>
-                <button
-                    onClick={() => root.current && toggleSectionsKeepingAnchor(root.current, true)}
-                >
-                    Expand all
-                </button>
-            </div>
         </nav>
     );
     return (
         <div className={`long-page${rail ? ' has-outline-rail' : ''}`}>
             {rail ? (
                 <aside className="outline-shell">
-                    <h2 className="outline-heading">On this page</h2>
+                    {heading}
                     {nav}
                 </aside>
             ) : (
@@ -307,6 +424,7 @@ export function LongPage({
                                 }
                             }}
                         >
+                            {heading}
                             {nav}
                         </div>
                     </div>,
@@ -314,6 +432,11 @@ export function LongPage({
                 )
             )}
             <div className="scroll-pane long-content" ref={root}>
+                {header !== undefined && (
+                    <div className="long-header" ref={headerRef}>
+                        {header}
+                    </div>
+                )}
                 {children}
             </div>
         </div>

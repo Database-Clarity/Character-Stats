@@ -8,7 +8,7 @@ import {
     type StatSpec,
 } from '../../core';
 import { updateProperty, useEditorFile, useEditorSelector } from '../state/store';
-import { changeAffectsStat, type ChangeTarget } from '../state/editing';
+import { changeAffectsStat, equal, type ChangeTarget } from '../state/editing';
 import { EntityList } from './EntityList';
 import { FieldInput } from './FieldInput';
 import { LongPage, Collapse, TabRowSlotContext, useDockedContext } from './EditorPrimitives';
@@ -17,6 +17,7 @@ import { MovementContext, MovementSummary, useMovementScenario } from './Movemen
 import type { EditorNavigationSelection, NavigationMode } from './navigationHistory';
 import { collectionLabel, plural } from './textFormat';
 import { useStickyHeaderOffset } from './useStickyHeader';
+import { fieldBlocks, isSheetField, outlineCaptioned, outlineSection } from './fieldBlocks';
 const emptyFields: Record<string, unknown> = {};
 
 export interface NavigationRequest extends ChangeTarget {
@@ -89,15 +90,13 @@ export function StatView({
         [movement, spec, value, fields],
     );
     useEffect(() => {
-        if (
-            !request ||
-            request.stat !== spec.name ||
-            tab !== request.tab ||
-            selected !== (request.itemKey ?? null)
-        )
-            return;
+        if (!request || request.stat !== spec.name || tab !== request.tab) return;
+        // A jump to a whole stat or tab names no item, so it lands whatever the list has selected
+        // (desktop selects the first item of a collection tab on its own).
+        const wholeTab = !request.field && request.itemKey === undefined;
+        if (!wholeTab && selected !== (request.itemKey ?? null)) return;
         const timer = setTimeout(() => {
-            if (!request.field && !request.itemKey) {
+            if (wholeTab) {
                 // Jumping to a whole stat or tab: land on its tab.
                 root.current
                     ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
@@ -315,7 +314,12 @@ export function StatView({
         </section>
     );
 }
-/** Top-level field list with an outline; curves render directly, other fields in a section. */
+/**
+ * Top-level field list with an outline. Curves render directly, grouped fields in their section,
+ * and each run of consecutive scalar fields as one "Values" sheet (a lone scalar keeps its card).
+ * Every field keeps its own `data-outline` element, so the outline, scroll tracking and jumps work
+ * the same inside a sheet.
+ */
 function FieldsPage({
     fields,
     values,
@@ -333,34 +337,66 @@ function FieldsPage({
     fieldPathPrefix?: string;
     onChange(values: Record<string, unknown>): void;
 }) {
+    const input = (field: FieldSpec) => (
+        <FieldInput
+            spec={field}
+            value={values[field.key]}
+            saved={saved[field.key]}
+            siblings={values}
+            file={file}
+            path={`${pathPrefix}${field.key}`}
+            fieldPath={`${fieldPathPrefix}${field.key}`}
+            onChange={(next) => onChange(updateProperty(values, field.key, next))}
+        />
+    );
+    // Captions only help when the page reads as two blocks ("Curves" then "Values").
+    const sections = fields.map((field) => outlineSection(field));
+    const captioned = outlineCaptioned(sections);
     return (
         <LongPage
             label="Fields"
-            items={fields.map((f) => ({ id: f.key, label: f.label ?? f.key }))}
+            items={fields.map((f, index) => ({
+                id: f.key,
+                label: f.label ?? f.key,
+                changed: !equal(values[f.key], saved[f.key]),
+                ...(captioned ? { section: sections[index] } : {}),
+            }))}
         >
-            {fields.map((field) => {
-                const input = (
-                    <FieldInput
-                        spec={field}
-                        value={values[field.key]}
-                        saved={saved[field.key]}
-                        siblings={values}
-                        file={file}
-                        path={`${pathPrefix}${field.key}`}
-                        fieldPath={`${fieldPathPrefix}${field.key}`}
-                        onChange={(next) => onChange(updateProperty(values, field.key, next))}
-                    />
-                );
+            {fieldBlocks(fields).map((block) => {
+                const first = block[0]!;
+                if (block.length > 1)
+                    return (
+                        <Collapse
+                            key={first.key}
+                            className="field-sheet"
+                            storageKey={`${file}:sheet:${first.key}`}
+                            title={
+                                <>
+                                    Values <span className="mono muted">{block.length}</span>
+                                </>
+                            }
+                        >
+                            {block.map((field) => (
+                                <div key={field.key} data-outline={field.key}>
+                                    {input(field)}
+                                </div>
+                            ))}
+                        </Collapse>
+                    );
                 return (
-                    <div key={field.key} data-outline={field.key}>
-                        {field.kind === 'curve' ? (
-                            input
-                        ) : field.group ? (
-                            <Collapse storageKey={`${file}:${field.group}`} title={field.group}>
-                                {input}
+                    <div key={first.key} data-outline={first.key}>
+                        {first.kind === 'curve' ? (
+                            input(first)
+                        ) : first.group ? (
+                            <Collapse storageKey={`${file}:${first.group}`} title={first.group}>
+                                {input(first)}
                             </Collapse>
                         ) : (
-                            <div className="field-card">{input}</div>
+                            <div
+                                className={`field-card${isSheetField(first) ? ' field-sheet' : ''}`}
+                            >
+                                {input(first)}
+                            </div>
                         )}
                     </div>
                 );
@@ -403,7 +439,13 @@ function MovementRules({
             className={`entity-layout movement-rules-layout${contextOpen && !contextDocked ? ' context-open' : ''}`}
         >
             <section className="item-editor">
-                <header className="pane-header editor-header movement-rules-header" ref={header}>
+                {/* Docked, the Speed preview sits beside the page and the active tab already
+                    says Rules, so the header band would only repeat it. */}
+                <header
+                    className="pane-header editor-header movement-rules-header"
+                    ref={header}
+                    hidden={contextDocked}
+                >
                     <div className="editor-heading">
                         <h2 className="editor-title">Rules</h2>
                         <button

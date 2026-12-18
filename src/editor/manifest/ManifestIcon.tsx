@@ -37,19 +37,19 @@ export function ManifestIcon({
     const icon =
         !entry?.icon || failed ? (
             <span
-                className={className}
+                className={
+                    className
+                        ? `manifest-icon-placeholder ${className}`
+                        : 'manifest-icon-placeholder'
+                }
+                data-state={status.state === 'ready' ? 'missing' : 'loading'}
                 {...(decorative
                     ? { 'aria-hidden': true }
                     : {
                           role: 'img',
                           'aria-label': entry?.name ?? `Unknown manifest item ${hash}`,
                       })}
-                style={{
-                    ...style,
-                    display: 'inline-block',
-                    backgroundColor: '#e7e7e7',
-                    border: '1px solid rgba(0, 0, 0, 0.14)',
-                }}
+                style={{ ...style, display: 'inline-block' }}
             />
         ) : (
             <img

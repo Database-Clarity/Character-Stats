@@ -49,8 +49,9 @@ function ChipList({
 
 /**
  * An identity list (`AlsoMatches`): one action line (`+ Add reference`, an inline hash box and
- * Add) above the chips. Each chip's × removes it, and removing the last one unsets an optional
- * list. Duplicate and range problems are reported to the field's meta line (`onNotice`).
+ * Add) above the chips. Add keeps its slot but is hidden until the box holds something to add.
+ * Each chip's × removes it, and removing the last one unsets an optional list. Duplicate and
+ * range problems are reported to the field's meta line (`onNotice`).
  */
 export function ReferenceArrayInput({
     spec,
@@ -122,7 +123,7 @@ export function ReferenceArrayInput({
                 <NumberInput
                     aria-label={`Hash to add to ${label}`}
                     aria-describedby={describedBy}
-                    placeholder="hash"
+                    placeholder="Paste hash"
                     inputMode="numeric"
                     allowEmpty
                     steppers={false}
@@ -142,7 +143,7 @@ export function ReferenceArrayInput({
                 />
                 <button
                     type="button"
-                    className="slot-action"
+                    className={`slot-action${manual.trim() === '' ? ' is-hidden-slot' : ''}`}
                     disabled={full || !canAdd}
                     onClick={() => add(Number(manual))}
                 >
@@ -173,7 +174,8 @@ export function ReferenceArrayInput({
                                 compact
                             />
                             <button
-                                className="icon-button danger"
+                                type="button"
+                                className="icon-button"
                                 aria-label={`Remove ${
                                     (typeof hash === 'number'
                                         ? lookup(hash, table)?.name

@@ -70,7 +70,9 @@ describe('malformed stat fields', () => {
             expect(render('Fields')).toContain('Expected object');
             expect(render('Text')).toContain('Live preview');
             expect(render('Text')).toContain('Expected object');
-            expect(render('Text')).toContain('Preview of Source ability and {{CooldownScalars}}.');
+            expect(render('Text')).toContain(
+                'Preview of Source ability and <span class="preview-unresolved">{{CooldownScalars}}</span>.',
+            );
         },
     );
 });

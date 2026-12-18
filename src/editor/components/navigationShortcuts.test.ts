@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
     consumeWheelNavigation,
     hasExactCtrlAltModifiers,
+    neighbourAfterRemoval,
     nextCollectionSelection,
     normalizeWheelDeltaY,
+    pickAutoSelectKey,
     resetWheelNavigation,
     rovingIndex,
     type WheelNavigationState,
@@ -104,5 +106,59 @@ describe('editor navigation shortcuts', () => {
             expect(rovingIndex(5, 1, 'a')).toBeUndefined();
             expect(rovingIndex(0, -1, 'ArrowDown')).toBeUndefined();
         });
+    });
+});
+
+describe('desktop auto-selection', () => {
+    const base = {
+        visibleKeys: ['a', 'b', 'c'],
+        remembered: undefined,
+        selected: null,
+        phone: false,
+        editingGroup: false,
+        query: '',
+        hasDraft: false,
+    };
+
+    it('opens the first listed item when nothing was selected before', () => {
+        expect(pickAutoSelectKey(base)).toBe('a');
+    });
+
+    it('reopens the remembered item while it is still listed', () => {
+        expect(pickAutoSelectKey({ ...base, remembered: 'c' })).toBe('c');
+        expect(pickAutoSelectKey({ ...base, remembered: 'gone' })).toBe('a');
+    });
+
+    it('returns nothing for an empty list', () => {
+        expect(pickAutoSelectKey({ ...base, visibleKeys: [] })).toBeUndefined();
+        expect(pickAutoSelectKey({ ...base, visibleKeys: [], remembered: 'a' })).toBeUndefined();
+    });
+
+    it.each([
+        ['on phones', { phone: true }],
+        ['with a selection', { selected: 'b' }],
+        ['while editing a group', { editingGroup: true }],
+        ['while filtering', { query: 'fire' }],
+        ['with a draft', { hasDraft: true }],
+    ])('does not auto-select %s', (_, override) => {
+        expect(pickAutoSelectKey({ ...base, remembered: 'b', ...override })).toBeUndefined();
+    });
+
+    it('ignores a whitespace-only filter', () => {
+        expect(pickAutoSelectKey({ ...base, query: '   ' })).toBe('a');
+    });
+});
+
+describe('selection after removing an item', () => {
+    it('selects the next item, else the previous one', () => {
+        expect(neighbourAfterRemoval(['a', 'b', 'c'], 'b')).toBe('c');
+        expect(neighbourAfterRemoval(['a', 'b', 'c'], 'c')).toBe('b');
+        expect(neighbourAfterRemoval(['a', 'b', 'c'], 'a')).toBe('b');
+    });
+
+    it('returns nothing when the item was the last one or is not listed', () => {
+        expect(neighbourAfterRemoval(['a'], 'a')).toBeUndefined();
+        expect(neighbourAfterRemoval(['a', 'b'], 'x')).toBeUndefined();
+        expect(neighbourAfterRemoval([], 'a')).toBeUndefined();
     });
 });

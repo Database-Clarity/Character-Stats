@@ -22,7 +22,7 @@ export interface PlotViewState extends PlotViewPreferences {
 
 export type PlotViewMode = 'inline' | 'modal';
 
-export const INLINE_DEFAULT_HEIGHT = 150;
+export const INLINE_DEFAULT_HEIGHT = 200;
 export const INLINE_HEIGHT_RANGE = [150, 480] as const;
 export const MODAL_DEFAULT_HEIGHT = 400;
 export const MODAL_HEIGHT_RANGE = [220, 720] as const;

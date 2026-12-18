@@ -89,8 +89,10 @@ export function BoundaryInput({
 }
 
 /**
- * Segment type, stat range and corresponding values. Boundaries are edited through `BoundaryInput`; the first
- * and last Linear point x are those boundaries, so only interior x are typed in the table.
+ * One compact segment row: index, type, stat range, value and actions on shared grid tracks (the
+ * column labels are rendered once by `SegmentList`). Boundaries are edited through
+ * `BoundaryInput`; the first and last Linear point x are those boundaries, so only interior x are
+ * typed in the points table.
  */
 export default function SegmentRow({
     fieldLabel,
@@ -157,65 +159,78 @@ export default function SegmentRow({
         });
     }
     const inserted = segment.Type === 'Linear' ? insertLinearPoint(segment.Points) : undefined;
-    return (
-        <div className="curve-segment" data-segment={index}>
-            <div className="segment-line">
-                <span className="segment-index" aria-hidden="true">
-                    Segment {index + 1}
+    const multiPoint = segment.Type === 'Linear' && segment.Points.length > 2;
+    const addPoint = segment.Type === 'Linear' && (
+        <span className="segment-point-add">
+            <button
+                type="button"
+                className="slot-action segment-point-button"
+                disabled={!inserted}
+                onClick={() => {
+                    if (!inserted) return;
+                    const added = inserted.findIndex((point, i) => point !== segment.Points[i]);
+                    onChange({ ...segment, Points: inserted });
+                    requestAnimationFrame(() => {
+                        const input = pointInputs.current.get(added);
+                        input?.focus();
+                        input?.select();
+                    });
+                }}
+            >
+                + Point
+            </button>
+            {!inserted && (
+                <span className="muted segment-point-note">
+                    No integer stat fits between these points
                 </span>
-                <select
-                    aria-label={`${name} type`}
-                    value={segment.Type}
-                    disabled={!bounds || bounds[0] < domain[0] || bounds[1] > domain[1]}
-                    data-changed={changed.has('Type') || undefined}
-                    onChange={(event) => {
-                        const result = convertSegmentType(
-                            segment,
-                            event.target.value as CurveSegment['Type'],
-                            precision,
-                            domain,
-                        );
-                        if (!result) return;
-                        if (result.lossless) onChange(result.segment);
-                        else setConversion(result.segment);
-                    }}
-                >
-                    <option>Constant</option>
-                    <option disabled={bounds?.[0] === bounds?.[1] && segment.Type !== 'Linear'}>
-                        Linear
-                    </option>
-                    <option>Expression</option>
-                </select>
-                {canRemove && (
-                    <ItemMenu
-                        label={`${name} actions`}
-                        actions={[
-                            {
-                                label: 'Remove segment',
-                                danger: true,
-                                onSelect: onRemove,
-                            },
-                        ]}
-                    />
-                )}
-            </div>
-            <div className="segment-field">
-                <span>Stat range</span>
-                <span className="segment-bound">{from}</span>
-                <span className="segment-bound-sep muted" aria-hidden="true">
+            )}
+        </span>
+    );
+    return (
+        <div
+            className={`curve-segment${multiPoint ? ' has-points' : ''}`}
+            data-segment={index}
+            data-segment-type={segment.Type}
+        >
+            <span className="mono segment-index" aria-hidden="true">
+                {index + 1}
+            </span>
+            <select
+                className="segment-type"
+                aria-label={`${name} type`}
+                value={segment.Type}
+                disabled={!bounds || bounds[0] < domain[0] || bounds[1] > domain[1]}
+                data-changed={changed.has('Type') || undefined}
+                onChange={(event) => {
+                    const result = convertSegmentType(
+                        segment,
+                        event.target.value as CurveSegment['Type'],
+                        precision,
+                        domain,
+                    );
+                    if (!result) return;
+                    if (result.lossless) onChange(result.segment);
+                    else setConversion(result.segment);
+                }}
+            >
+                <option>Constant</option>
+                <option disabled={bounds?.[0] === bounds?.[1] && segment.Type !== 'Linear'}>
+                    Linear
+                </option>
+                <option>Expression</option>
+            </select>
+            <div className="segment-range" role="group" aria-label={`${name} stat range`}>
+                {from}
+                <span className="segment-range-sep muted" aria-hidden="true">
                     –
                 </span>
-                <span className="segment-bound">{to}</span>
+                {to}
             </div>
             <div className="segment-value">
-                {segment.Type === 'Constant' && (
-                    <label className="segment-field">
-                        <span>Value</span>
-                        {valueInput('Value', segment.Value, 'Value', (Value) =>
-                            onChange({ ...segment, Value }),
-                        )}
-                    </label>
-                )}
+                {segment.Type === 'Constant' &&
+                    valueInput('Value', segment.Value, 'Value', (Value) =>
+                        onChange({ ...segment, Value }),
+                    )}
                 {segment.Type === 'Expression' && (
                     <AutoResizeTextarea
                         className="mono segment-expression"
@@ -230,28 +245,35 @@ export default function SegmentRow({
                         }
                     />
                 )}
-                {segment.Type === 'Linear' && segment.Points.length === 2 && (
-                    <span className="segment-field segment-linear-pair">
-                        <span>Values</span>
+                {segment.Type === 'Linear' && !multiPoint && (
+                    <span className="segment-linear-pair">
                         {valueInput('start value', segment.Points[0]![1], 'Points.0.y', (y) =>
                             setPoint(0, 1, y),
                         )}
-                        <span aria-hidden="true">→</span>
+                        <span className="segment-arrow muted" aria-hidden="true">
+                            →
+                        </span>
                         {valueInput('end value', segment.Points[1]![1], 'Points.1.y', (y) =>
                             setPoint(1, 1, y),
                         )}
+                        {addPoint}
                     </span>
                 )}
-                {segment.Type === 'Linear' && segment.Points.length > 2 && (
-                    <div className="points-table" role="group" aria-label={`${name} points`}>
-                        {segment.Points.map((point, pointIndex) => {
-                            const end =
-                                pointIndex === 0 || pointIndex === segment.Points.length - 1;
-                            return (
-                                <div className="point-row" key={pointIndex}>
-                                    <span className="mono muted point-x">
+                {segment.Type === 'Linear' && multiPoint && (
+                    <>
+                        <div className="points-table" role="group" aria-label={`${name} points`}>
+                            {segment.Points.map((point, pointIndex) => {
+                                const end =
+                                    pointIndex === 0 || pointIndex === segment.Points.length - 1;
+                                return (
+                                    <div className="point-row" key={pointIndex}>
                                         {end ? (
-                                            <>x {point[0]}</>
+                                            <span
+                                                className="mono segment-derived"
+                                                aria-label={`${name} point ${pointIndex} stat value`}
+                                            >
+                                                {point[0]}
+                                            </span>
                                         ) : (
                                             <NumberInput
                                                 ref={(input) => {
@@ -278,65 +300,92 @@ export default function SegmentRow({
                                                 }}
                                             />
                                         )}
-                                    </span>
-                                    {valueInput(
-                                        `point ${pointIndex} Value`,
-                                        point[1],
-                                        `Points.${pointIndex}.y`,
-                                        (y) => setPoint(pointIndex, 1, y),
-                                    )}
-                                    <button
-                                        type="button"
-                                        className="icon-button array-remove"
-                                        disabled={end || segment.Points.length <= 2}
-                                        aria-label={`Remove point ${pointIndex} of ${name}`}
-                                        onClick={() =>
-                                            onChange({
-                                                ...segment,
-                                                Points: segment.Points.filter(
-                                                    (_, i) => i !== pointIndex,
-                                                ),
-                                            })
-                                        }
-                                    >
-                                        ×
-                                    </button>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-                {segment.Type === 'Linear' && (
-                    <span className="segment-point-add">
-                        <button
-                            type="button"
-                            className="slot-action"
-                            disabled={!inserted}
-                            onClick={() => {
-                                if (!inserted) return;
-                                const added = inserted.findIndex(
-                                    (point, i) => point !== segment.Points[i],
+                                        {valueInput(
+                                            `point ${pointIndex} Value`,
+                                            point[1],
+                                            `Points.${pointIndex}.y`,
+                                            (y) => setPoint(pointIndex, 1, y),
+                                        )}
+                                        <button
+                                            type="button"
+                                            className="icon-button array-remove"
+                                            disabled={end || segment.Points.length <= 2}
+                                            aria-label={`Remove point ${pointIndex} of ${name}`}
+                                            onClick={() =>
+                                                onChange({
+                                                    ...segment,
+                                                    Points: segment.Points.filter(
+                                                        (_, i) => i !== pointIndex,
+                                                    ),
+                                                })
+                                            }
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
                                 );
-                                onChange({ ...segment, Points: inserted });
-                                requestAnimationFrame(() => {
-                                    const input = pointInputs.current.get(added);
-                                    input?.focus();
-                                    input?.select();
-                                });
-                            }}
-                        >
-                            + Point
-                        </button>
-                        {!inserted && (
-                            <span className="muted">No integer stat fits between these points</span>
-                        )}
-                    </span>
+                            })}
+                        </div>
+                        {addPoint}
+                    </>
                 )}
-                {onSplit && (
-                    <button type="button" aria-label={`${name} split segment`} onClick={onSplit}>
-                        Split segment
-                    </button>
-                )}
+            </div>
+            {/* Split and Remove sit inline; a narrow (phone) column swaps them for one ⋯ menu.
+                Both slots are always rendered, so the action track never changes width. */}
+            <div className="segment-actions">
+                <button
+                    type="button"
+                    className="segment-action segment-split"
+                    aria-label={`${name} split segment`}
+                    disabled={!onSplit}
+                    {...(onSplit
+                        ? {}
+                        : {
+                              tabIndex: -1,
+                              'aria-hidden': true,
+                              style: { visibility: 'hidden' as const },
+                          })}
+                    onClick={onSplit}
+                >
+                    Split
+                </button>
+                <button
+                    type="button"
+                    className="segment-action segment-remove"
+                    aria-label={`Remove ${name}`}
+                    disabled={!canRemove}
+                    {...(canRemove
+                        ? {}
+                        : {
+                              tabIndex: -1,
+                              'aria-hidden': true,
+                              style: { visibility: 'hidden' as const },
+                          })}
+                    onClick={onRemove}
+                >
+                    ×
+                </button>
+                <span
+                    className="segment-menu"
+                    style={onSplit || canRemove ? undefined : { visibility: 'hidden' }}
+                >
+                    <ItemMenu
+                        label={`${name} actions`}
+                        actions={[
+                            {
+                                label: 'Split segment',
+                                disabled: !onSplit,
+                                onSelect: () => onSplit?.(),
+                            },
+                            {
+                                label: 'Remove segment',
+                                danger: true,
+                                disabled: !canRemove,
+                                onSelect: onRemove,
+                            },
+                        ]}
+                    />
+                </span>
             </div>
             {conversion && (
                 <ConfirmDialog

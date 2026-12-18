@@ -29,15 +29,22 @@ import { statFilePath } from '../state/paths';
 import { ManifestPicker, collectionFilter } from './ManifestUI';
 import { type ItemAction } from './ItemMenu';
 import { ConfirmDialog } from './ConfirmDialog';
-import { scrollingAncestor, useDockedContext } from './EditorPrimitives';
+import {
+    PHONE_LAYOUT_QUERY,
+    scrollingAncestor,
+    useDockedContext,
+    useMediaMatch,
+} from './EditorPrimitives';
 import { ContextPanel, CooldownContextSummary, useCooldownContextState } from './ContextPanel';
 import { EntityRows } from './EntityRows';
 import { ItemEditorPane } from './ItemEditorPane';
 import { AbilityGroupEditor } from './AbilityGroupEditor';
 import {
     consumeWheelNavigation,
+    neighbourAfterRemoval,
     nextCollectionSelection,
     normalizeWheelDeltaY,
+    pickAutoSelectKey,
     type WheelNavigationState,
 } from './navigationShortcuts';
 import type { NavigationMode } from './navigationHistory';
@@ -57,6 +64,9 @@ interface PendingFocus {
     rowKey?: string;
     at: number;
 }
+
+/** The item last selected per `${stat}:${collection}`, so returning to a collection reopens it. */
+const rememberedSelection = new Map<string, string>();
 
 function changedFieldCount(old: Record<string, unknown>, item: Record<string, unknown>) {
     return [...new Set([...Object.keys(old), ...Object.keys(item)])].filter(
@@ -128,6 +138,9 @@ export function EntityList({
     const groupTriggerKey = useRef<string | undefined>(undefined);
     const wheelKeys = useRef<string[]>([]);
     const pendingFocus = useRef<PendingFocus | null>(null);
+    const phone = useMediaMatch(PHONE_LAYOUT_QUERY);
+    const scope = `${stat}:${collection}`;
+    const autoSelectedScope = useRef<string | null>(null);
     const layout = useRef<HTMLDivElement>(null),
         wheelNavigation = useRef<WheelNavigationState>({
             accumulated: 0,
@@ -224,6 +237,27 @@ export function EntityList({
         target.focus({ preventScroll: true });
     });
     useEffect(() => {
+        if (selected !== null && selected !== 'draft') rememberedSelection.set(scope, selected);
+    }, [scope, selected]);
+    // Wide layouts open an item when a collection appears with none selected, once per
+    // collection visit: a later manifest re-sort never re-picks. Phones start on the list.
+    useEffect(() => {
+        if (autoSelectedScope.current === scope) return;
+        autoSelectedScope.current = scope;
+        const key = pickAutoSelectKey({
+            visibleKeys: wheelKeys.current.filter((candidate) => currentById.has(candidate)),
+            remembered: rememberedSelection.get(scope),
+            selected,
+            phone,
+            editingGroup: editingGroup !== null,
+            query: search,
+            hasDraft: !!draft,
+        });
+        if (key === undefined) return;
+        setFormSession((session) => selectEntityFormSession(session, key));
+        onNavigate(key, 'sync');
+    }, [scope]);
+    useEffect(() => {
         const element = layout.current;
         if (!element) return;
         const onWheel = (event: WheelEvent) => navigateCollectionOnWheel(event);
@@ -273,6 +307,10 @@ export function EntityList({
                 .sort((a, b) => a.sortName.localeCompare(b.sortName)),
         [indexedRows, lookup, idKey, spec.role],
     );
+    const queryMatches = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        return rows.filter((row) => row.searchKey.includes(query)).length;
+    }, [rows, search]);
     function selectItem(key: string | null) {
         setFormSession((session) => selectEntityFormSession(session, key));
         onSelect(key);
@@ -282,7 +320,7 @@ export function EntityList({
     }
     function navigateItem(key: string | null, mode: NavigationMode) {
         // Phones swap the list for the editor, which unmounts the clicked row.
-        if (mode === 'click' && key !== null && window.matchMedia('(max-width: 600px)').matches)
+        if (mode === 'click' && key !== null && window.matchMedia(PHONE_LAYOUT_QUERY).matches)
             pendingFocus.current ??= { key, target: 'heading', at: Date.now() };
         setFormSession((session) => selectEntityFormSession(session, key));
         onNavigate(key, mode);
@@ -375,6 +413,20 @@ export function EntityList({
         focusAfter(null, window.matchMedia('(pointer: fine)').matches ? 'field' : 'heading');
         setFormSession((session) => selectEntityFormSession(session, null));
         onNavigateGroup([...memberIds].sort());
+    }
+    /** Selection after the selected `id` left the list: its neighbour, else nothing. */
+    function selectAfterRemoval(id: string) {
+        const keys = wheelKeys.current.filter(
+            (key) => key === id || (key !== 'draft' && currentById.has(key)),
+        );
+        const next = neighbourAfterRemoval(keys, id);
+        if (next === undefined) {
+            pendingFocus.current = { key: null, target: 'list', at: Date.now() };
+            selectItem(null);
+        } else {
+            focusAfter(next);
+            selectItem(next);
+        }
     }
     function backToList() {
         pendingFocus.current = {
@@ -478,8 +530,8 @@ export function EntityList({
                                         )
                                       : items.filter((i) => i !== item),
                               );
-                              if (!old) selectItem(null);
-                              focusAfter(old ? id : null);
+                              if (old) focusAfter(id);
+                              else if (selected === id) selectAfterRemoval(id);
                           };
                           const count = old ? changedFieldCount(old, item) : 0;
                           if (old && count <= 1) revert();
@@ -500,9 +552,11 @@ export function EntityList({
                       onSelect: () => {
                           setDeletion({ item, index: items.indexOf(item) });
                           onChange(items.filter((i) => i !== item));
-                          if (old) focusAfter(id);
-                          else pendingFocus.current = { key: null, target: 'list', at: Date.now() };
-                          selectItem(old ? id : null);
+                          // A saved item stays open as deleted, where it can be restored.
+                          if (old) {
+                              focusAfter(id);
+                              selectItem(id);
+                          } else if (selected === id) selectAfterRemoval(id);
                       },
                   },
               ];
@@ -628,7 +682,7 @@ export function EntityList({
                     onDiscardDraft={() => {
                         const discard = () => {
                             setDraft();
-                            focusAfter(null);
+                            pendingFocus.current = { key: null, target: 'list', at: Date.now() };
                             selectItem(null);
                         };
                         if (
@@ -650,6 +704,12 @@ export function EntityList({
                         if (editorValue) restoreSaved(editorValue);
                     }}
                     onUseManifestName={useManifestName}
+                    itemCount={currentById.size}
+                    query={search}
+                    queryMatches={queryMatches}
+                    onAddBlank={() => add()}
+                    onAddFromManifest={() => setPicker(true)}
+                    onClearFilter={() => setSearch('')}
                     onStep={{
                         previous: neighbour(-1) === undefined ? undefined : () => stepItem(-1),
                         next: neighbour(1) === undefined ? undefined : () => stepItem(1),

@@ -197,13 +197,6 @@
     overflow: hidden;
     font-size: var(--text-label-sm);
 }
-.movement-source-activation {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
 .movement-pieces {
     display: flex;
     gap: 6px;
@@ -233,7 +226,7 @@
     font-size: var(--text-caption);
     line-height: 16px;
 }
-.movement-source:not([data-active]) .movement-source-controls > :not(.movement-source-activation) {
+.movement-source:not([data-active]) .movement-source-controls > * {
     opacity: 0.55;
 }
 
@@ -363,6 +356,10 @@
         :is(.context-body, .movement-source-selection, .movement-source-list) {
         flex: none;
         min-height: auto;
+        overflow: visible;
+    }
+    /* The sheet itself owns the gutter, so the pinned controls give theirs back. */
+    .context-open > .context-slot .pinned-controls {
         overflow: visible;
     }
     .context-open .editor-body,
@@ -673,12 +670,48 @@
     .editor-body {
         padding: 4px 10px 12px;
     }
-    .field {
+    /* A curve card keeps 8px inside it, so its rows get the phone's width. */
+    .collapse.curve > .collapse-body {
+        padding: 8px;
+    }
+    /* View settings open in the flow under the plot instead of floating over the rows. */
+    .plot-view-panel {
+        position: static;
+        width: 100%;
+        margin-top: 6px;
+        box-shadow: none;
+    }
+    /* Forms on phones: the label sits 6px above its control, with 10px between fields. */
+    .field,
+    .entity-form .field {
         grid-template-columns: minmax(0, 1fr);
         gap: 6px;
+        padding-block: 10px;
     }
-    .rt-leaf-head {
-        height: 18px;
+    /* Rule and effect tables of an item form run edge to edge: they take back the pane's 10px
+       gutter (and the field frame's 2px rule) and use it as band padding. The title lines up with
+       the field labels, and a changed table is marked on its header instead of the frame. */
+    .editor-body > .entity-form > .entity-fields > .field-frame > .row-table {
+        --rt-pad-start: 10px;
+        --rt-pad-end: 10px;
+        --rt-pad-start-head: 16px;
+        --rt-pad-end-head: 10px;
+        --rt-edge-end: 0px;
+        --rt-radius: 0;
+        --rt-band-radius: 0;
+        margin-inline: -12px -10px;
+    }
+    .editor-body
+        > .entity-form
+        > .entity-fields
+        > .field-frame.is-modified
+        > .row-table
+        > .rt-head {
+        box-shadow: inset 2px 0 0 var(--info);
+    }
+    .outline-trigger {
+        height: var(--control-sm);
+        min-height: var(--control-sm);
     }
 
     .context-summary-label {
@@ -871,9 +904,23 @@
     .collapse > summary {
         padding: 6px 10px;
     }
-    .placeholder-insert {
+    .placeholder-insert,
+    .rt-line .array-actions > button {
         height: auto;
-        min-height: var(--control-sm);
+        min-height: var(--hit);
+    }
+    textarea.author-note {
+        min-height: var(--control);
+        padding: 7px 10px;
+        line-height: 20px;
+    }
+    /* Touch value boxes are wider (16px text), and an inherited one has no steppers to clear. */
+    .activity-cell {
+        --activity-value: var(--w-value);
+        --inherit-inset: 8px;
+    }
+    .reference-actions > .stepped-number-input {
+        font-size: 16px;
     }
     .array-actions > button {
         font-size: 13px;
@@ -889,10 +936,10 @@
         padding: 0;
     }
     .reference-chip > .icon-button {
-        min-width: 28px;
-        width: 28px;
-        height: 28px;
-        min-height: 28px;
+        min-width: 32px;
+        width: 32px;
+        height: 32px;
+        min-height: 32px;
     }
     input[type='checkbox'],
     input[type='radio'] {
@@ -913,13 +960,18 @@
         min-height: var(--hit);
         touch-action: pan-y;
     }
+    .activity-pair {
+        gap: 8px 20px;
+    }
     .toolbar,
     .primary-actions,
     .array-actions,
     .rt-selectors,
-    .activity-pair,
     .movement-stack-options,
-    .plot-legend-actions {
+    .plot-series,
+    .plot-actions,
+    .plot-range-steps,
+    .segment-actions {
         gap: 8px;
     }
     .stepped-number-controls {
@@ -970,10 +1022,56 @@
     .plot-action-button,
     .plot-mini-button,
     .plot-reset-button,
+    .segment-action,
+    .segment-point-button,
+    .curve-json-toggle,
+    .preview-switch,
     .movement-stack-options > button {
         min-width: var(--hit);
         min-height: var(--hit);
         height: auto;
+    }
+    .text-entry-footer.has-unresolved {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: var(--hit);
+        padding-block: 4px;
+    }
+    /* Curve rows at touch sizes: 16px text needs a wider type column and remove cell, and a row
+       holds its value on one line only from a 760px column. */
+    .segment-list {
+        --seg-type: 124px;
+        --seg-wide-areas: 'idx type range . act' '. value value value value';
+        --seg-head-value: none;
+    }
+    @container curve-edit (min-width: 760px) {
+        .segment-head,
+        .curve-segment:not(.has-points) {
+            grid-template-areas: 'idx type range value act';
+        }
+        .segment-head-value {
+            display: block;
+        }
+    }
+    .segment-type {
+        padding-inline: 6px;
+    }
+    .segment-derived {
+        font-size: 16px;
+    }
+    /* One 20px line centred in the 36px control (7px padding + the 1px border each side). */
+    .segment-expression {
+        padding: 7px 10px;
+        line-height: 20px;
+    }
+    .points-table {
+        --point-x: 32px;
+    }
+    .raw-values {
+        font-size: 16px;
+    }
+    .plot-range-inputs > input[type='number'] {
+        height: var(--control);
     }
     .rt-status {
         height: var(--hit);
@@ -992,15 +1090,11 @@
     .rt-cell input[type='number'] {
         font-size: 16px;
     }
-    .rt-row {
-        row-gap: 8px;
-        padding-block: 1px;
+    .rt-when {
+        line-height: var(--control);
     }
-    /* Transposed rules: value and PvE/PvP labels are 14px text lines, cells stay 44px. */
-    .rt-col-label,
-    .rt-leaf-label {
-        margin-top: 0;
-        line-height: 14px;
+    .rt-line-label {
+        min-height: var(--hit);
     }
     .rt-cell input {
         border-bottom-color: var(--line-control);
@@ -1052,20 +1146,6 @@
         min-height: var(--hit);
     }
 }
-span[role='img'] {
-    background-color: var(--surface-hover) !important;
-    border-color: var(--line-strong-hover) !important;
-    position: relative;
-}
-span[role='img']::after {
-    content: '\25c7';
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    color: var(--text-2);
-    font-size: 14px;
-}
 
 .requirements-editor .field-frame.is-modified > .section-bar {
     padding-right: 40px;
@@ -1089,7 +1169,7 @@ span[role='img']::after {
 .dialog-loading {
     position: fixed;
     z-index: var(--layer-floating);
-    inset: 12px 12px auto auto;
+    inset: calc(var(--topbar) + 8px) 12px auto auto;
     margin: 0;
     padding: 8px 12px;
     border: 1px solid var(--border);

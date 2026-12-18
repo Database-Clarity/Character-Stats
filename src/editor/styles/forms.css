@@ -50,20 +50,6 @@
     color: var(--accent);
     background: var(--surface-raised);
 }
-.outline-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: start;
-    gap: 4px;
-    margin: 16px 8px 0;
-}
-.outline-actions button {
-    font-size: var(--text-label-sm);
-    background: transparent;
-    padding: 0;
-    border: 0;
-    color: var(--muted);
-}
 /* Below XL the outline opens as a popover from the tab row, over the page. */
 .outline-popover-root {
     position: relative;
@@ -179,6 +165,20 @@
 .long-content {
     container: form / inline-size;
 }
+/* An item form reads as one column: a fixed label column and a 760px measure, so every control
+   ends at one of two right edges (its own width, or the measure). */
+.entity-form,
+.editor-body > .entity-associated-text {
+    max-width: var(--form-measure);
+}
+.entity-form .field {
+    grid-template-columns: var(--label-col) minmax(0, 1fr);
+}
+@container form (max-width: 599px) {
+    .entity-form .field {
+        grid-template-columns: 152px minmax(0, 1fr);
+    }
+}
 /* Show metadata only when it has content. Keep labels next to the top of tall controls. */
 .field-label {
     display: grid;
@@ -189,7 +189,7 @@
     color: var(--text);
     font-weight: 500;
 }
-.field:has(.reference-array, textarea:not(.single-line-text), .array-editor) > .field-label {
+.field:has(.reference-array, textarea:not(.single-line-text), .author-note) > .field-label {
     align-self: start;
     padding-top: 4px;
 }
@@ -228,7 +228,8 @@
     overflow-wrap: anywhere;
 }
 @container form (max-width: 479px) {
-    .field {
+    .field,
+    .entity-form .field {
         grid-template-columns: minmax(0, 1fr);
         gap: 6px;
         padding: 9px 4px;
@@ -243,12 +244,70 @@
     .field-meta[data-severity] {
         flex-basis: 100%;
     }
-    .field:has(.reference-array, textarea:not(.single-line-text), .array-editor) > .field-label {
+    .field:has(.reference-array, textarea:not(.single-line-text), .author-note) > .field-label {
         padding-top: 0;
     }
 }
 .field-meta[data-severity] {
     font-family: inherit;
+}
+/* Values sheet: a run of scalar fields in one section, a two-column grid from a 900px page (one
+   column below). Fields fill row by row, so an odd count leaves its gap at the bottom right.
+   Each field keeps its own outline element (and is its own form container), label left and one
+   fixed number column right, so the inputs of a sheet line up. The divider belongs to the grid
+   cell, so both cells of a row end on one line whatever their meta text. Below 380px a field
+   stacks like any other. */
+.field-sheet > .collapse-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    max-width: 1080px;
+    padding: 4px 12px;
+}
+.field-sheet [data-outline] {
+    margin: 0;
+    scroll-margin: 8px;
+    container: form / inline-size;
+}
+details.field-sheet .field-frame > .field {
+    border-bottom: 0;
+}
+.field-sheet > .collapse-body > [data-outline] {
+    border-bottom: 1px solid var(--line);
+}
+/* The last row has no divider: its last cell, and the cell beside it when the count is even. */
+.field-sheet > .collapse-body > [data-outline]:last-child,
+.field-sheet > .collapse-body > [data-outline]:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
+}
+@container form (max-width: 899px) {
+    .field-sheet > .collapse-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .field-sheet > .collapse-body > [data-outline]:nth-last-child(2):nth-child(odd) {
+        border-bottom: 1px solid var(--line);
+    }
+}
+.field-sheet .field {
+    min-height: 40px;
+}
+@container form (min-width: 380px) {
+    .field-sheet .field {
+        grid-template-columns: minmax(0, 1fr) var(--w-num);
+        gap: 4px 16px;
+        padding: 4px var(--revert-gutter) 4px 4px;
+    }
+    .field-sheet .field-label {
+        display: grid;
+        padding-right: 0;
+    }
+}
+.field-sheet .field-value > .stepped-number-input {
+    width: var(--w-num);
+    max-width: none;
+}
+.field-sheet input[type='number'] {
+    text-align: right;
 }
 .field-meta[data-severity='error'] {
     color: var(--error);
@@ -277,7 +336,6 @@
 .field-value.has-action > :first-child {
     flex: 1 1 0;
     min-width: 12ch;
-    max-width: 420px;
 }
 .field-action {
     flex: none;
@@ -337,6 +395,22 @@ button.slot-action:disabled {
 }
 .no-steppers > .number-inherit {
     right: 2px;
+}
+/* An activity leaf names what it inherits ("= PvE"): the label and its length come from the
+   field's fallbackTo metadata as custom properties on the cell, and the inherited number keeps
+   clear of the wider indicator. */
+.activity-cell[data-inherits] .number-inherit {
+    width: auto;
+    padding-right: 3px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.activity-cell[data-inherits] .number-inherit::after {
+    content: var(--inherit-label, '');
+    margin-left: 0.5ch;
+}
+.activity-cell[data-inherits] .stepped-number-input.is-inherited > input[type='number'] {
+    padding-right: calc(var(--inherit-inset, 25px) + (var(--inherit-ch, 0) + 2) * 6.7px);
 }
 .number-clear {
     position: absolute;
@@ -401,33 +475,46 @@ button.slot-action:disabled {
     color: var(--warning);
     font-size: var(--text-caption);
 }
-.field-value > select,
-.field-value > input:not([type='number']):not([type='checkbox']):not([type='range']),
-.field-value > .single-line-text {
-    max-width: min(100%, 420px);
+/* Text runs flush to the form measure; a select is as wide as its longest option. */
+.field-value > select {
+    width: auto;
+    max-width: 100%;
 }
-textarea.single-line-text {
+.field-sheet .field-value > select {
+    width: 100%;
+}
+textarea.single-line-text,
+textarea.author-note {
     min-height: var(--control);
     padding: 3px 6px;
     line-height: 18px;
     overflow-wrap: anywhere;
 }
+/* Author-only notes are not data: one quiet line until they hold text. */
+textarea.author-note {
+    color: var(--text-2);
+}
 /* PvE and PvP of one value side by side; the modified leaf gets an inline-start rule (H3). */
 .activity-pair {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 16px;
+    gap: 6px 20px;
 }
+/* One fixed cell per activity: a 28px label and a value box, never stretched by the row. */
 .activity-cell {
+    --activity-value: 112px;
     position: relative;
     display: inline-grid;
-    grid-template-columns: 4ch minmax(0, 1fr);
+    grid-template-columns: 28px var(--activity-value);
     align-items: center;
     gap: 6px;
-    flex: 1 1 175px;
-    max-width: 210px;
+    flex: none;
+    max-width: none;
     min-width: 0;
     padding-left: 4px;
+}
+.activity-cell > .stepped-number-input {
+    max-width: none;
 }
 .activity-cell > label {
     margin: 0;
@@ -451,7 +538,6 @@ textarea.single-line-text {
     grid-template-columns: auto auto minmax(0, 1fr);
     align-items: center;
     gap: 8px;
-    max-width: 560px;
 }
 /* 13ch of the input's own font: a full 10-digit hash at 13px and at 16px on touch. */
 .hash-row > input {
@@ -463,6 +549,7 @@ textarea.single-line-text {
     align-items: center;
     min-width: 0;
     min-height: var(--control-lg);
+    color: var(--text-2);
     font-size: var(--text-label);
 }
 
@@ -565,18 +652,25 @@ textarea.single-line-text {
     width: calc(12ch + 16px);
     max-width: none;
 }
+/* + Add reference · a hash box · Add. The box is 13ch of its own mono font (a full 10-digit
+   hash), and Add keeps its slot while the box is empty instead of sitting there disabled. */
 .reference-actions {
     flex-wrap: nowrap;
     margin-bottom: 6px;
 }
 .reference-actions > .stepped-number-input {
-    flex: 0 1 130px;
-    min-width: 115px;
+    flex: none;
+    width: calc(13ch + 14px);
+    max-width: none;
+    font-family: var(--font-mono);
 }
 .reference-actions > .slot-action:disabled {
     border-color: var(--line);
     background: var(--surface-inset);
     color: var(--text-3);
+}
+.is-hidden-slot {
+    visibility: hidden;
 }
 /* Narrow value cells (phones and narrow desktop editor columns): stack the resolved manifest
    identity and row actions onto their own full-width line so names never stub to a few letters. */
@@ -595,21 +689,25 @@ textarea.single-line-text {
 @container (max-width: 480px) {
     .field-value.has-action > :first-child {
         flex: 1 1 100%;
-        max-width: none;
-    }
-    .reference-actions {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        max-width: 350px;
     }
 }
+/* Too narrow for the three on one line: the hash box and Add move under + Add reference. */
 @container (max-width: 307px) {
     .reference-actions {
-        grid-template-columns: minmax(0, 1fr) auto;
+        flex-wrap: wrap;
     }
     .reference-actions > button:first-child {
-        grid-column: 1 / -1;
-        justify-self: start;
+        margin-right: 100%;
+    }
+}
+@media (pointer: coarse) {
+    @container (max-width: 321px) {
+        .reference-actions {
+            flex-wrap: wrap;
+        }
+        .reference-actions > button:first-child {
+            margin-right: 100%;
+        }
     }
 }
 .reference-clear {
@@ -622,100 +720,75 @@ textarea.single-line-text {
     font-size: var(--text-label-sm);
     line-height: 16px;
 }
-.curve-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-.curve-toolbar .check {
-    font-size: var(--text-label-sm);
-}
 .curve-description {
     color: var(--muted);
     max-height: 32px;
     overflow: hidden;
 }
+/* Curve card: from a 760px card the plot sits beside the edit column and stays in view while a
+   long segment list scrolls; narrower cards stack the plot above the edit column. */
+.curve-layout {
+    container: curve / inline-size;
+}
+.curve-layout-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px 20px;
+}
+.curve-plot-col,
+.curve-edit-col {
+    min-width: 0;
+}
+.curve-plot-col {
+    position: relative;
+}
+/* 440px of edit column is exactly the narrowest desktop row (see the 439px phone query below). */
+.curve-edit-col {
+    container: curve-edit / inline-size;
+}
+@container curve (min-width: 760px) {
+    .curve-layout-grid {
+        grid-template-columns: minmax(0, 1fr) clamp(440px, 46%, 660px);
+        gap: 0 20px;
+        align-items: start;
+    }
+    .curve-plot-col {
+        position: sticky;
+        top: 8px;
+        align-self: start;
+    }
+}
+/* A short window cannot hold a pinned plot and the rows it describes. `top` is reset with it: on
+   a relative box the sticky inset would push the plot 8px down its column. */
+@media (max-height: 599px) {
+    .curve-plot-col {
+        position: relative;
+        top: auto;
+    }
+}
+.collapse.curve::details-content {
+    overflow: visible;
+}
+/* Containers are stacking contexts, so an open drawer would be painted under the edit column and
+   the next card. Lift its card and its column while it is open. */
+.curve-layout:has(.plot-view-panel:not([hidden])) {
+    position: relative;
+    z-index: var(--layer-popup);
+}
+.curve-plot-col:has(.plot-view-panel:not([hidden])) {
+    z-index: var(--layer-popup);
+}
+
+/* Plot */
 .plot {
+    position: relative;
     min-width: 0;
     margin: 4px 0;
-}
-.plot-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 14px;
-    padding: 6px 8px;
-    margin-bottom: 6px;
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    background: var(--surface-inset);
-    font-size: var(--text-label-sm);
-}
-.plot-slider {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    font-weight: 400;
-    color: var(--muted);
-    white-space: nowrap;
-}
-.plot-slider > input[type='range'] {
-    width: 96px;
-    min-height: 20px;
-}
-.plot-slider-value {
-    min-width: 36px;
-    text-align: right;
-    color: var(--text);
-}
-.plot-range-group {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    flex-wrap: wrap;
-}
-.plot-control-label {
-    color: var(--muted);
-    margin-right: 2px;
-}
-.plot-range-group > input[type='number'] {
-    width: 54px;
-    min-height: 22px;
-    padding: 1px 4px;
-    font-size: var(--text-label-sm);
-    line-height: 16px;
-}
-.plot-mini-button {
-    min-width: 22px;
-    min-height: 22px;
-    height: 22px;
-    padding: 0 4px;
-    font-size: var(--text-label-sm);
-    line-height: 16px;
-}
-.plot-toggles {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
-    margin-left: auto;
-}
-.plot-toggles .check {
-    margin: 0;
-    gap: 5px;
-    font-size: var(--text-label-sm);
-}
-.plot-reset-button {
-    min-height: 22px;
-    padding: 1px 8px;
-    font-size: var(--text-label-sm);
-    line-height: 16px;
 }
 .plot-stage {
     min-width: 0;
     overflow: hidden;
+    container: plot / inline-size;
 }
 .plot-stage.is-squished {
     background: var(--surface-plot);
@@ -761,118 +834,167 @@ textarea.single-line-text {
 .plot svg .plot-value {
     fill: var(--text);
 }
-.plot {
-    position: relative;
-}
-/* Keep the legend and controls readable even in narrow form panes. */
-.plot-legend {
-    display: flex;
-    flex-wrap: wrap;
+/* One bar under the plot: probe · series · actions. Every slot is reserved (a hidden Reset zoom,
+   both Saved labels in one cell), so zooming or editing never moves it. From 660px it is one line
+   with a fixed probe column; narrower plots put the probe on its own line, and the narrowest
+   (phones) give the series and the actions a line each. */
+.plot-bar {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr) auto;
+    grid-template-areas: 'probe series actions';
     align-items: center;
     gap: 4px 12px;
-    min-height: 26px;
-    padding: 2px 2px 0;
-    font-size: var(--text-caption);
-}
-.plot-legend-items {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 4px 10px;
-    min-width: 0;
-    flex-wrap: wrap;
-}
-.plot-legend-working {
-    flex: none;
-}
-/* Text toggles (aria-pressed): quiet at rest, a control surface when on. */
-.plot-toggle {
-    flex: none;
-    min-height: 20px;
-    padding: 0 6px;
-    border-color: transparent;
-    background: transparent;
+    padding-top: 4px;
     color: var(--text-2);
-    font-size: var(--text-caption);
-    line-height: 18px;
+    font-size: 11px;
+    line-height: 16px;
 }
-.plot-toggle[aria-pressed='true'] {
-    border-color: var(--line-strong);
-    background: var(--surface-control);
-    color: var(--text);
-}
-.plot-toggle:disabled {
-    opacity: 1;
-    color: var(--text-3);
-}
-.plot-view-state:empty {
-    display: none;
-}
-.plot-legend-actions {
-    position: relative;
-    display: inline-flex;
-    flex: none;
+.plot-probe {
+    grid-area: probe;
+    display: flex;
     align-items: center;
     gap: 6px;
-}
-
-.plot-view-panel .plot-controls {
-    margin: 8px 0 0;
-    padding: 10px;
-    gap: 10px 16px;
-}
-.plot-view-panel .plot-slider {
-    flex: 1 1 200px;
-}
-.plot-view-panel input[type='range'] {
-    flex: 1;
     min-width: 0;
+    min-height: 24px;
 }
-.plot-view-panel .plot-toggles {
-    margin-left: 0;
-}
-.plot-view-panel .plot-defaults {
-    border-top: 1px solid var(--line);
-    padding-top: 8px;
-}
-.plot-view-panel .plot-defaults-note {
-    flex-basis: 100%;
-}
-.plot-sample {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+.plot-series {
+    grid-area: series;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: var(--control);
-    margin: 0;
-    font-size: var(--text-label-sm);
+    gap: 4px 8px;
+    min-width: 0;
+    min-height: 24px;
+}
+.plot-actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    min-width: 0;
+    min-height: 24px;
 }
 .plot-sample-typed {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 4px;
     margin: 0;
     font-weight: 400;
 }
 .plot-sample-typed > input {
-    width: 7ch;
-    min-height: 22px;
-    padding: 1px 4px;
+    width: 48px;
+    height: 24px;
+    min-height: 24px;
+    padding: 1px 5px;
+    font-size: 12px;
     text-align: right;
 }
 .plot-sample-range {
     display: none;
 }
-.plot-sample > output,
+.plot-probe-value,
 .plot-sample-x {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.plot-key {
+    flex: none;
+    white-space: nowrap;
+}
+.plot-saved-slot {
+    display: inline-grid;
+    flex: none;
+    align-items: center;
+}
+.plot-saved-slot > * {
+    grid-area: 1 / 1;
+}
+.plot-saved-same {
+    color: var(--text-3);
+    white-space: nowrap;
+}
+.plot-hint {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-/* Touch keeps the full-width slider (vertical drags scroll). */
+/* Toggles (aria-pressed) are framed buttons with a check box that fills when they are on, so
+   the off state is as visible as the on state. */
+.plot-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 7px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-control);
+    color: var(--text-2);
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+.plot-toggle::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--line-strong-hover);
+    border-radius: 2px;
+    background: var(--surface-inset);
+}
+.plot-toggle[aria-pressed='true'] {
+    background: var(--surface-control);
+    color: var(--text);
+}
+.plot-toggle[aria-pressed='true']::before {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--surface-inset);
+}
+.plot-action-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--line-strong);
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+.plot-view-button[aria-expanded='true'] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+/* View settings that differ from the default: a cyan dot (the label says "changed"). */
+.plot-view-button[data-custom]::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--info);
+}
+/* Touch keeps a full-width slider on its own line (vertical drags scroll). */
 @media (pointer: coarse) {
-    .plot-sample {
+    .plot-bar {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            'probe probe'
+            'series actions';
+    }
+    .plot-probe {
+        display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 18ch);
+        gap: 8px;
     }
     .plot-sample-typed {
         display: none;
@@ -886,32 +1008,563 @@ textarea.single-line-text {
         font-weight: 400;
     }
 }
-.plot-defaults {
+@container plot (max-width: 659px) {
+    .plot-bar {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            'probe probe'
+            'series actions';
+    }
+}
+/* The static key gives way first; it stays while the saved overlay needs telling apart. */
+@container plot (max-width: 439px) {
+    .plot-key:not(.is-compared) {
+        display: none;
+    }
+}
+/* Phones keep the two-row bar (probe, then series · actions): the idle Reset zoom slot is
+   released, so the series and View · Enlarge share one line. Only a zoomed plot, which shows
+   Reset zoom, gives the actions a line of their own (Reset zoom last, so View stays put). */
+@container plot (max-width: 379px) {
+    .plot-bar {
+        row-gap: 2px;
+    }
+    .plot-series {
+        flex-wrap: wrap;
+    }
+    .plot-reset-zoom {
+        order: 1;
+    }
+    .plot-reset-zoom[aria-hidden='true'] {
+        display: none;
+    }
+    .plot-bar:has(.plot-reset-zoom:not([aria-hidden='true'])) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            'probe'
+            'series'
+            'actions';
+    }
+    .plot-bar:has(.plot-reset-zoom:not([aria-hidden='true'])) > .plot-actions {
+        justify-content: flex-start;
+    }
+}
+/* View settings: a drawer anchored under the bar's right edge, never wider than the plot. */
+.plot-view-panel {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: var(--layer-popup);
+    box-sizing: border-box;
+    width: min(360px, 100%);
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--surface-overlay);
+    box-shadow: var(--shadow-overlay);
+}
+.plot-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--text-label);
+}
+.plot-form {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) 52px;
+    grid-auto-rows: minmax(26px, auto);
+    align-items: center;
+    gap: 0 8px;
+    min-width: 0;
+}
+.plot-form > label,
+.plot-form-label {
+    display: block;
+    margin: 0;
+    color: var(--text-2);
+    font-weight: 400;
+}
+.plot-form > input[type='range'] {
+    width: 100%;
+    min-height: 20px;
+}
+.plot-form-value {
+    color: var(--text);
+    font-size: 11px;
+    text-align: right;
+}
+.plot-range-group {
+    grid-column: 2 / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    width: 100%;
+    gap: 4px 8px;
+    min-width: 0;
+}
+.plot-range-inputs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.plot-range-inputs > input[type='number'] {
+    width: 48px;
+    height: 22px;
+    min-height: 22px;
+    padding: 1px 4px;
+    font-size: 11px;
+    line-height: 16px;
+    text-align: right;
+}
+.plot-range-inputs > input[type='number']::-webkit-inner-spin-button {
+    display: none;
+}
+.plot-range-steps {
+    display: inline-flex;
+    gap: 2px;
+}
+.plot-mini-button {
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0;
+    font-size: 13px;
+    line-height: 16px;
+}
+.plot-options {
+    display: grid;
+    min-width: 0;
+}
+.plot-options > .check {
+    min-height: 24px;
+    margin: 0;
+    font-size: var(--text-label);
+}
+.plot-defaults {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 8px;
+    min-width: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+.plot-defaults-end {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    min-width: 0;
+}
+.plot-reset-button {
+    height: 24px;
+    min-height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
 }
 .plot-defaults-note {
-    font-size: var(--text-caption);
+    grid-column: 1 / -1;
+    color: var(--text-3);
+    font-size: 11px;
+    line-height: 14px;
+}
+/* The enlarged plot shows the same settings as a band above it: form · options · defaults. */
+.plot-modal .plot-controls {
+    grid-template-columns: minmax(0, 360px) auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px 24px;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--surface-inset);
+}
+.plot-modal .plot-defaults {
+    padding-top: 0;
+    border-top: 0;
+}
+@media (max-width: 859px) {
+    .plot-modal .plot-controls {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .plot-modal .plot-defaults {
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+    }
+}
+
+/* Edit column: toolbar · one header row · compact segment rows (or the value grid) · footer. */
+.curve-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 32px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--line);
+}
+.curve-round {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--text-2);
+    font-size: 11px;
+    font-weight: 400;
+    white-space: nowrap;
+}
+.curve-round > .stepped-number-input {
+    width: 52px;
+    max-width: none;
+}
+/* The header and every row share these tracks, so each column is labelled once:
+   # · Type · Stat range · Value / expression · actions. Below 600px the value takes a second
+   line under the same three leading columns. */
+.segment-list {
+    --seg-type: 104px;
+    display: grid;
+    min-width: 0;
+}
+.segment-head,
+.curve-segment {
+    display: grid;
+    grid-template-columns:
+        20px var(--seg-type) calc(var(--w-stat) * 2 + 14px)
+        minmax(0, 1fr) auto;
+    grid-template-areas:
+        'idx type range . act'
+        '. value value value value';
+    column-gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+.segment-head {
+    min-height: 22px;
+    padding: 2px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 11px;
+    line-height: 14px;
+}
+.segment-head-index {
+    grid-area: idx;
+    text-align: right;
+}
+.segment-head-type {
+    grid-area: type;
+}
+.segment-head-range {
+    grid-area: range;
+}
+.segment-head-value {
+    grid-area: value;
+}
+.curve-segment {
+    row-gap: 4px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--line);
+}
+.curve-segment.segment-invalid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.segment-index {
+    grid-area: idx;
+    color: var(--text-3);
+    font-size: 11px;
+    text-align: right;
+}
+.segment-type {
+    grid-area: type;
+}
+/* From – To: a derived From is text in a box as wide as an input, so the digits line up. */
+.segment-range {
+    grid-area: range;
+    display: grid;
+    grid-template-columns: var(--w-stat) 14px var(--w-stat);
+    align-items: center;
+}
+.segment-range-sep {
+    text-align: center;
+}
+.boundary-input {
+    width: var(--w-stat);
+    padding-inline: 5px;
+    text-align: right;
+}
+.segment-derived {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: var(--w-stat);
+    min-height: var(--control);
+    padding: 0 5px;
+    border: 1px solid transparent;
+    color: var(--text-2);
+}
+.segment-value {
+    grid-area: value;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+}
+.segment-value input[type='number'] {
+    text-align: right;
+}
+.segment-value > .stepped-number-input,
+.segment-linear-pair > .stepped-number-input {
+    flex: none;
+    width: var(--w-value);
+    max-width: none;
+}
+.segment-expression {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: var(--control);
+    padding: 3px 6px;
+    font-size: 12px;
+    line-height: 18px;
+    resize: none;
+}
+.segment-linear-pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+}
+.segment-arrow {
+    flex: none;
+    width: 14px;
+    text-align: center;
+}
+.segment-point-add {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 11px;
+}
+.segment-linear-pair > .segment-point-add {
+    margin-left: 4px;
+}
+.segment-point-button {
+    flex: none;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+.segment-point-note {
+    min-width: 0;
+}
+/* Three or more points: one fixed cell per point (stat · value · remove), as many per line as
+   fit, packed from the left. */
+.points-table {
+    --point-x: 24px;
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        calc(var(--w-stat) + var(--w-value) + var(--point-x) + 8px)
+    );
+    gap: 2px 12px;
+    width: 100%;
+    min-width: 0;
+}
+.point-row {
+    display: grid;
+    grid-template-columns: var(--w-stat) var(--w-value) var(--point-x);
+    align-items: center;
+    gap: 4px;
+}
+.point-row .stepped-number-input {
+    width: 100%;
+    max-width: none;
+}
+.point-row > .icon-button {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-3);
+}
+.point-row > .icon-button:disabled {
+    visibility: hidden;
+}
+/* Row actions: quiet text at rest, framed while the row is hovered or holds focus. Split keeps
+   its place (hidden) when a segment cannot be split, so the track never changes width. */
+.segment-actions {
+    grid-area: act;
+    display: flex;
+    align-items: center;
+    justify-self: end;
+    gap: 2px;
+}
+.segment-action {
+    flex: none;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 6px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-3);
+    font-size: 11px;
+    line-height: 16px;
+}
+.segment-remove {
+    width: 24px;
+    min-width: 24px;
+    padding: 0;
+    font-size: 16px;
+}
+.curve-segment:is(:hover, :focus-within) .segment-action {
+    border-color: var(--line-strong);
+    color: var(--text);
+}
+.segment-menu {
+    display: none;
+}
+.segment-menu .menu-trigger {
+    color: var(--text-3);
+}
+.curve-segment:is(:hover, :focus-within) .segment-menu .menu-trigger {
+    color: inherit;
+}
+/* No hover on touch: the actions keep their frame. */
+@media (hover: none) {
+    .segment-action {
+        border-color: var(--line-strong);
+        color: var(--text-2);
+    }
+}
+/* Stacked rows put the value on a second line; the header stays one line (# · Type · Stat
+   range) and names the value column only where it has a column of its own. */
+.segment-head-value {
+    display: none;
+}
+@container curve-edit (min-width: 600px) {
+    .segment-head,
+    .curve-segment:not(.has-points) {
+        grid-template-areas: var(--seg-wide-areas, 'idx type range value act');
+    }
+    .segment-head-value {
+        display: var(--seg-head-value, block);
+    }
+}
+/* Phone-width column: the type takes the spare width and Split and Remove share one ⋯ menu. */
+@container curve-edit (max-width: 439px) {
+    .segment-head,
+    .curve-segment {
+        grid-template-columns: 16px minmax(0, 1fr) calc(var(--w-stat) * 2 + 14px) 32px;
+        grid-template-areas:
+            'idx type range act'
+            '. value value value';
+    }
+    .segment-action {
+        display: none;
+    }
+    .segment-menu {
+        display: block;
+    }
+    .segment-linear-pair {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+        width: 100%;
+    }
+    .segment-linear-pair > .stepped-number-input {
+        width: auto;
+    }
+    .segment-linear-pair > .segment-point-add {
+        grid-column: 1 / -1;
+        margin-left: 0;
+    }
+}
+@container curve-edit (max-width: 339px) {
+    .segment-head,
+    .curve-segment {
+        grid-template-columns: minmax(0, 1fr) calc(var(--w-stat) * 2 + 14px) 32px;
+        grid-template-areas:
+            'type range act'
+            'value value value';
+    }
+    .segment-index,
+    .segment-head-index {
+        display: none;
+    }
 }
 .segment-add {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 12px;
-    margin-top: 4px;
+    margin-top: 6px;
 }
 .segment-add-note {
     font-size: var(--text-label-sm);
 }
-.curve-status {
+/* Values: one cell per stat, five to a line (two on phones), fewer when a number needs more
+   room: a cell is never narrower than the longest stored value (--value-ch, set inline). */
+.raw-values {
+    --raw-cell: calc(3ch + 6px + var(--value-ch, 6) * 1ch + 16px);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(var(--raw-cell), (100% - 32px) / 5), 1fr));
+    gap: 2px 8px;
+    padding: 6px 0 2px;
+    font: 12px var(--font-mono);
+}
+.raw-values label {
+    display: grid;
+    grid-template-columns: 3ch minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-weight: 400;
+}
+.raw-index {
+    color: var(--text-3);
+    font-size: 11px;
+    text-align: right;
+}
+.raw-values .stepped-number-input {
+    max-width: none;
+}
+/* Value cells keep the base --line-control border at rest: they are editable controls. */
+.raw-values input[type='number'] {
+    font-size: 12px;
+    text-align: right;
+}
+@container curve-edit (max-width: 439px) {
+    .raw-values {
+        grid-template-columns: repeat(
+            auto-fill,
+            minmax(max(var(--raw-cell), (100% - 8px) / 2), 1fr)
+        );
+    }
+}
+/* Footer: the reserved status line on the left, the stored JSON toggle on the right. */
+.curve-foot {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-height: 24px;
+    margin-top: 4px;
+}
+.curve-status {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
     height: var(--status-line);
-    margin: 4px 0 0;
     font-size: var(--text-label-sm);
 }
 .curve-status-text {
@@ -929,188 +1582,35 @@ textarea.single-line-text {
 .curve-status.muted {
     color: var(--muted);
 }
-.plot-action-button {
+.curve-json-toggle {
+    flex: none;
+    height: 20px;
     min-height: 20px;
     padding: 0 6px;
-    font-size: var(--text-caption);
-    line-height: 18px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-3);
+    font-size: 11px;
+    line-height: 16px;
 }
-.rounding {
-    max-width: 300px;
-    margin: 8px 0 12px;
-    font-size: var(--text-label);
+.curve-json-toggle[aria-expanded='true'] {
+    border-color: var(--line-strong);
+    color: var(--text);
 }
-/* Curve card: plot beside the segment table from a 760px card, stacked below. */
-.curve-layout {
-    container: curve / inline-size;
-}
-.curve-layout-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px 16px;
-}
-@container curve (min-width: 760px) {
-    .curve-layout-grid {
-        grid-template-columns: minmax(0, 1fr) clamp(400px, 42%, 620px);
-        align-items: start;
-    }
-}
-.curve-plot-col,
-.curve-edit-col {
-    min-width: 0;
-}
-.curve-edit-col {
-    padding: 10px 12px;
-    background: var(--surface-inset);
+.curve-json {
+    max-height: 200px;
+    margin: 4px 0 0;
+    padding: 6px 8px;
+    overflow: auto;
     border: 1px solid var(--line);
-    border-radius: 4px;
-}
-@container curve (max-width: 759px) {
-    .curve-edit-col {
-        padding: 0;
-        border: 0;
-        background: transparent;
-    }
-}
-.curve-edit-col .curve-toolbar {
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--line);
-}
-
-/* Align the two endpoints with the stat range they describe. */
-.segment-list {
-    display: grid;
-}
-.curve-segment {
-    --segment-label: 78px;
-    min-width: 0;
-    padding: 10px 0;
-}
-.curve-segment + .curve-segment {
-    border-top: 1px solid var(--line);
-}
-
-.segment-line,
-.segment-field {
-    display: grid;
-    align-items: center;
-    gap: 6px;
-    grid-template-columns: var(--segment-label) minmax(0, 1fr) auto;
-    font-weight: 400;
+    border-radius: 3px;
+    background: var(--surface-inset);
     color: var(--text-2);
-    font-size: var(--text-label);
-    margin: 0;
+    font-size: 11px;
+    line-height: 16px;
 }
-.segment-line > select {
-    min-width: 0;
-    width: 100%;
-    max-width: 230px;
-}
-.segment-field {
-    width: 100%;
-    grid-template-columns: var(--segment-label) minmax(0, 1fr) 14px minmax(0, 1fr);
-}
-.segment-field > [aria-hidden] {
-    text-align: center;
-}
-.segment-field input,
-.segment-field .stepped-number-input {
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    text-align: right;
-}
-.segment-bound {
-    min-width: 0;
-}
-.segment-derived {
-    display: block;
-    text-align: right;
-    padding-right: 7px;
-}
-.segment-value {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    min-width: 0;
-}
-.segment-line,
-.curve-segment > .segment-field {
-    margin-bottom: 6px;
-}
-.segment-point-add {
-    margin-left: calc(var(--segment-label) + 6px);
-}
-@container curve (max-width: 380px) {
-    .curve-segment {
-        --segment-label: 68px;
-    }
-    .segment-point-add {
-        margin-left: 0;
-    }
-}
-.segment-expression {
-    width: 100%;
-    min-height: var(--control);
-    font-size: 12px;
-    line-height: 18px;
-    resize: none;
-}
-.points-table {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 2px 12px;
-    width: 100%;
-}
-.point-row {
-    display: grid;
-    grid-template-columns: 9ch minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 4px;
-}
-.point-x {
-    font-size: var(--text-label-sm);
-}
-.point-row .stepped-number-input {
-    max-width: none;
-}
-.segment-point-add {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    font-size: var(--text-label-sm);
-}
-.segment-invalid {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.raw-values {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    gap: 4px 12px;
-}
-.raw-values label {
-    grid-template-columns: 28px 1fr;
-    align-items: center;
-    margin: 2px 0;
-    font: 11px var(--font-mono);
-}
-.view-json {
-    margin-top: 8px;
-    font-size: var(--text-label-sm);
-    color: var(--muted);
-}
-.view-json summary,
 .issues summary {
     cursor: pointer;
-}
-.view-json pre {
-    max-height: 200px;
-    overflow: auto;
-    font-size: var(--text-label-sm);
 }
 .text-editor {
     display: flex;
@@ -1154,11 +1654,23 @@ textarea.single-line-text {
     flex: 1;
     min-height: 0;
 }
+/* Source and preview share the card half and half (stacked in a card under 660px), on a
+   measure that keeps both columns at a readable line length. */
 .text-entry {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     align-items: start;
+    max-width: 1120px;
+}
+.collapse-body:has(> .text-entry) {
+    container: text-entry / inline-size;
+}
+@container text-entry (max-width: 659px) {
+    .text-entry {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
 }
 .text-source {
     align-content: start;
@@ -1180,24 +1692,34 @@ textarea.single-line-text {
     min-width: 0;
     align-self: start;
 }
+/* The caption says what the preview is computed from; it is a note, not a second field label. */
 .preview-column h4 {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 0 6px;
     min-height: var(--control-sm);
-    font-weight: 500;
-    font-size: var(--text-label);
-    color: var(--text);
-    margin-bottom: 4px;
+    margin: 0 0 4px;
+    color: var(--text-2);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 16px;
 }
+.preview-caption-context {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+/* Read-only output: no input surface or control border, only a neutral rule on its left. */
 .tooltip-preview {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font-size: 14px;
     line-height: 1.5;
-    padding: 9px 12px;
+    padding: 9px 0 9px 12px;
     min-height: 64px;
-    background: var(--surface-plot);
-    border-left: 1px solid var(--accent);
+    border: 0;
+    border-left: 2px solid var(--line-strong);
+    background: transparent;
 }
 .text-entry-footer {
     height: 20px;
@@ -1209,20 +1731,10 @@ textarea.single-line-text {
     white-space: nowrap;
 }
 
-.curve-toolbar {
-    flex-wrap: wrap;
-    gap: 8px;
-}
-.curve-toolbar .rounding {
-    grid-template-columns: auto 56px;
-    gap: 12px;
-    margin: 0;
-    font-size: var(--text-label-sm);
-    white-space: nowrap;
-}
+/* Chips fill equal columns of at least 232px (one column on phones): icon · name · hash. */
 .reference-chips {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr));
     gap: 4px;
 }
 .reference-details {
@@ -1238,23 +1750,44 @@ textarea.single-line-text {
     margin: 6px 0 0;
 }
 .reference-chip {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
     max-width: 100%;
+    min-height: var(--hit);
     border: 1px solid var(--border);
     border-radius: 3px;
-    padding: 3px 4px 3px 8px;
+    padding: 0 2px 0 6px;
     background: var(--surface-raised);
 }
+.reference-chip > .hash-identity {
+    flex: 1 1 auto;
+}
+.reference-chip .hash-identity.compact .identity-text {
+    flex-wrap: nowrap;
+    gap: 0 8px;
+}
+.reference-chip .hash-identity.compact .identity-text > span {
+    flex: 1 1 auto;
+    line-height: 16px;
+}
+.reference-chip .identity-hash {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: 11px;
+}
+/* Remove is quiet until it is pointed at: a list of chips is not a list of warnings. */
 .reference-chip > .icon-button {
+    flex: none;
     margin-left: auto;
     border: 0;
     background: transparent;
+    color: var(--text-3);
 }
 .reference-chip > .icon-button:hover:not(:disabled) {
     background: var(--surface-hover);
+    color: var(--error);
 }
 .field-name {
     display: inline-flex;
@@ -1344,12 +1877,22 @@ textarea.single-line-text {
     font-weight: 500;
 }
 .placeholder-insert {
-    padding: 0 6px;
-    min-height: 20px;
-    border-color: transparent;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0 7px;
+    border: 1px solid var(--line-strong);
     background: transparent;
-    color: var(--info);
+    color: var(--text-2);
     font-size: var(--text-caption);
+    line-height: 16px;
+    white-space: nowrap;
+}
+.placeholder-insert:hover:not(:disabled) {
+    color: var(--text);
 }
 .placeholder-anchor {
     position: relative;

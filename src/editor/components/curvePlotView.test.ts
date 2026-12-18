@@ -131,7 +131,13 @@ describe('curvePlotView', () => {
         expect(formatPlotDelta(1, 1)).toBe('0');
         expect(formatPlotDelta(1, undefined)).toBeUndefined();
 
+        // The inline plot opens at 200px, inside the range the Height slider offers.
+        expect(INLINE_DEFAULT_HEIGHT).toBe(200);
+        expect(clampPlotHeight(INLINE_DEFAULT_HEIGHT, INLINE_HEIGHT_RANGE)).toBe(200);
+        expect(builtInPlotPreferences(INLINE_DEFAULT_HEIGHT).height).toBe(200);
+
         const view = defaultPlotView([0, 100], INLINE_DEFAULT_HEIGHT);
+        expect(view.height).toBe(200);
         expect(isPlotZoomed(view.xRange, [0, 100])).toBe(false);
         expect(isPlotViewDefault(view, [0, 100], INLINE_DEFAULT_HEIGHT)).toBe(true);
         expect(

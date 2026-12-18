@@ -96,3 +96,45 @@ export function rovingIndex(
                 : undefined;
     return next === undefined || next === current ? undefined : next;
 }
+
+export interface AutoSelectInput {
+    /** Selectable item keys in list order (no draft row, no deleted items). */
+    visibleKeys: readonly string[];
+    /** The item last selected in this stat and collection, if any. */
+    remembered: string | undefined;
+    selected: string | null;
+    phone: boolean;
+    editingGroup: boolean;
+    query: string;
+    hasDraft: boolean;
+}
+
+/**
+ * The item to open when a collection appears with nothing selected on a wide layout: the one
+ * last selected there if it is still listed, else the first listed item. Undefined when the
+ * author is filtering, drafting, editing a group, or is on a phone (where the list is the first
+ * screen).
+ */
+export function pickAutoSelectKey(input: AutoSelectInput): string | undefined {
+    if (
+        input.phone ||
+        input.selected !== null ||
+        input.editingGroup ||
+        input.query.trim() !== '' ||
+        input.hasDraft
+    )
+        return undefined;
+    if (input.remembered !== undefined && input.visibleKeys.includes(input.remembered))
+        return input.remembered;
+    return input.visibleKeys[0];
+}
+
+/** The item to select after `removed` leaves the list: the next one, else the previous one. */
+export function neighbourAfterRemoval(
+    keys: readonly string[],
+    removed: string,
+): string | undefined {
+    const index = keys.indexOf(removed);
+    if (index < 0) return undefined;
+    return keys[index + 1] ?? keys[index - 1];
+}

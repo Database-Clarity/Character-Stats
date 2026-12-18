@@ -267,7 +267,7 @@ for (const name of names) {
     await panel.waitFor();
     const clippedSettings = await plot.evaluate((column) => {
         const bounds = column.getBoundingClientRect();
-        return [...column.querySelectorAll('.plot-legend, .plot-controls, button, input')]
+        return [...column.querySelectorAll('.plot-bar, .plot-controls, button, input')]
             .filter((element) => {
                 const box = element.getBoundingClientRect();
                 return box.width && (box.left < bounds.left - 1 || box.right > bounds.right + 1);

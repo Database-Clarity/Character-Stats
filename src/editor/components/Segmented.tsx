@@ -63,6 +63,8 @@ export function Segmented<T extends string>({
                         key={option.value}
                         className="segment"
                         data-checked={option.value === value || undefined}
+                        // The empty choice is "no restriction", styled neutral when checked.
+                        data-empty={option.value === '' ? '' : undefined}
                     >
                         <input
                             type="radio"

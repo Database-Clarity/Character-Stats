@@ -68,7 +68,8 @@ const formatValue = (value: unknown) =>
 /**
  * The resting meta-line text under a field label: the source key only when it differs from the
  * label (`Hash` under "Manifest hash"), plus `optional`. A label that is the key (`Name`, `Notes`)
- * is never printed twice, so a required one rests on an empty (still reserved) meta line.
+ * is never printed twice, so a required one rests on an empty (still reserved) meta line. The dot
+ * is tied to `optional` with a non-breaking space, so a wrapped line never ends on the dot.
  */
 export function keyNote(spec: Pick<FieldSpec, 'key' | 'label'>, optional = false): string {
     return [
@@ -76,7 +77,7 @@ export function keyNote(spec: Pick<FieldSpec, 'key' | 'label'>, optional = false
         optional ? 'optional' : '',
     ]
         .filter(Boolean)
-        .join(' · ');
+        .join(' · ');
 }
 
 /**

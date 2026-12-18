@@ -1,6 +1,6 @@
 # Current Project State
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-13_
 
 ## Recent merged milestones on `master`
 
@@ -34,13 +34,37 @@ _Last updated: 2026-12-08_
 - Tokens consolidated (six surfaces, three lines, three text levels, strict colour roles, no raw
   hex outside `:root`), flat Prismatic marker, neutral deltas at value precision (`formatDelta`).
 - Curve card: commit-on-Enter/Tab/blur boundaries with interpolated shrink and hold-point grow
-  (session-only verify notes), compact segment rows, automatic saved overlay, View popover of text
-  buttons, typed x readout on fine pointers. Lists: 28px rows without hashes, one-row group headers,
-  ‹ › item stepping at every width, group member table. Movement context: posture × direction
+  (session-only verify notes), compact segment rows and automatic saved overlay (the View popover
+  and typed-x readout were reworked on `fix/editor-curve-layout`, below). Lists: 28px rows without
+  hashes, one-row group headers, ‹ › item stepping at every width, group member table. Movement context: posture × direction
   matrix, visible cap notes, WhileHeld radios with None. Review → Save handoff with a prefilled
   public-safe message. `{{` autocomplete. Movement checks use registry metadata (`isMovementView`).
   Shortcut sheet (`?`). `scripts/editor-probe.mjs` checks V2 (Changes stays 0) and V1 at six
   viewports.
+
+## Editor curve layout and polish, Rounds 1–3 (in review)
+
+- Branch `fix/editor-curve-layout`, on top of Round 2. Supersedes the Round 2 View popover and
+  typed-x bullets above.
+- Curve card: one `.plot-bar` under the plot (typed `x → y` probe on fine pointers / slider on
+  coarse, series toggles with a reserved **Saved (identical)** slot, Reset zoom · View ▾ · Enlarge),
+  the View settings as an anchored drawer that never reflows the card, a 200px default plot height,
+  a sticky plot column beside the edit column from a 760px card (static below a 600px viewport
+  height), segment rows under one column header with inline **Split** / **×** (a **⋯** menu on
+  phones), **Round** in the format toolbar and a **JSON** toggle on the status line.
+- Pages: `LongPage` outline highlight is a scroll-position spy (`outlineSpy.ts`, shared-row ties
+  resolve to the first entry, closed sheets measured at their summary), a single Collapse/Expand
+  toggle, changed dots, **Curves** / **Values** captions only for exactly two runs. Fields pages
+  gather consecutive top-level scalars into two-column **Values** sheets (`fieldBlocks.ts`).
+  Movement › Rules hides its header band while the Speed preview is docked.
+- Collections: desktop auto-selection with per-collection memory, neighbour selection after a
+  removal, clean empty states. Rule tables are two-band cards (**When** selectors, per-row
+  PvE/PvP headers) with _Any &lt;label&gt;_ optional choices.
+- Context and text: cooldown context as a **Base | With | Δ s** table with a neutral 20px computed
+  value on an accent rule; Movement Δ heading only while a source is active, blank exact-zero
+  deltas, **Pieces n / required**; Text keeps its controls in a sticky header, captions the preview,
+  highlights unresolved placeholders and offers **Preview with …**; **{{ }} Insert** picker.
+- `scripts/editor-probe.mjs` checks the plot bar and View drawer for clipping.
 
 ## Pre-v2 schema and movement overhaul
 

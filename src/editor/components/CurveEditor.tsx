@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState, type CSSProperties } from 'react';
 import { expandCurve, isRecord, validateField, type Curve, type FieldSpec } from '../../core';
 import { Collapse, FieldHelp, FieldName, StatusText, fieldHelpText } from './EditorPrimitives';
 import CurveModeToggle from './CurveModeToggle';
@@ -38,7 +38,8 @@ export function CurveEditor({
     const [showSaved, setShowSaved] = useState(true),
         [message, setMessage] = useState(''),
         [boundaryStatus, setBoundaryStatus] = useState<string>(),
-        [ghostX, setGhostX] = useState<number>();
+        [ghostX, setGhostX] = useState<number>(),
+        [showJson, setShowJson] = useState(false);
     const hasSaved =
         isRecord(saved) && (Array.isArray(saved.Values) || Array.isArray(saved.Segments));
     function update(next: unknown) {
@@ -89,6 +90,11 @@ export function CurveEditor({
           )
         : current;
     const ready = segmented || raw !== undefined;
+    // Value cells are sized from the longest stored number, so no value is ever cut off.
+    const valueChars = cells.reduce<number>(
+        (longest, n) => Math.max(longest, Number.isFinite(n) ? String(n).length : 1),
+        1,
+    );
     const changedValues = changedValueIndices(
         saved,
         isRecord(value) && Array.isArray(value.Values) ? value.Values : [],
@@ -175,7 +181,8 @@ export function CurveEditor({
                 </button>
             )}
             <p className="help curve-description sr-only">{fieldHelpText(spec)}</p>
-            {/* Two columns from a 760px card (plot beside the segment table), stacked below. */}
+            {/* Two columns from a 760px card (a sticky plot beside the segment table), stacked
+                below. The edit column ends with the reserved status line and the JSON toggle. */}
             <div className="curve-layout" data-curve-path={path}>
                 <div className="curve-layout-grid">
                     <div className="curve-plot-col">
@@ -239,13 +246,17 @@ export function CurveEditor({
                                 }
                             />
                         ) : (
-                            <div className="raw-values">
+                            <div
+                                className="raw-values"
+                                style={{ '--value-ch': valueChars } as CSSProperties}
+                            >
                                 {cells.map((n, i) => (
                                     <label key={i}>
-                                        {domain[0] + i}
+                                        <span className="mono raw-index">{domain[0] + i}</span>
                                         <NumberInput
                                             data-changed={changedValues.has(i) || undefined}
                                             step={numberStep(n, { ...spec, precision })}
+                                            steppers={false}
                                             aria-label={`${fieldLabel} value ${domain[0] + i}`}
                                             inputMode={numericInputMode(spec.items, false)}
                                             constraints={spec.items}
@@ -263,66 +274,82 @@ export function CurveEditor({
                                 ))}
                             </div>
                         )}
+                        {/* Reserved status line: a half-finished edit never inserts an issue block
+                            (J21). Priority: a boundary draft's reason, a conversion message, the
+                            first issue, a hold point to verify, then coverage. */}
+                        <div className="curve-foot">
+                            <div
+                                className={`curve-status ${boundaryStatus || message || issues.length ? 'error' : holdNotes.length ? 'warning' : 'muted'}`}
+                                role="status"
+                            >
+                                <StatusText
+                                    className="curve-status-text"
+                                    tone={
+                                        boundaryStatus || message || issues.length
+                                            ? 'error'
+                                            : holdNotes.length
+                                              ? 'warning'
+                                              : undefined
+                                    }
+                                    text={
+                                        boundaryStatus ||
+                                        message ||
+                                        (issues.length
+                                            ? `${issues[0]!.message}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`
+                                            : holdNotes[0]
+                                              ? `Segment ${holdNotes[0].segment + 1}: ${holdNoteText(holdNotes[0])}`
+                                              : segmented
+                                                ? `Covers ${domain[0]}–${domain[1]} · ${segments.length} segment${segments.length === 1 ? '' : 's'}`
+                                                : `${domain[1] - domain[0] + 1} values`)
+                                    }
+                                />
+                                {!boundaryStatus && !message && !issues.length && holdNotes[0] && (
+                                    <span className="curve-status-actions">
+                                        <button
+                                            type="button"
+                                            className="plot-action-button"
+                                            onClick={() => {
+                                                const note = holdNotes[0]!;
+                                                const input = document.querySelector<HTMLElement>(
+                                                    `[data-curve-path="${CSS.escape(path)}"] [data-segment="${note.segment}"] input`,
+                                                );
+                                                input?.focus();
+                                            }}
+                                        >
+                                            Go
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="plot-action-button"
+                                            onClick={() => dismissHoldNote(holdNotes[0]!.key)}
+                                        >
+                                            Dismiss
+                                        </button>
+                                    </span>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                className="curve-json-toggle"
+                                aria-expanded={showJson}
+                                aria-controls={`${id}-json`}
+                                aria-label={`${fieldLabel} stored JSON`}
+                                onClick={() => setShowJson((open) => !open)}
+                            >
+                                JSON
+                            </button>
+                        </div>
+                        <pre
+                            id={`${id}-json`}
+                            className="curve-json"
+                            hidden={!showJson}
+                            tabIndex={showJson ? 0 : undefined}
+                        >
+                            {showJson ? JSON.stringify(value, null, 2) : ''}
+                        </pre>
                     </div>
                 </div>
             </div>
-            {/* Reserved status line: a half-finished edit never inserts an issue block (J21).
-                Priority: a boundary draft's reason, a conversion message, the first issue, a
-                hold point to verify, then coverage. */}
-            <div
-                className={`curve-status ${boundaryStatus || message || issues.length ? 'error' : holdNotes.length ? 'warning' : 'muted'}`}
-                role="status"
-            >
-                <StatusText
-                    className="curve-status-text"
-                    tone={
-                        boundaryStatus || message || issues.length
-                            ? 'error'
-                            : holdNotes.length
-                              ? 'warning'
-                              : undefined
-                    }
-                    text={
-                        boundaryStatus ||
-                        message ||
-                        (issues.length
-                            ? `${issues[0]!.message}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`
-                            : holdNotes[0]
-                              ? `Segment ${holdNotes[0].segment + 1}: ${holdNoteText(holdNotes[0])}`
-                              : segmented
-                                ? `Covers ${domain[0]}–${domain[1]} · ${segments.length} segment${segments.length === 1 ? '' : 's'}`
-                                : `${domain[1] - domain[0] + 1} values`)
-                    }
-                />
-                {!boundaryStatus && !message && !issues.length && holdNotes[0] && (
-                    <span className="curve-status-actions">
-                        <button
-                            type="button"
-                            className="plot-action-button"
-                            onClick={() => {
-                                const note = holdNotes[0]!;
-                                const input = document.querySelector<HTMLElement>(
-                                    `[data-curve-path="${CSS.escape(path)}"] [data-segment="${note.segment}"] input`,
-                                );
-                                input?.focus();
-                            }}
-                        >
-                            Go
-                        </button>
-                        <button
-                            type="button"
-                            className="plot-action-button"
-                            onClick={() => dismissHoldNote(holdNotes[0]!.key)}
-                        >
-                            Dismiss
-                        </button>
-                    </span>
-                )}
-            </div>
-            <details className="view-json">
-                <summary>View JSON</summary>
-                <pre>{JSON.stringify(value, null, 2)}</pre>
-            </details>
         </Collapse>
     );
 }

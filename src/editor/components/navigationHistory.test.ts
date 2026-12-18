@@ -219,6 +219,19 @@ describe('browser navigation history', () => {
         ).toBe(false);
     });
 
+    it('folds an auto-selection sync into the entry a click just pushed', () => {
+        const { history, controller } = createController();
+        const tab = selection('Grenade', 'Abilities');
+        const item = selection('Grenade', 'Abilities', 'ability-1');
+        expect(controller.navigate(tab, 'click')).toBe(true);
+        expect(controller.navigate(item, 'sync')).toBe(true);
+        expect(history.entries).toHaveLength(2);
+        expect(readNavigationSelection(history.entries[0])).toEqual(start);
+        expect(readNavigationSelection(history.entries[1])).toEqual(item);
+        expect(controller.navigate(item, 'sync')).toBe(false);
+        expect(history.entries).toHaveLength(2);
+    });
+
     it('cleans up a pending timer on unmount', () => {
         vi.useFakeTimers();
         const { history, controller } = createController();

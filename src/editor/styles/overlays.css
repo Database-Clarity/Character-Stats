@@ -10,7 +10,8 @@ dialog {
     margin-block: min(12dvh, 96px) auto;
     max-height: calc(var(--vv-h, 100dvh) - min(12dvh, 96px) - 16px);
     overflow: auto;
-    scrollbar-gutter: stable;
+    /* Both edges: the scrollbar's gutter is mirrored on the left, so content stays centred. */
+    scrollbar-gutter: stable both-edges;
 }
 dialog::backdrop {
     background: var(--backdrop);
@@ -38,7 +39,7 @@ dialog::backdrop {
     padding: 0 4px;
 }
 .changes-dialog {
-    scrollbar-gutter: stable;
+    scrollbar-gutter: stable both-edges;
     width: min(620px, calc(100vw - 32px));
     height: calc(100dvh - 48px);
     max-height: calc(100dvh - 48px);
@@ -211,6 +212,16 @@ dialog::backdrop {
 }
 .jump-results button > small {
     font-size: var(--text-label);
+}
+/* The shortcut hint under the results keeps a rule above it, so a scrolled list ends on a line
+   instead of being cut off mid-row (the last result gives up its own divider to it). */
+.jump-results > button:last-child {
+    border-bottom-color: transparent;
+}
+.jump-results + .help {
+    margin-top: 0;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
 }
 @media (max-width: 520px) {
     .jump-results button > small {
