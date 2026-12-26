@@ -95,3 +95,12 @@ Record of deliberate decisions made during v2 development so future sessions sta
   green/red judgement of the number.
 - Values sheets keep registry order: only consecutive top-level number, integer and enum fields
   share a sheet, so the editor never reorders fields relative to the registry.
+
+## 12. v2.0.0 launches with documented limits
+
+- Owner decision (2026-12-26): publish v2.0.0 without waiting for the remaining in-game tests.
+  Unconfirmed mode-wide Crucible regeneration penalties ([OQ-10](OPEN_QUESTIONS.md#oq-10-global-crucible-passive-cooldown-penalties))
+  stay out of the data, and partners are told to treat passive cooldowns as PvE values.
+- The README's **Known limits** section is the public list of unconfirmed, provisional and missing
+  values, because source `Notes` are not exported. Update it when a question is settled.
+- v2.0.0 launches with English text only.

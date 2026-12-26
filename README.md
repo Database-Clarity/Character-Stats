@@ -1,21 +1,46 @@
-# Currently SEVERELY Outdated
-
-Please do not use for ANYTHING until this notice is removed.
-
 # Destiny 2 Character Stats
 
 [![Crowdin](https://badges.crowdin.net/clarity-d2-character-stats/localized.svg)](https://crowdin.com/project/clarity-d2-character-stats)
 
-This repository contains an up-to-date (usually) collection of ability cooldowns as well as other benefits that character stats provide which can be easily parsed by 3rd party applications. This also includes support for Aspects and Exotics changing the base cooldowns of certain abilities among other things.
+This repository contains ability cooldowns and the other benefits that character stats provide, in a format 3rd party apps can parse easily. It also covers Aspects and Exotics that change cooldowns, plus movement speed and jump height.
 
-All the data stored here is intended for use by 3rd party apps willing to implement them in place of Bungie's own outdated and incomplete information on Character Stats. This includes cooldown times as well as every other kind of useful information that is available from community research.
+All the data stored here is intended for use by 3rd party apps willing to implement it in place of Bungie's own outdated and incomplete information on Character Stats. This includes cooldown times as well as every other kind of useful information that is available from community research.
 
-Currently used and trusted by [Destiny Item Manager](https://dim.gg/) and [D2ArmorPicker](https://d2armorpicker.com/).
+**v2 covers the Edge of Fate stats:** Weapons, Health, Class, Grenade, Super and Melee. It replaces the v1.9 layout, so apps built for v1.9 need a new integration. The [v2.0.0 changelog](https://github.com/Database-Clarity/Character-Stats/blob/master/CHANGELOGS.md) lists what changed.
+
+- [Reference site](https://character-stats.d2clarity.com/reference/): every stat tooltip for a loadout you can edit, built from this data
+- [Known limits](https://github.com/Database-Clarity/Character-Stats#known-limits): what is unconfirmed or missing right now
+
+Earlier versions of this database powered stat tooltips in [Destiny Item Manager](https://dim.gg/) and [D2ArmorPicker](https://d2armorpicker.com/).
 
 ## Disclaimer
 
-- Cooldown times might be ~1 second off in some instances due to how these numbers are calculated. There's really nothing that can be done about it due to the ungodly workload that would be required to maintain this database by manually checking cooldown times at each tier for each ability. (This does not apply to Base (T3) Cooldowns, inaccuracies with those are not acceptable)
-- While cooldowns are displayed with rounding to 2 decimal places for improved `Override` math accuracy, I strongly recommend rounding to a whole number when displayed.
+- Cooldowns are calculated from each ability's base cooldown and a shared stat curve. I don't time every ability at every stat value, so results can be about a second off. Base cooldowns themselves should be exact, so please report any that are wrong.
+- I strongly recommend rounding cooldowns to whole seconds when you display them.
+
+## Known limits
+
+- **PvP cooldowns may be too short.** Abilities might recharge more slowly in Crucible. The data doesn't include that because it hasn't been confirmed in-game. The unconfirmed figures are 20% slower for grenades, melees and class abilities and 25% slower for Supers, with a further penalty on Prismatic. Until this is settled, treat passive cooldowns as PvE values.
+- **Some values are provisional:**
+  - the grenade cooldown with Unbreakable (219.6 seconds here, 152 in other sources)
+  - class ability cooldowns with Arbor Warden, and with Bastion in PvP
+  - which grenades Bleak Watcher affects
+  - energy gains for Shatter Grenade and Scatter Grenade
+  - the PvP damage resistance of Class Overshields
+- **Some effects are missing:** passive regeneration from Eye of Another World, Starfire Protocol and Chaos Accelerant, and extra ability charges from Exotics and Aspects.
+- **Temporary effects are left out on purpose.** Only effects that are always active, or active while you hold a certain weapon, are included. Anything that needs a kill, a hit or a buff isn't.
+- **Tooltip text is only available in English for now.** Use the English text when a string is blank or missing in another language.
+
+### Help me test
+
+These two tests would settle the most. For both, turn off anything else that affects grenade energy (mods, Fragments, Exotics), throw the grenade, and time how long it takes to come back. If your Grenade stat isn't 0, tell me what it was.
+
+| Test | Setup | Result |
+| --- | --- | --- |
+| Crucible regeneration | Private match, Solar Warlock, Fusion Grenade, 0 Grenade stat | About 96 seconds: same as PvE. About 120 seconds: 20% slower. |
+| Unbreakable | PvE, Void Titan with Unbreakable equipped, 0 Grenade stat | About 220 seconds: the data is right. About 152 seconds: the other sources are right. |
+
+Send me the result on Discord or [open an issue](https://github.com/Database-Clarity/Character-Stats/issues/new/choose), ideally with a clip. There are more tests in the [list of open questions](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/context/OPEN_QUESTIONS.md).
 
 ## Report Issues/Inaccuracies
 
@@ -34,9 +59,10 @@ Please check out our website's [Partnerships page](https://www.d2clarity.com/par
   - Minified JSON: `https://character-stats.d2clarity.com/versions/[major]/CharacterStatInfo.json`
   - Gzip-compressed copy of the same JSON bytes (smallest download; decompress it yourself): `https://character-stats.d2clarity.com/versions/[major]/CharacterStatInfo.json.gz`
   - v2 no longer publishes an indented copy or a `-NI` file. Legacy v1 directories keep their original `CharacterStatInfo.json` and `CharacterStatInfo-NI.json` files unchanged.
+- Tooltip text: `https://character-stats.d2clarity.com/locale/en.json` ([how to fill in the `{{Placeholder}}` tokens](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/DEVELOPMENT.md#dynamic-locale-placeholders))
 - Versioning using the `update.json` file found here: `https://character-stats.d2clarity.com/update.json`
 
-Old `database-clarity.github.io/Character-Stats` URLs keep working via redirect, but the new URLs avoid the extra hop.
+Don't use the old `database-clarity.github.io/Character-Stats` URLs. They redirect to the new address, but the redirect has no CORS header, so browsers block it. If your app sets a Content Security Policy, add `https://character-stats.d2clarity.com` to `connect-src`.
 
 For v2 and later, use the major number from `schemaVersion` as the directory
 (for example, `2.0.0` uses `versions/2/`). Legacy v1 releases use `X.Y`
@@ -92,7 +118,7 @@ function cooldown(
   `BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100)`, rounded to two decimals.
 - Movement supports forward, backward, and sideways speed while standing or crouched. For
   armor set sources, count equipped pieces for the set hash before applying the perk.
-  See the [movement formulas and source format](docs/DEVELOPMENT.md#movement-data-and-calculations).
+  See the [movement formulas and source format](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/DEVELOPMENT.md#movement-data-and-calculations).
 
 ## Database Information
 
@@ -104,15 +130,16 @@ In addition to the main database files, the `update.json` contains the following
 - `schemaVersion` - string: the current schema version used for this database; full `X.Y.Z` for v2 and later, or legacy `X.Y` for v1
 
 A higher published major/minor signals newly supported schema/API features and
-publishes as `X.Y.0` even if the consumer JSON is unchanged. A build is a no-op
-only at the same major/minor when both pretty and minified exports are unchanged.
+publishes as `X.Y.0` even if the consumer JSON is unchanged. The last number goes up
+with every data update.
 
-Example usage of the `update.json` file for handling breaking changes:
+Example usage of the `update.json` file:
 
-1. The app developer stores the `schemaVersion` property during implementation to use it for checks
-2. When accessing the `update.json` file to check if there is new information available, the app detects that the current `schemaVersion` does not match the version stored in the app's code
-    - Here, the app developer can choose to display an alert informing the user that the app might be displaying outdated information.
-3. Until the developer updates their implementation to support the new schema, the app can still access the old version's files by using the coded-in `schemaVersion` as in the database URLs
+1. Store the major version your app supports (`2`) in its code, and the `lastUpdate` of the data you last downloaded.
+2. Fetch `update.json`. If its major version matches yours and `lastUpdate` is newer, download the database again.
+3. If the major version is higher than yours, the layout has changed. Keep using the files for your version (for example, `versions/2/`), and consider telling users that the data may be outdated until your app supports the new version.
+
+Compare only the major version, not the whole `schemaVersion` string, because that string changes with every data update.
 
 ## Credits
 
@@ -120,4 +147,4 @@ I want to thank Hugo for [their amazing spreadsheet](https://docs.google.com/spr
 
 ## Contributing / Development
 
-See the [development guide](docs/DEVELOPMENT.md) for setup, data/schema workflows, and publishing, and the [editor guide](docs/EDITOR.md) for using the web editor. The editor is available at <https://character-stats.d2clarity.com/editor/>.
+See the [development guide](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/DEVELOPMENT.md) for setup, data/schema workflows, and publishing, and the [editor guide](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/EDITOR.md) for using the web editor. The editor is available at <https://character-stats.d2clarity.com/editor/>.

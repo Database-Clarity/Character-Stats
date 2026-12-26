@@ -2,55 +2,72 @@
 
 ## v2.0.0 Breaking change - TBD
 
-### Edge of Fate stats
+This release rebuilds the database for the Edge of Fate stats. Nothing from v1.9 carries over unchanged, so treat it as a new integration. The v1.9 files stay online at `versions/1.9/` and won't be updated.
 
-This release replaces the whole database with the Edge of Fate stat system. Nothing from v1.9 carries over unchanged, so treat it as a new integration. The v1.9 files stay online at `versions/1.9/` and won't receive further updates.
+- The [README](https://github.com/Database-Clarity/Character-Stats#readme) has the URLs, a working cooldown example and the [known limits](https://github.com/Database-Clarity/Character-Stats#known-limits).
+- [`schema.json`](https://github.com/Database-Clarity/Character-Stats/blob/master/schema.json) documents every property, and [`character-stats.d.ts`](https://github.com/Database-Clarity/Character-Stats/blob/master/character-stats.d.ts) has the TypeScript types.
+- The [reference site](https://character-stats.d2clarity.com/reference/) shows every stat tooltip for a loadout you can edit.
 
-Stat values in this build are placeholders. Expect most of them to change once we have testing data.
+### Files and versions
 
-### New layout
+- v2 files are in `versions/2/` and stay there for every 2.x.x release. `CharacterStatInfo.json` is minified, and `CharacterStatInfo.json.gz` is a gzip copy of it. There is no `-NI` file anymore.
+- `schemaVersion` in `update.json` is now a full `X.Y.Z` version. The last number goes up with every data update, so compare only the major version when you check compatibility.
+- Download from `https://character-stats.d2clarity.com`. The old `database-clarity.github.io` URLs redirect there, but browsers block that redirect because it has no CORS header.
 
-- The six old stats are gone. The top-level keys are now the manifest hashes of the new stats, as strings: Weapons `2996146975`, Health `392767087`, Class `1943323491`, Grenade `1735777505`, Super `144602215` and Melee `4244567218`.
-- The top-level `Movement` key holds shared movement rules, class base values and movement sources. See the Movement section below.
-- Per-stat arrays now have one entry per stat point. Arrays for 0 to 100 have 101 entries and the index is the stat value. Enhanced arrays cover 100 to 200 and have 101 entries, so index 0 is stat 100. Stat values above 100 use the last entry of a 0 to 100 array.
-- `schema.json` describes the new shape in full and is the reference for every property.
-- `update.json.schemaVersion` now contains the full semantic version `X.Y.Z`. All compatible v2 releases use `versions/2/`, not a directory named after the full version. Publishing changed consumer data automatically increments the patch and records a dated changelog entry. A code-defined major/minor increase publishes `X.Y.0`, even with identical data, to signal new schema/API support; unchanged data within the same major/minor does not create a release.
+### Layout
+
+- The six old stats are gone. The top-level keys are now the Manifest hashes of the new stats, as strings: Weapons `2996146975`, Health `392767087`, Class `1943323491`, Grenade `1735777505`, Super `144602215` and Melee `4244567218`. Movement data has its own `Movement` key.
+- Arrays now have one entry per stat point instead of one per tier. Most cover stats 0 to 100, so the index is the stat value, and anything above 100 uses the last entry.
+- Benefits that only start above 100 have arrays for stats 100 to 200, so index 0 is stat 100.
+- Ability and override values that can differ by activity look like `{ "pve": 56, "pvp": 118.8 }`. Use `pve` in PvP when `pvp` is missing.
+- Stat benefits that differ by activity have separate properties instead, such as `PVEGrenadeDamageIncrease` and `PVPGrenadeDamageIncrease`.
 
 ### Abilities and cooldowns
 
-- Abilities moved to the stat that now controls them. Class holds the class abilities of all three classes (previously under Mobility, Resilience and Recovery). Grenade took over from Discipline, Melee from Strength, and Super from Intellect.
-- The precomputed `Cooldowns` arrays are gone. Each ability has a `BaseCooldown` in seconds. Class, Grenade and Melee have a `CooldownScalars` array. Their cooldown at a given stat value is `BaseCooldown * CooldownScalars[min(stat, 100)]`.
-- `CooldownOverride` on overrides is now a single number in seconds instead of an 11-tier array. It replaces `BaseCooldown` before any `Scalar` and the stat's `CooldownScalars` apply.
-- `Scalar`, `ChunkEnergyScalar`, `ChunkEnergyOverride` and `ChargeBasedScaling` work as before.
-- Super abilities lost `SuperTier`. Super cooldowns no longer scale with the Super stat. They use `BaseCooldown`, with applicable `CooldownOverride` and `Scalar` values. `ActiveRegenScalar` stays, and the Super stat's `ActiveRegenScalars` array scales it by stat value. `EnergyGainScalar` still controls external energy gains.
-- Numeric validation keeps structural and mathematical constraints, not guessed balance ranges. Energy scalars can be zero or greater than one. Active Super regeneration has no upper bound.
+- Class now holds the class abilities of all three classes. Grenade replaces Discipline, Melee replaces Strength and Super replaces Intellect.
+- The `Cooldowns` arrays are gone. For Class, Grenade and Melee, multiply an ability's `BaseCooldown` by the stat's `CooldownScalars[min(stat, 100)]`.
+- `ChunkEnergyScalar` now has PvE and PvP values. `ChargeBasedScaling` works as before.
+- Supers are listed under `Abilities` instead of `SuperAbilities`, and `SuperTier` is gone. The Super stat no longer changes a Super's passive cooldown.
+- For energy regeneration while a Super is active, multiply `ActiveRegenScalar` by the Super stat's `EnergyGainScalar` in PvE or `PVPEnergyGainScalar` in PvP.
+- Well of Radiance and Ward of Dawn have a `BaseDuration`, which `SuperDurationIncrease` extends above 100 Super.
+
+### Overrides
+
+- `Requirements` is replaced by `Rules`. Each rule has a `Match` that can name an `Ability`, a `Subclass` and a `Super`. Everything it names has to be equipped, and an empty `Match` always applies.
+- A rule can replace the base cooldown (`CooldownOverride`), multiply the cooldown (`Scalar`), or replace the chunk energy or active Super regeneration value (`ChunkEnergyOverride`, `ActiveRegenOverride`).
+- Apply overrides and their rules in order. The last matching replacement wins, and all matching `Scalar` values multiply.
+- Exotics now use the item hash of their current version. `AlsoMatches` lists their older versions and their intrinsic perk. Apply an entry only once, even if several of its hashes are equipped.
+
+### Health
+
+- Health and Shields are now separate. Health is 70 HP in PvE and 100 HP in most PvP activities, and Shields are 130 HP. `PVEBonusShieldHP` adds up to 20 Shield HP in PvE above 100 Health.
+- `PVEDamageResistance` is a fixed 34.12% and only applies to Health, not Shields.
+- Up to 100 Health, Shield recharge uses `BaseShieldRechargeDelay` and `BaseShieldRechargeSpeed`. Above 100, it uses the `ShieldRechargeDelay` and `ShieldRechargeSpeed` arrays.
 
 ### Movement
 
-Movement uses hidden Mobility tiers from 0 to 13, capped at tier 13. `Rules.WalkSpeed` gives forward walking speed in m/s from 5.0 to 7.6, increasing by 0.2 per tier. Strafe, crouch and ADS multipliers are 0.85, 0.55 and 0.75. Sidearms use 0.85 for ADS instead, through a Sidearm movement source. Forward speed, including sprint, caps at 9 m/s. Strafe caps at 6 m/s, including ADS. Crouch caps at 4 m/s.
+- Mobility still exists as a hidden stat from 0 to 100. Titans and Warlocks start at 0. Hunters start at 70 in PvE and 40 in PvP.
+- `Rules` has the walk speed for each point of Mobility (5.6 to 7.6 m/s), the strafe and crouch multipliers, and the speed caps.
+- Sprint speed doesn't depend on Mobility. It starts at 8 m/s for Titans and Warlocks and 8.6 m/s for Hunters.
+- Jump height is new. `TapJumpHeight` is a quick tap. `HoldJumpHeightMin` and `HoldJumpHeightMax` are the range for a held jump at 30 FPS and at high frame rates.
+- `Sources` lists the Exotics, weapon frames and perks, mods, Fragments and set bonuses that change movement. They apply while equipped (`Always`) or while a matching weapon is in your hands (`WhileHeld`).
+- Movement while aiming down sights isn't included.
+- The development guide has the [full movement formulas](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/DEVELOPMENT.md#movement-data-and-calculations).
 
-Sprint uses a base speed independent of Mobility. Titan and Warlock start at tier 3 with 8 m/s sprint. Hunter starts at tier 10 in PvE and tier 7 in PvP, with 8.5 m/s sprint.
+### Tooltip text
 
-Sources point to an item or item category and use `Always`, `WhileHeld` or `Conditional` activation. Effects add Mobility tiers or apply forward, sprint, grounded or ADS multipliers. `ForwardMultiplier` affects forward walking while standing or crouched and sprinting, but never strafing; during sprint it stacks multiplicatively with applicable `SprintMultiplier` and `GroundedMultiplier` effects before the 9 m/s forward cap. `Values` lists each effect value by stack count. `BoostedValues` replaces those values when all `BoostRequiresAll` hashes are equipped. ADS effects replace the default multiplier for the selected held weapon. Values marked unknown are placeholders. `JumpHeight` is not published yet.
+- `Overview`, `BaseStatTooltip`, `EnhancedStatTooltip` and `ChargeBasedScalingTooltip` replace `Description` and the other `*Description` properties. They hold IDs for the text in `locale/en.json`.
+- The text contains `{{Placeholder}}` tokens. Most are named after a property of the same stat, and the rest are units or values for a single ability. See [how to fill them in](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/DEVELOPMENT.md#dynamic-locale-placeholders).
+- v2 text is only available in English for now. Use English when a string is blank or missing in another language.
 
-`AlsoMatches` lists other item or plug hashes that activate the same source. `Hash` remains its primary identity. Lightweight Frame includes its weapon-type variants and grenade-launcher Micro-Missile frames. Enhanced MIDA Synergy includes its equivalent variants. Apply each source once, even when more than one matching hash is present.
+### Known limits
 
-Legacy MIDA Synergy uses the same source as the modern SMG intrinsic. MIDA Macro-Tool has a separate conditional source. With MIDA Multi-Tool equipped, it grants a 1.1 forward multiplier to forward walking and sprinting, without Lightweight Mobility tiers or a separate sprint multiplier.
+- PvP cooldowns may be too short. Abilities might recharge more slowly in Crucible, which isn't confirmed or included yet. Treat passive cooldowns as PvE values for now.
+- Some other values are provisional or missing. The README has the [full list](https://github.com/Database-Clarity/Character-Stats#known-limits) and two tests you can help with.
 
-### Descriptions and locale
+### Top-level changes
 
-- Stat descriptions are now the locale IDs `Overview`, `BaseStatTooltip` and `EnhancedStatTooltip`, plus `ChargeBasedScalingTooltip` on stats with abilities. They replace `Description`, `ChunkEnergyScalarDescription` and the other `*Description` keys.
-- Tooltips contain `{{Placeholder}}` tokens. Replace each one with the value of the stat property that has the same name, read at the player's stat value.
-- `locale/en.json` uses the new keys. The other languages still contain the v1.9 text until translations catch up.
-- Health's PvE damage resistance (not Shield damage resistance) is now a fixed 34.5% in
-  `PVEDamageResistance`.
-- Health's shield values follow the same split. `BaseShieldHP` is the Shield HP in every activity, PvE and PvP. `PVEBonusShieldHP` is a 100 to 200 array of extra Shield HP that only applies in PvE. `BaseShieldRechargeDelay` and `BaseShieldRechargeSpeed` are plain numbers for stat values up to 100, and `ShieldRechargeDelay` and `ShieldRechargeSpeed` are 100 to 200 arrays for the enhanced range.
-- `PVPShieldHP` is gone because PvP shields always use `BaseShieldHP`.
-- Enhanced Class stat tooltips use separate PvE and PvP Class Ability damage and
-  raw Overshield HP placeholders. PvP Overshields have 50% damage resistance;
-  resistance is distinct from raw HP, and no PvE Overshield resistance is
-  specified. Each enhanced benefit scales linearly from 0 at stat 100 to its
-  measured maximum at stat 200.
+This list is generated by the data build.
 
 ## v1.9.10 - February 4, 2025
 
