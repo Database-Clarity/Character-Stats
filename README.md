@@ -22,16 +22,17 @@ Earlier versions of this database powered stat tooltips in [Destiny Item Manager
 
 When sources disagree, I use the values in the live game files. The [mechanics notes](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/context/MECHANICS_SPEC.md#6-where-other-sources-differ-from-live-game-data) list every value where the Destiny Data Compendium or community sheets say something else.
 
-- **Two values aren't confirmed by the game files:**
+- **Three values aren't confirmed by the game files:**
   - Eye of Another World's recharge bonus. The +50% is confirmed, but the way it scales with your stat comes from Bungie's patch notes and community testing.
   - The longer Well of Radiance and Ward of Dawn above 100 Super. The 33% at 200 comes from the Compendium.
+  - How much the Class overshield absorbs in PvP. The data has 10 HP and no resistance against players, but the game files hint that it can absorb up to 20 damage, which is also what the Compendium says.
 - **PvP cooldowns are for standard Crucible modes.** Checkmate, Mayhem and Momentum Control have their own recharge rates, and Gambit has no penalty. The descriptions of `PVPCooldownScalar` in `schema.json` have the numbers.
 - **Temporary effects are left out on purpose.** Only effects that are always active, or active while you hold a certain weapon, are included. Anything that needs a kill, a hit or a buff isn't.
 - **Tooltip text is only available in English for now.** Use the English text when a string is blank or missing in another language.
 
 ### Help me test
 
-This test would settle the bigger of the two. Equip Eye of Another World and Healing Rift with 0 Class, turn off anything else that affects class ability energy (mods, Fragments), use the Rift in PvE, and time how long it takes to come back.
+This test would settle the first one. Equip Eye of Another World and Healing Rift with 0 Class, turn off anything else that affects class ability energy (mods, Fragments), use the Rift in PvE, and time how long it takes to come back.
 
 - About 99 seconds: the data is right.
 - About 79 seconds: the bonus doesn't scale with the stat.

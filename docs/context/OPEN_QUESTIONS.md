@@ -11,6 +11,13 @@ Tracks mechanics questions that live game data does not answer. Move items to [D
 - Starfire Protocol does not follow that rule: its bonus is flat in live game data.
 - Quick check at 0 Class with a Healing Rift in PvE: `99.0 s` confirms the data, `79.2 s` means the bonus is not scaled. If it is not scaled, move the value from `ScaledRegenBonus` to `FlatRegenBonus`.
 
+## OQ-5: Class overshield in PvP
+
+- The data has `PVPOvershieldDamageResistance` at `0`, because live game data only reduces damage from combatants. Destiny Data Compendium lists `50%`, up to 20 effective HP.
+- Both can be true. The Class overshield is the only shield in live game data whose absorb rule is listed twice. If the game applies both, 10 HP absorbs up to 20 damage from one large hit without any damage resistance. The same would apply in PvE.
+- Quick check in a private match at 200 Class with a Titan's Barricade: hit once for 40. Losing `30` health confirms the data. Losing `20` means the overshield absorbs 20, and hits of 7 to 9 then tell the two explanations apart. Health is lost on the 2nd hit if the rule applies twice, and on the 3rd if it is a `50%` resistance.
+- If the rule applies twice, a resistance percentage can't describe it, in PvP or PvE. Decide on the format before publishing.
+
 ## OQ-18: Enhanced Super duration
 
 - The `33.33%` longer duration at 200 Super (`30 s` to `40 s`) for Well of Radiance and Ward of Dawn comes from Destiny Data Compendium and Clarity. It was not found in live game data or in Bungie's patch notes.
@@ -29,7 +36,6 @@ Question numbers are not reused. [MECHANICS_SPEC.md](MECHANICS_SPEC.md#6-where-o
 - **OQ-2 (Chaos Accelerant):** `1.154×` recharge as a multiplier on Magnetic, Suppressor, Void Spike, and Void Wall.
 - **OQ-3 (Shatter Grenade):** `105.4 s` and `0.875×`.
 - **OQ-4 (Unbreakable):** `219.6 s` and `0.5×` (`0.4×` Prismatic PvP). Thermite Grenade is exempt on Prismatic.
-- **OQ-5 (Class overshield in PvP):** no damage resistance against Players. Live game data only reduces damage from combatants.
 - **OQ-6 (Arbor Warden with Bastion):** `100 s` Towering and `80.1 s` Rally in PvE and PvP. Modeled with `Equipped` / `NotEquipped`.
 - **OQ-8 (Scatter Grenade):** `0.625×` since Update 9.7.0.
 - **OQ-9 (Bleak Watcher):** Duskfield and Coldsnap on Stasis and Healing on Prismatic use `175.7 s`. Vortex is already longer.

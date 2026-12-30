@@ -25,13 +25,14 @@ _Last updated: 2026-12-30_
 - Added: Chaos Accelerant and Drengr's Lash (Prismatic).
 - Second pass (branch `data/game-files-second-pass`), with live game data as the source of truth: settled every question that was waiting
   for an in-game test except the scaling of Eye of Another World
-  ([OQ-1](OPEN_QUESTIONS.md#oq-1-eye-of-another-world-scaling)). The Super duration figure
+  ([OQ-1](OPEN_QUESTIONS.md#oq-1-eye-of-another-world-scaling)) and how much the Class overshield absorbs in PvP
+  ([OQ-5](OPEN_QUESTIONS.md#oq-5-class-overshield-in-pvp)). The Super duration figure
   ([OQ-18](OPEN_QUESTIONS.md#oq-18-enhanced-super-duration)) still rests on community sources.
   - Format: `PVPCooldownScalar`, rules that depend on another override, additive regeneration
     bonuses, extra charges, and Grapple's boss bonus. The editor, the
     calculators and the partner reference support them.
   - Data: Crucible recharge penalties, Eye of Another World, Starfire Protocol, every passive extra
-    charge, Arbor Warden with Bastion, Threaded Spike, Phantom Surge, and the PvP Class overshield.
+    charge, Arbor Warden with Bastion, Threaded Spike, Phantom Surge, and the PvP Class overshield (unconfirmed, OQ-5).
   - This replaces the unmerged `data/passive-regen-overrides` branch.
 
 ## Recent merged milestones on `master`

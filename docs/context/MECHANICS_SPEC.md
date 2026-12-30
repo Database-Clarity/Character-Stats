@@ -12,7 +12,7 @@ Compact technical reference for formulas, stat curves, override precedence, Exot
 - **`EnergyGainScalar` (`0–100`, clamped above `100`, `Round: 4`):**
   - **Grenade, Melee, Class (PvE & PvP):** `0.4000` at 0 → `0.6492` at 50 → `0.7967` at 70 → `0.9000` at 100 (`2.25×` span).
 - **Enhanced stat (`100–200`, export index `0` = stat `100`):**
-  - Grants increased damage at the same cooldown. Grenade gives `0–65%` PvE / `0–20%` PvP. Grapple melee gets the Grenade bonus on top of the Melee bonus, but only up to `32.5%` against bosses (`PVEGrappleMeleeBossDamageIncrease`, linear). Melee gives `0–30%` PvE / `0–20%` PvP across powered, unpowered, and glaive melees. Class gives `0–65%` PvE / `0–10%` PvP for eligible damage and `0–40` PvE / `0–10` PvP raw overshield HP. The Class overshield takes `25%` less damage from combatants and has no damage resistance against Players.
+  - Grants increased damage at the same cooldown. Grenade gives `0–65%` PvE / `0–20%` PvP. Grapple melee gets the Grenade bonus on top of the Melee bonus, but only up to `32.5%` against bosses (`PVEGrappleMeleeBossDamageIncrease`, linear). Melee gives `0–30%` PvE / `0–20%` PvP across powered, unpowered, and glaive melees. Class gives `0–65%` PvE / `0–10%` PvP for eligible damage and `0–40` PvE / `0–10` PvP raw overshield HP. The Class overshield takes `25%` less damage from combatants. How much it absorbs from Players is [OQ-5](OPEN_QUESTIONS.md#oq-5-class-overshield-in-pvp).
 
 ### Cooldown composition order (`src/core/calc.ts`)
 
@@ -175,7 +175,7 @@ The data follows live game data (see [DECISIONS.md](DECISIONS.md#13-live-game-da
 | Value | Live game data (used) | Destiny Data Compendium | Community cooldown sheet or reports |
 | --- | --- | --- | --- |
 | Extra Crucible penalty on Prismatic (grenade, melee, class) | `0.8×` | `0.85×` | `0.85×` |
-| Class overshield damage resistance against Players | none | `50%` | not listed |
+| Class overshield damage resistance against Players ([OQ-5](OPEN_QUESTIONS.md#oq-5-class-overshield-in-pvp)) | none found, but it may absorb twice its HP | `50%`, up to 20 effective HP | not listed |
 | Threaded Spike chunk scalar | `0.6×` | `0.8×` | `0.8×` |
 | Phantom Surge chunk scalar | `1.0×` PvE, `0.6×` PvP | `0.9×` | not listed |
 | Shatter Grenade cooldown with Bleak Watcher | `105.4 s` | `175.7 s` | not listed |
