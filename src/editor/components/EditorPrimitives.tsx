@@ -13,27 +13,15 @@ import { equal } from '../state/editing';
 import { useAnchoredPopup } from './useAnchoredPopup';
 import { NumberInput } from './NumberInput';
 import { activeOutline, outlineTop } from './outlineSpy';
+import { Modal } from './Modal';
+import { PHONE_LAYOUT_QUERY, useMediaMatch } from './useMediaMatch';
+
+export { PHONE_LAYOUT_QUERY, useMediaMatch };
 
 /** Context (cooldown context, Speed preview) is a docked column from 1024px up (classes XL, L). */
 export const DOCKED_CONTEXT_QUERY = '(min-width: 1024px)';
 /** The outline is a fixed rail at XL; below that it opens as a popover from the tab row. */
 export const OUTLINE_RAIL_QUERY = '(min-width: 1280px)';
-/** Layout class S: one drill-in column that scrolls as a whole. Keep in sync with styles.css. */
-export const PHONE_LAYOUT_QUERY = '(max-width: 699px), (max-height: 500px)';
-
-export function useMediaMatch(query: string): boolean {
-    const [matches, setMatches] = useState(
-        () => typeof window === 'undefined' || window.matchMedia(query).matches,
-    );
-    useEffect(() => {
-        const media = window.matchMedia(query);
-        const update = () => setMatches(media.matches);
-        media.addEventListener('change', update);
-        update();
-        return () => media.removeEventListener('change', update);
-    }, [query]);
-    return matches;
-}
 
 export function useDockedContext(): boolean {
     return useMediaMatch(DOCKED_CONTEXT_QUERY);
@@ -304,13 +292,13 @@ export function LongPage({
         };
     }, [itemKey, phone, rail, header !== undefined]);
     useEffect(() => {
-        if (!popoverOpen) return;
+        if (!popoverOpen || phone) return;
         const close = (event: PointerEvent) => {
             if (!popoverRoot.current?.contains(event.target as Node)) setPopoverOpen(false);
         };
         document.addEventListener('pointerdown', close);
         return () => document.removeEventListener('pointerdown', close);
-    }, [popoverOpen]);
+    }, [popoverOpen, phone]);
     useEffect(() => {
         if (rail) setPopoverOpen(false);
     }, [rail]);
@@ -345,22 +333,23 @@ export function LongPage({
             }
         }
     }
+    const toggleAll = hasDetails && (
+        <button
+            type="button"
+            className="outline-toggle-all"
+            onClick={() => {
+                if (!root.current) return;
+                toggleSectionsKeepingAnchor(root.current, !anyOpen);
+                setAnyOpen(!anyOpen);
+            }}
+        >
+            {anyOpen ? 'Collapse all' : 'Expand all'}
+        </button>
+    );
     const heading = (
         <div className="outline-heading-row">
             <h2 className="outline-heading">On this page</h2>
-            {hasDetails && (
-                <button
-                    type="button"
-                    className="outline-toggle-all"
-                    onClick={() => {
-                        if (!root.current) return;
-                        toggleSectionsKeepingAnchor(root.current, !anyOpen);
-                        setAnyOpen(!anyOpen);
-                    }}
-                >
-                    {anyOpen ? 'Collapse all' : 'Expand all'}
-                </button>
-            )}
+            {toggleAll}
         </div>
     );
     const nav = (
@@ -374,7 +363,12 @@ export function LongPage({
                         type="button"
                         title={item.title}
                         aria-current={active === item.id ? 'location' : undefined}
-                        onClick={() => goTo(item.id)}
+                        onClick={() => {
+                            if (!phone) return goTo(item.id);
+                            // The page is inert until the sheet is gone.
+                            setPopoverOpen(false);
+                            requestAnimationFrame(() => goTo(item.id));
+                        }}
                     >
                         <span className="outline-label">{item.label}</span>
                         {item.changed && (
@@ -403,7 +397,8 @@ export function LongPage({
                             type="button"
                             className="outline-trigger"
                             aria-expanded={popoverOpen}
-                            aria-controls={popoverId}
+                            aria-haspopup={phone ? 'dialog' : undefined}
+                            aria-controls={phone ? undefined : popoverId}
                             onClick={() => setPopoverOpen(!popoverOpen)}
                             onKeyDown={(event) => {
                                 if (event.key === 'Escape') setPopoverOpen(false);
@@ -411,22 +406,37 @@ export function LongPage({
                         >
                             Outline <span aria-hidden="true">▾</span>
                         </button>
-                        <div
-                            id={popoverId}
-                            className="outline-popover"
-                            hidden={!popoverOpen}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Escape') {
-                                    setPopoverOpen(false);
-                                    popoverRoot.current
-                                        ?.querySelector<HTMLElement>('.outline-trigger')
-                                        ?.focus();
-                                }
-                            }}
-                        >
-                            {heading}
-                            {nav}
-                        </div>
+                        {phone ? (
+                            popoverOpen && (
+                                <Modal
+                                    title="On this page"
+                                    sheet
+                                    className="outline-sheet"
+                                    focusInput={false}
+                                    onClose={() => setPopoverOpen(false)}
+                                >
+                                    <div className="sheet-body">{nav}</div>
+                                    {toggleAll && <div className="sheet-footer">{toggleAll}</div>}
+                                </Modal>
+                            )
+                        ) : (
+                            <div
+                                id={popoverId}
+                                className="outline-popover"
+                                hidden={!popoverOpen}
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Escape') {
+                                        setPopoverOpen(false);
+                                        popoverRoot.current
+                                            ?.querySelector<HTMLElement>('.outline-trigger')
+                                            ?.focus();
+                                    }
+                                }}
+                            >
+                                {heading}
+                                {nav}
+                            </div>
+                        )}
                     </div>,
                     slot,
                 )

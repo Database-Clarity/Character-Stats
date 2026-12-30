@@ -43,8 +43,8 @@ export function MoreSheet({
         action();
     };
     return (
-        <Modal title="More" onClose={onClose} className="more-sheet" focusInput={false}>
-            <div className="more-sheet-body">
+        <Modal title="More" onClose={onClose} sheet className="more-sheet" focusInput={false}>
+            <div className="sheet-body more-sheet-body">
                 <section className="more-sheet-section" aria-label="Source">
                     <strong className="more-sheet-source">
                         {readOnly ? 'Local dev data (read-only)' : accountLabel}

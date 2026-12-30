@@ -235,11 +235,12 @@ export function LocaleTextField({
             {sheet && (
                 <Modal
                     title="Insert placeholder"
+                    sheet
                     className="selector-sheet"
                     focusInput={false}
                     onClose={() => setSheet(false)}
                 >
-                    <ul className="selector-sheet-list" aria-label="Placeholders">
+                    <ul className="sheet-body selector-sheet-list" aria-label="Placeholders">
                         {names.map((name) => (
                             <li key={name}>
                                 <button

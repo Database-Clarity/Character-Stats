@@ -1,11 +1,15 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Modal } from './Modal';
+import { PHONE_LAYOUT_QUERY, useMediaMatch } from './useMediaMatch';
+
 export interface ItemAction {
     label: string;
     onSelect(): void;
     danger?: boolean;
     disabled?: boolean;
 }
+/** A ⋯ menu: anchored to its trigger, or an action sheet in the phone layout. */
 export function ItemMenu({
     actions,
     label,
@@ -30,6 +34,7 @@ export function ItemMenu({
     triggerClassName?: string;
 }) {
     const menuId = useId();
+    const phone = useMediaMatch(PHONE_LAYOUT_QUERY);
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     const popup = useRef<HTMLDivElement>(null);
@@ -42,12 +47,18 @@ export function ItemMenu({
         onSignalHandled?.();
     }, [openSignal]);
     useEffect(() => {
-        if (!open) return;
+        if (!open || phone) return;
         const menu = popup.current!;
         const box = trigger.current!.getBoundingClientRect();
         const height = menu.offsetHeight;
         setPosition({
-            left: Math.max(8, Math.min(window.innerWidth - 172, box.right - 164)),
+            left: Math.max(
+                8,
+                Math.min(
+                    document.documentElement.clientWidth - menu.offsetWidth - 8,
+                    box.right - menu.offsetWidth,
+                ),
+            ),
             top:
                 box.bottom + height + 4 > window.innerHeight
                     ? Math.max(8, box.top - height - 4)
@@ -74,7 +85,54 @@ export function ItemMenu({
             window.removeEventListener('scroll', dismissOnScroll, true);
             window.removeEventListener('resize', dismissOnScroll);
         };
-    }, [open]);
+    }, [open, phone]);
+    const choose = (action: ItemAction) => {
+        setOpen(false);
+        action.onSelect();
+        refocus();
+    };
+    if (phone)
+        return (
+            <div className="item-menu" ref={root}>
+                <button
+                    ref={trigger}
+                    className={`${triggerClassName} menu-trigger`}
+                    aria-label={label}
+                    tabIndex={tabStop ? undefined : -1}
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                    onClick={() => setOpen(true)}
+                >
+                    {triggerContent}
+                </button>
+                {open && (
+                    <Modal
+                        title={label}
+                        sheet
+                        className="action-sheet"
+                        focusInput={false}
+                        onClose={() => {
+                            setOpen(false);
+                            refocus();
+                        }}
+                    >
+                        <div className="sheet-body">
+                            {actions.map((action) => (
+                                <button
+                                    key={action.label}
+                                    type="button"
+                                    disabled={action.disabled}
+                                    className={`sheet-action${action.danger ? ' danger' : ''}`}
+                                    onClick={() => choose(action)}
+                                >
+                                    {action.label}
+                                </button>
+                            ))}
+                        </div>
+                    </Modal>
+                )}
+            </div>
+        );
     return (
         <div
             className="item-menu"
@@ -137,11 +195,7 @@ export function ItemMenu({
                                 role="menuitem"
                                 disabled={action.disabled}
                                 className={action.danger ? 'danger' : ''}
-                                onClick={() => {
-                                    setOpen(false);
-                                    action.onSelect();
-                                    refocus();
-                                }}
+                                onClick={() => choose(action)}
                             >
                                 {action.label}
                             </button>

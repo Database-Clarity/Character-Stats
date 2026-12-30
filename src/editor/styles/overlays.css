@@ -13,6 +13,10 @@ dialog {
     /* Both edges: the scrollbar's gutter is mirrored on the left, so content stays centred. */
     scrollbar-gutter: stable both-edges;
 }
+/* Focused itself when there is no field to focus: that needs no ring. */
+dialog:focus {
+    outline: none;
+}
 dialog::backdrop {
     background: var(--backdrop);
 }
@@ -174,9 +178,6 @@ dialog::backdrop {
 }
 .picker-search {
     margin-top: 0;
-}
-.selector-sheet {
-    width: min(560px, calc(100vw - 16px));
 }
 .picker-results > button,
 .picker-results section > button {
@@ -350,15 +351,185 @@ progress {
     overflow-wrap: anywhere;
 }
 
-/* Phone More sheet and the shortcut sheet: top-anchored like every dialog. */
+/* Sheets: every picker and menu that is not anchored to its trigger. The heading and any search
+   field stay put while `.sheet-body` scrolls. Centred near the top on wide screens; on phones they
+   dock to the bottom edge, in reach of the thumb and directly above the on-screen keyboard. */
+dialog.sheet {
+    overflow: hidden;
+    padding: 0;
+    scrollbar-gutter: auto;
+}
+dialog.sheet[open] {
+    display: flex;
+    flex-direction: column;
+}
+.sheet > * {
+    flex: none;
+    margin-inline: 16px;
+}
+.sheet > .dialog-heading {
+    position: static;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 6px 0 16px;
+}
+.sheet > .dialog-heading > h2 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sheet > .dialog-heading > button {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 22px;
+}
+.sheet > .sheet-body,
+.sheet > .picker-results {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-block-size: none;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 0 calc(8px + env(safe-area-inset-bottom));
+}
+.sheet > .sheet-search {
+    width: auto;
+    margin-block: 10px 6px;
+}
+.sheet > .sheet-footer {
+    margin: 0;
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+}
+.sheet > .sheet-body:has(+ .sheet-footer) {
+    padding-bottom: 8px;
+}
+.sheet > .picker-search,
+.sheet > .picker-search + .help {
+    margin-block: 8px;
+}
+.sheet > .picker-results > button,
+.sheet > .picker-results section > button {
+    padding-inline: 16px;
+}
+.sheet > .picker-results :is(h3, h4) {
+    padding-inline: 16px;
+}
+.selector-sheet,
+.outline-sheet {
+    width: min(480px, calc(100vw - 16px));
+}
+.action-sheet,
 .more-sheet {
     width: min(480px, calc(100vw - 16px));
-    margin-block: max(8px, env(safe-area-inset-top)) auto;
-    padding: 12px;
 }
-.more-sheet-body {
+/* Sheet rows: 48px, a 28px icon, the hash under the name and a check on the current choice. */
+.sheet .selector-option {
+    gap: 12px;
+    min-height: 48px;
+    padding: 6px 16px;
+    font-size: 15px;
+}
+.sheet .selector-option-text {
+    flex-wrap: wrap;
+    gap: 0 8px;
+}
+.sheet .selector-option-name {
+    flex: 1 0 100%;
+    line-height: 20px;
+}
+.sheet .selector-option[aria-selected='true'] {
+    background: var(--surface-selected);
+}
+.sheet .selector-option[aria-selected='true']::after {
+    content: '\2713';
+    flex: none;
+    margin-left: auto;
+    font-size: 16px;
+}
+.sheet-body > .sheet-action {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 15px;
+    text-align: left;
+}
+.sheet-body > .sheet-action:active:not(:disabled),
+.sheet .selector-option:active {
+    background: var(--surface-hover);
+}
+.outline-sheet nav.outline {
+    padding: 0;
+    background: transparent;
+}
+.outline-sheet nav.outline > button {
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 16px;
+    font-size: 14px;
+    line-height: 20px;
+}
+.outline-sheet .outline-toggle-all {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    border: 1px solid var(--line-strong);
+    font-size: 13px;
+}
+.outline-sheet .outline-section-caption {
+    padding-inline: 16px;
+}
+.outline-sheet .outline-changed-dot {
+    margin-block: 0;
+}
+@media (max-width: 699px), (max-height: 500px) {
+    dialog.sheet {
+        --sheet-max: calc(var(--vv-h, 100dvh) - 40px);
+        inset: auto 0 calc(100% - var(--vv-top, 0px) - var(--vv-h, 100%));
+        width: 100%;
+        max-width: 560px;
+        max-height: var(--sheet-max);
+        margin: 0 auto;
+        border-width: 1px 0 0;
+        border-radius: 10px 10px 0 0;
+        animation: sheet-in 160ms ease-out;
+    }
+    /* A searched list keeps its height, so results never move the field being typed in. */
+    dialog.sheet:is(.is-searchable, .search-dialog) {
+        height: var(--sheet-max);
+    }
+    .sheet:is(.is-searchable, .search-dialog) > :is(.sheet-body, .picker-results) {
+        flex: 1;
+    }
+    .keyboard-hint {
+        display: none;
+    }
+}
+@keyframes sheet-in {
+    from {
+        transform: translateY(24px);
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    dialog.sheet {
+        animation: none;
+    }
+}
+.more-sheet > .more-sheet-body {
     display: grid;
+    align-content: start;
     gap: 4px;
+    padding-inline: 16px;
 }
 .more-sheet-section {
     display: grid;

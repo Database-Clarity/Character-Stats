@@ -12,11 +12,12 @@ import type { FieldSpec } from '../../core';
 import { ManifestIcon, useManifest } from '../manifest';
 import { useAnchoredPopup } from './useAnchoredPopup';
 import { Modal } from './Modal';
+import { useMediaMatch } from './useMediaMatch';
 import { filterSelectorOptions, resolveSelectorText, type SelectorOption } from './selectorOptions';
 import { selectorBlurAction, selectorKeyAction, type SelectorKeyAction } from './selectorKeys';
 
-const coarsePointer = () =>
-    typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+/** A list this short is all visible at once, so its sheet has no search field. */
+const SEARCHABLE_OPTIONS = 8;
 
 /**
  * A selector over a closed set (abilities of this stat, registered Supers, playable subclasses).
@@ -25,6 +26,9 @@ const coarsePointer = () =>
  * not in the set stays an invalid draft and is never written. Backspace and Delete only edit the
  * filter text: nothing is written until Enter, an option click or blur (`selectorKeyAction`), and
  * Escape restores the stored value.
+ *
+ * On touch the box is a button in all but name: it never opens the keyboard, and a completed tap
+ * (never the press that starts a scroll) opens the choices in a sheet.
  */
 export function SelectorCombobox({
     id,
@@ -57,6 +61,7 @@ export function SelectorCombobox({
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
     const [sheet, setSheet] = useState(false);
+    const touch = useMediaMatch('(pointer: coarse)');
     // An unresolved typed draft belongs to the value it was typed over; a new value drops it.
     const [typed, setTyped] = useState<{ text: string; over: unknown }>();
     const draftText = typed && Object.is(typed.over, value) ? typed.text : undefined;
@@ -116,6 +121,11 @@ export function SelectorCombobox({
         setQuery(null);
         setDraftText(text);
     }
+    function openSheet(text: string | null = null) {
+        setQuery(text);
+        setActive(text ? 1 : selected ? filtered.indexOf(selected) + 1 : 0);
+        setSheet(true);
+    }
     const listbox = (inSheet: boolean) => (
         <ul
             ref={inSheet ? undefined : popup}
@@ -137,7 +147,7 @@ export function SelectorCombobox({
                     setSheet(false);
                 }}
             >
-                Any {lowerLabel}
+                <span className="selector-option-name">Any {lowerLabel}</span>
             </li>
             {filtered.map((option, index) => (
                 <li
@@ -156,14 +166,16 @@ export function SelectorCombobox({
                     <ManifestIcon
                         hash={option.hash}
                         {...(table ? { table } : {})}
-                        size={20}
+                        size={inSheet ? 28 : 20}
                         decorative
                     />
-                    <span className="selector-option-name">{nameOf(option)}</span>
-                    {noteOf(option) && (
-                        <span className="muted selector-option-note">{noteOf(option)}</span>
-                    )}
-                    <span className="mono muted selector-option-hash">{option.hash}</span>
+                    <span className="selector-option-text">
+                        <span className="selector-option-name">{nameOf(option)}</span>
+                        {noteOf(option) && (
+                            <span className="muted selector-option-note">{noteOf(option)}</span>
+                        )}
+                        <span className="mono muted selector-option-hash">{option.hash}</span>
+                    </span>
                 </li>
             ))}
             {!filtered.length && (
@@ -196,7 +208,8 @@ export function SelectorCombobox({
                 setSheet(false);
                 break;
             case 'resolve':
-                resolveTyped(query ?? '');
+                // The sheet stays open on a search without matches; it has no draft to keep.
+                if (!sheet) resolveTyped(query ?? '');
                 break;
             case 'restore':
                 event?.stopPropagation();
@@ -216,7 +229,7 @@ export function SelectorCombobox({
         selected: selected ? filtered.indexOf(selected) + 1 : 0,
     };
     return (
-        <div className={`selector-combobox${open ? ' is-open' : ''}`}>
+        <div className={`selector-combobox${open ? ' is-open' : ''}${touch ? ' is-touch' : ''}`}>
             <span className="selector-icon" aria-hidden="true">
                 {selected && (
                     <ManifestIcon
@@ -235,9 +248,10 @@ export function SelectorCombobox({
                 autoComplete="off"
                 spellCheck={false}
                 aria-label={label}
-                aria-expanded={open}
+                aria-expanded={open || sheet}
+                aria-haspopup={touch ? 'dialog' : 'listbox'}
                 aria-controls={open ? listId : undefined}
-                aria-autocomplete="list"
+                aria-autocomplete={touch ? 'none' : 'list'}
                 aria-activedescendant={open ? activeId(listId) : undefined}
                 aria-invalid={
                     invalid || !!draft || (typeof value === 'number' && !selected) || undefined
@@ -245,17 +259,15 @@ export function SelectorCombobox({
                 aria-describedby={describedBy}
                 className={selected ? 'has-icon' : undefined}
                 placeholder={`Any ${lowerLabel}`}
-                value={query ?? draftText ?? display}
-                readOnly={sheet}
-                onPointerDown={(event) => {
-                    if (event.pointerType !== 'mouse' && coarsePointer()) {
-                        event.preventDefault();
-                        setSheet(true);
-                    }
+                value={(touch ? null : query) ?? draftText ?? display}
+                readOnly={touch}
+                inputMode={touch ? 'none' : undefined}
+                onFocus={(event) => {
+                    if (!touch) event.currentTarget.select();
                 }}
-                onFocus={(event) => event.currentTarget.select()}
                 onClick={(event) => {
-                    if (!open && !sheet && event.nativeEvent.detail && !coarsePointer()) {
+                    if (touch) openSheet();
+                    else if (!open && event.nativeEvent.detail) {
                         setActive(keyState.selected);
                         setOpen(true);
                     }
@@ -267,10 +279,23 @@ export function SelectorCombobox({
                     setActive(event.target.value.trim() ? 1 : 0);
                 }}
                 onBlur={() => {
+                    if (touch) return;
                     if (!run(selectorBlurAction(query))) setOpen(false);
                 }}
                 onKeyDown={(event) => {
                     if (event.nativeEvent.isComposing) return;
+                    if (touch && !draft) {
+                        // A keyboard attached to a tablet: the same keys open the sheet.
+                        const typed =
+                            event.key.length === 1 && !event.ctrlKey && !event.metaKey
+                                ? event.key.trim()
+                                : undefined;
+                        if (typed === undefined && !/^(Enter|ArrowDown|ArrowUp)$/.test(event.key))
+                            return;
+                        event.preventDefault();
+                        openSheet(typed || null);
+                        return;
+                    }
                     run(selectorKeyAction(event.key, keyState), event);
                 }}
             />
@@ -278,6 +303,8 @@ export function SelectorCombobox({
             {sheet && (
                 <SelectorSheet
                     label={label}
+                    searchable={options.length > SEARCHABLE_OPTIONS}
+                    typing={!!query}
                     onClose={() => {
                         setSheet(false);
                         setQuery(null);
@@ -302,9 +329,14 @@ export function SelectorCombobox({
     );
 }
 
-/** Touch: options open in a top-anchored sheet with its own search field above the keyboard. */
+/**
+ * Touch: every choice in a sheet, opened at the current one. The search field waits for a tap, so
+ * the keyboard never covers a list nobody asked to filter.
+ */
 function SelectorSheet({
     label,
+    searchable,
+    typing,
     query,
     listId,
     activeId,
@@ -314,6 +346,9 @@ function SelectorSheet({
     children,
 }: {
     label: string;
+    searchable: boolean;
+    /** Opened by typing on an attached keyboard: the search field takes over at once. */
+    typing: boolean;
     query: string;
     listId: string;
     activeId: string | undefined;
@@ -322,25 +357,45 @@ function SelectorSheet({
     onClose(): void;
     children: ReactNode;
 }) {
+    const body = useRef<HTMLDivElement>(null);
+    const [autoFocus] = useState(typing);
+    // A plain effect: the list has a size only once Modal's own effect has shown the dialog.
+    useEffect(() => {
+        body.current
+            ?.querySelector('[role="option"][aria-selected="true"]')
+            ?.scrollIntoView({ block: 'center' });
+    }, []);
     return (
-        <Modal title={`Choose ${label.toLowerCase()}`} onClose={onClose} className="selector-sheet">
-            <label className="picker-search">
-                Search
+        <Modal
+            title={`Choose ${label.toLowerCase()}`}
+            onClose={onClose}
+            sheet
+            className={`selector-sheet${searchable ? ' is-searchable' : ''}`}
+            focusInput={false}
+        >
+            {searchable && (
                 <input
-                    data-autofocus
+                    {...(autoFocus ? { 'data-autofocus': true } : {})}
+                    className="sheet-search"
                     type="search"
                     role="combobox"
+                    aria-label={`Search ${label.toLowerCase()} by name or hash`}
                     aria-expanded="true"
                     aria-controls={listId}
                     aria-autocomplete="list"
                     aria-activedescendant={activeId}
+                    autoComplete="off"
+                    spellCheck={false}
+                    enterKeyHint="done"
                     value={query}
-                    placeholder="Name or hash…"
+                    placeholder="Search name or hash…"
                     onChange={(event) => onQuery(event.target.value)}
                     onKeyDown={onKeyDown}
                 />
-            </label>
-            <div className="picker-results">{children}</div>
+            )}
+            <div className="sheet-body" ref={body}>
+                {children}
+            </div>
         </Modal>
     );
 }

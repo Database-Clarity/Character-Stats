@@ -68,7 +68,7 @@ export function QuickJump({
         })
         .slice(0, 80);
     return (
-        <Modal title="Quick jump" onClose={onClose}>
+        <Modal title="Quick jump" onClose={onClose} sheet className="search-dialog">
             <label>
                 Find a stat, tab, item or hash
                 <input
@@ -129,7 +129,7 @@ export function QuickJump({
                     </p>
                 )}
             </div>
-            <p className="help">
+            <p className="help keyboard-hint">
                 Ctrl+K to jump · / to filter collection · Alt+↑ / Alt+↓ to review changes · F8 next
                 issue
             </p>
