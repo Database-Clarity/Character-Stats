@@ -22,12 +22,12 @@ Earlier versions of this database powered stat tooltips in [Destiny Item Manager
 
 - **PvP cooldowns may be too short.** Abilities might recharge more slowly in Crucible. The data doesn't include that because it hasn't been confirmed in-game. The unconfirmed figures are 20% slower for grenades, melees and class abilities and 25% slower for Supers, with a further penalty on Prismatic. Until this is settled, treat passive cooldowns as PvE values.
 - **Some values are provisional:**
-  - the grenade cooldown with Unbreakable (219.6 seconds here, 152 in other sources)
-  - class ability cooldowns with Arbor Warden, and with Bastion in PvP
-  - which grenades Bleak Watcher affects
-  - energy gains for Shatter Grenade and Scatter Grenade
+  - energy gains for Threaded Spike and Phantom Surge
+  - the Shatter Grenade cooldown with Bleak Watcher
+  - Barricade cooldowns with both Arbor Warden and Bastion
   - the PvP damage resistance of Class Overshields
-- **Some effects are missing:** passive regeneration from Eye of Another World, Starfire Protocol and Chaos Accelerant, and extra ability charges from Exotics and Aspects.
+  - whether the extra ammo chance from the Weapons stat works in PvP
+- **Some effects are missing:** passive regeneration from Eye of Another World and Starfire Protocol, and extra ability charges from Exotics and Aspects.
 - **Temporary effects are left out on purpose.** Only effects that are always active, or active while you hold a certain weapon, are included. Anything that needs a kill, a hit or a buff isn't.
 - **Tooltip text is only available in English for now.** Use the English text when a string is blank or missing in another language.
 
@@ -38,7 +38,7 @@ These two tests would settle the most. For both, turn off anything else that aff
 | Test | Setup | Result |
 | --- | --- | --- |
 | Crucible regeneration | Private match, Solar Warlock, Fusion Grenade, 0 Grenade stat | About 96 seconds: same as PvE. About 120 seconds: 20% slower. |
-| Unbreakable | PvE, Void Titan with Unbreakable equipped, 0 Grenade stat | About 220 seconds: the data is right. About 152 seconds: the other sources are right. |
+| Bleak Watcher | PvE, Stasis Warlock with Bleak Watcher equipped, Shatter Grenade, 0 Grenade stat | About 96 seconds: the data is right. About 160 seconds: the other sources are right. |
 
 Send me the result on Discord or [open an issue](https://github.com/Database-Clarity/Character-Stats/issues/new/choose), ideally with a clip. There are more tests in the [list of open questions](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/context/OPEN_QUESTIONS.md).
 

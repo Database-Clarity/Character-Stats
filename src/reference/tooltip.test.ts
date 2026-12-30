@@ -674,12 +674,12 @@ describe('ability tooltips', () => {
             });
         }
         expect(findRow(model, 'Passive Cooldown').hint).toBe('not affected by Super stat');
-        // In PvE, Celestial Nighthawk replaces Golden Gun's 2.7 with 0.9, and the hint uses it.
-        // In PvP the Prismatic Golden Gun already has the 0.81 that Celestial Nighthawk sets.
+        // In PvE, Celestial Nighthawk replaces Golden Gun's 2.5 with 1, and the hint uses it.
+        // In PvP the Prismatic Golden Gun already has the 0.9 that Celestial Nighthawk sets.
         expect(findRow(model, 'Active Super Regen', 'PVE').hint).toBe(
-            'damage dealt/taken · ×0.9 ability',
+            'damage dealt/taken · ×1 ability',
         );
-        expect(findRow(model, 'Active Super Regen', 'PVP').hint).toBe('×0.81 ability');
+        expect(findRow(model, 'Active Super Regen', 'PVP').hint).toBe('×0.9 ability');
         const nighthawk = equippableOverrides('Hunter', 'Prismatic').find(
             ({ override }) => override.Name === 'Celestial Nighthawk',
         )!.override.Hash;
@@ -688,7 +688,7 @@ describe('ability tooltips', () => {
                 kind: 'mod',
                 label: 'Celestial Nighthawk',
                 items: [{ name: 'Celestial Nighthawk', icon: iconFor(nighthawk) }],
-                effects: [{ text: 'ability scalar ×2.7 → ×0.9', tag: 'PvE' }],
+                effects: [{ text: 'ability scalar ×2.5 → ×1', tag: 'PvE' }],
             },
         ]);
         // The override sits under the value it changes.

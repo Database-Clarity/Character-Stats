@@ -121,7 +121,7 @@
             ]
         }
     },
-    "Notes": "EnergyGainScalar (PvE 0.4 to 0.9, Round 4) and PVPEnergyGainScalar (PvP 0.4 to 1.15, Round 4) scale eligible external and active Super energy gains. Active regeneration also uses the equipped Super's activity-specific ActiveRegenScalar. Roaming Supers include the PvE ~3x active regeneration bonus (with ActiveRegenScalar.pvp preserving the base tier scalar in PvP); Prismatic Supers additionally receive a 0.9x PvP active regeneration penalty. Celestial Nighthawk and Pyrogale Gauntlets remove the roaming bonus (with Celestial Nighthawk preserving the 0.81x Prismatic PvP scalar via ActiveRegenOverride.pvp). Storm's Edge and Silkstrike updated to 500s; SuperDurationIncrease set to 33.33% (40.0s at 200 Super).",
+    "Notes": "EnergyGainScalar (PvE 0.4 to 0.9, Round 4) and PVPEnergyGainScalar (PvP 0.4 to 1.15, Round 4) scale eligible external and active Super energy gains. Active regeneration also uses the equipped Super's activity-specific ActiveRegenScalar. Since Update 8.0.0.1 all Supers share the same active regeneration values regardless of cooldown tier, and roaming Supers gain 2.5x as much in PvE; Prismatic Supers additionally receive a 0.9x PvP active regeneration penalty. Celestial Nighthawk and Pyrogale Gauntlets remove the roaming bonus (with Celestial Nighthawk preserving the 0.9x Prismatic PvP scalar via ActiveRegenOverride.pvp). Storm's Edge and Silkstrike updated to 500s; SuperDurationIncrease set to 33.33% (40.0s at 200 Super).",
     "Abilities": [
         {
             "Hash": 3769507633,
@@ -130,8 +130,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -141,7 +141,7 @@
                 "pve": 455
             },
             "ActiveRegenScalar": {
-                "pve": 1.1
+                "pve": 1
             }
         },
         {
@@ -151,8 +151,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -162,8 +162,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.81
+                "pve": 2.5,
+                "pvp": 0.9
             }
         },
         {
@@ -173,7 +173,7 @@
                 "pve": 500
             },
             "ActiveRegenScalar": {
-                "pve": 3,
+                "pve": 2.5,
                 "pvp": 1
             }
         },
@@ -184,7 +184,7 @@
                 "pve": 455
             },
             "ActiveRegenScalar": {
-                "pve": 1.1
+                "pve": 1
             }
         },
         {
@@ -194,8 +194,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -205,8 +205,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -226,8 +226,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -237,8 +237,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.81
+                "pve": 2.5,
+                "pvp": 0.9
             }
         },
         {
@@ -248,8 +248,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -259,8 +259,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -270,8 +270,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.81
+                "pve": 2.5,
+                "pvp": 0.9
             }
         },
         {
@@ -281,8 +281,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -292,8 +292,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.81
+                "pve": 2.5,
+                "pvp": 0.9
             }
         },
         {
@@ -355,8 +355,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -366,8 +366,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -377,7 +377,7 @@
                 "pve": 455
             },
             "ActiveRegenScalar": {
-                "pve": 1.1
+                "pve": 1
             }
         },
         {
@@ -387,8 +387,8 @@
                 "pve": 455
             },
             "ActiveRegenScalar": {
-                "pve": 1.1,
-                "pvp": 0.99
+                "pve": 1,
+                "pvp": 0.9
             }
         },
         {
@@ -408,7 +408,7 @@
                 "pve": 455
             },
             "ActiveRegenScalar": {
-                "pve": 1.1
+                "pve": 1
             }
         },
         {
@@ -418,8 +418,8 @@
                 "pve": 455
             },
             "ActiveRegenScalar": {
-                "pve": 1.1,
-                "pvp": 0.99
+                "pve": 1,
+                "pvp": 0.9
             }
         },
         {
@@ -429,7 +429,7 @@
                 "pve": 500
             },
             "ActiveRegenScalar": {
-                "pve": 3,
+                "pve": 2.5,
                 "pvp": 1
             }
         },
@@ -440,7 +440,7 @@
                 "pve": 500
             },
             "ActiveRegenScalar": {
-                "pve": 3,
+                "pve": 2.5,
                 "pvp": 0.9
             }
         },
@@ -451,7 +451,7 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 0.9
+                "pve": 1
             }
         },
         {
@@ -461,8 +461,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 0.9,
-                "pvp": 0.81
+                "pve": 1,
+                "pvp": 0.9
             }
         },
         {
@@ -472,8 +472,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -504,8 +504,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -515,8 +515,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.81
+                "pve": 2.5,
+                "pvp": 0.9
             }
         },
         {
@@ -526,7 +526,7 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 0.9
+                "pve": 1
             }
         },
         {
@@ -536,8 +536,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 0.9,
-                "pvp": 0.81
+                "pve": 1,
+                "pvp": 0.9
             }
         },
         {
@@ -568,7 +568,7 @@
                 "pve": 455
             },
             "ActiveRegenScalar": {
-                "pve": 1.1
+                "pve": 1
             },
             "BaseDuration": 30,
             "EnhancedDurationTooltip": "Super.SuperAbilities.4260353953.EnhancedDurationTooltip"
@@ -580,7 +580,7 @@
                 "pve": 455
             },
             "ActiveRegenScalar": {
-                "pve": 1.1
+                "pve": 1
             },
             "BaseDuration": 30,
             "EnhancedDurationTooltip": "Super.SuperAbilities.2274196887.EnhancedDurationTooltip"
@@ -592,8 +592,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.9
+                "pve": 2.5,
+                "pvp": 1
             }
         },
         {
@@ -603,8 +603,8 @@
                 "pve": 556
             },
             "ActiveRegenScalar": {
-                "pve": 2.7,
-                "pvp": 0.81
+                "pve": 2.5,
+                "pvp": 0.9
             }
         }
     ],
@@ -623,7 +623,7 @@
                         "Ability": 375052469
                     },
                     "ActiveRegenOverride": {
-                        "pve": 0.9
+                        "pve": 1
                     }
                 },
                 {
@@ -631,7 +631,7 @@
                         "Ability": 375052468
                     },
                     "ActiveRegenOverride": {
-                        "pve": 0.9
+                        "pve": 1
                     }
                 },
                 {
@@ -639,12 +639,12 @@
                         "Ability": 2370269390
                     },
                     "ActiveRegenOverride": {
-                        "pve": 0.9,
-                        "pvp": 0.81
+                        "pve": 1,
+                        "pvp": 0.9
                     }
                 }
             ],
-            "Notes": "Removes the PvE roaming Super active regeneration bonus from Golden Gun while preserving the 0.9x Prismatic PvP active regeneration penalty (0.81x) on Golden Gun: Marksman - Prismatic."
+            "Notes": "Removes the PvE roaming Super active regeneration bonus from Golden Gun. Golden Gun: Marksman - Prismatic keeps the 0.9x Prismatic PvP penalty."
         },
         {
             "Hash": 864224653,

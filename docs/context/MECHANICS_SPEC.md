@@ -34,28 +34,31 @@ The paused `data/passive-regen-overrides` branch proposes summing matching `Addi
 - Icefall Mantle requires Glacial Quake on Prismatic. Mask of Bakris requires Silence and Squall or Storm’s Edge on Prismatic. [Bungie Icefall Mantle change](https://www.bungie.net/7/en/News/Article/twid_10_03_2024) · [Bungie Mask of Bakris change](https://www.bungie.net/7/en/News/Article/twid_06_19_2025)
 - **Threaded Specter** applies the equip-time cooldown penalty to Marksman's and Gambler's Dodge. Acrobat's Dodge is exempt. [Bungie Update 8.0.5.4](https://www.bungie.net/7/en/News/article/destiny_2_update_8_0_5_4)
 - **Prismatic Strand Melees:** Frenzied Blade (`1980796564`) and Arcane Needle (`3644045871`) have `0.7×` passive regen speed on Prismatic → `Scalar: { pve: 1.4285714286 }` (`1 / 0.7`).
-- **Provisional values** remain in the current data for [Unbreakable](OPEN_QUESTIONS.md#oq-4-unbreakable-cooldown-and-prismatic-grenade-chunk-scalars), [Scatter Grenade](OPEN_QUESTIONS.md#oq-8-scatter-grenade-perk-energy), [Bleak Watcher](OPEN_QUESTIONS.md#oq-9-bleak-watcher-cooldown-coverage), [Bastion](OPEN_QUESTIONS.md#oq-11-bastion-pvp-cooldown-and-rally-chunk-override), and [Arbor Warden](OPEN_QUESTIONS.md#oq-6-arbor-warden-2445247031-stacking-behavior).
+- **Drengr's Lash (Prismatic):** Thruster recharges at `0.654×` speed (`79.7 s`) with a `0.8×` chunk scalar. Its override comes before Arbor Warden, whose `70 s` Thruster cooldown takes priority.
+- **Hoarfrost-Z** needs a Stasis Super. Rally uses Towering's `101.3 s`, and both Barricades use a `1.0×` chunk scalar. Spirit of Hoarfrost does the same on Prismatic without the Super requirement.
+- **Unbreakable:** `219.6 s` and a `0.5×` chunk scalar on every grenade except Thermite on Prismatic.
+- **Values that need an in-game test:** [Threaded Spike and Phantom Surge energy](OPEN_QUESTIONS.md#oq-16-threaded-spike-and-phantom-surge-energy-scalars), [Shatter Grenade with Bleak Watcher](OPEN_QUESTIONS.md#oq-17-shatter-grenade-cooldown-with-bleak-watcher), and [Arbor Warden with Bastion in PvE](OPEN_QUESTIONS.md#oq-6-arbor-warden-with-bastion).
 
 ## 2. Super Stat
 
 - **Passive cooldown:** Fixed independent of Super stat (`m = 1` across `0–200`), still subject to `CooldownOverride` and `Scalar`.
 - **Active Super regeneration:** the activity value from `ActiveRegenScalar` or the last matching `ActiveRegenOverride` multiplied by `EnergyGainScalar` (`0.4 → 0.9` PvE) or `PVPEnergyGainScalar` (`0.4 → 1.15` PvP).
-  - Roaming Supers carry a ~`3×` PvE active regen bonus (removed in PvP via `ActiveRegenScalar.pvp`, and removed in PvE by Celestial Nighthawk / Pyrogale Gauntlets).
-  - Prismatic Supers carry a `0.9×` PvP active regen penalty (preserved under Celestial Nighthawk as `0.81` on Golden Gun: Marksman - Prismatic).
+  - All Supers share the same active regen values regardless of cooldown tier ([Update 8.0.0.1](https://destiny.bungie.org/patchnotes/273)). Roaming Supers gain `2.5×` as much in PvE only. Celestial Nighthawk and Pyrogale Gauntlets remove that bonus.
+  - Prismatic Supers carry a `0.9×` PvP active regen penalty, which Celestial Nighthawk preserves.
 - **Enhanced Super duration (`100–200`):** `roundValue(BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100), 2)` — currently `0 → 33.33%` (`30s → 40.0s`) for Well of Radiance and Ward of Dawn.
 
 ## 3. Passive Regeneration-Boosting Item Census
 
 ### Modeled and proposed equipment bonuses
 
-Eye of Another World, Starfire Protocol, and Chaos Accelerant are proposals on the paused `data/passive-regen-overrides` branch. Arbor Warden and Warlock are modeled on `master`. Arbor Warden uses its current Exotic item hash and also matches its older armor item and its intrinsic plug.
+Eye of Another World and Starfire Protocol are proposals on the paused `data/passive-regen-overrides` branch. Chaos Accelerant, Arbor Warden, and Warlock are modeled on `master`. Arbor Warden uses its current Exotic item hash and also matches its older armor item and its intrinsic plug.
 
 | Item / Aspect | Hash | Stat file(s) | Mechanism | Value | Scope |
 | --- | --- | --- | --- | --- | --- |
 | **Cerebral Uplink (Eye of Another World)** | `3927963100` | `grenade.json`, `melee.json`, `class.json` | `AdditionalBaseRegenRate` | `+0.5` (`+50%` raw) | All abilities |
 | **Fusion Harness (Starfire Protocol)** | `926349161` | `grenade.json` | `AdditionalBaseRegenRate` | `+0.2` (`+20%` raw) | Fusion Grenade (`1013086087`) |
-| **Chaos Accelerant - Void Aspect** | `2321824285` | `grenade.json` | `Scalar` | `0.8665511265` (`1 / 1.154`) | Magnetic (`1547656727`), Suppressor (`2265076177`), Void Spike (`1255073825`), Void Wall (`2809141585`) |
-| **Arbor Warden (Barri-nade)** | `523456396` | `class.json` | `Scalar` | `0.6910167818` (Towering → 70s), `0.6896551724` (Rally → 38s) | All Towering & Rally Barricades |
+| **Chaos Accelerant - Void Aspect** | `2321824285` | `grenade.json` | `Scalar` | `0.8666666667` (`1 / 1.1538`) | Magnetic (`1547656727`), Suppressor (`2265076177`), Void Spike (`1255073825`), Void Wall (`2809141585`) |
+| **Arbor Warden (Barri-nade)** | `523456396` | `class.json` | `Scalar`, `CooldownOverride` | `0.6910167818` (Towering → 70s), `0.6896551724` (Rally → 38s), `70` (Thruster) | All Towering & Rally Barricades, Thruster |
 | **Warlock** | `2271682572` | `grenade.json` | `Scalar` | `0.9090909091` (`1 / 1.1`) | All Grenades |
 
 ### Confirmed out of scope (conditional procs / deprecated / non-stat)

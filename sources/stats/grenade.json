@@ -388,8 +388,9 @@
                 "pve": 151.5
             },
             "ChunkEnergyScalar": {
-                "pve": 0.75
-            }
+                "pve": 0.625
+            },
+            "Notes": "Update 9.7.0 reduced the chunk scalar from 0.75x to 0.625x."
         },
         {
             "Hash": 2809342386,
@@ -421,7 +422,7 @@
             "ChunkEnergyScalar": {
                 "pve": 0.875
             },
-            "Notes": "Added in Update 9.7.0 (Monument of Triumph). Cooldown matches the 105.4s tier; ChunkEnergyScalar provisionally set to 0.875 pending in-game verification."
+            "Notes": "Added in Update 9.7.0. Cooldown and chunk scalar confirmed from live game data."
         },
         {
             "Hash": 146194908,
@@ -437,11 +438,12 @@
             "Hash": 1377143502,
             "Name": "Slicewire Grenade",
             "BaseCooldown": {
-                "pve": 219.6
+                "pve": 131.8
             },
             "ChunkEnergyScalar": {
-                "pve": 0.5
-            }
+                "pve": 1
+            },
+            "Notes": "Added in Update 9.7.0. Cooldown and chunk scalar from live game data. Destiny Data Compendium lists Shackle Grenade's values (219.5s, 0.5x)."
         },
         {
             "Hash": 2216698406,
@@ -624,7 +626,7 @@
                     }
                 }
             ],
-            "Notes": "Floor replacement cooldown (175.7s at stat 0) before the Warlock override (x0.909 -> 159.7s); Healing Grenade - Prismatic is the only Prismatic Warlock grenade shorter than 175.7s. Chunk scalar is inherited."
+            "Notes": "Floor replacement cooldown (175.7s at stat 0) before the Warlock override (x0.909 -> 159.7s); Healing Grenade - Prismatic is the only Prismatic Warlock grenade shorter than 175.7s. Chunk scalar is inherited. Confirmed from live game data."
         },
         {
             "Hash": 2642597904,
@@ -645,9 +647,6 @@
                     "Match": {
                         "Ability": 1399218
                     },
-                    "CooldownOverride": {
-                        "pve": 175.7
-                    },
                     "ChunkEnergyOverride": {
                         "pve": 0.625
                     }
@@ -664,7 +663,46 @@
                     }
                 }
             ],
-            "Notes": "Sets shorter Stasis grenades (Coldsnap, Shatter, Duskfield) to Glacier Grenade's base cooldown (175.7s) and chunk scalar (0.625x)."
+            "Notes": "Coldsnap and Duskfield use Glacier Grenade's base cooldown (175.7s), and all three use its chunk scalar (0.625x). In live game data Shatter Grenade only receives the chunk scalar and keeps its 105.4s cooldown. Destiny Data Compendium applies Glacier's cooldown to every Stasis grenade, so Shatter needs an in-game timing."
+        },
+        {
+            "Hash": 2321824285,
+            "Name": "Chaos Accelerant - Void Aspect",
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 1547656727
+                    },
+                    "Scalar": {
+                        "pve": 0.8666666667
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2265076177
+                    },
+                    "Scalar": {
+                        "pve": 0.8666666667
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 1255073825
+                    },
+                    "Scalar": {
+                        "pve": 0.8666666667
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2809141585
+                    },
+                    "Scalar": {
+                        "pve": 0.8666666667
+                    }
+                }
+            ],
+            "Notes": "The grenades that use Handheld Supernova recharge 1.154x as fast (1 / 1.1538461538 = 0.8666666667). Confirmed from live game data and Destiny Data Compendium."
         },
         {
             "Hash": 1262901521,
@@ -679,9 +717,21 @@
                         "pve": 0.5,
                         "pvp": 0.4
                     }
+                },
+                {
+                    "Match": {
+                        "Ability": 2400634603
+                    },
+                    "CooldownOverride": {
+                        "pve": 175.7
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.625,
+                        "pvp": 0.5
+                    }
                 }
             ],
-            "Notes": "Models a 219.6s grenade cooldown and 0.5x chunk scalar (0.4x in PvP). Destiny Data Compendium lists 152s. Verify the cooldown and the chunk scalar on non-Void Prismatic grenades in-game."
+            "Notes": "219.6s grenade cooldown and 0.5x chunk scalar (0.4x in PvP), confirmed from live game data. Thermite Grenade has no Unbreakable values and keeps its own. Destiny Data Compendium lists 152s."
         },
         {
             "Hash": 1602994571,
@@ -697,7 +747,7 @@
                     }
                 }
             ],
-            "Notes": "Models a 219.6s Void grenade cooldown and 0.5x chunk scalar. Destiny Data Compendium lists 152s. The cooldown is disputed pending in-game verification."
+            "Notes": "219.6s Void grenade cooldown and 0.5x chunk scalar, confirmed from live game data. Destiny Data Compendium lists 152s."
         },
         {
             "Hash": 2271682572,

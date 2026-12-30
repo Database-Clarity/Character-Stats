@@ -112,6 +112,7 @@ const iconFiles: Record<number, string> = {
     790664813: '51d335e369d83d303203448c75fce439.png', // Bleak Watcher - Prismatic Aspect
     1262901521: '717e2702d16fb2175f81b54c2d62b7be.jpg', // Unbreakable - Prismatic Aspect
     1602994571: '717e2702d16fb2175f81b54c2d62b7be.jpg', // Unbreakable - Void Aspect
+    2321824285: '5a8a03d4876d34a89db6aedf6189ab86.jpg', // Chaos Accelerant - Void Aspect
     2642597904: '51d335e369d83d303203448c75fce439.png', // Bleak Watcher - Stasis Aspect
     // Super abilities
     119041298: 'adb140aba83a6c14345852531d4ee2e0.png', // Thundercrash
@@ -208,6 +209,7 @@ const iconFiles: Record<number, string> = {
     // Class overrides
     508515818: 'd2fdd193c4536cbc9cdaa82e24b7125a.jpg', // Mask of Bakris
     523456396: '387f53c382d5e3ef7156e2149f79a57b.jpg', // Arbor Warden
+    1262901525: '921a526761ce27c1f419d0bc1aafbf5f.jpg', // Drengr's Lash - Prismatic Aspect
     1602994569: '5428b311ff07d2bacb073e551ed2bea1.jpg', // Bastion - Void Aspect
     1734674241: '8c6e9159014b670c7e316aee4b1df3a8.jpg', // Icefall Mantle
     2835214897: 'f0311771bc0f771779301102d62c0ae0.jpg', // Threaded Specter - Prismatic
