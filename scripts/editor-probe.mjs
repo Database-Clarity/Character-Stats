@@ -14,7 +14,9 @@
  *   - every stat button shows its icon (at least 14×14px), and from 360px wide every stat button
  *     sits inside the stat strip with its whole label (no "Movemer");
  *   - item names, types, resolved identities, titles and context summaries wrap without clipping;
- *   - plot settings and help notes stay within their visible bounds.
+ *   - plot settings and help notes stay within their visible bounds;
+ *   - the outline, item menus and selector choices open whole and on screen, and on touch a tap on
+ *     a selector opens its sheet without choosing anything or raising the keyboard.
  * `--screenshots <dir>` saves one PNG per viewport, stat and tab (with its first item open) for a
  * visual pass afterwards.
  * Playwright is not a project dependency: install it anywhere and point PLAYWRIGHT_DIR at the
@@ -218,6 +220,82 @@ async function checks(page, viewport, where, touch) {
     if (result.changes !== 0) fail(viewport, where, `Changes is ${result.changes}, expected 0`);
 }
 
+/** The popup must be on screen in full and on top, not clipped by a pane or under a bar. */
+async function wholePopup(page, viewport, where, popup) {
+    if (!(await popup.isVisible().catch(() => false))) return fail(viewport, where, 'did not open');
+    // Sheets slide in.
+    await page.waitForTimeout(250);
+    const problem = await popup.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        if (
+            box.left < 0 ||
+            box.top < 0 ||
+            box.right > innerWidth + 1 ||
+            box.bottom > innerHeight + 1
+        )
+            return `runs off screen (${[box.left, box.top, box.right, box.bottom].map(Math.round)})`;
+        const corners = [
+            [box.left + 14, box.top + 14],
+            [box.right - 14, box.bottom - 8],
+        ];
+        return corners.every(([x, y]) => element.contains(document.elementFromPoint(x, y)))
+            ? undefined
+            : 'is clipped or covered';
+    });
+    if (problem) fail(viewport, where, problem);
+}
+
+async function popups(page, name, touch) {
+    const press = (locator) => (touch ? locator.tap() : locator.click());
+    const outline = page.locator('.outline-trigger:visible');
+    if (await outline.count()) {
+        await press(outline);
+        const popup = page.locator('.outline-sheet, .outline-popover:not([hidden])').first();
+        await page.waitForTimeout(100);
+        await wholePopup(page, name, 'Outline', popup);
+        await page.keyboard.press('Escape');
+    }
+    await page.locator('.sidebar > button[data-stat-name="Class"]').click();
+    await page.locator('.tabs button', { hasText: 'Overrides' }).first().click();
+    const menu = page.locator('.menu-popup, .action-sheet').first();
+    await press(
+        page.locator('.item-row .menu-trigger:visible, .entity-list .menu-trigger:visible').first(),
+    );
+    await page.waitForTimeout(100);
+    await wholePopup(page, name, 'Item menu', menu);
+    await page.keyboard.press('Escape');
+    await page.locator('.row-select').first().click();
+    const selector = page.locator('.selector-combobox > input:visible').first();
+    await selector.scrollIntoViewIfNeeded();
+    const before = await selector.inputValue();
+    await press(selector);
+    await page.waitForTimeout(100);
+    const choices = page.locator(touch ? '.selector-sheet' : '.selector-listbox').first();
+    await wholePopup(page, name, 'Selector', choices);
+    if (touch && (await choices.count())) {
+        const state = await page.evaluate(() => {
+            const body = document.querySelector('.selector-sheet .sheet-body');
+            const chosen = body?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
+            const box = body?.getBoundingClientRect();
+            return {
+                typing: document.activeElement?.matches('input, textarea') ?? false,
+                chosen: !!chosen && chosen.top >= box.top - 1 && chosen.bottom <= box.bottom + 1,
+            };
+        });
+        if (state.typing) fail(name, 'Selector', 'opening the choices raised the keyboard');
+        if (!state.chosen) fail(name, 'Selector', 'the current choice is not in view');
+    }
+    await page.keyboard.press('Escape');
+    if ((await selector.inputValue()) !== before)
+        fail(
+            name,
+            'Selector',
+            `opening it changed "${before}" to "${await selector.inputValue()}"`,
+        );
+    const back = page.locator('.list-back:visible');
+    if (await back.count()) await back.first().click();
+}
+
 const shot = (page, label) =>
     page.screenshot({ path: join(screenshots, `${fileSafe(label)}.png`) });
 
@@ -295,6 +373,7 @@ for (const name of names) {
     if (!readable) fail(name, 'Field help', 'Note is clipped or obscured');
     await help.press('Escape');
     await note.waitFor({ state: 'hidden' });
+    await popups(page, name, viewport.touch);
     let visited = 0;
     const stats = await page.$$eval('.sidebar > button[data-stat-name]', (buttons) =>
         buttons.map((button) => button.dataset.statName),

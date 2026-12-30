@@ -219,6 +219,23 @@
 .selector-combobox > input.has-icon {
     padding-left: 28px;
 }
+/* Touch: the box opens a sheet, so it carries a chevron like the selects beside it. */
+.selector-combobox.is-touch > input {
+    padding-right: 24px !important;
+    cursor: pointer;
+}
+.selector-combobox.is-touch::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    width: 7px;
+    height: 7px;
+    border: solid var(--text-2);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-75%) rotate(45deg);
+    pointer-events: none;
+}
 .selector-listbox {
     position: fixed;
     inset: auto;
@@ -251,9 +268,21 @@
     cursor: pointer;
     font-size: var(--text-label);
 }
-.selector-option[data-active],
-.selector-option:hover {
+.selector-option-text {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.selector-option[data-active] {
     background: var(--surface-hover);
+}
+/* A tap leaves :hover on whatever appears under the finger. */
+@media (hover: hover) {
+    .selector-option:hover {
+        background: var(--surface-hover);
+    }
 }
 .selector-option[aria-selected='true'] {
     color: var(--accent);
@@ -688,7 +717,7 @@
             flex: 1 1
                 max(
                     calc(100% - var(--rt-index) - var(--rt-gap) - var(--rt-when)),
-                    calc((var(--sel-ch, 0) + 8) * 1ch)
+                    calc((var(--sel-ch, 0) + 11) * 1ch)
                 );
         }
         .rt-selector:not(:first-of-type) {

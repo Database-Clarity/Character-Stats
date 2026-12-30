@@ -1,4 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
 export function Modal({
     title,
     onClose,
@@ -6,6 +8,7 @@ export function Modal({
     busy = false,
     className = '',
     focusInput = true,
+    sheet = false,
 }: {
     title: string;
     onClose(): void;
@@ -14,29 +17,49 @@ export function Modal({
     className?: string;
     /** Focus the first text input when nothing is marked `data-autofocus` (off on touch). */
     focusInput?: boolean;
+    /** A picker or menu: docks to the bottom edge on phones, and a tap outside closes it. */
+    sheet?: boolean;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
         const dialog = ref.current!;
         const opener = document.activeElement as HTMLElement | null;
         dialog.showModal();
-        // showModal() focuses the first focusable (the close button), so override it.
+        // showModal() focuses the first focusable (the close button), so override it. Without a
+        // field to focus the dialog itself takes it: no stray focus ring, no on-screen keyboard.
         (
             dialog.querySelector<HTMLElement>('[data-autofocus]') ??
             (focusInput
                 ? dialog.querySelector<HTMLElement>('input:not([type=checkbox]),textarea,select')
-                : null)
-        )?.focus();
+                : null) ??
+            dialog
+        ).focus();
         return () => {
             dialog.close();
-            if (opener?.isConnected) opener.focus();
+            // The opener is where the reader left it; focusing must not scroll the page under them.
+            if (opener?.isConnected) opener.focus({ preventScroll: true });
         };
     }, []);
-    return (
+    const dialog = (
         <dialog
             ref={ref}
-            className={className}
+            className={`${className}${sheet ? ' sheet' : ''}`}
             aria-label={title}
+            tabIndex={-1}
+            onClick={(event) => {
+                // The backdrop belongs to the dialog element; its own padding does not close it.
+                if (!sheet) return;
+                event.stopPropagation();
+                if (busy || event.target !== event.currentTarget) return;
+                const box = event.currentTarget.getBoundingClientRect();
+                if (
+                    event.clientX < box.left ||
+                    event.clientX > box.right ||
+                    event.clientY < box.top ||
+                    event.clientY > box.bottom
+                )
+                    onClose();
+            }}
             onKeyDown={(event) => {
                 if (event.key !== 'Escape') return;
                 event.preventDefault();
@@ -58,4 +81,7 @@ export function Modal({
             {children}
         </dialog>
     );
+    // A sheet opens from inside labels, rows and table cells: rendered on the body, it takes neither
+    // their styles nor their clicks (a tap inside a label would activate its field again).
+    return sheet && typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }

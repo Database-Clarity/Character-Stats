@@ -859,6 +859,9 @@ export default function CurvePlot({
     // the start of a scroll, so they stay open until View or Escape closes them.
     useEffect(() => {
         if (!showInlineControls) return;
+        // On phones the settings open in the flow under the plot: bring them into view.
+        if (viewPanel.current && getComputedStyle(viewPanel.current).position === 'static')
+            viewPanel.current.scrollIntoView({ block: 'nearest' });
         const close = (event: PointerEvent) => {
             const target = event.target as Node;
             if (viewPanel.current?.contains(target) || viewButton.current?.contains(target)) return;

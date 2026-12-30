@@ -17,8 +17,9 @@ middleware or configuration changes are needed.
   `.brand-source` badge: _Local dev_ or the repository's short name) and the manifest badge (glyph
   and word, the same fixed 92px button as on desktop), and App renders
   `.bottom-bar` instead: five equal two-line slots (Jump, `ValidationStatus variant="slot"`,
-  Changes, Save, More), `repeat(5, minmax(0, 1fr))`, hidden while a text field has focus. **More**
-  opens `MoreSheet` (top-anchored `Modal`: Publish with its reason as text, manifest state and
+  Changes, Save, More), `repeat(5, minmax(0, 1fr))`, hidden while a field you type in has focus
+  (not a select or a read-only selector, which raise no keyboard). **More**
+  opens `MoreSheet` (a `Modal` sheet: Publish with its reason as text, manifest state and
   refresh, previous/next change, Recovery, shortcuts, source and file path, exit). The Issues panel
   and `PendingChanges` carry their own Previous/Next. `ShortcutsDialog` (`?`, the ☰ menu, the
   sidebar footer link and More) lists `SHORTCUTS`. `ReasonButton` keeps Save and
@@ -112,7 +113,11 @@ middleware or configuration changes are needed.
   from `selectorOptions` (`itemRef`: this stat's abilities, registered Supers, `subclassOptions`);
   its keys go through the pure `selectorKeyAction` (`selectorKeys.ts`): Backspace/Delete only edit
   the filter, Enter/option/blur commit, Escape restores, typed text without a match never commits
-  "Any", and the touch sheet search reuses the same handler. Drafts belong to the value they were
+  "Any", and the touch sheet search reuses the same handler. With a coarse pointer the box is
+  read-only with a chevron and opens a sheet on `click`. Never open one on `pointerdown`: the
+  release of the same tap lands on the option that appeared under the finger and picks it, and a
+  scroll that starts on the box opens it too. The sheet opens at the current choice, and its search
+  field waits for a tap so the keyboard stays closed. Drafts belong to the value they were
   typed over and are cleared from the table status on unmount.
   `valueState.ts` is the tested state table: `commitNumeric` (never `Number('')`), `leafState`
   (placeholder, clear slot and inherited value from `required`/`fallbackTo`; an inherited value is
@@ -333,7 +338,7 @@ middleware or configuration changes are needed.
   sibling changes; `onlyWhen.optional` keeps it optional while shown.
   Resolved hash chips show the manifest name followed by the hash in muted monospace text.
   Override selectors use positive hashes and an empty match selects all loadouts.
-- The outline has no collapsed state: a fixed rail at XL, a popover below. Labels wrap at word
+- The outline has no collapsed state: a fixed rail at XL, a popover below, a sheet in S. Labels wrap at word
   boundaries rather than truncating. The scroll observer watches the nearest scrolling ancestor
   (`scrollingAncestor` in `EditorPrimitives.tsx`), because in layout class S the whole workspace
   scrolls instead of `.long-content`.
@@ -403,6 +408,11 @@ and `useStickyHeaderOffset` publishes its measured height as `--sticky-header` s
 headers pin under it. Keep S in sync
 with `compactShellQuery` in `App.tsx` and `PHONE_LAYOUT_QUERY` in `EditorPrimitives.tsx`. Scroll panes and
 dialogs use `scrollbar-gutter: stable`; dialogs are top-anchored with height-limited result lists.
+Pickers and menus are **sheets**: `<Modal sheet>` renders on the body, closes on a tap outside and
+keeps its heading and search field in place while `.sheet-body` (or `.picker-results`) scrolls. In
+S a sheet docks to the bottom edge, above the keyboard through `--vv-h`/`--vv-top`, with 48px rows;
+elsewhere it is centred near the top. `ItemMenu` and the outline are sheets in S and anchored
+popups otherwise. Do not place an absolute popup inside a pane in S: the tab row clips its overflow.
 Touch sizing lives in one `@media (pointer: coarse)` block at the end of `styles.css`: 36px controls,
 8px gaps, 16px input text, `touch-action: pan-y` on sliders and plots.
 There are no UI libraries, decorative shadows, or page-level card stacks. The
@@ -456,7 +466,8 @@ Validation: `npm run format`, `npm run typecheck`, `npm test`, `npm run build`,
 server with local dev data it opens every stat, tab, item and group editor at six viewports
 (1440, 1024, 820 touch, 390, 360 and 320 touch; `wide`, `s430` and `s412` on request) and fails when the
 Changes count leaves 0 (V2), an input or select clips its value (V1), the page scrolls sideways, a
-touch target is below the size for its role, a stat button lacks its icon or (from 360px) is cut by the stat strip,
+touch target is below the size for its role, the outline, an item menu or a selector's choices do
+not open whole and on screen, a tap on a selector changes its value, a stat button lacks its icon or (from 360px) is cut by the stat strip,
 a list name, type, resolved name, editor title or context summary is clipped, help is obscured,
 or the console logs an error. `--screenshots <dir>` saves a PNG per viewport, stat and tab
 (Playwright is not a dependency; see the script header). Run `npm run schema` and check `git diff -- schema.json` when

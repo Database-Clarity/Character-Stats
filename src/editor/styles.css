@@ -545,9 +545,10 @@
     }
     .workspace:has(
             :is(
-                input:not([type='checkbox']):not([type='radio']):not([type='range']),
-                textarea,
-                select
+                input:not([type='checkbox']):not([type='radio']):not([type='range']):not(
+                        [readonly]
+                    ),
+                textarea
             ):focus
         )
         .bottom-bar {
@@ -680,6 +681,11 @@
         width: 100%;
         margin-top: 6px;
         box-shadow: none;
+        scroll-margin-bottom: calc(52px + env(safe-area-inset-bottom) + 8px);
+    }
+    /* In the flow it needs no lift, which would paint it over the bottom bar. */
+    :is(.curve-layout, .curve-plot-col):has(.plot-view-panel:not([hidden])) {
+        z-index: auto;
     }
     /* Forms on phones: the label sits 6px above its control, with 10px between fields. */
     .field,

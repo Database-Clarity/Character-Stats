@@ -40,11 +40,12 @@ a collection opens an item as soon as you arrive (see *Collections and drafts*).
   context result underneath. A collection shows either its list or the selected item; use **‹ List** or browser Back to return.
   A bottom bar of five equal slots, **Jump**, **Issues** (or **Valid**), **Changes**, **Save** and
   **More**, hides while you type, so it never covers the on-screen keyboard; it fits a 320px screen.
-  **More** opens a sheet at the top of the screen with **Publish** (and the reason when it is
+  **More** opens a sheet at the bottom of the screen with **Publish** (and the reason when it is
   unavailable), the Manifest state with **Refresh**, **Previous / Next change**, **Recovery**,
   **Keyboard shortcuts**, the data source and file path, and **Sign out** (or **Close local data**),
   so every one of them is two taps away from any scroll position. The Issues and Changes sheets
-  have their own **‹ Previous / Next ›** buttons.
+  have their own **‹ Previous / Next ›** buttons. Pickers, **⋯** menus and the outline open as
+  sheets at the bottom of the screen; close one with its ×, a tap outside it or Android's Back.
 
 The validation status sits in the top bar: **✓ Valid**, **✕ n** errors or **▲ n** warnings (and
 **⚠** when local recovery has a problem). Select it to open the issue list over the context
@@ -136,7 +137,8 @@ toggles between **+ Boosted values** (which starts from a copy of **Values**) an
 values**. A required list keeps at least its minimum number of entries.
 
 Fields and Text have an **On this page** outline. At 1280px and wider it is a fixed column beside
-the page; narrower, **Outline ▾** in the tab row opens it as a popover over the page. Select a
+the page; narrower, **Outline ▾** in the tab row opens it as a popover over the page (a sheet on
+phones). Select a
 section to jump to it (a section inside a collapsed sheet opens it first); the outline highlights
 the section at the top of the page as you scroll, and the last one at the end of the page. Long
 names wrap, and changed sections carry a dot. When a page has curves followed by other values, the
@@ -294,9 +296,9 @@ filter, or paste a hash; a hash that is not registered stays unsaved and the sta
 (Esc restores the previous choice). An empty selector reads *Any ability* (or subclass, Super) and
 matches everything. Backspace and Delete only edit the search text: nothing is stored until you
 press Enter, choose an option or leave the box, and Esc restores the stored choice. To clear a
-selector, delete its text and leave it (or choose *Any ability*). On touch screens the choices
-open in a sheet at the top of the screen with its own search field, which also takes ↑/↓ and
-Enter.
+selector, delete its text and leave it (or choose *Any ability*). On touch screens, tap
+the box to open the choices in a sheet, scrolled to the current one. Tap its search field to filter
+by name or hash; the keyboard stays closed until you do.
 
 The rule number (**1 ▾**) opens the rule's one menu: **Move to top / up / down / bottom** (the
 last matching replacement wins, so order matters), **Duplicate rule** (inserted below, with its

@@ -282,7 +282,7 @@ export function ManifestPicker({
         results.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     }
     return (
-        <Modal title={title} onClose={onClose}>
+        <Modal title={title} onClose={onClose} sheet className="search-dialog">
             {chooseTable && (
                 <label className="inline">
                     Reference type
