@@ -281,20 +281,39 @@ Each override contains ordered **Rules**, shown as a list of rule cards. A card 
 what the rule matches, a raised line led by **When** with its selectors (**Ability**, **Subclass**,
 **Equipped Super**), and what it sets, a **PvE** and a **PvP** line with one cell per effect
 (**Cooldown override**, **Cooldown scalar**, and the chunk-energy or active-regeneration override)
-under that rule's own column names. The table header with the **ⓘ** help, **+ Rule** and a status
-line stays at the top while you scroll. In narrow panes each effect gets its own line with
+under that rule's own column names. The table header with the **ⓘ** help, **+ Rule**,
+**More fields** and a status line stays at the top while you scroll. In narrow panes each effect gets its own line with
 PvE and PvP cells instead, and the **PvE | PvP** labels move into the sticky header once rather
 than repeating in every rule. On phones narrower than about 360px each effect becomes a label line
 followed by full-width **PvE** and **PvP** cells. Long column names take two lines. On phones the
-table header is a single line (*Rules 12 ⓘ · status · + Rule*). Every stored value is shown in
+table header is a single line (*Rules 12 ⓘ · + Rule · More fields · status*). Every stored value is shown in
 full, including a 12-digit scalar such as *0.6910167818* at 320px, and a selector holding a long
 name widens and wraps the selector line instead of cutting the name off.
 
+A few fields are rarely needed, so a rule shows them only when they hold a value. **More fields**
+shows them on every rule:
+
+- **Together with** and **Without** limit a rule to loadouts that do or don't also use another
+  override of this stat. Use them when two items together give a result that multiplying their
+  separate effects doesn't. Bastion's rules are an example: one pair applies without Arbor Warden,
+  the other with it.
+- **Flat regeneration bonus** adds to the recharge rate and doesn't change with the stat.
+  *0.2* is 20% of the rate at 0 stat.
+- **Scaled regeneration bonus** also adds to the recharge rate, but is multiplied by the
+  stat's **Energy gain scalar** first.
+- **Extra charges** adds to the ability's maximum number of charges.
+
+Most slower or faster recharge effects are a **Cooldown scalar** instead. Use a bonus only when the
+effect adds to the rate the stat already gives. The Crucible recharge penalty is the stat's
+**PvP cooldown scalar** under **Fields**, so don't repeat it in an override.
+
 The selectors offer only valid choices: the abilities registered in this stat, the Supers
-registered in the Super stat, and the playable subclasses (the full list opens at once). Type to
+registered in the Super stat, the stat's other overrides, and the playable subclasses (the full
+list opens at once). Type to
 filter, or paste a hash; a hash that is not registered stays unsaved and the status line says so
 (Esc restores the previous choice). An empty selector reads *Any ability* (or subclass, Super) and
-matches everything. Backspace and Delete only edit the search text: nothing is stored until you
+matches everything. An empty **Together with** reads *Anything* and an empty **Without** reads
+*No exclusion*. Backspace and Delete only edit the search text: nothing is stored until you
 press Enter, choose an option or leave the box, and Esc restores the stored choice. To clear a
 selector, delete its text and leave it (or choose *Any ability*). On touch screens, tap
 the box to open the choices in a sheet, scrolled to the current one. Tap its search field to filter
@@ -357,7 +376,9 @@ default 100.
 Stats without cooldown scaling, including Super, show **Base cooldown** and
 their fixed cooldown without a cooldown-stat slider.
 **Subclass** and **Equipped Super** set the loadout used for rules with those selectors; they are
-always shown for stats whose overrides can match them. Large tables scroll below their sticky
+always shown for stats whose overrides can match them. **Also equipped** adds a second override to
+every comparison, so rules that use **Together with** or **Without** can be checked. *Nothing else*
+previews each override on its own. With a second override chosen, **Base** already includes it. Large tables scroll below their sticky
 header. Below 1024px the context opens as a sheet from the result in the item header.
 
 ### Movement

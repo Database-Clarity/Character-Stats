@@ -102,7 +102,10 @@ middleware or configuration changes are needed.
   touch, array lines). Each row is a card of two bands: what it matches (the selector line on a
   raised strip, led by a muted **When** when the selectors come from a match object) and what it sets
   (an activity matrix with its own PvE/PvP column names directly above the cells). Optional
-  selectors and enums offer an empty _Any &lt;label&gt;_ choice. Rows are keyed by identity (`rowKeys`: a `WeakMap` that carries a row's key to
+  selectors and enums offer an empty _Any &lt;label&gt;_ choice, or the field's `unsetLabel` with the
+  label named in front of the control. `visibleLayout` narrows the layout per row: `rare` fields
+  show only on rows that hold a value, or on every row while **More fields** is pressed, so column
+  counts (`data-cols`) and transposition thresholds are per row. Rows are keyed by identity (`rowKeys`: a `WeakMap` that carries a row's key to
   its replacement on edit and survives insert, move, remove, restore and duplicate), so a cell draft
   never moves to another row. Cells report drafts to a per-cell map (`tableStatus.ts`:
   `withDraft`, `firstDraft`, `tableStatus` priority focused draft → any draft → undo → first issue);
@@ -110,7 +113,8 @@ middleware or configuration changes are needed.
   same index when a row's identity was edited, and Revert names what it restores. The row index
   (**1 ▾**) is the row's single menu. Selector flex bases grow with the stored name (`--sel-ch`) and
   the line wraps, so long names are never cut off. Selectors over closed sets use `SelectorCombobox` with choices
-  from `selectorOptions` (`itemRef`: this stat's abilities, registered Supers, `subclassOptions`);
+  from `selectorOptions` (`itemRef`: this stat's abilities, registered Supers, the stat's other
+  overrides, `subclassOptions`);
   its keys go through the pure `selectorKeyAction` (`selectorKeys.ts`): Backspace/Delete only edit
   the filter, Enter/option/blur commit, Escape restores, typed text without a match never commits
   "Any", and the touch sheet search reuses the same handler. With a coarse pointer the box is
@@ -181,7 +185,9 @@ middleware or configuration changes are needed.
   before/after results, shown as a **Base | With | Δ s** table. The selected ability's computed
   cooldown is a neutral 20px value marked by an accent left rule (computed data is never coloured
   as an edit). Each comparison passes the individual override to core, including
-  unadded drafts, and filters on `appliedOverrides`. Selector controls pass the subclass and equipped Super context to core.
+  unadded drafts, and filters on `appliedOverrides`. Selector controls pass the subclass and equipped Super context to core. **Also equipped**
+  (`alsoEquipped`) adds a second override to both sides of each comparison, for rules that depend
+  on another override.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
   numeric sliders (`StatControl`, with an optional `help` ⓘ outside the label and a `className` for
   inline layouts such as `context-control`), and outlines: a 196–252px rail at 1280px and up,

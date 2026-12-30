@@ -210,38 +210,64 @@ export const overrideApplies = (
     loadout: Loadout,
     stat: AbilityStat,
     override: Override | SuperOverride,
-) => activities.some((activity) => appliedOverrides(loadout, stat, activity).includes(override));
+) =>
+    activities.some((activity) =>
+        appliedOverrides(loadout, stat, activity).some(({ Hash }) => Hash === override.Hash),
+    );
 
 const classHashes = new Set(movement.Classes.map(({ ClassHash }) => ClassHash));
 // These overrides match every ability or abilities shared between classes, so they need an owner.
-const overrideOwners: Record<string, [Guardian, Element]> = {
+// Without an element, every subclass of the class can use them.
+const overrideOwners: Record<string, [Guardian, Element?]> = {
     'Unbreakable - Prismatic Aspect': ['Titan', 'Prismatic'],
     'Unbreakable - Void Aspect': ['Titan', 'Void'],
+    'Touch of Thunder - Arc Aspect': ['Titan', 'Arc'],
+    Armamentarium: ['Titan'],
+    'Spirit of the Armamentarium - Exotic Class Item Perk': ['Titan', 'Prismatic'],
+    "Widow's Silk - Strand Aspect": ['Hunter', 'Strand'],
+    "Shinobu's Vow": ['Hunter'],
+    'The Sixth Coyote': ['Hunter'],
+    'Spirit of the Coyote - Exotic Class Item Perk': ['Hunter', 'Prismatic'],
     'Bleak Watcher - Stasis Aspect': ['Warlock', 'Stasis'],
     'Chaos Accelerant - Void Aspect': ['Warlock', 'Void'],
+    'Claws of Ahamkara': ['Warlock'],
+    'Spirit of the Claw - Exotic Class Item Perk': ['Warlock', 'Prismatic'],
+    'Eye of Another World': ['Warlock'],
+    'Nothing Manacles': ['Warlock'],
+    'Osmiomancy Gloves': ['Warlock'],
+    'Starfire Protocol': ['Warlock'],
 };
 
+export interface EquippableOverride {
+    /** Every stat with rules for this item. Eye of Another World has some in three. */
+    stats: AbilityStat[];
+    override: Override | SuperOverride;
+}
+
 /** Aspects and Exotics that can change an ability this class and subclass can equip. */
-export function equippableOverrides(guardian: Guardian, element: Element) {
+export function equippableOverrides(guardian: Guardian, element: Element): EquippableOverride[] {
     const subclassHash = subclassHashes[guardian][element];
     const supers = eligibleAbilities('Super', guardian, element);
     const reaches = (match: RuleMatch, ability: Ability | SuperAbility) =>
         (match.Ability === undefined || match.Ability === ability.Hash) &&
         (match.Subclass === undefined || match.Subclass === subclassHash) &&
         (match.Super === undefined || supers.some(({ Hash }) => Hash === match.Super));
-    return abilityStats.flatMap((stat) => {
+    const offered = new Map<number, EquippableOverride>();
+    for (const stat of abilityStats) {
         const options = eligibleAbilities(stat, guardian, element);
-        return (stats[stat].source.Overrides ?? [])
-            .filter(({ Hash, Name, Rules }) => {
-                if (classHashes.has(Hash) || isSubclassHash(Hash)) return false;
-                const owner = overrideOwners[Name];
-                if (owner && (owner[0] !== guardian || owner[1] !== element)) return false;
-                return Rules.some(({ Match }) =>
-                    options.some((ability) => reaches(Match, ability)),
-                );
-            })
-            .map((override) => ({ stat, override }));
-    });
+        for (const override of stats[stat].source.Overrides ?? []) {
+            const { Hash, Name, Rules } = override;
+            if (classHashes.has(Hash) || isSubclassHash(Hash)) continue;
+            const [owner = guardian, subclass = element] = overrideOwners[Name] ?? [];
+            if (owner !== guardian || subclass !== element) continue;
+            if (!Rules.some(({ Match }) => options.some((ability) => reaches(Match, ability))))
+                continue;
+            const known = offered.get(Hash);
+            if (known) known.stats.push(stat);
+            else offered.set(Hash, { stats: [stat], override });
+        }
+    }
+    return [...offered.values()];
 }
 
 const movementOwners: Record<string, Guardian> = {
@@ -299,6 +325,51 @@ export function toggleMovement(
         ...active.filter((source) => slot(source.hash) !== slot(hash)),
         { hash, ...(required === undefined ? {} : { equippedPieces: required }) },
     ];
+}
+
+const allOverrides = abilityStats.flatMap((stat) => stats[stat].source.Overrides ?? []);
+const overrideFor = (hash: number) => allOverrides.find(({ Hash }) => Hash === hash);
+// Exotic armor lists its older versions and its intrinsic plug. Aspects have neither.
+const isExoticArmor = (hash: number) => overrideFor(hash)?.AlsoMatches !== undefined;
+// An Exotic class item is one armor piece with two of these perks.
+const isClassItemPerk = (hash: number) =>
+    overrideFor(hash)?.Name.endsWith(' - Exotic Class Item Perk') ?? false;
+const isMovementExotic = (hash: number) => {
+    const source = movement.Sources.find(({ Hash }) => Hash === hash);
+    return source !== undefined && movementOwners[source.Name] !== undefined;
+};
+
+/** Equips an aspect or Exotic. Exotic armor takes over from any other Exotic armor piece. */
+export function equipOverride(loadout: Loadout, hash: number, enabled: boolean): Loadout {
+    const others = loadout.overrides.filter((other) => other !== hash);
+    if (!enabled) return { ...loadout, overrides: others };
+    if (!isExoticArmor(hash) && !isClassItemPerk(hash))
+        return { ...loadout, overrides: [...others, hash] };
+    return {
+        ...loadout,
+        overrides: [
+            ...others.filter(
+                (other) =>
+                    !isExoticArmor(other) && !(isClassItemPerk(other) && !isClassItemPerk(hash)),
+            ),
+            hash,
+        ],
+        movement: loadout.movement.filter((source) => !isMovementExotic(source.hash)),
+    };
+}
+
+/** Equips a movement source, with the same limit of one Exotic armor piece. */
+export function equipMovement(loadout: Loadout, hash: number, enabled: boolean): Loadout {
+    return {
+        ...loadout,
+        overrides:
+            enabled && isMovementExotic(hash)
+                ? loadout.overrides.filter(
+                      (other) => !isExoticArmor(other) && !isClassItemPerk(other),
+                  )
+                : loadout.overrides,
+        movement: toggleMovement(loadout.movement, hash, enabled),
+    };
 }
 
 export const weaponSlots = ['Kinetic', 'Energy'] as const;

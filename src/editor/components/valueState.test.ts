@@ -17,7 +17,7 @@ import {
     numericInputMode,
     removeArrayElement,
 } from './valueState';
-import { readPath, rowLayout } from './rowLayout';
+import { hasRareFields, readPath, rowLayout, visibleLayout } from './rowLayout';
 import {
     contextSelectorFields,
     filterSelectorOptions,
@@ -128,6 +128,8 @@ describe('leafState', () => {
         const match = overrideRuleSpec.fields.find((field) => field.key === 'Match')!.entity!;
         const subclass = match.fields.find((field) => field.key === 'Subclass')!;
         expect(leafState(subclass, undefined, {}, match.fields).placeholder).toBe('Any subclass');
+        const without = match.fields.find((field) => field.key === 'NotEquipped')!;
+        expect(leafState(without, undefined, {}, match.fields).placeholder).toBe('No exclusion');
     });
     it('never repeats a label that is the key (Name / Name) on the meta line', () => {
         const name: FieldSpec = { key: 'Name', kind: 'string', description: '', required: true };
@@ -193,16 +195,56 @@ describe('rowLayout', () => {
                 'Match.Ability',
                 'Match.Subclass',
                 'Match.Super',
+                'Match.Equipped',
+                'Match.NotEquipped',
             ]);
             expect(layout.selectors.every((cell) => cell.parent?.key === 'Match')).toBe(true);
             expect(layout.matrix?.columns.map((column) => column.key)).toEqual([
                 'CooldownOverride',
                 'Scalar',
-                spec === overrideRuleSpec ? 'ChunkEnergyOverride' : 'ActiveRegenOverride',
+                ...(spec === overrideRuleSpec
+                    ? ['ChunkEnergyOverride', 'FlatRegenBonus', 'ScaledRegenBonus']
+                    : ['ActiveRegenOverride']),
             ]);
             expect(layout.matrix?.rows.map((row) => row.key)).toEqual(['pve', 'pvp']);
-            expect(layout.lines).toEqual([]);
+            expect(layout.lines.map((line) => line.path)).toEqual(
+                spec === overrideRuleSpec ? ['ExtraCharges'] : [],
+            );
         }
+    });
+    it('leaves unset rare fields out of a row until they are asked for', () => {
+        const layout = rowLayout(overrideRuleSpec);
+        const paths = (row: Record<string, unknown>, show = (_: string) => false) => {
+            const part = visibleLayout(layout, row, show);
+            return [
+                ...part.selectors.map((cell) => cell.path),
+                ...(part.matrix?.columns ?? []).map((column) => column.key),
+                ...part.lines.map((line) => line.path),
+            ];
+        };
+        const common = [
+            'Match.Ability',
+            'Match.Subclass',
+            'Match.Super',
+            'CooldownOverride',
+            'Scalar',
+            'ChunkEnergyOverride',
+        ];
+        expect(hasRareFields(layout)).toBe(true);
+        expect(hasRareFields(rowLayout(movementEffectSpec))).toBe(false);
+        expect(paths({ Match: { Ability: 1 }, Scalar: { pve: 1 } })).toEqual(common);
+        // A value always shows its field, and only its own.
+        expect(paths({ Match: { NotEquipped: 5 }, FlatRegenBonus: { pve: 0.2 } })).toEqual([
+            ...common.slice(0, 3),
+            'Match.NotEquipped',
+            ...common.slice(3),
+            'FlatRegenBonus',
+        ]);
+        expect(paths({ Match: {} }, (path) => path === 'ExtraCharges')).toEqual([
+            ...common,
+            'ExtraCharges',
+        ]);
+        expect(paths({ Match: {} }, () => true)).toHaveLength(11);
     });
     it('lays out movement effects as selectors with value lines and boosted values under them', () => {
         const layout = rowLayout(movementEffectSpec);
@@ -233,6 +275,13 @@ describe('selector sources', () => {
         ]);
         expect(selectorOptions(field('Subclass'), abilities, supers)).toBe(subclassOptions);
         expect(subclassOptions).toHaveLength(18);
+        const overrides = [{ Hash: 9, Name: 'Arbor Warden' }];
+        for (const key of ['Equipped', 'NotEquipped']) {
+            expect(selectorOptions(field(key), abilities, supers, overrides)).toEqual([
+                { hash: 9, name: 'Arbor Warden' },
+            ]);
+            expect(selectorOptions(field(key), abilities, supers)).toEqual([]);
+        }
         expect(selectorOptions({ itemRef: 'item' }, abilities, supers)).toBeUndefined();
     });
     it('commits a pasted registered hash and keeps an unregistered one as a draft', () => {
@@ -251,8 +300,9 @@ describe('selector sources', () => {
         expect(contextSelectorFields(collections).map((item) => item.itemRef)).toEqual([
             'subclass',
             'super',
+            'override',
         ]);
-        expect(contextSelectorFields({ Overrides: overrideSpec }).length).toBe(2);
+        expect(contextSelectorFields({ Overrides: overrideSpec }).length).toBe(3);
         expect(contextSelectorFields({})).toEqual([]);
     });
 });

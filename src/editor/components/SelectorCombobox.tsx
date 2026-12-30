@@ -36,6 +36,7 @@ export function SelectorCombobox({
     value,
     options,
     itemRef,
+    unsetLabel,
     invalid = false,
     describedBy,
     inputRef,
@@ -47,6 +48,8 @@ export function SelectorCombobox({
     value: unknown;
     options: readonly SelectorOption[];
     itemRef: FieldSpec['itemRef'];
+    /** What the empty selector means, when it is not "Any {label}". */
+    unsetLabel?: string | undefined;
     invalid?: boolean;
     describedBy?: string | undefined;
     inputRef?: Ref<HTMLInputElement> | undefined;
@@ -86,11 +89,13 @@ export function SelectorCombobox({
         () => filterSelectorOptions(options, query ?? '', nameOf),
         [options, query, lookup],
     );
-    const lowerLabel = label.toLowerCase();
+    // What the options are: "ability" for Ability, but "override" for Together with.
+    const noun = itemRef === 'override' ? 'override' : label.toLowerCase();
+    const unset = unsetLabel ?? `Any ${noun}`;
     const draft =
         draftText === undefined
             ? undefined
-            : `Not a registered ${lowerLabel}: ${draftText.trim()} · Esc restores`;
+            : `Not a registered ${noun}: ${draftText.trim()} · Esc restores`;
     const reportDraft = useRef(onDraftChange);
     reportDraft.current = onDraftChange;
     useEffect(() => {
@@ -147,7 +152,7 @@ export function SelectorCombobox({
                     setSheet(false);
                 }}
             >
-                <span className="selector-option-name">Any {lowerLabel}</span>
+                <span className="selector-option-name">{unset}</span>
             </li>
             {filtered.map((option, index) => (
                 <li
@@ -180,7 +185,7 @@ export function SelectorCombobox({
             ))}
             {!filtered.length && (
                 <li className="muted selector-empty" role="presentation">
-                    No registered {lowerLabel} matches
+                    No registered {noun} matches
                 </li>
             )}
         </ul>
@@ -258,7 +263,7 @@ export function SelectorCombobox({
                 }
                 aria-describedby={describedBy}
                 className={selected ? 'has-icon' : undefined}
-                placeholder={`Any ${lowerLabel}`}
+                placeholder={unset}
                 value={(touch ? null : query) ?? draftText ?? display}
                 readOnly={touch}
                 inputMode={touch ? 'none' : undefined}
@@ -302,7 +307,7 @@ export function SelectorCombobox({
             {open && listbox(false)}
             {sheet && (
                 <SelectorSheet
-                    label={label}
+                    label={noun}
                     searchable={options.length > SEARCHABLE_OPTIONS}
                     typing={!!query}
                     onClose={() => {

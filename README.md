@@ -2,7 +2,7 @@
 
 [![Crowdin](https://badges.crowdin.net/clarity-d2-character-stats/localized.svg)](https://crowdin.com/project/clarity-d2-character-stats)
 
-This repository contains ability cooldowns and the other benefits that character stats provide, in a format 3rd party apps can parse easily. It also covers Aspects and Exotics that change cooldowns, plus movement speed and jump height.
+This repository contains ability cooldowns and the other benefits that character stats provide, in a format 3rd party apps can parse easily. It also covers Aspects and Exotics that change cooldowns or add charges, plus movement speed and jump height.
 
 All the data stored here is intended for use by 3rd party apps willing to implement it in place of Bungie's own outdated and incomplete information on Character Stats. This includes cooldown times as well as every other kind of useful information that is available from community research.
 
@@ -20,27 +20,23 @@ Earlier versions of this database powered stat tooltips in [Destiny Item Manager
 
 ## Known limits
 
-- **PvP cooldowns may be too short.** Abilities might recharge more slowly in Crucible. The data doesn't include that because it hasn't been confirmed in-game. The unconfirmed figures are 20% slower for grenades, melees and class abilities and 25% slower for Supers, with a further penalty on Prismatic. Until this is settled, treat passive cooldowns as PvE values.
-- **Some values are provisional:**
-  - energy gains for Threaded Spike and Phantom Surge
-  - the Shatter Grenade cooldown with Bleak Watcher
-  - Barricade cooldowns with both Arbor Warden and Bastion
-  - the PvP damage resistance of Class Overshields
-  - whether the extra ammo chance from the Weapons stat works in PvP
-- **Some effects are missing:** passive regeneration from Eye of Another World and Starfire Protocol, and extra ability charges from Exotics and Aspects.
+When sources disagree, I use the values in the live game files. The [mechanics notes](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/context/MECHANICS_SPEC.md#6-where-other-sources-differ-from-live-game-data) list every value where the Destiny Data Compendium or community sheets say something else.
+
+- **Two values aren't confirmed by the game files:**
+  - Eye of Another World's recharge bonus. The +50% is confirmed, but the way it scales with your stat comes from Bungie's patch notes and community testing.
+  - The longer Well of Radiance and Ward of Dawn above 100 Super. The 33% at 200 comes from the Compendium.
+- **PvP cooldowns are for standard Crucible modes.** Checkmate, Mayhem and Momentum Control have their own recharge rates, and Gambit has no penalty. The descriptions of `PVPCooldownScalar` in `schema.json` have the numbers.
 - **Temporary effects are left out on purpose.** Only effects that are always active, or active while you hold a certain weapon, are included. Anything that needs a kill, a hit or a buff isn't.
 - **Tooltip text is only available in English for now.** Use the English text when a string is blank or missing in another language.
 
 ### Help me test
 
-These two tests would settle the most. For both, turn off anything else that affects grenade energy (mods, Fragments, Exotics), throw the grenade, and time how long it takes to come back. If your Grenade stat isn't 0, tell me what it was.
+This test would settle the bigger of the two. Equip Eye of Another World and Healing Rift with 0 Class, turn off anything else that affects class ability energy (mods, Fragments), use the Rift in PvE, and time how long it takes to come back.
 
-| Test | Setup | Result |
-| --- | --- | --- |
-| Crucible regeneration | Private match, Solar Warlock, Fusion Grenade, 0 Grenade stat | About 96 seconds: same as PvE. About 120 seconds: 20% slower. |
-| Bleak Watcher | PvE, Stasis Warlock with Bleak Watcher equipped, Shatter Grenade, 0 Grenade stat | About 96 seconds: the data is right. About 160 seconds: the other sources are right. |
+- About 99 seconds: the data is right.
+- About 79 seconds: the bonus doesn't scale with the stat.
 
-Send me the result on Discord or [open an issue](https://github.com/Database-Clarity/Character-Stats/issues/new/choose), ideally with a clip. There are more tests in the [list of open questions](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/context/OPEN_QUESTIONS.md).
+If your Class stat isn't 0, tell me what it was. Send me the result on Discord or [open an issue](https://github.com/Database-Clarity/Character-Stats/issues/new/choose), ideally with a clip.
 
 ## Report Issues/Inaccuracies
 
@@ -72,8 +68,7 @@ consumers must retain their exact v1 paths rather than deriving a directory.
 ## Example: showing a cooldown
 
 Stat keys are decimal-string Manifest hashes. In v2, each stat's abilities are under
-`Abilities`, including Supers. Read the ability's activity value, apply matching overrides,
-then multiply by the stat's expanded `CooldownScalars` curve for non-Super abilities.
+`Abilities`, including Supers. This function covers Class, Grenade and Melee:
 
 ```ts
 import type { Class, Grenade, Melee } from './character-stats';
@@ -81,7 +76,8 @@ import type { Class, Grenade, Melee } from './character-stats';
 function cooldown(
     stat: Class | Grenade | Melee,
     abilityHash: number,
-    activeOverrides: ReadonlySet<number>,
+    /** Equipped Exotics, Aspects, class item perks, the class and the subclass. */
+    equipped: ReadonlySet<number>,
     statValue: number,
     { pvp = false, subclassHash, superHash }: {
         pvp?: boolean;
@@ -93,27 +89,42 @@ function cooldown(
     if (!ability) throw new Error('Unknown ability');
     const activityValue = (value?: { pve?: number; pvp?: number }) =>
         pvp ? value?.pvp ?? value?.pve : value?.pve;
-    const rules = stat.Overrides
-        .filter((entry) => activeOverrides.has(entry.Hash) ||
-            entry.AlsoMatches?.some((hash) => activeOverrides.has(hash)))
-        .flatMap((entry) => entry.Rules.filter(({ Match }) =>
-            (Match.Ability === undefined || Match.Ability === abilityHash) &&
-            (Match.Subclass === undefined || Match.Subclass === subclassHash) &&
-            (Match.Super === undefined || Match.Super === superHash),
-        ));
+    const active = stat.Overrides.filter((entry) =>
+        [entry.Hash, ...(entry.AlsoMatches ?? [])].some((hash) => equipped.has(hash)),
+    );
+    const isActive = (hash: number) => active.some((entry) => entry.Hash === hash);
+    const rules = active.flatMap((entry) => entry.Rules.filter(({ Match }) =>
+        (Match.Ability === undefined || Match.Ability === abilityHash) &&
+        (Match.Subclass === undefined || Match.Subclass === subclassHash) &&
+        (Match.Super === undefined || Match.Super === superHash) &&
+        (Match.Equipped === undefined || isActive(Match.Equipped)) &&
+        (Match.NotEquipped === undefined || !isActive(Match.NotEquipped)),
+    ));
 
-    let seconds = activityValue(ability.BaseCooldown)!;
-    for (const rule of rules) seconds = activityValue(rule.CooldownOverride) ?? seconds;
-    for (const rule of rules) seconds *= activityValue(rule.Scalar) ?? 1;
     const index = Math.max(0, Math.min(100, Math.trunc(statValue)));
-    return Number((seconds * stat.CooldownScalars[index]!).toFixed(3));
+    let seconds = activityValue(ability.BaseCooldown)!;
+    let rate = 1 / stat.CooldownScalars[index]!;
+    for (const rule of rules) {
+        seconds = activityValue(rule.CooldownOverride) ?? seconds;
+        rate += activityValue(rule.FlatRegenBonus) ?? 0;
+        rate += (activityValue(rule.ScaledRegenBonus) ?? 0) * stat.EnergyGainScalar[index]!;
+    }
+    for (const rule of rules) seconds *= activityValue(rule.Scalar) ?? 1;
+    if (pvp) seconds *= stat.PVPCooldownScalar;
+    return Number((seconds / rate).toFixed(3));
 }
 ```
 
-- An empty `Match` applies to every loadout. All supplied selectors must match. Overrides
-  and rules resolve in array order. The last matching replacement wins and matching scalars multiply.
+- An empty `Match` applies to every loadout. All supplied selectors must match. `Equipped` and
+  `NotEquipped` name another override of the same stat. Overrides and rules resolve in array
+  order. The last matching replacement wins, matching scalars multiply, and bonuses add up.
+- Pass the class and subclass hashes in `equipped` too. The Warlock grenade bonus and part of the
+  Crucible penalty on Prismatic are overrides.
 - PvP uses `pvp` when present and falls back to `pve`. A rule with only `pvp` applies only in PvP.
-- Super passive cooldown has a stat multiplier of 1. Active regeneration and chunk energy use
+- An ability's maximum charges are the length of `ChargeBasedScaling` (1 without it) plus the
+  `ExtraCharges` of every matching rule.
+- Super passive cooldown is the base after overrides, times `PVPCooldownScalar` in PvP. The Super
+  stat doesn't change it. Active regeneration and chunk energy use
   the last matching replacement for the activity. Super duration is
   `BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100)`, rounded to two decimals.
 - Movement supports forward, backward, and sideways speed while standing or crouched. For

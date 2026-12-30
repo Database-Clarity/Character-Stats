@@ -26,6 +26,7 @@ This release rebuilds the database for the Edge of Fate stats. Nothing from v1.9
 
 - Class now holds the class abilities of all three classes. Grenade replaces Discipline, Melee replaces Strength and Super replaces Intellect.
 - The `Cooldowns` arrays are gone. For Class, Grenade and Melee, multiply an ability's `BaseCooldown` by the stat's `CooldownScalars[min(stat, 100)]`.
+- Crucible recharges abilities more slowly. In PvP, multiply the cooldown by the stat's `PVPCooldownScalar`. Prismatic has a further penalty, stored as an override for each Prismatic subclass.
 - `ChunkEnergyScalar` now has PvE and PvP values. `ChargeBasedScaling` works as before.
 - Supers are listed under `Abilities` instead of `SuperAbilities`, and `SuperTier` is gone. The Super stat no longer changes a Super's passive cooldown.
 - For energy regeneration while a Super is active, multiply `ActiveRegenScalar` by the Super stat's `EnergyGainScalar` in PvE or `PVPEnergyGainScalar` in PvP.
@@ -34,8 +35,11 @@ This release rebuilds the database for the Edge of Fate stats. Nothing from v1.9
 ### Overrides
 
 - `Requirements` is replaced by `Rules`. Each rule has a `Match` that can name an `Ability`, a `Subclass` and a `Super`. Everything it names has to be equipped, and an empty `Match` always applies.
+- `Match` can also name another override of the same stat: `Equipped` needs it, `NotEquipped` rules it out. Bastion uses this, because it works differently with Arbor Warden.
 - A rule can replace the base cooldown (`CooldownOverride`), multiply the cooldown (`Scalar`), or replace the chunk energy or active Super regeneration value (`ChunkEnergyOverride`, `ActiveRegenOverride`).
-- Apply overrides and their rules in order. The last matching replacement wins, and all matching `Scalar` values multiply.
+- A rule can also add to the recharge rate (`FlatRegenBonus`, or `ScaledRegenBonus` for a bonus that grows with the stat) or to the maximum charges (`ExtraCharges`). The README's cooldown example shows how to apply all of them.
+- Apply overrides and their rules in order. The last matching replacement wins, all matching `Scalar` values multiply, and bonuses and extra charges add up.
+- New overrides include Eye of Another World, Starfire Protocol, Chaos Accelerant and every Exotic or Aspect that always grants an extra charge.
 - Exotics now use the item hash of their current version. `AlsoMatches` lists their older versions and their intrinsic perk. Apply an entry only once, even if several of its hashes are equipped.
 
 ### Health
@@ -62,8 +66,8 @@ This release rebuilds the database for the Edge of Fate stats. Nothing from v1.9
 
 ### Known limits
 
-- PvP cooldowns may be too short. Abilities might recharge more slowly in Crucible, which isn't confirmed or included yet. Treat passive cooldowns as PvE values for now.
-- Some other values are provisional or missing. The README has the [full list](https://github.com/Database-Clarity/Character-Stats#known-limits) and two tests you can help with.
+- PvP cooldowns are for standard Crucible modes. Checkmate, Mayhem and Momentum Control use other recharge rates.
+- Two values aren't confirmed by the game files: how Eye of Another World's bonus scales, and how much longer Well of Radiance and Ward of Dawn last above 100 Super. The README has the [details](https://github.com/Database-Clarity/Character-Stats#known-limits) and a test you can help with.
 
 ### Top-level changes
 

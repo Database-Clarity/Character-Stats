@@ -2,6 +2,7 @@
     "Hash": 144602215,
     "Name": "Super",
     "Fields": {
+        "PVPCooldownScalar": 1.3333333333,
         "EnergyGainScalar": {
             "Domain": [
                 0,
@@ -645,6 +646,45 @@
                 }
             ],
             "Notes": "Removes the PvE roaming Super active regeneration bonus from Golden Gun. Golden Gun: Marksman - Prismatic keeps the 0.9x Prismatic PvP penalty."
+        },
+        {
+            "Hash": 4282591831,
+            "Name": "Prismatic Hunter - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.0526315789
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data."
+        },
+        {
+            "Hash": 1616346845,
+            "Name": "Prismatic Titan - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.0526315789
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data."
+        },
+        {
+            "Hash": 3893112950,
+            "Name": "Prismatic Warlock - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.0526315789
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data."
         },
         {
             "Hash": 864224653,

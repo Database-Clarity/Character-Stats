@@ -97,6 +97,7 @@ describe('exports and generated schema', () => {
             'PVPMeleeDamageIncrease',
             'PVEGrenadeDamageIncrease',
             'PVPGrenadeDamageIncrease',
+            'PVEGrappleMeleeBossDamageIncrease',
             'SuperDamageIncrease',
             'PVPSuperDamageIncrease',
             'SuperDurationIncrease',

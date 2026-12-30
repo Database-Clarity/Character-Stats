@@ -1,6 +1,7 @@
 import { ENHANCED_STAT_DOMAIN, type StatSpec } from './types';
 import { curve } from '../fields/builders';
 import { superAbilitySpec, superOverrideSpec } from '../entities';
+import { pvpCooldownScalarField } from './cooldown';
 
 export const superSpec: StatSpec = {
     name: 'Super',
@@ -8,6 +9,8 @@ export const superSpec: StatSpec = {
     abilityKind: 'super',
     collections: { Abilities: superAbilitySpec, Overrides: superOverrideSpec },
     fields: [
+        pvpCooldownScalarField(0.8, 8),
+
         curve('EnergyGainScalar', {
             help: "How effective outside sources of Super energy (Orbs of Power, dealing/taking damage, perks) are in PvE at each stat value (0–100), as a multiplier: 1 is normal. Also scales active Super regeneration alongside each Super's Active regeneration scalar. Stat values above 100 use the value at 100.",
             domain: [0, 100],

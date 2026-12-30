@@ -507,6 +507,7 @@ export function FieldInput({
     manifestTable,
     abilities = [],
     supers = [],
+    overrides = [],
     extra,
 }: {
     spec: FieldSpec;
@@ -529,6 +530,8 @@ export function FieldInput({
     manifestTable?: ManifestTable | undefined;
     abilities?: readonly Record<string, unknown>[];
     supers?: readonly Record<string, unknown>[];
+    /** The overrides registered in this stat, for selectors that name another override. */
+    overrides?: readonly Record<string, unknown>[];
     extra?: FieldExtra | undefined;
 }) {
     const id = useId();
@@ -544,7 +547,7 @@ export function FieldInput({
     const table =
         manifestTable ??
         manifestTableFor(spec.refTypeField ? siblings[spec.refTypeField] : spec.itemRef);
-    const options = selectorOptions(spec, abilities, supers);
+    const options = selectorOptions(spec, abilities, supers, overrides);
     const referenceName =
         table === 'equipableItemSet'
             ? 'armor set'
@@ -698,6 +701,7 @@ export function FieldInput({
                     value={value}
                     options={options}
                     itemRef={spec.itemRef}
+                    unsetLabel={spec.unsetLabel}
                     invalid={errorIssues}
                     describedBy={`${id}-meta`}
                     onDraftChange={setDraft}
@@ -770,6 +774,7 @@ export function FieldInput({
                     fieldPath={fieldPath}
                     abilities={abilities}
                     supers={supers}
+                    overrides={overrides}
                     onChange={onChange}
                 />
             ) : spec.kind === 'object' && nested ? (
@@ -793,6 +798,7 @@ export function FieldInput({
                         fieldPrefix={`${fieldPath}.`}
                         abilities={abilities}
                         supers={supers}
+                        overrides={overrides}
                         onChange={(next) =>
                             onChange(!spec.required && !Object.keys(next).length ? undefined : next)
                         }

@@ -46,13 +46,6 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         tokens: ['{delay}', '{rate}'],
     },
     {
-        key: 'value.grappleBossCap',
-        group: 'Values',
-        label: 'Grapple Melee vs Bosses',
-        defaultText: 'up to {cap}',
-        tokens: ['{cap}'],
-    },
-    {
         key: 'value.effectiveMobility',
         group: 'Values',
         label: 'Effective Mobility',
@@ -99,6 +92,13 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         label: 'Stored charge regen hint',
         defaultText: '+{pct}% regen rate',
         tokens: ['{pct}'],
+    },
+    {
+        key: 'hint.crucibleRecharge',
+        group: 'Hints',
+        label: 'Crucible recharge detail',
+        defaultText: '×{rate} recharge in Crucible',
+        tokens: ['{rate}'],
     },
     {
         key: 'hint.chunkDetail',
@@ -150,6 +150,27 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         label: 'Cooldown multiplier',
         defaultText: 'cooldown ×{scale} ({pct}%)',
         tokens: ['{scale}', '{pct}'],
+    },
+    {
+        key: 'mod.flatRegenBonus',
+        group: 'Modifiers',
+        label: 'Flat regeneration bonus',
+        defaultText: '+{pct}% base recharge rate',
+        tokens: ['{pct}'],
+    },
+    {
+        key: 'mod.scaledRegenBonus',
+        group: 'Modifiers',
+        label: 'Scaled regeneration bonus',
+        defaultText: '+{pct}% base recharge rate × energy gain',
+        tokens: ['{pct}'],
+    },
+    {
+        key: 'mod.extraCharges',
+        group: 'Modifiers',
+        label: 'Extra charges',
+        defaultText: 'max charges +{count}',
+        tokens: ['{count}'],
     },
     {
         key: 'mod.chunkOverride',

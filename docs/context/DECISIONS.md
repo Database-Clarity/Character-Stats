@@ -44,8 +44,9 @@ Record of deliberate decisions made during v2 development so future sessions sta
   them separately, including the `PVE...` and `PVP...` curves and the Super energy
   curves. Preserve Crowdin placeholder keys and keep raw HP separate from damage resistance.
 - Overrides and their `Rules` are ordered. An empty `Match` matches all loadouts.
-  Supplied positive `Ability`, `Subclass`, and `Super` selectors must all match.
-  The last replacement wins and matching cooldown scalars multiply.
+  Every supplied selector (`Ability`, `Subclass`, `Super`, `Equipped`, `NotEquipped`) must match.
+  The last replacement wins, matching cooldown scalars multiply, and regeneration bonuses and
+  extra charges add up.
 - Every ability collection is exported as `Abilities`. The `superAbility` role supplies
   the Super-only data contract.
 
@@ -99,8 +100,19 @@ Record of deliberate decisions made during v2 development so future sessions sta
 ## 12. v2.0.0 launches with documented limits
 
 - Owner decision (2026-12-26): publish v2.0.0 without waiting for the remaining in-game tests.
-  Unconfirmed mode-wide Crucible regeneration penalties ([OQ-10](OPEN_QUESTIONS.md#oq-10-global-crucible-passive-cooldown-penalties))
-  stay out of the data, and partners are told to treat passive cooldowns as PvE values.
-- The README's **Known limits** section is the public list of unconfirmed, provisional and missing
-  values, because source `Notes` are not exported. Update it when a question is settled.
+- The README's **Known limits** section is the public list of unconfirmed and missing values,
+  because source `Notes` are not exported. Update it when a question is settled.
 - v2.0.0 launches with English text only.
+
+## 13. Live game data is the source of truth
+
+- Owner decision (2026-12-30): when sources disagree, use live game data. Record what the others
+  say in the entry's `Notes` and in
+  [MECHANICS_SPEC.md](MECHANICS_SPEC.md#6-where-other-sources-differ-from-live-game-data).
+  Clarity's own live text can lag behind the Compendium, so it is not evidence.
+- A value the format cannot express is a reason to extend the format, not to publish an
+  approximation. This added `PVPCooldownScalar`, `Equipped` / `NotEquipped`, `FlatRegenBonus`,
+  `ScaledRegenBonus`, `ExtraCharges`, and `PVEGrappleMeleeBossDamageIncrease`.
+- Mode-wide rules belong to stat fields. A rule that depends on another item uses the other
+  override's primary hash, and is written on the item whose effect changes.
+- Fields that few rules need are marked `rare`, so the editor keeps ordinary rules short.

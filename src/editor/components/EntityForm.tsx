@@ -15,6 +15,7 @@ export function EntityForm({
     path,
     abilities,
     supers = [],
+    overrides = [],
     fieldPrefix = '',
     fieldExtras,
     onChange,
@@ -26,6 +27,7 @@ export function EntityForm({
     path: string;
     abilities: readonly Record<string, unknown>[];
     supers?: readonly Record<string, unknown>[];
+    overrides?: readonly Record<string, unknown>[];
     fieldPrefix?: string;
     /** Per-field meta messages and action slots, keyed by field key. */
     fieldExtras?: Readonly<Record<string, FieldExtra>> | undefined;
@@ -63,6 +65,7 @@ export function EntityForm({
                             extra={fieldExtras?.[field.key]}
                             abilities={abilities}
                             supers={supers}
+                            overrides={overrides}
                             manifestTable={
                                 spec.role === 'movementClass' && field.key === identityKey(spec)
                                     ? 'class'

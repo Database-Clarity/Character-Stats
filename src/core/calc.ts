@@ -10,6 +10,8 @@ import type {
     ActivityValue,
     RuleMatch,
     HeldWeaponAmmoType,
+    OverrideRule,
+    SuperOverrideRule,
     MovementEffect,
     MovementSourceEntry,
 } from './entities';
@@ -29,6 +31,19 @@ export interface LoadoutOptions extends RuleContext {
     activity?: ActivityMode;
 }
 
+/** Stat fields that change passive cooldowns besides the `CooldownScalars` curve. */
+export interface CooldownModifiers {
+    /** `EnergyGainScalar`, needed when a matching rule has a `ScaledRegenBonus`. */
+    energyGainScalar?: Curve;
+    /** `PVPCooldownScalar`, applied in PvP. */
+    pvpCooldownScalar?: number;
+}
+
+/** Primary hashes of the active overrides, for the `Equipped` and `NotEquipped` selectors. */
+export const overrideHashes = (
+    active: readonly (Override | SuperOverride)[],
+): ReadonlySet<number> => new Set(active.map(({ Hash }) => Hash));
+
 function loadoutOverrides(source: StatSource, activeOverrides: readonly number[] = []) {
     const active = new Set(activeOverrides);
     return (source.Overrides ?? []).filter(
@@ -46,22 +61,36 @@ export function activityValue(value: ActivityValue | undefined, activity: Activi
     return activity === 'PVP' ? (value?.pvp ?? value?.pve) : value?.pve;
 }
 
+/** `active` comes from `overrideHashes` and holds every active override of the stat. */
 export function matchesRule(
     match: RuleMatch,
     ability: Ability | SuperAbility,
     context: RuleContext = {},
+    active: ReadonlySet<number> = new Set(),
 ): boolean {
     const superHash =
         context.superHash ?? ('ActiveRegenScalar' in ability ? ability.Hash : undefined);
     return (
         (match.Ability === undefined || match.Ability === ability.Hash) &&
         (match.Subclass === undefined || match.Subclass === context.subclassHash) &&
-        (match.Super === undefined || match.Super === superHash)
+        (match.Super === undefined || match.Super === superHash) &&
+        (match.Equipped === undefined || active.has(match.Equipped)) &&
+        (match.NotEquipped === undefined || !active.has(match.NotEquipped))
+    );
+}
+
+/** Whether a matching rule changes anything in this activity. */
+function ruleHasEffect(rule: OverrideRule | SuperOverrideRule, activity: ActivityMode): boolean {
+    const { Match: _match, ...effects } = rule;
+    return Object.values(effects).some(
+        (value: ActivityValue | number) =>
+            typeof value === 'number' || activityValue(value, activity) !== undefined,
     );
 }
 
 export interface CooldownResult {
     cooldown: number;
+    /** Base cooldown after overrides, before the stat, regen bonuses and `PVPCooldownScalar`. */
     effectiveBase: number;
     appliedOverrides: number[];
 }
@@ -73,28 +102,30 @@ export function calculateCooldown(
     statValue: number,
     activity: ActivityMode = 'PVE',
     context: RuleContext = {},
+    { energyGainScalar, pvpCooldownScalar = 1 }: CooldownModifiers = {},
 ): CooldownResult {
     if (!Number.isFinite(statValue)) {
         throw new Error('Stat value must be finite');
     }
     let base = activityValue(ability.BaseCooldown, activity);
+    let flatBonus = 0;
+    let scaledBonus = 0;
     const appliedOverrides: number[] = [];
     const scalars: number[] = [];
+    const active = overrideHashes(overrides);
     for (const override of overrides) {
         let applied = false;
         for (const rule of override.Rules) {
-            if (!matchesRule(rule.Match, ability, context)) continue;
+            if (!matchesRule(rule.Match, ability, context, active)) continue;
             const replacement = activityValue(rule.CooldownOverride, activity);
             const scalar = activityValue(rule.Scalar, activity);
-            const other =
-                'ActiveRegenOverride' in rule
-                    ? activityValue(rule.ActiveRegenOverride, activity)
-                    : 'ChunkEnergyOverride' in rule
-                      ? activityValue(rule.ChunkEnergyOverride, activity)
-                      : undefined;
             if (replacement !== undefined) base = replacement;
             if (scalar !== undefined) scalars.push(scalar);
-            applied ||= replacement !== undefined || scalar !== undefined || other !== undefined;
+            if ('FlatRegenBonus' in rule)
+                flatBonus += activityValue(rule.FlatRegenBonus, activity) ?? 0;
+            if ('ScaledRegenBonus' in rule)
+                scaledBonus += activityValue(rule.ScaledRegenBonus, activity) ?? 0;
+            applied ||= ruleHasEffect(rule, activity);
         }
         if (applied) appliedOverrides.push(override.Hash);
     }
@@ -103,6 +134,17 @@ export function calculateCooldown(
     if (!('ActiveRegenScalar' in ability) && cooldownScalars !== undefined) {
         scalar = evaluateCurve(cooldownScalars, baseStat(statValue), [0, 100]);
     }
+    if (scaledBonus && energyGainScalar === undefined) {
+        throw new Error('Energy gain curve is required for scaled regeneration bonuses');
+    }
+    const bonus =
+        flatBonus +
+        (scaledBonus && energyGainScalar !== undefined
+            ? scaledBonus * evaluateCurve(energyGainScalar, baseStat(statValue), [0, 100])
+            : 0);
+    // Bonuses add to the recharge rate (1 / scalar), which multiplies everything else.
+    if (bonus) scalar /= 1 + bonus * scalar;
+    if (activity === 'PVP') scalar *= pvpCooldownScalar;
     return {
         cooldown: roundValue(base * scalar, 3),
         effectiveBase: base,
@@ -127,6 +169,14 @@ export function effectiveCooldown(
         statValue,
         activity,
         context,
+        {
+            ...(source.Fields.EnergyGainScalar === undefined
+                ? {}
+                : { energyGainScalar: source.Fields.EnergyGainScalar as Curve }),
+            ...(source.Fields.PVPCooldownScalar === undefined
+                ? {}
+                : { pvpCooldownScalar: source.Fields.PVPCooldownScalar as number }),
+        },
     );
 }
 
@@ -154,14 +204,44 @@ export function calculateChunkEnergy(
     context: RuleContext = {},
 ): number {
     let scalar = activityValue(ability.ChunkEnergyScalar, activity);
+    const active = overrideHashes(overrides);
     for (const override of overrides) {
         for (const rule of override.Rules) {
-            if ('ChunkEnergyOverride' in rule && matchesRule(rule.Match, ability, context)) {
+            if (
+                'ChunkEnergyOverride' in rule &&
+                matchesRule(rule.Match, ability, context, active)
+            ) {
                 scalar = activityValue(rule.ChunkEnergyOverride, activity) ?? scalar;
             }
         }
     }
     return scalar;
+}
+
+/**
+ * The recharge-rate multiplier for each number of stored charges, including charges added by
+ * overrides. Its length is the maximum number of charges. Extra charges repeat the last rate.
+ */
+export function chargeScaling(
+    ability: Ability,
+    overrides: readonly (Override | SuperOverride)[] = [],
+    context: RuleContext = {},
+): number[] {
+    const rates = ability.ChargeBasedScaling?.length ? [...ability.ChargeBasedScaling] : [1];
+    const last = rates[rates.length - 1]!;
+    const active = overrideHashes(overrides);
+    for (const override of overrides) {
+        for (const rule of override.Rules) {
+            if (
+                'ExtraCharges' in rule &&
+                rule.ExtraCharges !== undefined &&
+                matchesRule(rule.Match, ability, context, active)
+            ) {
+                rates.push(...Array.from({ length: rule.ExtraCharges }, () => last));
+            }
+        }
+    }
+    return rates;
 }
 
 export function calculateActiveRegen(
@@ -176,9 +256,13 @@ export function calculateActiveRegen(
         throw new Error('Stat value must be finite');
     }
     let scalar = activityValue(ability.ActiveRegenScalar, activity);
+    const active = overrideHashes(overrides);
     for (const override of overrides) {
         for (const rule of override.Rules) {
-            if ('ActiveRegenOverride' in rule && matchesRule(rule.Match, ability, context)) {
+            if (
+                'ActiveRegenOverride' in rule &&
+                matchesRule(rule.Match, ability, context, active)
+            ) {
                 scalar = activityValue(rule.ActiveRegenOverride, activity) ?? scalar;
             }
         }

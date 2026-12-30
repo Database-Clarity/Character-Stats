@@ -206,9 +206,12 @@ objectArrayField('Effects', effectSpec, {
 });
 ```
 
-Both nested helpers take an `EntitySpec`. Fields validate recursively, nested curves expand on export, and nested `Notes` stay editor-only. The editor renders every `objectArray` as a compact row table whose layout comes from the entity spec alone (`rowLayout` in `src/editor/components/rowLayout.ts`): `object` fields whose sub-fields are all `hash` fields with an `itemRef`, plus `enum` and `hash` leaves, form the selector line; `activityValue` fields become matrix columns with one row per activity leaf (primary first, then the `fallbackTo` leaves); numeric arrays get their own line, with a `lengthOf` array directly under its source. No collection or field name is consulted, so a new object array needs no editor wiring. A selector's `itemRef` also decides its choices: `ability` offers the stat's registered abilities, `super` the registered Supers and `subclass` the fixed playable list, matching what validation accepts. Arrays support `minItems`, `maxItems`, and `lengthOf`; an entity's `uniqueKey` controls duplicate checks (Movement effects use `Type`). Nested specs drive both the generated contracts and the editor controls. Use `onlyWhen` for fields required only under a particular enum selection and `aliasesKey` for collections with alternate hashes in the primary identity namespace.
+Both nested helpers take an `EntitySpec`. Fields validate recursively, nested curves expand on export, and nested `Notes` stay editor-only. The editor renders every `objectArray` as a compact row table whose layout comes from the entity spec alone (`rowLayout` in `src/editor/components/rowLayout.ts`): `object` fields whose sub-fields are all `hash` fields with an `itemRef`, plus `enum` and `hash` leaves, form the selector line; `activityValue` fields become matrix columns with one row per activity leaf (primary first, then the `fallbackTo` leaves); numeric arrays get their own line, with a `lengthOf` array directly under its source. No collection or field name is consulted, so a new object array needs no editor wiring. A selector's `itemRef` also decides its choices: `ability` offers the stat's registered abilities, `super` the registered Supers, `override` the stat's other overrides and `subclass` the fixed playable list, matching what validation accepts. Arrays support `minItems`, `maxItems`, and `lengthOf`; an entity's `uniqueKey` controls duplicate checks (Movement effects use `Type`). Nested specs drive both the generated contracts and the editor controls. Use `onlyWhen` for fields required only under a particular enum selection and `aliasesKey` for collections with alternate hashes in the primary identity namespace.
 
-`fallbackTo` is a semantic `FieldSpec` key: "when omitted, consumers use this sibling instead". Like the other editor-facing keys it is not read by `schemaGen`, so adding it leaves `schema.json` and `character-stats.d.ts` unchanged.
+`fallbackTo` is a semantic `FieldSpec` key: "when omitted, consumers use this sibling instead". Like the other editor-facing keys it is not read by `schemaGen`, so adding it leaves `schema.json` and `character-stats.d.ts` unchanged. Two more keys only change how the editor shows a field:
+
+- `rare: true` keeps a seldom used field out of a row table until it has a value or the author turns on **More fields**.
+- `unsetLabel` replaces the usual _Any &lt;label&gt;_ text of an empty optional selector, for selectors where "any" would be wrong. The editor also shows the selector's label in front of it, for example _Without_ · _No exclusion_.
 
 Set `published: false` on a field whose source data must be retained and validated but is not ready for consumers. The editor marks it **Unpublished**; export and schema omit it recursively. This is distinct from `exported: false`, which is for permanent author-only metadata such as `Notes`. Change `published` to `true` (or remove it) when measurements are ready, then regenerate the schema.
 
@@ -224,21 +227,52 @@ The override collection is filtered in source order using each row's `Hash` and
 weapons use the current Exotic item hash as `Hash` and the Exotic item name as `Name`;
 `AlsoMatches` lists older item versions and the intrinsic plug, so apps that match
 equipped items and apps that match socketed plugs both find the row. Each ordered rule
-matches all supplied positive Manifest selectors in `Match` (`Ability`, `Subclass`,
-`Super`). `Match: {}` applies to all. A missing loadout hash cannot satisfy a selector.
-For Super abilities, the ability's hash is the default equipped Super. Validation
-checks ability and Super selectors against their collections and subclass selectors
-against the playable Manifest hashes in `src/core/subclasses.ts`.
+matches all supplied positive Manifest selectors in `Match`:
 
-Resolve activity values for `BaseCooldown` and the matching rule effects. Use the
-last replacement in override and rule order. Then multiply all matching `Scalar`
-values, apply `CooldownScalars` at the truncated stat clamped to 0–100, and round
-to three decimals. Super cooldown and stats without a cooldown curve use a curve
-factor of 1. Chunk energy and active Super regeneration use the last replacement
-for the activity. Active Super regeneration additionally multiplies by
-`EnergyGainScalar` or `PVPEnergyGainScalar` at the same stat index.
-`effectiveCooldown` and `effectiveActiveRegen` can preview explicit override rows
-and accept the same selector context as a final argument.
+- `Ability`, `Subclass` and `Super` name what the loadout uses. A missing loadout hash cannot
+  satisfy a selector. For Super abilities, the ability's hash is the default equipped Super.
+- `Equipped` and `NotEquipped` name another override of the same stat, by its primary `Hash`.
+  They are for pairs whose combined result is not the product of their separate effects, such as
+  Arbor Warden with Bastion. The other override counts through any of its `AlsoMatches` too.
+
+`Match: {}` applies to all. Validation checks ability, Super and override selectors against
+their collections and subclass selectors against the playable Manifest hashes in
+`src/core/subclasses.ts`.
+
+### Passive cooldown
+
+```text
+base     = the last matching CooldownOverride, else BaseCooldown   (activity values)
+rate     = 1 / CooldownScalars[stat]
+           + sum of FlatRegenBonus
+           + sum of ScaledRegenBonus * EnergyGainScalar[stat]
+cooldown = base * (product of Scalar) * (PvP ? PVPCooldownScalar : 1) / rate
+```
+
+`stat` is truncated and clamped to 0–100, and the result is rounded to three decimals. Super
+has no cooldown or bonus terms, so its rate is 1. `PVPCooldownScalar` is the slower passive
+recharge of standard Crucible modes (`1.25` for Grenade, Melee and Class, `1.3333` for Super).
+It is a stat field because it applies to every ability. The Prismatic part of the penalty is a
+`Scalar.pvp` on the three Prismatic subclass overrides, so callers pass the subclass hash in
+`activeOverrides`. Modes with their own recharge rules (Checkmate, Mayhem, Momentum Control) and
+Gambit are listed in the field's description, not modeled.
+
+`calculateCooldown` also returns `effectiveBase`, the base after `CooldownOverride` and `Scalar`
+but before the rate and `PVPCooldownScalar`.
+
+### Charges
+
+`ExtraCharges` adds to the maximum number of charges, which is the length of
+`ChargeBasedScaling`, or 1 without it. Charges from several overrides add up. `chargeScaling`
+returns the recharge rate per stored charge with the extra charges included; they repeat the
+last known rate.
+
+### Energy gains
+
+Chunk energy and active Super regeneration use the last replacement for the activity. Active
+Super regeneration additionally multiplies by `EnergyGainScalar` or `PVPEnergyGainScalar` at the
+same stat index. `effectiveCooldown` and `effectiveActiveRegen` can preview explicit override
+rows and accept the same selector context as a final argument.
 
 ## Movement data and calculations
 

@@ -1,6 +1,7 @@
 import { ENHANCED_STAT_DOMAIN, type StatSpec } from './types';
 import { curve } from '../fields/builders';
 import { abilitySpec, overrideSpec } from '../entities';
+import { cooldownScalarsField, pvpCooldownScalarField } from './cooldown';
 
 export const grenadeSpec: StatSpec = {
     name: 'Grenade',
@@ -8,19 +9,9 @@ export const grenadeSpec: StatSpec = {
     abilityKind: 'grenade',
     collections: { Abilities: abilitySpec, Overrides: overrideSpec },
     fields: [
-        curve('CooldownScalars', {
-            help: "Multiplier on every ability's cooldown at each stat value (0–100): 1 keeps the base cooldown, 0.5 halves it. Stat values above 100 use the value at 100. Cooldown = Base cooldown (or a matching Cooldown override) × matching override Cooldown scalars × this value. Pick an ability to see the result in the Cooldown context panel.",
-            domain: [0, 100],
-            items: { exclusiveMin: 0 },
-            firstValue: 1,
-            label: 'Cooldown scalar',
-            reciprocalLabel: 'Recharge rate (1/y)',
-            description:
-                'Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it ' +
-                'after resolving BaseCooldown, the last matching CooldownOverride, and every ' +
-                'matching Scalar for the selected activity. Evaluate active Overrides and their ' +
-                'Rules in order. All supplied Match selectors must match the loadout.',
-        }),
+        cooldownScalarsField(),
+
+        pvpCooldownScalarField(0.7, 8),
 
         curve('EnergyGainScalar', {
             help: 'How effective outside sources of Grenade energy (such as perks) are at each stat value (0–100), as a multiplier: 1 is normal. Stat values above 100 use the value at 100.',
@@ -37,7 +28,8 @@ export const grenadeSpec: StatSpec = {
             label: 'PvE Grenade damage increase (%)',
             description:
                 'Percentage increase to Grenade Ability damage in PvE at each enhanced ' +
-                'Grenade stat value. No ability-specific exceptions are currently known.',
+                'Grenade stat value. It also applies to Grapple melee attacks, on top of the ' +
+                'Melee stat bonus, except against bosses: use PVEGrappleMeleeBossDamageIncrease.',
         }),
 
         curve('PVPGrenadeDamageIncrease', {
@@ -47,7 +39,19 @@ export const grenadeSpec: StatSpec = {
             label: 'PvP Grenade damage increase (%)',
             description:
                 'Percentage increase to Grenade Ability damage in PvP at each enhanced ' +
-                'Grenade stat value. No ability-specific exceptions are currently known.',
+                'Grenade stat value. It also applies to Grapple melee attacks, on top of the ' +
+                'Melee stat bonus.',
+        }),
+
+        curve('PVEGrappleMeleeBossDamageIncrease', {
+            help: 'Extra Grapple melee damage against bosses, in %, for an enhanced Grenade stat (100–200). It replaces the PvE Grenade damage increase for those hits.',
+            domain: ENHANCED_STAT_DOMAIN,
+            items: { min: 0 },
+            label: 'Grapple melee boss damage increase (%)',
+            description:
+                'Percentage increase to Grapple melee damage against bosses in PvE at each ' +
+                'enhanced Grenade stat value. It replaces PVEGrenadeDamageIncrease for those ' +
+                'hits and adds to the Melee stat bonus.',
         }),
     ],
 };

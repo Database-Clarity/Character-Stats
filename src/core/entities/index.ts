@@ -41,11 +41,15 @@ export interface SuperAbility {
     Notes?: string;
 }
 
-/** An empty selector matches all abilities. Every supplied hash must match. */
+/** An empty selector matches all abilities. Every supplied selector must match. */
 export interface RuleMatch {
     Ability?: number;
     Subclass?: number;
     Super?: number;
+    /** `Hash` of another override in this stat that must be active. */
+    Equipped?: number;
+    /** `Hash` of another override in this stat that must not be active. */
+    NotEquipped?: number;
 }
 
 interface CooldownRule {
@@ -56,6 +60,12 @@ interface CooldownRule {
 
 export interface OverrideRule extends CooldownRule {
     ChunkEnergyOverride?: ActivityValue;
+    /** Added to the recharge rate `1 / CooldownScalars`. */
+    FlatRegenBonus?: ActivityValue;
+    /** Added to the recharge rate after multiplying by `EnergyGainScalar`. */
+    ScaledRegenBonus?: ActivityValue;
+    /** Charges added to the ability's maximum. */
+    ExtraCharges?: number;
 }
 
 export interface SuperOverrideRule extends CooldownRule {
@@ -258,15 +268,36 @@ const ruleMatchSpec: EntitySpec = {
             min: 1,
             required: false,
         }),
+        hashField('Equipped', {
+            label: 'Together with',
+            unsetLabel: 'Anything',
+            rare: true,
+            help: 'Limit this rule to loadouts that also have this other override active. Use it when the game sets its own value for the combination. Leave blank if it does not matter.',
+            description:
+                'Hash of another override in this stat that must also be active. An override is active when its Hash or one of its AlsoMatches is equipped.',
+            itemRef: 'override',
+            min: 1,
+            required: false,
+        }),
+        hashField('NotEquipped', {
+            label: 'Without',
+            unsetLabel: 'No exclusion',
+            rare: true,
+            help: 'Skip this rule in loadouts that have this other override active. Leave blank if it does not matter.',
+            description: 'Hash of another override in this stat that must not be active.',
+            itemRef: 'override',
+            min: 1,
+            required: false,
+        }),
     ],
 };
 
-function ruleSpec(name: string, effect: FieldSpec): EntitySpec {
+function ruleSpec(name: string, effects: readonly FieldSpec[]): EntitySpec {
     return {
         name,
         uniqueKey: 'Match',
         orderSensitive: true,
-        anyOf: [['CooldownOverride'], ['Scalar'], [effect.key]],
+        anyOf: [['CooldownOverride'], ['Scalar'], ...effects.map(({ key }) => [key])],
         fields: [
             objectField('Match', ruleMatchSpec, {
                 label: 'Match',
@@ -292,13 +323,12 @@ function ruleSpec(name: string, effect: FieldSpec): EntitySpec {
                 allowPvpOnly: true,
                 exclusiveMin: 0,
             }),
-            effect,
+            ...effects,
         ],
     };
 }
 
-export const overrideRuleSpec = ruleSpec(
-    'OverrideRule',
+export const overrideRuleSpec = ruleSpec('OverrideRule', [
     activityNumberField('ChunkEnergyOverride', {
         label: 'Chunk energy override',
         help: 'Replaces the ability’s chunk energy scalar. The last matching replacement wins.',
@@ -307,10 +337,42 @@ export const overrideRuleSpec = ruleSpec(
         allowPvpOnly: true,
         min: 0,
     }),
-);
+    activityNumberField('FlatRegenBonus', {
+        label: 'Flat regeneration bonus',
+        rare: true,
+        help: 'Extra passive recharge speed that stays the same at every stat value: 0.2 adds 20% of the base recharge rate. It adds to the stat’s own recharge rate instead of multiplying it, so it matters less at high stats.',
+        description:
+            'Added to the recharge rate 1 / CooldownScalars. Sum every matching bonus. The ' +
+            'cooldown is the resolved base cooldown divided by that total rate.',
+        required: false,
+        allowPvpOnly: true,
+        exclusiveMin: 0,
+    }),
+    activityNumberField('ScaledRegenBonus', {
+        label: 'Scaled regeneration bonus',
+        rare: true,
+        help: 'Extra passive recharge speed that the stat’s Energy gain scalar multiplies first: 0.5 adds 20% of the base recharge rate at stat 0 (0.5 × 0.4) and 45% at stat 100 (0.5 × 0.9).',
+        description:
+            'Multiplied by EnergyGainScalar at the stat value, then added to the recharge rate ' +
+            '1 / CooldownScalars. Sum every matching bonus.',
+        required: false,
+        allowPvpOnly: true,
+        exclusiveMin: 0,
+    }),
+    integerField('ExtraCharges', {
+        label: 'Extra charges',
+        rare: true,
+        help: 'How many charges this adds to the ability. Bonuses from several items add up.',
+        description:
+            'Charges added to the maximum, which is the length of ChargeBasedScaling, or 1 ' +
+            'without it. Sum every matching rule. While more charges are stored than ' +
+            'ChargeBasedScaling has entries, its last entry applies.',
+        required: false,
+        min: 1,
+    }),
+]);
 
-export const superOverrideRuleSpec = ruleSpec(
-    'SuperOverrideRule',
+export const superOverrideRuleSpec = ruleSpec('SuperOverrideRule', [
     activityNumberField('ActiveRegenOverride', {
         label: 'Active regeneration override',
         help: 'Replaces the Super’s active regeneration scalar. The last matching replacement wins.',
@@ -319,7 +381,7 @@ export const superOverrideRuleSpec = ruleSpec(
         allowPvpOnly: true,
         min: 0,
     }),
-);
+]);
 
 function overrideEntity(name: string, rule: EntitySpec): EntitySpec {
     return {

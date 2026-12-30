@@ -109,7 +109,7 @@ export function leafState(
     }
     if (spec.itemRef)
         return {
-            placeholder: `Any ${(spec.label ?? spec.key).toLowerCase()}`,
+            placeholder: spec.unsetLabel ?? `Any ${(spec.label ?? spec.key).toLowerCase()}`,
             clearable: false,
             note,
         };

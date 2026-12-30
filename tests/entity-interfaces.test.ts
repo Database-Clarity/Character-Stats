@@ -100,15 +100,21 @@ const movementSourceKeys = {
     Notes: true,
 } satisfies Record<keyof MovementSourceEntry, true>;
 
-const matchKeys = { Ability: true, Subclass: true, Super: true } satisfies Record<
-    keyof RuleMatch,
-    true
->;
+const matchKeys = {
+    Ability: true,
+    Subclass: true,
+    Super: true,
+    Equipped: true,
+    NotEquipped: true,
+} satisfies Record<keyof RuleMatch, true>;
 const overrideRuleKeys = {
     Match: true,
     CooldownOverride: true,
     Scalar: true,
     ChunkEnergyOverride: true,
+    FlatRegenBonus: true,
+    ScaledRegenBonus: true,
+    ExtraCharges: true,
 } satisfies Record<keyof OverrideRule, true>;
 const superOverrideRuleKeys = {
     Match: true,

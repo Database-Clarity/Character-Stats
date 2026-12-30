@@ -9,6 +9,8 @@ import {
     eligibleAbilities,
     equippableMovement,
     equippableOverrides,
+    equipMovement,
+    equipOverride,
     guardians,
     heldRequirement,
     holdWeapon,
@@ -17,7 +19,6 @@ import {
     resolveMovement,
     selectedAbility,
     sourceName,
-    toggleMovement,
     toggleWeapon,
     weaponPairing,
     weaponType,
@@ -178,12 +179,12 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
     /** Changes a source's count, equipping it first: one click, never a disabled control. */
     const setSource = (hash: number, changes: Partial<ActiveSource>) =>
         setLoadout((current) => {
-            const movement = current.movement.some((entry) => entry.hash === hash)
-                ? current.movement
-                : toggleMovement(current.movement, hash, true);
+            const equipped = current.movement.some((entry) => entry.hash === hash)
+                ? current
+                : equipMovement(current, hash, true);
             return {
-                ...current,
-                movement: movement.map((entry) =>
+                ...equipped,
+                movement: equipped.movement.map((entry) =>
                     entry.hash === hash ? { ...entry, ...changes } : entry,
                 ),
             };
@@ -309,30 +310,34 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                 No Clarity overrides for {guardian} {element} yet.
                             </small>
                         )}
-                        {overrides.map(({ stat, override }) => {
+                        {overrides.map(({ stats, override }) => {
                             const equipped = loadout.overrides.includes(override.Hash);
-                            const idle = equipped && !overrideApplies(loadout, stat, override);
-                            const ability = displayName(selectedAbility(loadout, stat).Name);
+                            const idle =
+                                equipped &&
+                                !stats.some((stat) => overrideApplies(loadout, stat, override));
+                            const abilities = stats.map((stat) =>
+                                displayName(selectedAbility(loadout, stat).Name),
+                            );
                             return (
                                 <Option
-                                    key={stat + override.Hash}
+                                    key={override.Hash}
                                     name={displayName(override.Name)}
                                     hash={override.Hash}
                                     checked={equipped}
                                     onChange={(enabled) =>
-                                        setLoadout((current) => ({
-                                            ...current,
-                                            overrides: enabled
-                                                ? [...current.overrides, override.Hash]
-                                                : current.overrides.filter(
-                                                      (hash) => hash !== override.Hash,
-                                                  ),
-                                        }))
+                                        setLoadout((current) =>
+                                            equipOverride(current, override.Hash, enabled),
+                                        )
                                     }
                                     notes={[
-                                        { text: stat },
+                                        { text: stats.join(', ') },
                                         ...(idle
-                                            ? [{ text: 'not on ' + ability, kind: 'need' as const }]
+                                            ? [
+                                                  {
+                                                      text: 'not on ' + abilities.join(', '),
+                                                      kind: 'need' as const,
+                                                  },
+                                              ]
                                             : []),
                                     ]}
                                 />
@@ -371,14 +376,9 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                     hash={source.PerkHash ?? source.Hash}
                                     checked={active !== undefined}
                                     onChange={(enabled) =>
-                                        setLoadout((current) => ({
-                                            ...current,
-                                            movement: toggleMovement(
-                                                current.movement,
-                                                source.Hash,
-                                                enabled,
-                                            ),
-                                        }))
+                                        setLoadout((current) =>
+                                            equipMovement(current, source.Hash, enabled),
+                                        )
                                     }
                                     notes={[...(item ? [{ text: item }] : []), ...status]}
                                 >

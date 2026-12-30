@@ -23,6 +23,7 @@ export function ItemEditorPane({
     saved,
     abilities,
     supers,
+    overrides,
     hash,
     manifestName,
     manifestTable,
@@ -62,6 +63,7 @@ export function ItemEditorPane({
     saved: Record<string, unknown>;
     abilities: Record<string, unknown>[];
     supers?: readonly Record<string, unknown>[] | undefined;
+    overrides?: readonly Record<string, unknown>[] | undefined;
     hash: number;
     manifestName?: string | undefined;
     manifestTable?: ManifestTable | undefined;
@@ -274,6 +276,7 @@ export function ItemEditorPane({
                                     path={`${collection}:${selected}`}
                                     abilities={abilities}
                                     supers={supers ?? []}
+                                    overrides={overrides ?? []}
                                     {...(fieldExtras ? { fieldExtras } : {})}
                                     onChange={onChange}
                                 />

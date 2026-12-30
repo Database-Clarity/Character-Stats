@@ -11,6 +11,8 @@ import {
     elements,
     eligibleAbilities,
     equippableMovement,
+    equipMovement,
+    equipOverride,
     equippableOverrides,
     equippedHashes,
     equippedWeapons,
@@ -136,7 +138,9 @@ describe('reference loadout', () => {
         expect(hunter).toMatchObject({ guardian: 'Hunter', element: 'Prismatic' });
         expect(selectedAbility(hunter, 'Class').Name).toBe("Gambler's Dodge - Prismatic");
         for (const activity of ['PVE', 'PVP'] as const) {
+            // The Prismatic penalty is a Crucible one.
             expect(names(appliedOverrides(hunter, 'Class', activity))).toEqual([
+                ...(activity === 'PVP' ? ['Prismatic Hunter - Subclass'] : []),
                 'Threaded Specter - Prismatic',
             ]);
         }
@@ -198,19 +202,49 @@ describe('reference loadout', () => {
 
     it('offers only the aspects and Exotics a class and subclass can use', () => {
         expect(overrideNames('Titan', 'Void')).toEqual([
+            'Second Chance',
+            'Armamentarium',
             'Unbreakable - Void Aspect',
             'Arbor Warden',
             'Bastion - Void Aspect',
         ]);
-        expect(overrideNames('Warlock', 'Stasis')).toEqual(['Bleak Watcher - Stasis Aspect']);
-        expect(overrideNames('Warlock', 'Void')).toEqual(['Chaos Accelerant - Void Aspect']);
-        expect(overrideNames('Hunter', 'Stasis')).toEqual(['Mask of Bakris']);
+        expect(overrideNames('Titan', 'Arc')).toEqual([
+            'Armamentarium',
+            'Touch of Thunder - Arc Aspect',
+            'Arbor Warden',
+        ]);
+        expect(overrideNames('Warlock', 'Stasis')).toEqual([
+            'Claws of Ahamkara',
+            'Eye of Another World',
+            'Bleak Watcher - Stasis Aspect',
+            'Osmiomancy Gloves',
+        ]);
+        expect(overrideNames('Warlock', 'Void')).toEqual([
+            'Claws of Ahamkara',
+            'Eye of Another World',
+            'Chaos Accelerant - Void Aspect',
+            'Nothing Manacles',
+        ]);
+        expect(overrideNames('Hunter', 'Stasis')).toEqual(['Mask of Bakris', 'The Sixth Coyote']);
         expect(overrideNames('Hunter', 'Prismatic')).toEqual([
+            'Omnioculus',
+            'Ophidia Spathe',
             'Celestial Nighthawk',
             'Mask of Bakris',
+            'Spirit of the Coyote - Exotic Class Item Perk',
+            'The Sixth Coyote',
             'Threaded Specter - Prismatic',
         ]);
-        expect(overrideNames('Warlock', 'Arc')).toEqual([]);
+        expect(overrideNames('Warlock', 'Arc')).toEqual([
+            'Claws of Ahamkara',
+            'Eye of Another World',
+        ]);
+        // One Exotic with rules in three stats is one checkbox.
+        expect(
+            equippableOverrides('Warlock', 'Arc').find(
+                ({ override }) => override.Name === 'Eye of Another World',
+            )!.stats,
+        ).toEqual(['Melee', 'Grenade', 'Class']);
         for (const guardian of guardians) {
             for (const element of elements) {
                 const offered = equippableOverrides(guardian, element);
@@ -249,6 +283,49 @@ describe('reference loadout', () => {
         expect(moved.overrides).toEqual([]);
         expect(moved.weapons).toEqual(hunter.weapons);
         expect(moved.held).toBe(hunter.held);
+    });
+
+    it('wears one Exotic armor piece across ability and movement Exotics', () => {
+        const hashOf = (name: string) =>
+            guardians
+                .flatMap((guardian) =>
+                    elements.flatMap((element) => equippableOverrides(guardian, element)),
+                )
+                .find(({ override }) => override.Name === name)!.override.Hash;
+        const wornOverrides = (loadout: Loadout) =>
+            loadout.overrides.map((hash) =>
+                ['Bastion - Void Aspect', 'Arbor Warden', 'Armamentarium'].find(
+                    (name) => hashOf(name) === hash,
+                ),
+            );
+        // Bastion is an Aspect: it stays. Arbor Warden takes over from Peacekeepers.
+        const arbor = equipOverride(voidTitan, hashOf('Arbor Warden'), true);
+        expect(wornOverrides(arbor)).toEqual(['Bastion - Void Aspect', 'Arbor Warden']);
+        expect(arbor.movement).toEqual([]);
+        const armamentarium = equipOverride(arbor, hashOf('Armamentarium'), true);
+        expect(wornOverrides(armamentarium)).toEqual(['Bastion - Void Aspect', 'Armamentarium']);
+        const peacekeepers = equipMovement(armamentarium, sourceHash('Peacekeepers'), true);
+        expect(wornOverrides(peacekeepers)).toEqual(['Bastion - Void Aspect']);
+        expect(peacekeepers.movement).toEqual([{ hash: sourceHash('Peacekeepers') }]);
+        // Turning something off, or on without being Exotic armor, leaves the rest alone.
+        const transit = sourceHash('Sublime Transit (Per Audacia 4-Piece)');
+        expect(wornOverrides(equipMovement(arbor, transit, true))).toEqual(wornOverrides(arbor));
+        expect(equipOverride(arbor, hashOf('Bastion - Void Aspect'), false).overrides).toEqual([
+            hashOf('Arbor Warden'),
+        ]);
+        // An Exotic class item is one piece that carries two perks.
+        const perks = [
+            'Spirit of Hoarfrost - Exotic Class Item Perk',
+            'Spirit of the Armamentarium - Exotic Class Item Perk',
+        ].map(hashOf);
+        const classItem = perks.reduce(
+            (loadout, hash) => equipOverride(loadout, hash, true),
+            equipOverride(prismaticTitan, hashOf('Arbor Warden'), true),
+        );
+        expect(classItem.overrides).toEqual(perks);
+        expect(equipOverride(classItem, hashOf('Arbor Warden'), true).overrides).toEqual([
+            hashOf('Arbor Warden'),
+        ]);
     });
 
     it('wears one Exotic armor piece at a time and stacks everything else', () => {

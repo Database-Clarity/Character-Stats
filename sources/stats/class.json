@@ -71,6 +71,7 @@
                 }
             ]
         },
+        "PVPCooldownScalar": 1.25,
         "EnergyGainScalar": {
             "Domain": [
                 0,
@@ -141,7 +142,7 @@
             ]
         },
         "PVEOvershieldDamageResistance": 25,
-        "PVPOvershieldDamageResistance": 50,
+        "PVPOvershieldDamageResistance": 0,
         "PVEClassAbilityDamageIncrease": {
             "Domain": [
                 100,
@@ -185,7 +186,7 @@
             ]
         }
     },
-    "Notes": "CooldownScalars (1 -> 1/2.4, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEOvershieldHP (0 -> 40), PVPOvershieldHP (0 -> 10), PVEOvershieldDamageResistance (25% vs combatants), PVEClassAbilityDamageIncrease (0 -> 65%), and PVPClassAbilityDamageIncrease (0 -> 10%) verified from live game data. PVPOvershieldDamageResistance (50% vs players, 20 eHP at 200 Class) is based on Destiny Data Compendium testing and pending independent in-game verification. Class Overshield lasts 5s on Dodge/Thruster/Phoenix Dive and 10s on Rift/Barricade. Prismatic abilities include the 0.8x PvP chunk energy scalar.",
+    "Notes": "CooldownScalars (1 -> 1/2.4, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEOvershieldHP (0 -> 40), PVPOvershieldHP (0 -> 10), PVEOvershieldDamageResistance (25% vs combatants), PVEClassAbilityDamageIncrease (0 -> 65%), and PVPClassAbilityDamageIncrease (0 -> 10%) verified from live game data. PVPOvershieldDamageResistance is 0: live game data only reduces damage from combatants, so the 10 HP PvP Overshield absorbs 10 damage. Destiny Data Compendium lists 50% (20 effective HP). Class Overshield lasts 5s on Dodge/Thruster/Phoenix Dive and 10s on Rift/Barricade. Prismatic abilities include the 0.8x PvP chunk energy scalar.",
     "Abilities": [
         {
             "Hash": 3636300852,
@@ -626,7 +627,8 @@
             "Rules": [
                 {
                     "Match": {
-                        "Ability": 2868073563
+                        "Ability": 2868073563,
+                        "NotEquipped": 523456396
                     },
                     "CooldownOverride": {
                         "pve": 79.7
@@ -637,7 +639,7 @@
                     }
                 }
             ],
-            "Notes": "Thruster recharges at 0.654x speed (52.1s to 79.7s) with a 0.8x chunk scalar while the Aspect is equipped. Barricades are unaffected. Confirmed from live game data. Keep this entry before Arbor Warden, whose 70s Thruster cooldown takes priority."
+            "Notes": "Thruster recharges at 0.654x speed (52.1s to 79.7s) with a 0.8x chunk scalar while the Aspect is equipped. Barricades are unaffected. With Arbor Warden, its 70s Thruster cooldown and Thruster's own 1x chunk scalar apply instead. Confirmed from live game data."
         },
         {
             "Hash": 523456396,
@@ -651,96 +653,96 @@
                     "Match": {
                         "Ability": 489583096
                     },
-                    "Scalar": {
-                        "pve": 0.6910167818
+                    "CooldownOverride": {
+                        "pve": 70
                     }
                 },
                 {
                     "Match": {
                         "Ability": 2868073561
                     },
-                    "Scalar": {
-                        "pve": 0.6910167818
+                    "CooldownOverride": {
+                        "pve": 70
                     }
                 },
                 {
                     "Match": {
                         "Ability": 2495523340
                     },
-                    "Scalar": {
-                        "pve": 0.6910167818
+                    "CooldownOverride": {
+                        "pve": 70
                     }
                 },
                 {
                     "Match": {
                         "Ability": 3260056808
                     },
-                    "Scalar": {
-                        "pve": 0.6910167818
+                    "CooldownOverride": {
+                        "pve": 70
                     }
                 },
                 {
                     "Match": {
                         "Ability": 2087010645
                     },
-                    "Scalar": {
-                        "pve": 0.6910167818
+                    "CooldownOverride": {
+                        "pve": 70
                     }
                 },
                 {
                     "Match": {
                         "Ability": 2722641740
                     },
-                    "Scalar": {
-                        "pve": 0.6910167818
+                    "CooldownOverride": {
+                        "pve": 70
                     }
                 },
                 {
                     "Match": {
                         "Ability": 489583097
                     },
-                    "Scalar": {
-                        "pve": 0.6896551724
+                    "CooldownOverride": {
+                        "pve": 38.1
                     }
                 },
                 {
                     "Match": {
                         "Ability": 2868073560
                     },
-                    "Scalar": {
-                        "pve": 0.6896551724
+                    "CooldownOverride": {
+                        "pve": 38.1
                     }
                 },
                 {
                     "Match": {
                         "Ability": 2495523341
                     },
-                    "Scalar": {
-                        "pve": 0.6896551724
+                    "CooldownOverride": {
+                        "pve": 38.1
                     }
                 },
                 {
                     "Match": {
                         "Ability": 3260056809
                     },
-                    "Scalar": {
-                        "pve": 0.6896551724
+                    "CooldownOverride": {
+                        "pve": 38.1
                     }
                 },
                 {
                     "Match": {
                         "Ability": 2087010644
                     },
-                    "Scalar": {
-                        "pve": 0.6896551724
+                    "CooldownOverride": {
+                        "pve": 38.1
                     }
                 },
                 {
                     "Match": {
                         "Ability": 2722641741
                     },
-                    "Scalar": {
-                        "pve": 0.6896551724
+                    "CooldownOverride": {
+                        "pve": 38.1
                     }
                 },
                 {
@@ -760,7 +762,7 @@
                     }
                 }
             ],
-            "Notes": "Towering Barricade 70s, Rally Barricade 38s (70s / 1.84), and Thruster 70s confirmed from live game data. Known limit: with Bastion in PvP the game uses 100s Towering and 80s Rally, while the stacked multipliers give 98.6s and 74.5s. Drengr's Lash is listed first so that Thruster stays at 70s with both equipped."
+            "Notes": "Towering Barricade and Thruster 70s, Rally Barricade 38.1s, in PvE and PvP. Confirmed from live game data. The combination with Bastion has its own rules in the Bastion entry."
         },
         {
             "Hash": 1602994569,
@@ -768,7 +770,20 @@
             "Rules": [
                 {
                     "Match": {
-                        "Ability": 2722641741
+                        "Ability": 2722641740,
+                        "NotEquipped": 523456396
+                    },
+                    "Scalar": {
+                        "pvp": 1.4084507042
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.5
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2722641741,
+                        "NotEquipped": 523456396
                     },
                     "Scalar": {
                         "pvp": 1.9600725953
@@ -779,17 +794,27 @@
                 },
                 {
                     "Match": {
-                        "Ability": 2722641740
+                        "Ability": 2722641740,
+                        "Equipped": 523456396
                     },
-                    "Scalar": {
-                        "pvp": 1.4084507042
+                    "CooldownOverride": {
+                        "pve": 100
                     },
                     "ChunkEnergyOverride": {
                         "pve": 0.5
                     }
+                },
+                {
+                    "Match": {
+                        "Ability": 2722641741,
+                        "Equipped": 523456396
+                    },
+                    "CooldownOverride": {
+                        "pve": 80.1
+                    }
                 }
             ],
-            "Notes": "PvP-only cooldown penalty of 1.4085x for Towering Barricade (142.7s) and 1.9601x for Rally Barricade (108.0s) before Crucible mode scaling, with a 0.5x chunk scalar for Rally. Confirmed from live game data. The 100s and 80s listed in Destiny Data Compendium are the values with Arbor Warden equipped."
+            "Notes": "Alone, Bastion only slows recharge in PvP: 142.7s Towering and 108.0s Rally Barricade before the Crucible multiplier, with a 0.5x chunk scalar for both. With Arbor Warden the game uses 100s Towering and 80.1s Rally in PvE and PvP, and Rally keeps its 1x chunk scalar. Confirmed from live game data. Community reports of 70s and 38s in PvE with both equipped do not match it. Keep this entry after Arbor Warden so that its combined cooldowns apply last."
         },
         {
             "Hash": 3066103997,
@@ -819,6 +844,24 @@
                 }
             ],
             "Notes": "Added in Update 9.7.0 (Monument of Triumph). Overrides Solar Gambler's and Acrobat's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x)."
+        },
+        {
+            "Hash": 925466717,
+            "Name": "Eye of Another World",
+            "AlsoMatches": [
+                2523259392,
+                3381022970,
+                3927963100
+            ],
+            "Rules": [
+                {
+                    "Match": {},
+                    "ScaledRegenBonus": {
+                        "pve": 0.5
+                    }
+                }
+            ],
+            "Notes": "+0.5 to the Class recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The 0.5 bonus is confirmed from live game data. The scaling follows Bungie's 9.0.0.1 notes, which scale passive regeneration bonuses from other sources with the stat, and the community cooldown sheet."
         },
         {
             "Hash": 4165710258,
@@ -992,6 +1035,45 @@
             "Notes": "Requires an Arc or Stasis Super. Overrides Gambler's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x); does not replace Acrobat's Dodge. Passive regen pauses during the 11s Light Shift buff."
         },
         {
+            "Hash": 4282591831,
+            "Name": "Prismatic Hunter - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.25
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Class ability recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+        },
+        {
+            "Hash": 1616346845,
+            "Name": "Prismatic Titan - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.25
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Class ability recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+        },
+        {
+            "Hash": 3893112950,
+            "Name": "Prismatic Warlock - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.25
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Class ability recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+        },
+        {
             "Hash": 3573490508,
             "Name": "Spirit of Hoarfrost - Exotic Class Item Perk",
             "Rules": [
@@ -1018,6 +1100,33 @@
                 }
             ],
             "Notes": "Same barricade replacement as Hoarfrost-Z on Prismatic (101.3s cooldown, 1.0x chunk scalar), without the Stasis Super requirement."
+        },
+        {
+            "Hash": 3751917990,
+            "Name": "Spirit of the Coyote - Exotic Class Item Perk",
+            "Rules": [
+                {
+                    "Match": {},
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra charge for every Prismatic Hunter dodge. Confirmed from live game data and the Bungie Manifest description."
+        },
+        {
+            "Hash": 1168370782,
+            "Name": "The Sixth Coyote",
+            "AlsoMatches": [
+                4070560771,
+                1474735277,
+                2192678015
+            ],
+            "Rules": [
+                {
+                    "Match": {},
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra charge for every Hunter dodge. Confirmed from live game data and the Bungie Manifest description."
         },
         {
             "Hash": 4249729125,

@@ -31,20 +31,23 @@ const named = (items: readonly Record<string, unknown>[]): SelectorOption[] =>
     );
 
 /**
- * The closed set of values a selector may hold, from its `itemRef`: abilities registered in this
- * stat, registered Supers, or the fixed playable subclasses. `undefined` means the selector is
- * open-ended and searches the Manifest instead.
+ * The closed set of values a selector may hold, from its `itemRef`: abilities or other
+ * overrides registered in this stat, registered Supers, or the fixed playable subclasses.
+ * `undefined` means the selector is open-ended and searches the Manifest instead.
  */
 export function selectorOptions(
     field: Pick<FieldSpec, 'itemRef'>,
     abilities: readonly Record<string, unknown>[],
     supers: readonly Record<string, unknown>[],
+    overrides: readonly Record<string, unknown>[] = [],
 ): readonly SelectorOption[] | undefined {
     switch (field.itemRef) {
         case 'ability':
             return named(abilities);
         case 'super':
             return named(supers);
+        case 'override':
+            return named(overrides);
         case 'subclass':
             return subclassOptions;
         default:

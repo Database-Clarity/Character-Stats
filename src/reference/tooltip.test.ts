@@ -11,6 +11,7 @@ import {
 import type { Ability, SuperAbility } from '../core/entities';
 import { cleanNumber, formatDecimal, formatMovementSpeed, trimDecimal } from '../core/format';
 import { resolveLocale } from '../core/locale';
+import { subclassHashes } from '../core/subclasses';
 import { abilities, abilityStats, fieldValue, locale, movement, statIds, stats } from './data';
 import { guardianIcons, iconFor } from './icons';
 import {
@@ -18,6 +19,7 @@ import {
     configureLoadout,
     displayName,
     eligibleAbilities,
+    equipOverride,
     equippableOverrides,
     holdWeapon,
     loadoutOptions,
@@ -30,7 +32,7 @@ import {
 } from './loadout';
 import {
     buildTooltip,
-    durationCaveat,
+    durationNote,
     formatTime,
     mobilityMods,
     neighborColumns,
@@ -239,7 +241,6 @@ describe('PvE and PvP together', () => {
     });
 
     it('shows the cooldown from the core calculator for each activity, in every column', () => {
-        const seen = { single: 0, split: 0 };
         for (const { loadout } of presets) {
             for (const stat of ['Melee', 'Grenade', 'Class'] as const) {
                 const model = buildTooltip(loadout, stat);
@@ -257,10 +258,14 @@ describe('PvE and PvP together', () => {
                     }),
                 );
                 const [pve, pvp] = expected as [(typeof expected)[0], (typeof expected)[0]];
-                const split = pve.some((cell, index) => cell?.text !== pvp[index]?.text);
-                const found = findRows(model, 'Passive Cooldown');
-                expect(found, stat).toHaveLength(split ? 2 : 1);
-                seen[split ? 'split' : 'single']++;
+                // Standard Crucible modes slow every ability, so the two always differ.
+                expect(pve.every((cell, index) => cell?.text !== pvp[index]?.text || !cell)).toBe(
+                    true,
+                );
+                expect(findRows(model, 'Passive Cooldown'), stat).toHaveLength(2);
+                expect(findRow(model, 'Passive Cooldown', 'PVP').hint).toBe(
+                    '×0.8 recharge in Crucible',
+                );
                 activities.forEach((activity, which) => {
                     const cells = findRow(model, 'Passive Cooldown', activity).cells;
                     expected[which]!.forEach((cell, index) => {
@@ -270,12 +275,6 @@ describe('PvE and PvP together', () => {
                 });
             }
         }
-        expect(seen.split).toBeGreaterThan(0);
-        expect(seen.single).toBeGreaterThan(0);
-        // Acrobat's Dodge has its own PvP cooldown; Bastion lengthens the barricade in PvP alone.
-        expect(findRows(buildTooltip(solarHunter, 'Class'), 'Passive Cooldown')).toHaveLength(2);
-        expect(findRows(buildTooltip(voidTitan, 'Class'), 'Passive Cooldown')).toHaveLength(2);
-        expect(findRows(buildTooltip(warlock, 'Melee'), 'Passive Cooldown')).toHaveLength(1);
     });
 
     it('shows Hunter Mobility as 70 in PvE and 40 in PvP, and splits only what differs', () => {
@@ -550,6 +549,14 @@ describe('Health tooltip', () => {
     });
 });
 
+/** The Prismatic subclass override wherever nothing but the Crucible penalty applies. */
+const prismaticPenalty = {
+    kind: 'mod' as const,
+    label: 'Prismatic Hunter subclass',
+    items: [{ name: 'Prismatic Hunter subclass', icon: iconFor(subclassHashes.Hunter.Prismatic) }],
+    effects: [{ text: 'cooldown ×1.25 (+25%)', tag: 'PvP' as const }],
+};
+
 describe('ability tooltips', () => {
     it('lists each applied override with its icon, what it changes, and where', () => {
         expect(mods(buildTooltip(warlock, 'Grenade'))).toEqual([
@@ -566,7 +573,11 @@ describe('ability tooltips', () => {
         const [subclass] = mods(buildTooltip(prismaticTitan, 'Melee'));
         expect(subclass).toMatchObject({
             label: 'Prismatic Titan subclass',
-            effects: [{ text: 'cooldown ×1.429 (+42.9%)' }],
+            // The Frenzied Blade penalty in both activities, and the Crucible one on top in PvP.
+            effects: [
+                { text: 'cooldown ×1.429 (+42.9%)', tag: 'PvE' },
+                { text: 'cooldown ×1.786 (+78.6%)', tag: 'PvP' },
+            ],
         });
         expect(subclass!.items[0]!.icon).toBeDefined();
         // Bastion lengthens Barricade cooldowns only in PvP. Its chunk override matches Towering
@@ -605,10 +616,50 @@ describe('ability tooltips', () => {
         // Threaded Specter penalizes Gambler's and Marksman's Dodge, not Acrobat's.
         expect(
             mods(buildTooltip(withAbility(hunter, 'Class', "Acrobat's Dodge"), 'Class')),
-        ).toEqual([]);
+        ).toEqual([prismaticPenalty]);
         expect(
             mods(buildTooltip(hunter, 'Class')).map(({ label, effects }) => [label, effects]),
-        ).toEqual([['Threaded Specter', [{ text: 'cooldown ×1.667 (+66.7%)' }]]]);
+        ).toEqual([
+            [prismaticPenalty.label, prismaticPenalty.effects],
+            ['Threaded Specter', [{ text: 'cooldown ×1.667 (+66.7%)' }]],
+        ]);
+    });
+
+    it('explains regeneration bonuses, extra charges, and combined rules', () => {
+        const equip = (loadout: Loadout, ...hashes: number[]) =>
+            hashes.reduce((next, hash) => equipOverride(next, hash, true), loadout);
+        const hashOf = (name: string) =>
+            abilityStats
+                .flatMap((stat) => stats[stat].source.Overrides ?? [])
+                .find(({ Name }) => Name === name)!.Hash;
+        const effects = (loadout: Loadout, stat: 'Melee' | 'Grenade' | 'Class', label: string) =>
+            mods(buildTooltip(loadout, stat)).find((mod) => mod.label === label)?.effects;
+
+        const starfire = equip(warlock, hashOf('Starfire Protocol'));
+        expect(effects(starfire, 'Grenade', 'Starfire Protocol')).toEqual([
+            { text: 'max charges +1' },
+            { text: '+20% base recharge rate' },
+        ]);
+        expect(findRow(buildTooltip(starfire, 'Grenade'), 'Passive Cooldown').hint).toBe(
+            'each of 2 charges',
+        );
+        // One Exotic with rules in three stats.
+        const eye = equip(warlock, hashOf('Eye of Another World'));
+        for (const stat of ['Melee', 'Grenade', 'Class'] as const)
+            expect(effects(eye, stat, 'Eye of Another World')).toEqual([
+                { text: '+50% base recharge rate × energy gain' },
+            ]);
+        // A fourth Frenzied Blade charge recharges like the third.
+        const wishful = buildTooltip(equip(prismaticTitan, hashOf('Wishful Ignorance')), 'Melee');
+        expect(findRow(wishful, '3 charges stored').cells.map((cell) => cell?.text)).toEqual(
+            findRow(wishful, '2 charges stored').cells.map((cell) => cell?.text),
+        );
+        expect(wishful.summary.join(' ')).toContain('With 0|1|2|3 stored charges');
+        // Bastion and Arbor Warden together replace what either does alone, in both activities.
+        const combined = equip(voidTitan, hashOf('Arbor Warden'));
+        expect(effects(combined, 'Class', 'Bastion')).toEqual([
+            { text: 'base cooldown 1:10 → 1:40' },
+        ]);
     });
 
     it('multiplies chunk energy by the stat energy gain and adds a row per faster charge', () => {
@@ -655,9 +706,11 @@ describe('ability tooltips', () => {
         const ability = selectedAbility(hunter, 'Super') as SuperAbility;
         const model = buildTooltip(hunter, 'Super');
         for (const activity of activities) {
+            // Crucible recharges a Prismatic Super at 0.75 × 0.95 speed.
+            const rate = activity === 'PVP' ? 0.75 * 0.95 : 1;
             expect(cellTexts(findRow(model, 'Passive Cooldown', activity))).toEqual([
                 undefined,
-                formatTime(activityValue(ability.BaseCooldown, activity)),
+                formatTime(activityValue(ability.BaseCooldown, activity) / rate),
                 undefined,
             ]);
             const regen = findRow(model, 'Active Super Regen', activity);
@@ -683,7 +736,12 @@ describe('ability tooltips', () => {
         const nighthawk = equippableOverrides('Hunter', 'Prismatic').find(
             ({ override }) => override.Name === 'Celestial Nighthawk',
         )!.override.Hash;
+        expect(findRow(model, 'Passive Cooldown', 'PVP').hint).toBe('×0.75 recharge in Crucible');
         expect(mods(model)).toEqual([
+            {
+                ...prismaticPenalty,
+                effects: [{ text: 'cooldown ×1.053 (+5.3%)', tag: 'PvP' }],
+            },
             {
                 kind: 'mod',
                 label: 'Celestial Nighthawk',
@@ -699,7 +757,7 @@ describe('ability tooltips', () => {
         expect(findRow(model, 'External Energy Gain').hint).toBe('Orbs & perks');
     });
 
-    it('adds enhanced duration and its caveat only for timed Supers', () => {
+    it('adds enhanced duration and its note only for timed Supers', () => {
         for (const loadout of [warlock, voidTitan]) {
             const model = buildTooltip(loadout, 'Super');
             const ability = selectedAbility(loadout, 'Super') as SuperAbility;
@@ -713,18 +771,18 @@ describe('ability tooltips', () => {
                 text: formatDecimal(duration, 1) + 's',
                 tone: 'gold',
             });
-            expect(model.lines.at(-1)).toEqual({ kind: 'note', text: durationCaveat(ability) });
-            expect(durationCaveat(ability)).toContain('is unconfirmed');
+            expect(model.lines.at(-1)).toEqual({ kind: 'note', text: durationNote(ability) });
+            expect(durationNote(ability)).toBe('This is in addition to the Super damage increase.');
         }
         const untimed = buildTooltip(withPoints(hunter, { Super: 150 }), 'Super');
         expect(labels(untimed)).not.toContain('Super Duration');
         expect(untimed.lines.some(({ kind }) => kind === 'note')).toBe(false);
         for (const ability of abilities.Super) {
-            expect(durationCaveat(ability) ?? '', ability.Name).not.toMatch(/\{\{/);
+            expect(durationNote(ability) ?? '', ability.Name).not.toMatch(/\{\{/);
         }
     });
 
-    it('shows the overshield with its damage resistance, and the Grapple boss-melee cap', () => {
+    it('shows the overshield with its damage resistance, and the Grapple boss-melee bonus', () => {
         const model = buildTooltip(prismaticTitan, 'Class');
         const points = prismaticTitan.points.Class;
         expect(findRow(model, 'Class Cast Overshield', 'PVE')).toMatchObject({
@@ -737,7 +795,7 @@ describe('ability tooltips', () => {
         });
         expect(findRow(model, 'Class Cast Overshield', 'PVP')).toMatchObject({
             tag: 'PvP',
-            hint: '50% DR',
+            hint: '0% DR',
             continued: true,
         });
         expect(current(model, 'Class Cast Overshield', 'PVP').text).toBe(
@@ -751,15 +809,21 @@ describe('ability tooltips', () => {
         const grapple = buildTooltip(withPoints(hunter, { Grenade: 100 }), 'Grenade');
         expect(findRow(grapple, 'Grapple Melee vs Bosses')).toMatchObject({
             tag: 'PvE',
-            layout: 'wide',
-            cells: [{ text: 'up to +32.5%', tone: 'off' }],
         });
-        expect(
-            findRow(
-                buildTooltip(withPoints(hunter, { Grenade: 150 }), 'Grenade'),
-                'Grapple Melee vs Bosses',
-            ).cells[0]!.tone,
-        ).toBe('gold');
+        expect(current(grapple, 'Grapple Melee vs Bosses')).toMatchObject({
+            text: '+0.0%',
+            tone: 'off',
+        });
+        for (const [points, text] of [
+            [150, '+16.3%'],
+            [200, '+32.5%'],
+        ] as const)
+            expect(
+                current(
+                    buildTooltip(withPoints(hunter, { Grenade: points }), 'Grenade'),
+                    'Grapple Melee vs Bosses',
+                ),
+            ).toMatchObject({ text, tone: 'gold' });
         expect(labels(buildTooltip(warlock, 'Grenade'))).not.toContain('Grapple Melee vs Bosses');
     });
 });
@@ -1056,31 +1120,27 @@ describe('summary text', () => {
         expect(model.summary.join(' ')).toContain('Your Shields have 130 HP');
     });
 
-    it('names both cooldowns when PvE and PvP differ, and one when they agree', () => {
-        const melee = buildTooltip(warlock, 'Melee');
-        const seconds = (loadout: Loadout, stat: 'Melee' | 'Class', activity: ActivityMode) =>
-            trimDecimal(
-                loadoutCooldown(
-                    stats[stat].source,
-                    selectedAbility(loadout, stat),
-                    loadout.points[stat],
-                    loadoutOptions(loadout, activity),
-                ).cooldown,
-                1,
+    it('names the PvE and the PvP cooldown', () => {
+        for (const [loadout, stat] of [
+            [warlock, 'Melee'],
+            [voidTitan, 'Class'],
+        ] as const) {
+            const [pve, pvp] = activities.map((activity) =>
+                trimDecimal(
+                    loadoutCooldown(
+                        stats[stat].source,
+                        selectedAbility(loadout, stat),
+                        loadout.points[stat],
+                        loadoutOptions(loadout, activity),
+                    ).cooldown,
+                    1,
+                ),
             );
-        expect(melee.summary[0]).toContain(
-            'has a ' + seconds(warlock, 'Melee', 'PVE') + 's passive cooldown',
-        );
-        expect(melee.summary[0]).not.toMatch(/PvE|PvP/);
-        const barricade = buildTooltip(voidTitan, 'Class');
-        expect(barricade.summary[0]).toContain(
-            'has a ' +
-                seconds(voidTitan, 'Class', 'PVE') +
-                's (PvE) / ' +
-                seconds(voidTitan, 'Class', 'PVP') +
-                's (PvP) passive cooldown',
-        );
-        expect(seconds(voidTitan, 'Class', 'PVE')).not.toBe(seconds(voidTitan, 'Class', 'PVP'));
+            expect(pve).not.toBe(pvp);
+            expect(buildTooltip(loadout, stat).summary[0]).toContain(
+                'has a ' + pve + 's (PvE) / ' + pvp + 's (PvP) passive cooldown',
+            );
+        }
     });
 
     it('adds the charge text only when stored charges change the recharge rate', () => {

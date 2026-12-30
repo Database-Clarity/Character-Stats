@@ -1,10 +1,12 @@
 import {
     activityValue,
     calculateChunkEnergy,
+    chargeScaling,
     effectiveSuperDuration,
     loadoutActiveRegen,
     loadoutCooldown,
     matchesRule,
+    overrideHashes,
     movementJumpHeight,
     movementSpeed,
     type ActivityMode,
@@ -589,6 +591,7 @@ type AbilityStat = 'Melee' | 'Grenade' | 'Super' | 'Class';
 
 interface OverrideEffect {
     override: Override | SuperOverride;
+    /** Changes to the passive cooldown and to how many charges it refills. */
     cooldown: string[];
     chunk: string[];
     regen: string[];
@@ -609,6 +612,7 @@ function overrideEffects(
     phrases?: Readonly<Record<string, string>>,
 ): { effects: OverrideEffect[]; regen: number } {
     const context = ruleContext(loadout);
+    const active = overrideHashes(equippedOverrides(loadout, stat));
     let base = activityValue(ability.BaseCooldown, activity);
     let chunk =
         'ChunkEnergyScalar' in ability ? activityValue(ability.ChunkEnergyScalar, activity) : 0;
@@ -623,8 +627,9 @@ function overrideEffects(
             regenRule: false,
         };
         let scale = 1;
+        const extras: string[] = [];
         for (const rule of override.Rules) {
-            if (!matchesRule(rule.Match, ability, context)) continue;
+            if (!matchesRule(rule.Match, ability, context, active)) continue;
             const replacement = activityValue(rule.CooldownOverride, activity);
             if (replacement !== undefined && replacement !== base) {
                 effect.cooldown = [
@@ -637,6 +642,24 @@ function overrideEffects(
                 base = replacement;
             }
             scale *= activityValue(rule.Scalar, activity) ?? 1;
+            if ('ExtraCharges' in rule && rule.ExtraCharges)
+                extras.push(
+                    formatPhrase('mod.extraCharges', { count: rule.ExtraCharges }, phrases),
+                );
+            const flat =
+                'FlatRegenBonus' in rule ? activityValue(rule.FlatRegenBonus, activity) : undefined;
+            if (flat)
+                extras.push(
+                    formatPhrase('mod.flatRegenBonus', { pct: trim(flat * 100, 1) }, phrases),
+                );
+            const scaled =
+                'ScaledRegenBonus' in rule
+                    ? activityValue(rule.ScaledRegenBonus, activity)
+                    : undefined;
+            if (scaled)
+                extras.push(
+                    formatPhrase('mod.scaledRegenBonus', { pct: trim(scaled * 100, 1) }, phrases),
+                );
             const chunkOverride =
                 'ChunkEnergyOverride' in rule
                     ? activityValue(rule.ChunkEnergyOverride, activity)
@@ -672,6 +695,7 @@ function overrideEffects(
                 ),
             );
         }
+        effect.cooldown.push(...extras);
         return effect;
     });
     // The last replacement wins, as in the core, so `regen` is now the effective base.
@@ -737,20 +761,25 @@ const resolveText = (
         ? localeOverrides[id]
         : resolveLocale(sourceLocale, id);
 
-// The Grenade locale text holds the only published figure for Grapple's boss-melee bonus.
-const grappleCapFrom = (
-    localeOverrides?: Readonly<Record<string, string>>,
-    sourceLocale: LocaleData = locale,
-) =>
-    /Grapple melee caps at (\+?[\d.]+%)/.exec(
-        resolveText('Grenade.EnhancedStatTooltip', localeOverrides, sourceLocale) ?? '',
-    )?.[1];
-
 const damageRows = {
     Melee: ['Melee Damage Bonus', 'MeleeDamageIncrease'],
     Grenade: ['Grenade Damage Bonus', 'GrenadeDamageIncrease'],
     Class: ['Class Ability Damage Bonus', 'ClassAbilityDamageIncrease'],
 } as const;
+
+/** How much slower standard Crucible modes recharge this stat's abilities. */
+const crucibleDetail = (
+    stat: AbilityStat,
+    activity: ActivityMode,
+    phrases?: Readonly<Record<string, string>>,
+): { detail?: string } => {
+    const scalar = fieldValue(stat, 'PVPCooldownScalar', 0);
+    return activity === 'PVE' || scalar === 1
+        ? {}
+        : {
+              detail: formatPhrase('hint.crucibleRecharge', { rate: trim(1 / scalar, 3) }, phrases),
+          };
+};
 
 const chargesStored = (count: number) => count + (count === 1 ? ' charge' : ' charges') + ' stored';
 
@@ -778,7 +807,7 @@ function abilityLines(
             activity,
             ruleContext(loadout),
         );
-    const charges = ability.ChargeBasedScaling ?? [];
+    const charges = chargeScaling(ability, equippedOverrides(loadout, stat), ruleContext(loadout));
     // Charges that recharge at one rate change nothing per stored charge, so the hint covers them.
     const scaling = chargesScale(charges);
     const cooldownHint =
@@ -798,6 +827,7 @@ function abilityLines(
                     cooldown(activity),
                     fmtFor(stat, 'Passive Cooldown', time, config),
                 ),
+                ...crucibleDetail(stat, activity, phrases),
             }),
             { strong: true, ...(cooldownHint ? { hint: cooldownHint } : {}) },
         ),
@@ -874,6 +904,7 @@ function abilityLines(
                     ),
                     enhancedTone(),
                 ),
+                // Named even at 0%: a PvP row without a hint reads as "same as PvE".
                 detail: formatPhrase(
                     'hint.overshieldDr',
                     { dr: trim(fieldValue(stat, activity + 'OvershieldDamageResistance', 0), 2) },
@@ -897,22 +928,28 @@ function abilityLines(
             ),
         })),
     );
-    const grappleCap =
-        stat === 'Grenade'
-            ? grappleCapFrom(config?.localeOverrides, config?.baseLocale)
-            : undefined;
-    if (stat === 'Grenade' && grappleCap && displayName(ability.Name) === 'Grapple') {
+    if (stat === 'Grenade' && displayName(ability.Name) === 'Grapple')
         lines.push(
             row(
                 'Grapple Melee vs Bosses',
-                wideCell(
-                    formatPhrase('value.grappleBossCap', { cap: grappleCap }, phrases),
-                    enhancedTone()(points),
+                statCells(
+                    columns,
+                    field(stat, 'PVEGrappleMeleeBossDamageIncrease'),
+                    fmtFor(
+                        stat,
+                        'Grapple Melee vs Bosses',
+                        {
+                            unit: 'percent',
+                            sign: '+',
+                            field: 'Grenade.PVEGrappleMeleeBossDamageIncrease',
+                        },
+                        config,
+                    ),
+                    enhancedTone(),
                 ),
-                { layout: 'wide', tag: 'PvE' },
+                { tag: 'PvE' },
             ),
         );
-    }
     return lines;
 }
 
@@ -940,6 +977,7 @@ function superLines(
                         .cooldown,
                     fmtFor('Super', 'Passive Cooldown', time, config),
                 ),
+                ...crucibleDetail('Super', activity, phrases),
             }),
             { strong: true, hint: 'not affected by Super stat' },
         ),
@@ -1050,21 +1088,21 @@ function superLines(
                 },
             ),
         );
-        const caveat = durationCaveat(ability, config?.localeOverrides, config?.baseLocale);
-        if (caveat) lines.push({ kind: 'note', text: caveat });
+        const note = durationNote(ability, config?.localeOverrides, config?.baseLocale);
+        if (note) lines.push({ kind: 'note', text: note });
     }
     return lines;
 }
 
 /** Everything after the templated first sentence of a timed Super's duration text. */
-export function durationCaveat(
+export function durationNote(
     ability: SuperAbility,
     localeOverrides?: Readonly<Record<string, string>>,
     sourceLocale: LocaleData = locale,
 ): string | undefined {
     const text = resolveText(ability.EnhancedDurationTooltip ?? '', localeOverrides, sourceLocale);
-    const caveat = text?.split('. ').slice(1).join('. ');
-    return caveat && !caveat.includes('{{') ? caveat : undefined;
+    const note = text?.split('. ').slice(1).join('. ');
+    return note && !note.includes('{{') ? note : undefined;
 }
 
 function weaponsLines(
@@ -1549,7 +1587,10 @@ function summaryEntriesForStat(
         const context: Record<string, string | number> = {
             AbilityName: displayName(ability.Name),
         };
-        const charges = ('ChargeBasedScaling' in ability && ability.ChargeBasedScaling) || [];
+        const charges =
+            'ChunkEnergyScalar' in ability
+                ? chargeScaling(ability, equippedOverrides(loadout, stat), ruleContext(loadout))
+                : [];
         if (chargesScale(charges)) {
             const template = resolveText('ChargeBasedScaling', localeOverrides, sourceLocale);
             if (template !== undefined) {

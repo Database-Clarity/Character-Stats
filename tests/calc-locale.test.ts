@@ -3,6 +3,7 @@ import {
     calculateCooldown,
     calculateChunkEnergy,
     calculateActiveRegen,
+    chargeScaling,
     effectiveActiveRegen,
     effectiveCooldown,
     loadoutActiveRegen,
@@ -12,8 +13,10 @@ import {
     validatePlaceholders,
     renderTooltip,
     resolveLocale,
+    roundValue,
     statRegistry,
     FORMATTING_TOKENS,
+    type Ability,
     type Curve,
     type Override,
     type SuperAbility,
@@ -22,6 +25,8 @@ import {
 import { fixture } from './fixtures';
 import superData from '../sources/stats/super.json';
 import classData from '../sources/stats/class.json';
+import grenadeData from '../sources/stats/grenade.json';
+import meleeData from '../sources/stats/melee.json';
 import type { StatSource } from '../src/core';
 const curve: Curve = { Values: Array.from({ length: 101 }, (_, x) => 1 - x / 200) };
 const findSuper = (source: StatSource, hash?: number): SuperAbility =>
@@ -29,6 +34,21 @@ const findSuper = (source: StatSource, hash?: number): SuperAbility =>
         (entry): entry is SuperAbility =>
             'ActiveRegenScalar' in entry && (hash === undefined || entry.Hash === hash),
     )!;
+const classSource = classData as unknown as StatSource;
+const grenadeSource = grenadeData as unknown as StatSource;
+const meleeSource = meleeData as unknown as StatSource;
+const ARBOR_WARDEN = 523456396;
+const BASTION = 1602994569;
+const byHash = (source: StatSource, hash: number) =>
+    source.Abilities!.find(({ Hash }) => Hash === hash) as Ability;
+/** Chunk energy with these item hashes equipped. */
+const chunkEnergy = (source: StatSource, target: Ability, hashes: readonly number[]) =>
+    calculateChunkEnergy(
+        target,
+        source.Overrides!.filter(({ Hash, AlsoMatches }) =>
+            [Hash, ...(AlsoMatches ?? [])].some((hash) => hashes.includes(hash)),
+        ),
+    );
 const ability = { Hash: 1, Name: 'A', BaseCooldown: { pve: 100 }, ChunkEnergyScalar: { pve: 0.5 } };
 describe('context calculations', () => {
     it('clamps above 100 and applies replacement before stacked scalars', () => {
@@ -198,7 +218,13 @@ describe('context calculations', () => {
                             activity,
                             ...context,
                         }),
-                    ).toMatchObject({ cooldown, appliedOverrides: [item] });
+                    ).toMatchObject({
+                        cooldown:
+                            activity === 'PVP'
+                                ? roundValue(cooldown * Number(source.Fields.PVPCooldownScalar), 3)
+                                : cooldown,
+                        appliedOverrides: [item],
+                    });
                 }
             }
             if (superHash !== undefined) {
@@ -242,28 +268,138 @@ describe('context calculations', () => {
             }
         },
     );
-    it("keeps Thruster at the Arbor Warden cooldown when Drengr's Lash is also equipped", () => {
-        const source = classData as unknown as StatSource;
-        const thruster = source.Abilities!.find(({ Hash }) => Hash === 2868073563)!;
+    it("keeps Thruster at the Arbor Warden values when Drengr's Lash is also equipped", () => {
+        const thruster = byHash(classSource, 2868073563);
         const drengrsLash = 1262901525;
-        const arborWarden = 523456396;
-        const cooldown = (activeOverrides: number[]) =>
-            loadoutCooldown(source, thruster, 0, { activeOverrides }).cooldown;
-        expect(cooldown([])).toBe(52.1);
-        expect(cooldown([drengrsLash])).toBe(79.7);
-        expect(cooldown([arborWarden])).toBe(70);
-        expect(cooldown([drengrsLash, arborWarden])).toBe(70);
+        const read = (...activeOverrides: number[]) => [
+            loadoutCooldown(classSource, thruster, 0, { activeOverrides }).cooldown,
+            chunkEnergy(classSource, thruster, activeOverrides),
+        ];
+        expect(read()).toEqual([52.1, 1]);
+        expect(read(drengrsLash)).toEqual([79.7, 0.8]);
+        expect(read(ARBOR_WARDEN)).toEqual([70, 1]);
+        expect(read(drengrsLash, ARBOR_WARDEN)).toEqual([70, 1]);
+        // The plug counts as Arbor Warden too.
+        expect(read(drengrsLash, 2445247031)).toEqual([70, 1]);
     });
-    it('retains the PvP-only Bastion cooldown scalar and its PvE chunk effect', () => {
-        const source = classData as unknown as StatSource;
-        const ability = source.Abilities!.find(({ Hash }) => Hash === 2722641740)!;
+    it('gives Bastion a PvP-only penalty alone, and its own values with Arbor Warden', () => {
+        const towering = byHash(classSource, 2722641740);
+        const rally = byHash(classSource, 2722641741);
+        // `effectiveBase` is the ability's cooldown before the Crucible multiplier.
+        const read = (ability: Ability, ...activeOverrides: number[]) => [
+            ...(['PVE', 'PVP'] as const).map((activity) =>
+                roundValue(
+                    loadoutCooldown(classSource, ability, 0, { activeOverrides, activity })
+                        .effectiveBase,
+                    1,
+                ),
+            ),
+            chunkEnergy(classSource, ability, activeOverrides),
+        ];
+        expect(read(towering, BASTION)).toEqual([101.3, 142.7, 0.5]);
+        expect(read(rally, BASTION)).toEqual([55.1, 108, 0.5]);
+        expect(read(towering, ARBOR_WARDEN)).toEqual([70, 70, 0.5]);
+        expect(read(rally, ARBOR_WARDEN)).toEqual([38.1, 38.1, 1]);
+        expect(read(towering, ARBOR_WARDEN, BASTION)).toEqual([100, 100, 0.5]);
+        expect(read(rally, ARBOR_WARDEN, BASTION)).toEqual([80.1, 80.1, 1]);
+    });
+    it('slows passive recharge in PvP, and more on a Prismatic subclass', () => {
+        const prismatic = [4282591831, 1616346845, 3893112950];
+        const rate = (source: StatSource, activeOverrides: number[]) => {
+            const ability = source.Abilities!.find(
+                ({ Name, BaseCooldown }) =>
+                    !/Frenzied|Needle/.test(Name) && BaseCooldown.pvp === undefined,
+            )!;
+            const [pve, pvp] = (['PVE', 'PVP'] as const).map(
+                (activity) =>
+                    loadoutCooldown(source, ability, 0, { activeOverrides, activity }).cooldown,
+            );
+            return pve! / pvp!;
+        };
+        for (const source of [grenadeSource, meleeSource, classSource]) {
+            expect(rate(source, []), source.Name).toBeCloseTo(0.8, 4);
+            for (const hash of prismatic)
+                expect(rate(source, [hash]), source.Name).toBeCloseTo(0.64, 4);
+        }
+        const supers = superData as unknown as StatSource;
+        expect(rate(supers, [])).toBeCloseTo(0.75, 4);
+        for (const hash of prismatic) expect(rate(supers, [hash])).toBeCloseTo(0.7125, 4);
+    });
+    it('adds flat and scaled regeneration bonuses to the recharge rate', () => {
+        const gain: Curve = { Values: Array.from({ length: 101 }, (_, x) => 0.4 + x / 200) };
+        const bonus = (rule: Omit<Override['Rules'][number], 'Match'>): Override => ({
+            Hash: 5,
+            Name: 'Bonus',
+            Rules: [{ Match: {}, ...rule }],
+        });
+        const cooldown = (overrides: Override[], stat: number, activity?: 'PVE' | 'PVP') =>
+            calculateCooldown(
+                ability,
+                overrides,
+                curve,
+                stat,
+                activity,
+                {},
+                {
+                    energyGainScalar: gain,
+                    pvpCooldownScalar: 1.25,
+                },
+            );
+        const flat = bonus({ FlatRegenBonus: { pve: 0.25 } });
+        const scaled = bonus({ ScaledRegenBonus: { pve: 0.5 } });
+        // Stat 0 recharges at 1x and stat 100 at 2x here.
+        expect(cooldown([flat], 0)).toEqual({
+            cooldown: 80,
+            effectiveBase: 100,
+            appliedOverrides: [5],
+        });
+        expect(cooldown([flat], 100).cooldown).toBe(roundValue(100 / 2.25, 3));
+        expect(cooldown([scaled], 0).cooldown).toBe(roundValue(100 / 1.2, 3));
+        expect(cooldown([scaled], 100).cooldown).toBe(roundValue(100 / 2.45, 3));
+        expect(cooldown([flat, { ...scaled, Hash: 6 }], 0).cooldown).toBe(
+            roundValue(100 / 1.45, 3),
+        );
+        expect(cooldown([flat], 0, 'PVP').cooldown).toBe(100);
+        expect(cooldown([bonus({ FlatRegenBonus: { pvp: 0.25 } })], 0)).toMatchObject({
+            cooldown: 100,
+            appliedOverrides: [],
+        });
+        expect(() => calculateCooldown(ability, [scaled], curve, 0)).toThrow('Energy gain curve');
+    });
+    it('matches the published Starfire Protocol and Eye of Another World bonuses', () => {
+        const fusion = byHash(grenadeSource, 1013086087);
+        const faster = (hash: number, stat: number) => {
+            const read = (activeOverrides: number[]) =>
+                loadoutCooldown(grenadeSource, fusion, stat, { activeOverrides }).cooldown;
+            return roundValue((read([]) / read([hash]) - 1) * 100, 1);
+        };
+        // Starfire Protocol adds a flat 0.2, so it is worth less at a high stat.
+        expect([faster(599049453, 0), faster(599049453, 100)]).toEqual([20, 7.3]);
+        // Eye of Another World adds 0.5 × energy gain (0.4 to 0.9).
+        expect([faster(925466717, 0), faster(925466717, 100)]).toEqual([20, 16.4]);
+        const incendiary = byHash(grenadeSource, 2581086849);
         expect(
-            loadoutCooldown(source, ability, 0, { activeOverrides: [1602994569] }).cooldown,
-        ).toBe(ability.BaseCooldown.pve);
-        expect(
-            loadoutCooldown(source, ability, 0, { activeOverrides: [1602994569], activity: 'PVP' })
-                .cooldown,
-        ).toBe(142.676);
+            loadoutCooldown(grenadeSource, incendiary, 0, { activeOverrides: [599049453] })
+                .appliedOverrides,
+        ).toEqual([]);
+    });
+    it('adds extra charges that keep the last recharge rate', () => {
+        const active = (source: StatSource, ...hashes: number[]) =>
+            source.Overrides!.filter(({ Hash }) => hashes.includes(Hash)) as Override[];
+        const lightning = byHash(grenadeSource, 2994412667);
+        expect(chargeScaling(lightning)).toEqual([1]);
+        // Armamentarium and Touch of Thunder add up.
+        expect(chargeScaling(lightning, active(grenadeSource, 2999866952, 1656549672))).toEqual([
+            1, 1, 1,
+        ]);
+        const frenzied = byHash(meleeSource, 4094417246);
+        expect(chargeScaling(frenzied, active(meleeSource, 4157369212))).toEqual([
+            1, 1.35, 1.7, 1.7,
+        ]);
+        // Ophidia Spathe does not stack with Lightweight Knife's own two charges.
+        const ophidia = active(meleeSource, 3642110725);
+        expect(chargeScaling(byHash(meleeSource, 4016776974), ophidia)).toEqual([1, 1]);
+        expect(chargeScaling(byHash(meleeSource, 4016776972), ophidia)).toEqual([1, 1]);
     });
     it('uses activity fallback, preserves zero and supports PvP-only replacements', () => {
         const overrides: Override[] = [

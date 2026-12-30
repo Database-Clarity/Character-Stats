@@ -72,7 +72,7 @@ describe('enhanced duration for support Supers', () => {
                         tooltipAbilityContext(source, ability, statValue, ability.Name),
                     ),
                 ).toBe(
-                    `Enhanced Super stat increases ${ability.Name}'s duration by ${increase}%, from 30s to ${duration}s. Whether this duration benefit replaces or adds to the Super Damage increase is unconfirmed.`,
+                    `Enhanced Super stat increases ${ability.Name}'s duration by ${increase}%, from 30s to ${duration}s. This is in addition to the Super damage increase.`,
                 );
             }
         },

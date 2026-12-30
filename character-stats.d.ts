@@ -197,6 +197,13 @@ export interface RuleMatch {
     Subclass?: number;
     /** Equipped Super ability hash. */
     Super?: number;
+    /**
+     * Hash of another override in this stat that must also be active. An override is active when
+     * its Hash or one of its AlsoMatches is equipped.
+     */
+    Equipped?: number;
+    /** Hash of another override in this stat that must not be active. */
+    NotEquipped?: number;
 }
 
 export type OverrideRule = RequireAny<{
@@ -232,7 +239,35 @@ export type OverrideRule = RequireAny<{
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
     }, ["pve"] | ["pvp"]>;
-}, ["CooldownOverride"] | ["Scalar"] | ["ChunkEnergyOverride"]>;
+    /**
+     * Added to the recharge rate 1 / CooldownScalars. Sum every matching bonus. The cooldown is the
+     * resolved base cooldown divided by that total rate. PvP uses the PvE value when omitted. When
+     * PvE is omitted, the rule has no effect in PvE.
+     */
+    FlatRegenBonus?: RequireAny<{
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    }, ["pve"] | ["pvp"]>;
+    /**
+     * Multiplied by EnergyGainScalar at the stat value, then added to the recharge rate 1 /
+     * CooldownScalars. Sum every matching bonus. PvP uses the PvE value when omitted. When PvE is
+     * omitted, the rule has no effect in PvE.
+     */
+    ScaledRegenBonus?: RequireAny<{
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    }, ["pve"] | ["pvp"]>;
+    /**
+     * Charges added to the maximum, which is the length of ChargeBasedScaling, or 1 without it. Sum
+     * every matching rule. While more charges are stored than ChargeBasedScaling has entries, its
+     * last entry applies.
+     */
+    ExtraCharges?: number;
+}, ["CooldownOverride"] | ["Scalar"] | ["ChunkEnergyOverride"] | ["FlatRegenBonus"] | ["ScaledRegenBonus"] | ["ExtraCharges"]>;
 
 export type SuperOverrideRule = RequireAny<{
     /** Conjunction of the supplied selectors. An empty object matches all. */
@@ -500,10 +535,20 @@ export interface Melee {
     /**
      * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
      * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
-     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
-     * must match the loadout. Stat values 0-100: index = stat value.
+     * activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 /
+     * CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing
+     * every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides
+     * and their Rules in order. All supplied Match selectors must match the loadout. Stat values
+     * 0-100: index = stat value.
      */
     CooldownScalars: number[];
+    /**
+     * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
+     * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
+     * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 10 in
+     * Mayhem. Momentum Control has no passive recharge.
+     */
+    PVPCooldownScalar: number;
     /**
      * Values represent how effective external sources of Melee Energy are. Stat values 0-100: index
      * = stat value.
@@ -563,27 +608,43 @@ export interface Grenade {
     /**
      * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
      * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
-     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
-     * must match the loadout. Stat values 0-100: index = stat value.
+     * activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 /
+     * CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing
+     * every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides
+     * and their Rules in order. All supplied Match selectors must match the loadout. Stat values
+     * 0-100: index = stat value.
      */
     CooldownScalars: number[];
+    /**
+     * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
+     * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
+     * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 8 in Mayhem.
+     * Momentum Control has no passive recharge.
+     */
+    PVPCooldownScalar: number;
     /**
      * Values represent how effective external sources of Grenade Energy are. Stat values 0-100:
      * index = stat value.
      */
     EnergyGainScalar: number[];
     /**
-     * Percentage increase to Grenade Ability damage in PvE at each enhanced Grenade stat value. No
-     * ability-specific exceptions are currently known. Stat values 100-200: index = stat value -
-     * 100.
+     * Percentage increase to Grenade Ability damage in PvE at each enhanced Grenade stat value. It
+     * also applies to Grapple melee attacks, on top of the Melee stat bonus, except against bosses:
+     * use PVEGrappleMeleeBossDamageIncrease. Stat values 100-200: index = stat value - 100.
      */
     PVEGrenadeDamageIncrease: number[];
     /**
-     * Percentage increase to Grenade Ability damage in PvP at each enhanced Grenade stat value. No
-     * ability-specific exceptions are currently known. Stat values 100-200: index = stat value -
-     * 100.
+     * Percentage increase to Grenade Ability damage in PvP at each enhanced Grenade stat value. It
+     * also applies to Grapple melee attacks, on top of the Melee stat bonus. Stat values 100-200:
+     * index = stat value - 100.
      */
     PVPGrenadeDamageIncrease: number[];
+    /**
+     * Percentage increase to Grapple melee damage against bosses in PvE at each enhanced Grenade
+     * stat value. It replaces PVEGrenadeDamageIncrease for those hits and adds to the Melee stat
+     * bonus. Stat values 100-200: index = stat value - 100.
+     */
+    PVEGrappleMeleeBossDamageIncrease: number[];
     Abilities: Ability[];
     Overrides: Override[];
 }
@@ -613,6 +674,13 @@ export interface Super {
      * 100-200 and store the base value at stat 100; their array index is the stat value minus 100.
      */
     EnhancedStatTooltip: EnhancedStatTooltip;
+    /**
+     * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
+     * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
+     * PvE or Gambit. Some Crucible modes replace it: divide by 0.8 in Checkmate and by 8 in Mayhem.
+     * Momentum Control has no passive recharge.
+     */
+    PVPCooldownScalar: number;
     /**
      * Values represent how effective external sources of Super Energy (Orbs of Power, exchanging
      * damage, perks, etc.) are in PvE, and multiply each Super Ability's <ActiveRegenScalar> for
@@ -683,10 +751,20 @@ export interface Class {
     /**
      * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
      * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
-     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
-     * must match the loadout. Stat values 0-100: index = stat value.
+     * activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 /
+     * CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing
+     * every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides
+     * and their Rules in order. All supplied Match selectors must match the loadout. Stat values
+     * 0-100: index = stat value.
      */
     CooldownScalars: number[];
+    /**
+     * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
+     * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
+     * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 4 in Mayhem.
+     * Momentum Control has no passive recharge.
+     */
+    PVPCooldownScalar: number;
     /**
      * Values represent how effective external sources of Class Ability Energy are. Stat values
      * 0-100: index = stat value.

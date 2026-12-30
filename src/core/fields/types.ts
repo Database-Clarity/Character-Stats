@@ -61,7 +61,22 @@ export interface FieldSpec extends NumericConstraints {
     label?: string;
     multiline?: boolean;
     group?: string;
-    itemRef?: 'ability' | 'subclass' | 'super' | 'sandboxPerk' | 'item' | 'itemCategory' | 'any';
+    itemRef?:
+        | 'ability'
+        | 'subclass'
+        | 'super'
+        | 'override'
+        | 'sandboxPerk'
+        | 'item'
+        | 'itemCategory'
+        | 'any';
+    /** Editor-only: seldom needed. Row tables show it once it has a value, or on request. */
+    rare?: boolean;
+    /**
+     * Editor-only: what an empty selector reads, instead of "Any {label}". The selector then also
+     * shows its label, because the chosen value alone does not say how it restricts the row.
+     */
+    unsetLabel?: string;
     indexLabel?: string;
     stackCounts?: boolean;
     integerWhen?: { key: string; value: string };

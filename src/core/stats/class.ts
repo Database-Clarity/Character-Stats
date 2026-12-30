@@ -1,6 +1,7 @@
 import { ENHANCED_STAT_DOMAIN, type StatSpec } from './types';
 import { curve, numberField } from '../fields/builders';
 import { abilitySpec, overrideSpec } from '../entities';
+import { cooldownScalarsField, pvpCooldownScalarField } from './cooldown';
 
 export const classSpec: StatSpec = {
     name: 'Class',
@@ -8,19 +9,9 @@ export const classSpec: StatSpec = {
     abilityKind: 'class',
     collections: { Abilities: abilitySpec, Overrides: overrideSpec },
     fields: [
-        curve('CooldownScalars', {
-            help: "Multiplier on every ability's cooldown at each stat value (0–100): 1 keeps the base cooldown, 0.5 halves it. Stat values above 100 use the value at 100. Cooldown = Base cooldown (or a matching Cooldown override) × matching override Cooldown scalars × this value. Pick an ability to see the result in the Cooldown context panel.",
-            domain: [0, 100],
-            items: { exclusiveMin: 0 },
-            firstValue: 1,
-            label: 'Cooldown scalar',
-            reciprocalLabel: 'Recharge rate (1/y)',
-            description:
-                'Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it ' +
-                'after resolving BaseCooldown, the last matching CooldownOverride, and every ' +
-                'matching Scalar for the selected activity. Evaluate active Overrides and their ' +
-                'Rules in order. All supplied Match selectors must match the loadout.',
-        }),
+        cooldownScalarsField(),
+
+        pvpCooldownScalarField(0.7, 4),
 
         curve('EnergyGainScalar', {
             help: 'How effective outside sources of Class ability energy (such as perks) are at each stat value (0–100), as a multiplier: 1 is normal. Stat values above 100 use the value at 100.',

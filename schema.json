@@ -294,6 +294,18 @@
                     "minimum": 1,
                     "maximum": 4294967295,
                     "description": "Equipped Super ability hash."
+                },
+                "Equipped": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295,
+                    "description": "Hash of another override in this stat that must also be active. An override is active when its Hash or one of its AlsoMatches is equipped."
+                },
+                "NotEquipped": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295,
+                    "description": "Hash of another override in this stat that must not be active."
                 }
             },
             "required": []
@@ -399,6 +411,73 @@
                         }
                     ],
                     "description": "Replacement chunk energy scalar. The last matching replacement wins. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                },
+                "FlatRegenBonus": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Added to the recharge rate 1 / CooldownScalars. Sum every matching bonus. The cooldown is the resolved base cooldown divided by that total rate. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                },
+                "ScaledRegenBonus": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Multiplied by EnergyGainScalar at the stat value, then added to the recharge rate 1 / CooldownScalars. Sum every matching bonus. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                },
+                "ExtraCharges": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Charges added to the maximum, which is the length of ChargeBasedScaling, or 1 without it. Sum every matching rule. While more charges are stored than ChargeBasedScaling has entries, its last entry applies."
                 }
             },
             "required": [
@@ -418,6 +497,21 @@
                 {
                     "required": [
                         "ChunkEnergyOverride"
+                    ]
+                },
+                {
+                    "required": [
+                        "FlatRegenBonus"
+                    ]
+                },
+                {
+                    "required": [
+                        "ScaledRegenBonus"
+                    ]
+                },
+                {
+                    "required": [
+                        "ExtraCharges"
                     ]
                 }
             ]
@@ -1220,7 +1314,12 @@
                             ]
                         }
                     ],
-                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
+                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 / CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
+                },
+                "PVPCooldownScalar": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 10 in Mayhem. Momentum Control has no passive recharge."
                 },
                 "EnergyGainScalar": {
                     "type": "array",
@@ -1271,6 +1370,7 @@
                 "EnhancedStatTooltip",
                 "ChargeBasedScalingTooltip",
                 "CooldownScalars",
+                "PVPCooldownScalar",
                 "EnergyGainScalar",
                 "PVEMeleeDamageIncrease",
                 "PVPMeleeDamageIncrease",
@@ -1316,7 +1416,12 @@
                             ]
                         }
                     ],
-                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
+                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 / CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
+                },
+                "PVPCooldownScalar": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 8 in Mayhem. Momentum Control has no passive recharge."
                 },
                 "EnergyGainScalar": {
                     "type": "array",
@@ -1336,7 +1441,7 @@
                     },
                     "minItems": 101,
                     "maxItems": 101,
-                    "description": "Percentage increase to Grenade Ability damage in PvE at each enhanced Grenade stat value. No ability-specific exceptions are currently known. Stat values 100-200: index = stat value - 100."
+                    "description": "Percentage increase to Grenade Ability damage in PvE at each enhanced Grenade stat value. It also applies to Grapple melee attacks, on top of the Melee stat bonus, except against bosses: use PVEGrappleMeleeBossDamageIncrease. Stat values 100-200: index = stat value - 100."
                 },
                 "PVPGrenadeDamageIncrease": {
                     "type": "array",
@@ -1346,7 +1451,17 @@
                     },
                     "minItems": 101,
                     "maxItems": 101,
-                    "description": "Percentage increase to Grenade Ability damage in PvP at each enhanced Grenade stat value. No ability-specific exceptions are currently known. Stat values 100-200: index = stat value - 100."
+                    "description": "Percentage increase to Grenade Ability damage in PvP at each enhanced Grenade stat value. It also applies to Grapple melee attacks, on top of the Melee stat bonus. Stat values 100-200: index = stat value - 100."
+                },
+                "PVEGrappleMeleeBossDamageIncrease": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "minimum": 0
+                    },
+                    "minItems": 101,
+                    "maxItems": 101,
+                    "description": "Percentage increase to Grapple melee damage against bosses in PvE at each enhanced Grenade stat value. It replaces PVEGrenadeDamageIncrease for those hits and adds to the Melee stat bonus. Stat values 100-200: index = stat value - 100."
                 },
                 "Abilities": {
                     "type": "array",
@@ -1367,9 +1482,11 @@
                 "EnhancedStatTooltip",
                 "ChargeBasedScalingTooltip",
                 "CooldownScalars",
+                "PVPCooldownScalar",
                 "EnergyGainScalar",
                 "PVEGrenadeDamageIncrease",
                 "PVPGrenadeDamageIncrease",
+                "PVEGrappleMeleeBossDamageIncrease",
                 "Abilities",
                 "Overrides"
             ]
@@ -1390,6 +1507,11 @@
                 "EnhancedStatTooltip": {
                     "$ref": "#/definitions/EnhancedStatTooltip",
                     "description": "Contains a dynamic tooltip for the enhanced version of the stat (100-200 points). These properties can either be numbers or arrays of numbers, depending on the property. If it's an array, the index of the array will be used to determine which value to use based on the Character Stat value. For example, if the <FlinchResistance> property is an array, then {{FlinchResistance}} will be replaced with the value at the index corresponding to the stat value, clamped to the field domain (0-100 for FlinchResistance). Enhanced-only curves use 100-200 and store the base value at stat 100; their array index is the stat value minus 100."
+                },
+                "PVPCooldownScalar": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in PvE or Gambit. Some Crucible modes replace it: divide by 0.8 in Checkmate and by 8 in Mayhem. Momentum Control has no passive recharge."
                 },
                 "EnergyGainScalar": {
                     "type": "array",
@@ -1458,6 +1580,7 @@
                 "Overview",
                 "BaseStatTooltip",
                 "EnhancedStatTooltip",
+                "PVPCooldownScalar",
                 "EnergyGainScalar",
                 "PVPEnergyGainScalar",
                 "SuperDamageIncrease",
@@ -1505,7 +1628,12 @@
                             ]
                         }
                     ],
-                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
+                    "description": "Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 / CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides and their Rules in order. All supplied Match selectors must match the loadout. Stat values 0-100: index = stat value."
+                },
+                "PVPCooldownScalar": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 4 in Mayhem. Momentum Control has no passive recharge."
                 },
                 "EnergyGainScalar": {
                     "type": "array",
@@ -1586,6 +1714,7 @@
                 "EnhancedStatTooltip",
                 "ChargeBasedScalingTooltip",
                 "CooldownScalars",
+                "PVPCooldownScalar",
                 "EnergyGainScalar",
                 "PVEOvershieldHP",
                 "PVPOvershieldHP",
