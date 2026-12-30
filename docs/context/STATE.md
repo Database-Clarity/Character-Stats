@@ -1,6 +1,20 @@
 # Current Project State
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-26_
+
+## v2.0.0 launch status
+
+- The editor, the partner reference and all v2 code are live from `master`. **v2 data has not been
+  published yet:** `versions/2/` does not exist and `update.json` still reports `1.9`. The first
+  **Publish** (`build-data.yml`) will create v2.0.0 and date the pending `CHANGELOGS.md` entry.
+- v2.0.0 launches with documented limits instead of waiting for in-game tests. See
+  [DECISIONS.md](DECISIONS.md#12-v200-launches-with-documented-limits) and the README's
+  **Known limits** section. Keep that section in sync with [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+- The old `database-clarity.github.io/Character-Stats` URLs redirect to
+  `character-stats.d2clarity.com` without a CORS header, so browser apps cannot use them.
+  D2ArmorPicker still requests them (v1.9). DIM removed its v1 character stats in November 2026.
+- Translations contain no v2 text yet. v2 launches in English, and consumers fall back to
+  `locale/en.json` for blank or missing strings.
 
 ## Recent merged milestones on `master`
 
@@ -11,9 +25,9 @@ _Last updated: 2026-12-13_
   - Removed `OverweightMultiplier` and weapon-stat-dependent hip-fire movement sources (`d3f85d6`).
 - **PR #34** (`4c8e021`, branch `movement/jump-height-and-passive-scope`) — Published `TapJumpHeight`, `HoldJumpHeightMin`, `HoldJumpHeightMax`, `JumpHeightMultiplier`, and `movementJumpHeight` with frame-rate range notes in locale and editor preview; restricted Movement sources to passive `Always` / `WhileHeld` (14 verified sources; removed all conditional procs and Sword guarding).
 
-## Editor UI/UX redesign, Round 1 (in review)
+## Editor UI/UX redesign, Round 1 (merged, PR #40)
 
-- Branch `t3/editor-ui-redesign-round-1`: zero-jump shell (fixed top bar, validation/recovery chip
+- Zero-jump shell (fixed top bar, validation/recovery chip
   with F8, fixed manifest status, top-anchored dialogs), one pane geometry per width class (docked
   context from 1024px, sheet below), "empty means unset" value editing with the core
   `fallbackTo` metadata, and row tables for every `objectArray` (Rules, Movement Effects).
@@ -23,9 +37,9 @@ _Last updated: 2026-12-13_
   show the on-screen keyboard), plus the Round 2 additions to it (the 320px bottom bar, the More
   sheet above the keyboard, the combobox sheet search with a hardware keyboard).
 
-## Editor UI/UX redesign, Round 2 (in review)
+## Editor UI/UX redesign, Round 2 (merged, PR #40)
 
-- Branch `t3/editor-ui-redesign-round-2`, on top of Round 1. Round-1 fixes: combobox Backspace only
+- Round-1 fixes: combobox Backspace only
   edits the filter (`selectorKeyAction`), row tables keyed by identity (`rowKeys`) with a per-cell
   draft map and an always-visible Undo, Revert-rule fallback (`savedRowMatch`), the five-slot phone
   bottom bar with a top-anchored More sheet, transposed/stacked rule cells that keep 12-digit values
@@ -35,16 +49,16 @@ _Last updated: 2026-12-13_
   hex outside `:root`), flat Prismatic marker, neutral deltas at value precision (`formatDelta`).
 - Curve card: commit-on-Enter/Tab/blur boundaries with interpolated shrink and hold-point grow
   (session-only verify notes), compact segment rows and automatic saved overlay (the View popover
-  and typed-x readout were reworked on `fix/editor-curve-layout`, below). Lists: 28px rows without
+  and typed-x readout were reworked in PRs #42 and #43, below). Lists: 28px rows without
   hashes, one-row group headers, ‹ › item stepping at every width, group member table. Movement context: posture × direction
   matrix, visible cap notes, WhileHeld radios with None. Review → Save handoff with a prefilled
   public-safe message. `{{` autocomplete. Movement checks use registry metadata (`isMovementView`).
   Shortcut sheet (`?`). `scripts/editor-probe.mjs` checks V2 (Changes stays 0) and V1 at six
   viewports.
 
-## Editor curve layout and polish, Rounds 1–3 (in review)
+## Editor curve layout and polish, Rounds 1–3 (merged, PRs #42 and #43)
 
-- Branch `fix/editor-curve-layout`, on top of Round 2. Supersedes the Round 2 View popover and
+- Supersedes the Round 2 View popover and
   typed-x bullets above.
 - Curve card: one `.plot-bar` under the plot (typed `x → y` probe on fine pointers / slider on
   coarse, series toggles with a reserved **Saved (identical)** slot, Reset zoom · View ▾ · Enlarge),
@@ -68,7 +82,7 @@ _Last updated: 2026-12-13_
 
 ## Pre-v2 schema and movement overhaul
 
-- The v2 integration branch includes ordered override rules, activity leaves, and the shared
+- Merged in PR #37. Includes ordered override rules, activity leaves, and the shared
   `Abilities` key. Exotic overrides and movement sources use the current Exotic item hash and
   also match older item versions and the intrinsic plug. Icefall Mantle and Mask of Bakris resolve the equipped Super
   when a Prismatic class ability is selected.
@@ -77,19 +91,18 @@ _Last updated: 2026-12-13_
   a perk hash, and an equipped-piece threshold.
 - The editor and partner reference use the same calculators. Consumer contracts are generated
   from the registries. See [DECISIONS.md](DECISIONS.md) and [MECHANICS_SPEC.md](MECHANICS_SPEC.md).
-- The partner reference (`src/reference/`) was rebuilt on branch
-  `t3/rebuild-reference-stat-tooltips` as a stat-tooltip reference modeled on DIM's v1
+- The partner reference (`src/reference/`) was rebuilt in PR #39 as a stat-tooltip reference modeled on DIM's v1
   Clarity tooltip: one compact tooltip per stat (six armor stats plus hidden Mobility) for an
   editable loadout. It replaces the earlier explorer, sandbox, build-pattern, and partner-spec
-  views. Not yet merged to `master`.
-- Round 2 of the reference (branch `t3/reference-site-round-2-polish`) fixes the review's data
+  views.
+- Round 2 of the reference (also PR #39) fixes the review's data
   and display bugs (shared epsilon rounding, effective Super regen base, no-op overrides shown
   muted, no gold or untagged rows for the other activity), moves ability names into the card
   header, compacts Health, Class, Weapons, and Mobility, merges the deck's override and
   movement lists into one Modifiers grid, and adds a legend card, a docked phone stat bar, a
   custom stat slider, and a popover-to-grid spotlight. The Grapple boss-melee figure is still
   read from locale text: see [OQ-15](OPEN_QUESTIONS.md).
-- Redesign v2 of the reference (branch `feat/reference-overhaul-v2`) trades compactness for
+- Redesign v2 of the reference (PR #41) trades compactness for
   clarity. PvE and PvP values show together (one row when they agree, a badged pair when not)
   and the activity switch is gone. Cards are wider and as tall as their content, with no
   reserved rows. The Enhanced section appears only above 100 or in the +10 preview. Health

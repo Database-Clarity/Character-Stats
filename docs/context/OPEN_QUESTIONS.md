@@ -89,6 +89,8 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 
 - Candidate passive regen multipliers in Crucible are `0.8×` for Grenade, Melee, and Class with a further `0.85×` on Prismatic, and `0.75×` for Super with a further `0.95×` on Prismatic. Per-ability `BaseCooldown.pvp` currently excludes these mode-wide penalties.
 - Compare equivalent builds in PvE and a private Crucible match, holding stats and equipment fixed. Test both a standalone subclass and Prismatic.
+- Quickest check: a Solar Warlock's Fusion Grenade at 0 Grenade stat, with nothing else affecting grenade energy. PvE is `95.8 s`. The `0.8×` candidate gives `119.8 s` in a private match.
+- Not a launch blocker: v2.0.0 documents this in the README's **Known limits** section, which also asks for testers.
 
 ## OQ-11: Bastion PvP cooldown and Rally chunk override
 
