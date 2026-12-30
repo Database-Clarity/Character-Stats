@@ -203,6 +203,7 @@ describe('reference loadout', () => {
             'Bastion - Void Aspect',
         ]);
         expect(overrideNames('Warlock', 'Stasis')).toEqual(['Bleak Watcher - Stasis Aspect']);
+        expect(overrideNames('Warlock', 'Void')).toEqual(['Chaos Accelerant - Void Aspect']);
         expect(overrideNames('Hunter', 'Stasis')).toEqual(['Mask of Bakris']);
         expect(overrideNames('Hunter', 'Prismatic')).toEqual([
             'Celestial Nighthawk',

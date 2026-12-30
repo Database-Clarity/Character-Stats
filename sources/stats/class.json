@@ -621,6 +621,25 @@
     ],
     "Overrides": [
         {
+            "Hash": 1262901525,
+            "Name": "Drengr's Lash - Prismatic Aspect",
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 2868073563
+                    },
+                    "CooldownOverride": {
+                        "pve": 79.7
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 0.8,
+                        "pvp": 0.64
+                    }
+                }
+            ],
+            "Notes": "Thruster recharges at 0.654x speed (52.1s to 79.7s) with a 0.8x chunk scalar while the Aspect is equipped. Barricades are unaffected. Confirmed from live game data. Keep this entry before Arbor Warden, whose 70s Thruster cooldown takes priority."
+        },
+        {
             "Hash": 523456396,
             "Name": "Arbor Warden",
             "AlsoMatches": [
@@ -723,9 +742,25 @@
                     "Scalar": {
                         "pve": 0.6896551724
                     }
+                },
+                {
+                    "Match": {
+                        "Ability": 489583098
+                    },
+                    "CooldownOverride": {
+                        "pve": 70
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2868073563
+                    },
+                    "CooldownOverride": {
+                        "pve": 70
+                    }
                 }
             ],
-            "Notes": "Models Towering Barricade at 70s and Rally Barricade at 38s through cooldown multipliers. Rally and PvP behavior are provisional pending in-game tests of the slot replacement, Thruster, and Bastion interactions."
+            "Notes": "Towering Barricade 70s, Rally Barricade 38s (70s / 1.84), and Thruster 70s confirmed from live game data. Known limit: with Bastion in PvP the game uses 100s Towering and 80s Rally, while the stacked multipliers give 98.6s and 74.5s. Drengr's Lash is listed first so that Thruster stays at 70s with both equipped."
         },
         {
             "Hash": 1602994569,
@@ -754,7 +789,7 @@
                     }
                 }
             ],
-            "Notes": "The model applies a PvP-only cooldown penalty of 1.4085x for Towering Barricade (142.7s) and 1.9601x for Rally Barricade (108.0s) before Crucible mode scaling. The PvP cooldowns and Rally's 0.5x chunk override are provisional pending in-game verification."
+            "Notes": "PvP-only cooldown penalty of 1.4085x for Towering Barricade (142.7s) and 1.9601x for Rally Barricade (108.0s) before Crucible mode scaling, with a 0.5x chunk scalar for Rally. Confirmed from live game data. The 100s and 80s listed in Destiny Data Compendium are the values with Arbor Warden equipped."
         },
         {
             "Hash": 3066103997,
@@ -806,7 +841,8 @@
                 },
                 {
                     "Match": {
-                        "Ability": 2868073560
+                        "Ability": 2868073560,
+                        "Super": 2529942645
                     },
                     "CooldownOverride": {
                         "pve": 101.3
@@ -815,9 +851,27 @@
                         "pve": 1,
                         "pvp": 0.8
                     }
+                },
+                {
+                    "Match": {
+                        "Ability": 3260056808
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1
+                    }
+                },
+                {
+                    "Match": {
+                        "Ability": 2868073561,
+                        "Super": 2529942645
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1,
+                        "pvp": 0.8
+                    }
                 }
             ],
-            "Notes": "Overrides Rally Barricade cooldown to Towering Barricade (101.3s) while keeping a 1.0x chunk energy scalar."
+            "Notes": "Requires a Stasis Super (Stasis or Prismatic Titan). Rally Barricade uses Towering Barricade's 101.3s cooldown, and both Barricades use a 1.0x chunk energy scalar. Thruster is unaffected."
         },
         {
             "Hash": 1734674241,
@@ -952,9 +1006,18 @@
                         "pve": 1,
                         "pvp": 0.8
                     }
+                },
+                {
+                    "Match": {
+                        "Ability": 2868073561
+                    },
+                    "ChunkEnergyOverride": {
+                        "pve": 1,
+                        "pvp": 0.8
+                    }
                 }
             ],
-            "Notes": "Shares the same barricade-replacement behavior as Hoarfrost-Z on Prismatic Rally Barricade (101.3s cooldown, 1.0x chunk scalar)."
+            "Notes": "Same barricade replacement as Hoarfrost-Z on Prismatic (101.3s cooldown, 1.0x chunk scalar), without the Stasis Super requirement."
         },
         {
             "Hash": 4249729125,

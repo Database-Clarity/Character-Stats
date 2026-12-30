@@ -20,6 +20,8 @@ Tracks unresolved mechanics questions, conflicting community reports, and provis
   - Community testing reported that **Starfire Protocol** recharges Fusion Grenades **`~20%` faster at 0 stat** and **`~7%` faster at 100 stat**, which matches unscaled `m + 0.20` almost exactly (`1.20 / 1.00 = +20.0%` at 0; `2.95 / 2.75 = +7.27%` at 100).
   - Eye of Another World and Starfire Protocol may scale differently. Test each Exotic separately.
 
+- **Official wording (supports scaling):** Bungie's [Update 9.0.0.1 notes](https://www.bungie.net/7/en/News/Article/destiny_update_9_0_0_1) say that points 1–100 of the Grenade, Melee, and Class stats improve "the amount of … energy gained from external sources and any … regeneration speed scalars from other sources". That describes the scaled model and outranks the Starfire Protocol report. Implement the scaled model unless a stopwatch test contradicts it.
+
 ### Decisive in-game stopwatch tests (0 stat separates the models cleanly)
 
 At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs `32.48 s`), so **test at 0 stat**:
@@ -37,70 +39,33 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 
 ---
 
-## OQ-2: `Chaos Accelerant` Handheld Supernova passive regen (`2321824285`)
-
-- Compendium lists `1.154×` passive Grenade Regeneration Speed (Clarity lists `15%`) while Magnetic, Suppressor, Void Spike, or Void Wall is equipped. The paused branch models this as multiplicative `Scalar: 0.8665511265` (`1 / 1.154`).
-- **Needs confirmation:** Time Magnetic Grenade on Void Warlock with Chaos Accelerant at **0 Grenade** (`119.35 s` if multiplicative `1.154×`, vs `137.73 s` baseline) and **100 Grenade** (`43.40 s` if multiplicative `1.154×`, vs `50.08 s` baseline) to confirm it is truly multiplicative rather than additive.
-
----
-
-## OQ-3: `Shatter Grenade` (`1399218`) `ChunkEnergyScalar`
-
-- Added in Update 9.7.0 (Monument of Triumph); `BaseCooldown: 105.4` matches the 105.4s tier, while `ChunkEnergyScalar: 0.875` in `sources/stats/grenade.json` is provisional.
-- **Needs confirmation:** Verify chunk energy return in-game (e.g., Demolitionist / Innervation) against `0.875×` vs `1.0×`.
-
----
-
-## OQ-4: Unbreakable cooldown and Prismatic grenade chunk scalars
-
-- The Void and Prismatic overrides model a `219.6 s` base cooldown. Destiny Data Compendium and Clarity list `152 s`.
-- The Prismatic override applies `0.5×` PvE and `0.4×` PvP chunk scalars to all grenades. Time the passive cooldown with Suppressor Grenade on Void and a non-Void grenade on Prismatic. Measure perk energy on the Prismatic grenade in both activities under fixed stats and conditions.
-
----
-
 ## OQ-5: `Class` stat `PVPOvershieldDamageResistance` (`50%`)
 
 - The `50%` PvP value (20 effective overshield HP at 200 Class) comes from Destiny Data Compendium. Verify it independently with controlled damage in a private Crucible match.
 
 ---
 
-## OQ-6: `Arbor Warden` (`2445247031`) stacking behavior
+## OQ-6: Arbor Warden with Bastion
 
-- The model uses cooldown multipliers for `70 s` Towering and `38 s` Rally Barricades. A `70 s` class-slot replacement is another candidate. Destiny Data Compendium lists `38 s` for Rally.
-- Time Towering, Rally, and Thruster with Arbor Warden. Repeat the Barricade tests with Bastion equipped in PvP to distinguish a fixed slot replacement from multiplicative stacking.
-
----
+- Settled: Towering `70 s`, Rally `38 s`, and Thruster `70 s` with Arbor Warden.
+- In PvP with Bastion, live game data and community testing agree on `100 s` Towering and `80 s` Rally. The rule format multiplies the two overrides and gives `98.6 s` and `74.5 s`, because a rule cannot depend on another equipped item. This is a known limit.
+- **Needs an in-game timing:** whether the `100 s` / `80 s` values also apply in PvE. Community testing shows no PvE penalty (`70 s` / `38 s`), but live game data has no PvP-only condition on them.
 
 ## OQ-7: Schema versioning before publishing v2 to consumers
 
 - `defaultConfig.schemaVersion` in `src/core/config.ts` is currently `2.0.0`.
 - The approved rules, activity values, and intrinsic identities are in the pre-release v2 contract. Confirm the published baseline before versioning subsequent changes.
 
-## OQ-8: Scatter Grenade perk energy
-
-- The current chunk scalar is `0.75×`. Bungie reduced Scatter Grenade's perk energy gain by 12.5% in [Update 9.7.0](https://www.bungie.net/7/en-us/News/Article/destiny_update_9_7_0). The patch wording leaves `0.625×` as a candidate.
-- Measure a fixed perk energy gain and compare it with a known grenade in the same activity, with fixed Grenade stat and loadout.
-
-## OQ-9: Bleak Watcher cooldown coverage
-
-- Check the Stasis cooldown replacement for Duskfield and Shatter Grenades and the Prismatic replacement for Healing and Vortex Grenades. Time each with and without Bleak Watcher at the same Grenade stat and account for the Warlock grenade regen bonus.
-
 ## OQ-10: Global Crucible passive cooldown penalties
 
 - Candidate passive regen multipliers in Crucible are `0.8×` for Grenade, Melee, and Class with a further `0.85×` on Prismatic, and `0.75×` for Super with a further `0.95×` on Prismatic. Per-ability `BaseCooldown.pvp` currently excludes these mode-wide penalties.
+- Destiny Data Compendium and community testing agree on the `0.8×` baseline. For the additional Prismatic factor they give `0.85×`, while one entry in live game data uses `0.8×`.
 - Compare equivalent builds in PvE and a private Crucible match, holding stats and equipment fixed. Test both a standalone subclass and Prismatic.
 - Quickest check: a Solar Warlock's Fusion Grenade at 0 Grenade stat, with nothing else affecting grenade energy. PvE is `95.8 s`. The `0.8×` candidate gives `119.8 s` in a private match.
 - Not a launch blocker: v2.0.0 documents this in the README's **Known limits** section, which also asks for testers.
 
-## OQ-11: Bastion PvP cooldown and Rally chunk override
-
-- The model gives `142.7 s` Towering and `108 s` Rally base cooldowns in PvP before mode-wide scaling. Destiny Data Compendium lists `100 s` and `80 s`, respectively.
-- Time both Barricades with Bastion in a private Crucible match and account for the mode's passive regen. Verify the provisional `0.5×` Rally chunk override with a fixed energy source.
-
 ## OQ-12: Movement follow-up
 
-- **Per Audacia:** independently verify the modeled `+15` Mobility and `8.5 m/s` sprint floor with four equipped pieces.
-- **Hunter sprint:** the model uses `8.6 m/s`. Recheck the unmodified Hunter sprint baseline in-game before revisiting the value.
 - **Hip-fire mobility:** reconcile Lion Rampant and Lunafaction Boots measurements with Destiny Data Compendium, measuring grounded hip-fire and ADS under matched weapon and Mobility conditions.
 
 ## OQ-13: Other passive candidates
@@ -117,4 +82,28 @@ At stat 100, scaled and unscaled Starfire are only `0.22 s` apart (`32.70 s` vs 
 ## OQ-15: Grapple's boss-melee bonus from the Grenade stat
 
 - The only published figure is prose in the Grenade enhanced tooltip: the bonus "caps at +32.5% at 200 Grenade". The partner reference reads that number from the English locale text, so partners cannot compute the row from the v2 export.
+- The maximum is confirmed: Update 9.7.0 halved the bonus against bosses, from `65%` to `32.5%`. Only the values between 100 and 200 are unmeasured, and the other Grenade damage bonuses are linear.
 - Measure Grapple melee damage against a boss at Grenade 100, 150, and 200 to learn whether the bonus scales linearly from 101 to 200. Then add it as a stat field (with its own locale placeholder) instead of prose, and drop the locale lookup in `src/reference/tooltip.ts`.
+
+## OQ-16: Threaded Spike and Phantom Surge energy scalars
+
+- **Threaded Spike:** the data uses `0.8×` from Destiny Data Compendium and community testing. Live game data sets the `0.6×` tier on both the Strand and Prismatic versions.
+- **Phantom Surge:** the data uses `0.9×` from Destiny Data Compendium. Live game data sets no tier for it, which would be `1.0×`.
+- Measure a fixed perk energy gain in PvE and compare it with a known melee at the same Melee stat, for example Combination Blow (`1.0×`).
+
+## OQ-17: Shatter Grenade cooldown with Bleak Watcher
+
+- Live game data gives Shatter Grenade the `0.625×` chunk scalar with Bleak Watcher but no cooldown change, so the data keeps `105.4 s`. Destiny Data Compendium says every Stasis grenade takes Glacier Grenade's `175.7 s`.
+- Quick check: a Stasis Warlock with Bleak Watcher and Shatter Grenade at 0 Grenade stat. `95.8 s` confirms the data and `159.7 s` confirms the Compendium.
+
+## Settled
+
+Question numbers are not reused.
+
+- **OQ-2 (Chaos Accelerant):** `1.154×` recharge as a multiplier on Magnetic, Suppressor, Void Spike, and Void Wall. Now in `grenade.json`.
+- **OQ-3 (Shatter Grenade):** `105.4 s` and `0.875×`.
+- **OQ-4 (Unbreakable):** `219.6 s` and `0.5×` (`0.4×` Prismatic PvP). Thermite Grenade is exempt on Prismatic.
+- **OQ-8 (Scatter Grenade):** `0.625×` since Update 9.7.0.
+- **OQ-9 (Bleak Watcher):** Duskfield and Coldsnap on Stasis and Healing on Prismatic use `175.7 s`. Vortex is already longer. Shatter moved to [OQ-17](#oq-17-shatter-grenade-cooldown-with-bleak-watcher).
+- **OQ-11 (Bastion in PvP):** `142.7 s` Towering, `108.0 s` Rally, and `0.5×` for Rally. The `100 s` / `80 s` in Destiny Data Compendium apply with Arbor Warden equipped.
+- **OQ-12 (part):** Per Audacia's `+15` Mobility and `8.5 m/s` sprint floor, and the `8.6 m/s` Hunter sprint speed ([Update 9.1.5](https://www.bungie.net/7/en/News/Article/destiny_update_9_1_5)).

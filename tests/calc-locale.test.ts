@@ -120,21 +120,21 @@ describe('context calculations', () => {
             (o) => o.Hash === 3960926756,
         )!;
         expect(effectiveActiveRegen(superSource, solarMarksman, 100, [], 'PVP')).toBeCloseTo(
-            0.9 * 1.15,
+            1.15,
             12,
         );
         expect(effectiveActiveRegen(superSource, prismMarksman, 100, [], 'PVP')).toBeCloseTo(
-            0.81 * 1.15,
+            0.9 * 1.15,
             12,
         );
         expect(
             effectiveActiveRegen(superSource, solarMarksman, 100, [nighthawk], 'PVP'),
-        ).toBeCloseTo(0.9 * 1.15, 12);
+        ).toBeCloseTo(1.15, 12);
         expect(
             effectiveActiveRegen(superSource, prismMarksman, 100, [nighthawk], 'PVP'),
-        ).toBeCloseTo(0.81 * 1.15, 12);
+        ).toBeCloseTo(0.9 * 1.15, 12);
         expect(effectiveActiveRegen(superSource, prismDeadfall, 100, [], 'PVP')).toBeCloseTo(
-            0.99 * 1.15,
+            0.9 * 1.15,
             12,
         );
     });
@@ -153,8 +153,8 @@ describe('context calculations', () => {
         ).toBeCloseTo(prismGambler.BaseCooldown.pve * 1.6666666667, 2);
     });
     it.each([
-        [4165710258, [1, 0.8]],
-        [3573490508, [0.8]],
+        [4165710258, [1, 0.8, 1, 0.8]],
+        [3573490508, [0.8, 0.8]],
         [1734674241, [0.5, 0.4, 0.5, 0.4]],
         [508515818, [1, 1, 0.8, 0.8]],
     ] as const)(
@@ -174,7 +174,7 @@ describe('context calculations', () => {
     // plug are aliases, and any combination of them applies the override once.
     it.each([
         [523456396, [90009855, 2445247031], 489583096, undefined, 70],
-        [4165710258, [1322544481, 2471523345], 2868073560, undefined, 101.3],
+        [4165710258, [1322544481, 2471523345], 2868073560, 2529942645, 101.3],
         [1734674241, [1467044898, 185514250], 2868073561, 2529942645, 70],
         [508515818, [1619425569, 692285813], 2711519340, 2370269391, 42],
     ] as const)(
@@ -214,7 +214,7 @@ describe('context calculations', () => {
         },
     );
     it.each([
-        [3960926756, [1321354573, 1667080810, 2663272110], 2370269390, 0.9, 0.81],
+        [3960926756, [1321354573, 1667080810, 2663272110], 2370269390, 1, 0.9],
         [864224653, [2066430310, 1630940558], 2747500760, 1, 1],
     ] as const)(
         'activates Super Exotic %i once by its item, older items, or intrinsic plug',
@@ -242,6 +242,18 @@ describe('context calculations', () => {
             }
         },
     );
+    it("keeps Thruster at the Arbor Warden cooldown when Drengr's Lash is also equipped", () => {
+        const source = classData as unknown as StatSource;
+        const thruster = source.Abilities!.find(({ Hash }) => Hash === 2868073563)!;
+        const drengrsLash = 1262901525;
+        const arborWarden = 523456396;
+        const cooldown = (activeOverrides: number[]) =>
+            loadoutCooldown(source, thruster, 0, { activeOverrides }).cooldown;
+        expect(cooldown([])).toBe(52.1);
+        expect(cooldown([drengrsLash])).toBe(79.7);
+        expect(cooldown([arborWarden])).toBe(70);
+        expect(cooldown([drengrsLash, arborWarden])).toBe(70);
+    });
     it('retains the PvP-only Bastion cooldown scalar and its PvE chunk effect', () => {
         const source = classData as unknown as StatSource;
         const ability = source.Abilities!.find(({ Hash }) => Hash === 2722641740)!;

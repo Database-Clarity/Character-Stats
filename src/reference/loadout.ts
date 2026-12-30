@@ -218,6 +218,7 @@ const overrideOwners: Record<string, [Guardian, Element]> = {
     'Unbreakable - Prismatic Aspect': ['Titan', 'Prismatic'],
     'Unbreakable - Void Aspect': ['Titan', 'Void'],
     'Bleak Watcher - Stasis Aspect': ['Warlock', 'Stasis'],
+    'Chaos Accelerant - Void Aspect': ['Warlock', 'Void'],
 };
 
 /** Aspects and Exotics that can change an ability this class and subclass can equip. */

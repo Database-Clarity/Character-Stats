@@ -147,22 +147,22 @@
             "Hash": 2307689415,
             "Name": "Arcane Needle",
             "BaseCooldown": {
-                "pve": 125.9
+                "pve": 126
             },
             "ChunkEnergyScalar": {
                 "pve": 0.8
             },
             "ChargeBasedScaling": [
                 1,
-                1.415,
-                2.25
+                1.42,
+                2.261
             ]
         },
         {
             "Hash": 3644045871,
             "Name": "Arcane Needle - Prismatic",
             "BaseCooldown": {
-                "pve": 125.9
+                "pve": 126
             },
             "ChunkEnergyScalar": {
                 "pve": 0.8,
@@ -170,8 +170,8 @@
             },
             "ChargeBasedScaling": [
                 1,
-                1.415,
-                2.25
+                1.42,
+                2.261
             ]
         },
         {
@@ -398,7 +398,8 @@
             },
             "ChunkEnergyScalar": {
                 "pve": 0.9
-            }
+            },
+            "Notes": "Chunk scalar from Destiny Data Compendium. Live game data sets no energy tier for this melee, which would be 1.0x. Needs an in-game measurement."
         },
         {
             "Hash": 2299867342,
@@ -530,7 +531,8 @@
             },
             "ChunkEnergyScalar": {
                 "pve": 0.8
-            }
+            },
+            "Notes": "Chunk scalar from Destiny Data Compendium and community testing. Live game data sets the 0.6x energy tier. Needs an in-game measurement."
         },
         {
             "Hash": 2657901002,
@@ -541,7 +543,8 @@
             "ChunkEnergyScalar": {
                 "pve": 0.8,
                 "pvp": 0.64
-            }
+            },
+            "Notes": "Chunk scalar from Destiny Data Compendium and community testing. Live game data sets the 0.6x energy tier. Needs an in-game measurement."
         },
         {
             "Hash": 852252789,

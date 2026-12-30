@@ -1,6 +1,6 @@
 # Current Project State
 
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-30_
 
 ## v2.0.0 launch status
 
@@ -15,6 +15,16 @@ _Last updated: 2026-12-26_
   D2ArmorPicker still requests them (v1.9). DIM removed its v1 character stats in November 2026.
 - Translations contain no v2 text yet. v2 launches in English, and consumers fall back to
   `locale/en.json` for blank or missing strings.
+
+## Data audit before the v2.0.0 launch (2026-12-30)
+
+- Every ability, override, stat curve, and movement source was checked against current live game data,
+  the Bungie Manifest, patch notes, Destiny Data Compendium, and community testing.
+- Corrected: Slicewire Grenade, Scatter Grenade's chunk scalar, Arcane Needle, active Super
+  regeneration for all Supers, and the Arbor Warden, Hoarfrost, Unbreakable, and Bleak Watcher rules.
+- Added: Chaos Accelerant and Drengr's Lash (Prismatic).
+- What is left needs an in-game test: OQ-5, OQ-6, OQ-10, OQ-14, OQ-16, and OQ-17 in
+  [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 
 ## Recent merged milestones on `master`
 
