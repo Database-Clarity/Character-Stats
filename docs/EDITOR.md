@@ -383,7 +383,7 @@ header. Below 1024px the context opens as a sheet from the result in the item he
 
 ### Movement
 
-Movement has **Rules**, **Classes**, **Sources**, and **Text** tabs. Rules edits
+Movement has **Rules**, **Classes**, **Sources**, **Variable effects**, and **Text** tabs. Rules edits
 the shared curves (`WalkSpeed`, `TapJumpHeight`, `HoldJumpHeightMin`,
 `HoldJumpHeightMax`), multipliers, and caps. Classes and Sources use the normal list, isolated
 draft, editor, and context layout. Source **RefType** chooses items, item categories, or armor sets for hash lookup and picking. **AlsoMatches** appears
@@ -400,6 +400,13 @@ then **Values** (one input per stack count, starting at 1, with **+ Stack**) and
 use yet. Core checks their lengths and effect-type uniqueness. While the speed preview is docked
 beside the page, the **Rules** tab drops its header band (the tab already names the page); below
 1024px the header stays and holds the preview result.
+
+**Variable effects** flag changes whose size isn't fixed, such as the slowdown from a Machine Gun,
+which depends on its Handling. Apps show the entry's text instead of calculating it, so explain
+in **Text** (`Movement.VariableEffects.<Hash>.Description`) what the result depends on; a missing
+text is a validation warning. Pick a weapon or an item category, then **When**, **Affects**, the
+Manifest hashes of the weapon stats it depends on, and the range of the multiplier if you know it.
+If the size is fixed, add a source instead. The speed preview lists these below the sources.
 
 The speed preview uses the current validated Movement data and core
 `movementSpeed` / `movementJumpHeight`. Pick a class and PvE/PvP (one-click switches) to compare Mobility, Sprint, a speed table of

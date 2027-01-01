@@ -1163,6 +1163,16 @@ th {
     font-size: var(--text-caption);
     font-weight: 600;
 }
+/* Flags from VariableEffects: read only, so they are text below the sources you can switch. */
+.movement-context .movement-not-calculated {
+    padding-block: 12px;
+    color: var(--text-2);
+    font-size: var(--text-caption);
+}
+.movement-context .movement-not-calculated ul {
+    margin: 4px 0 0;
+    padding-left: 16px;
+}
 .movement-context .movement-source-list {
     container-type: inline-size;
 }

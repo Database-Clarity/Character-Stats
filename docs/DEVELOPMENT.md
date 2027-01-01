@@ -274,18 +274,23 @@ Chunk energy and `ActiveRegenScalar` use the last replacement for the activity.
 roaming bonus. The game applies the Super stat twice to hits:
 
 ```text
-chunk energy, Orbs, perks = scalar * gain
+chunk energy              = ChunkEnergyScalar * gain
+Orbs, perks, mods (Super) = EnergyGainMultiplier * gain
 energy from damage dealt  = ActiveRegenScalar * gain * gain
 gain                      = EnergyGainScalar[stat]   (Super in PvP: PVPEnergyGainScalar[stat])
 ```
 
+`EnergyGainMultiplier` is a rule value, `1` when no active rule has one, and all matching values
+multiply. Prismatic Supers have `0.9` in PvP. Energy from damage never uses it, because
+`ActiveRegenScalar` already includes the same change. `loadoutSuperEnergyGain` calculates it.
+
 Damage taken uses `gain` twice as well, but its roaming bonus (`1.12` in both activities) is not in
-the data. `effectiveCooldown` and `effectiveActiveRegen` can preview explicit override
+the data. Neither is the `0.4` that most Bosses give in PvE when damaged, which depends on the target. `effectiveCooldown` and `effectiveActiveRegen` can preview explicit override
 rows and accept the same selector context as a final argument.
 
 ## Movement data and calculations
 
-`sources/movement.json` contains one `Rules` object, `Classes`, and `Sources`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (`1.385–2.323 m`, independent of frame rate), and the full-hold range `HoldJumpHeightMin` (`1.899–3.018 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
+`sources/movement.json` contains one `Rules` object, `Classes`, `Sources`, and `VariableEffects`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (`1.385–2.323 m`, independent of frame rate), and the full-hold range `HoldJumpHeightMin` (`1.899–3.018 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
 `GroundedMultiplier` affects all grounded movement, including sprint, without changing jump height. `JumpHeightMultiplier` scales initial ground jump apex height (derived from jump velocity modifiers; class jump abilities are unaffected). `SprintBoost` represents the non-stacking sprint speed floor (such as `8.5 m/s` from movement Exotics), applied as `max(BaseSprintSpeed, SprintBoost)` before sprint/forward multipliers. `StrafeAdditive` and `CrouchAdditive` add flat m/s to their respective lanes before multipliers and caps.
 
 `RefType` selects `DestinyInventoryItemDefinition` (`item`), `DestinyItemCategoryDefinition` (`itemCategory`), or
@@ -293,7 +298,7 @@ rows and accept the same selector context as a final argument.
 `PerkHash` identifies the granted `DestinySandboxPerkDefinition`, and `RequiredPieces` gives
 the minimum number of equipped pieces. Count equipped pieces with the matching Manifest
 `equipableItemSetHash` and pass that count as `equippedPieces` on the active source.
-Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs, weapon-stat-dependent penalties (such as Handling-scaled ADS and hip-fire overweight penalties), and heavy weapon movement penalties are out of scope for this database. A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
+Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs are out of scope for this database. Sources have a fixed size and apply while not aiming, bonuses and penalties alike. Changes without a fixed size go in [`VariableEffects`](#changes-without-a-fixed-size). A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
 
 `movementSpeed({ classHash, activity, sources, direction, posture, sprint? }, movement)` takes the movement rules as a validated `MovementSource`: the repository's `sources/movement.json` or an edited copy for previews (core does not import repository data). `activity` is `PVE` or `PVP`. Direction (`Forward`, `Backward`, or `Sideways`) and posture (`Standing` or `Crouched`) are independent. `sprint: true` requires `Forward` and `Standing`. It returns `{ mobility, speed, cappedBy? }` with unrounded m/s, and `cappedBy` names the limiting rule. `movementJumpHeight({ classHash, activity, sources }, movement)` resolves the same Mobility and active sources and returns `{ mobility, tap, holdMin, holdMax }` in meters.
 
@@ -318,11 +323,32 @@ then add the applicable lane bonuses and floor the result at zero. Apply speed e
 match the direction and optional `Posture`. `LongitudinalMultiplier` applies to forward and
 backward movement, `SidewaysMultiplier` applies to sideways movement, and
 `StrafeMultiplier` effects apply to both backward and sideways. A specified posture limits
-a speed effect to that posture (the repository data has no posture-limited effect today).
+a speed effect to that posture (the slower sideways and backward walk of Sleeper Simulant and One Thousand Voices is `Standing` only).
 Sprint begins at `max(BaseSprintSpeed, SprintBoost)` and receives sprint, forward,
 longitudinal, and grounded multipliers. Apply the lowest applicable speed cap at the end.
 The forward cap applies to every lane, the strafe cap also applies backward and sideways,
 and the crouch cap also applies in all crouched lanes.
+
+### Changes without a fixed size
+
+`VariableEffects` lists changes to movement that the calculators leave out, because their size
+depends on something the data does not track. Each entry is a flag, not an effect: don't apply it,
+show its text next to the result it affects.
+
+- `Hash`, `RefType`, and `AlsoMatches` say which weapon it is about: a weapon or its intrinsic
+  plug (`item`), or every weapon in an item category (`itemCategory`, where `1` is every weapon).
+- `When` is `Held` or `Aiming`, and `Affects` is `WalkSpeed` or `JumpHeight`.
+- `DependsOnStats` has the `DestinyStatDefinition` hashes of the weapon stats that set the size,
+  such as Handling (`943549884`). It is omitted when no weapon stat does.
+- `MinMultiplier` and `MaxMultiplier` give the range as a multiplier on the calculated result.
+  Both are omitted when the range is not known.
+- `Movement.VariableEffects.<Hash>.Description` in the locale files says what the result really
+  depends on. Validation warns when the English text is missing.
+
+`variableEffects(movement, { hashes, itemCategoryHashes })` returns the flags for the readied
+weapon. An effect with a fixed size belongs in `Sources` instead.
+
+### Display
 
 Keep core calculation results exact. Speed previews use `formatMovementSpeed` from the browser-safe display helpers in [`src/core/format.ts`](../src/core/format.ts) for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**, 7.225 becomes **7.23** where plain `toFixed` would print 7.22). The formatter handles floating-point noise without changing the core result. The editor re-exports it from `src/editor/components/previewData.ts`, and the partner reference imports it with `formatDecimal` directly.
 

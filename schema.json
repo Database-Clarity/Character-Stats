@@ -162,7 +162,7 @@
                     "required": [
                         "pve"
                     ],
-                    "description": "Super energy from damage dealt, relative to a Super without the roaming bonus (1). Multiply it by the square of EnergyGainScalar in PvE or PVPEnergyGainScalar in PvP. It does not cover damage taken, for which roaming Supers get 1.12 in both activities, or energy from Orbs of Power, perks, and mods. PvP uses the PvE value when omitted."
+                    "description": "Super energy from damage dealt, relative to a Super without the roaming bonus (1). Multiply it by the square of EnergyGainScalar in PvE or PVPEnergyGainScalar in PvP. It does not cover damage taken, for which roaming Supers get 1.12 in both activities, or energy from Orbs of Power, perks, and mods. It also depends on the target: most Bosses give 0.4 times as much in PvE, for every Super. PvP uses the PvE value when omitted."
                 },
                 "BaseDuration": {
                     "type": "number",
@@ -617,6 +617,37 @@
                         }
                     ],
                     "description": "Replacement active regeneration scalar. The last matching replacement wins. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
+                },
+                "EnergyGainMultiplier": {
+                    "title": "Activity value",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "pve": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "Value used in PvE. When PvE is omitted, the rule has no effect in PvE."
+                        },
+                        "pvp": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "PvP uses the PvE value when omitted."
+                        }
+                    },
+                    "required": [],
+                    "anyOf": [
+                        {
+                            "required": [
+                                "pve"
+                            ]
+                        },
+                        {
+                            "required": [
+                                "pvp"
+                            ]
+                        }
+                    ],
+                    "description": "Multiplier on EnergyGainScalar (PVPEnergyGainScalar in PvP) for Super energy from Orbs of Power, perks, and mods. Multiply all matching values. Do not use it for energy from damage dealt: ActiveRegenScalar already includes the same change. PvP uses the PvE value when omitted. When PvE is omitted, the rule has no effect in PvE."
                 }
             },
             "required": [
@@ -636,6 +667,11 @@
                 {
                     "required": [
                         "ActiveRegenOverride"
+                    ]
+                },
+                {
+                    "required": [
+                        "EnergyGainMultiplier"
                     ]
                 }
             ]
@@ -1149,6 +1185,125 @@
                 }
             ]
         },
+        "VariableEffect": {
+            "title": "VariableEffect",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "Hash": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295,
+                    "description": "Manifest hash in the definition table selected by RefType. Show this flag when the readied weapon has this hash or item category."
+                },
+                "Name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "For organization/debugging purposes only. Does not necessarily match the inventoryItem entry name from the D2 Manifest."
+                },
+                "RefType": {
+                    "type": "string",
+                    "enum": [
+                        "item",
+                        "itemCategory"
+                    ],
+                    "oneOf": [
+                        {
+                            "const": "item",
+                            "description": "DestinyInventoryItemDefinition hash (weapon or plug)."
+                        },
+                        {
+                            "const": "itemCategory",
+                            "description": "DestinyItemCategoryDefinition hash."
+                        }
+                    ],
+                    "description": "Manifest definition table used by Hash."
+                },
+                "AlsoMatches": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "Other inventory-item or plug hashes that show this same flag."
+                },
+                "When": {
+                    "type": "string",
+                    "enum": [
+                        "Held",
+                        "Aiming"
+                    ],
+                    "oneOf": [
+                        {
+                            "const": "Held",
+                            "description": "While the weapon is readied and not aiming."
+                        },
+                        {
+                            "const": "Aiming",
+                            "description": "While aiming down sights."
+                        }
+                    ],
+                    "description": "When the change happens."
+                },
+                "Affects": {
+                    "type": "string",
+                    "enum": [
+                        "WalkSpeed",
+                        "JumpHeight"
+                    ],
+                    "oneOf": [
+                        {
+                            "const": "WalkSpeed",
+                            "description": "Walking speed in every direction. Crouching and sprinting are not confirmed."
+                        },
+                        {
+                            "const": "JumpHeight",
+                            "description": "Initial ground jump apex height."
+                        }
+                    ],
+                    "description": "The calculated result that does not include this change."
+                },
+                "DependsOnStats": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "DestinyStatDefinition hashes of the weapon stats that set the size of the change, such as 943549884 for Handling. The Description text names anything else it depends on."
+                },
+                "MinMultiplier": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Lower end of the change as a multiplier on the calculated result. Omitted when the range is not known."
+                },
+                "MaxMultiplier": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Upper end of the change as a multiplier on the calculated result. Omitted when the range is not known."
+                }
+            },
+            "required": [
+                "Hash",
+                "Name",
+                "RefType",
+                "When",
+                "Affects"
+            ],
+            "dependencies": {
+                "MinMultiplier": [
+                    "MaxMultiplier"
+                ],
+                "MaxMultiplier": [
+                    "MinMultiplier"
+                ]
+            }
+        },
         "Health": {
             "title": "Health Stat",
             "type": "object",
@@ -1531,7 +1686,7 @@
                     },
                     "minItems": 101,
                     "maxItems": 101,
-                    "description": "Effectiveness of external Super energy sources in PvP, including Orbs of Power, perks, and mods. Energy from damage dealt and taken is multiplied by this value twice, so use its square there. See ActiveRegenScalar. Prismatic Supers get 0.9x of every gain in PvP. ActiveRegenScalar.pvp already includes that. Stat values 0-100: index = stat value."
+                    "description": "Effectiveness of external Super energy sources in PvP, including Orbs of Power, perks, and mods. Energy from damage dealt and taken is multiplied by this value twice, so use its square there. See ActiveRegenScalar. Prismatic Supers get 0.9x of every gain in PvP: multiply this value by the EnergyGainMultiplier of the Prismatic subclass override. ActiveRegenScalar.pvp already includes it. Stat values 0-100: index = stat value."
                 },
                 "SuperDamageIncrease": {
                     "type": "array",
@@ -1849,6 +2004,12 @@
                         "$ref": "#/definitions/MovementSource"
                     }
                 },
+                "VariableEffects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/VariableEffect"
+                    }
+                },
                 "Overview": {
                     "type": "string",
                     "description": "Locale ID for Movement.Overview"
@@ -1882,6 +2043,7 @@
                 "Rules",
                 "Classes",
                 "Sources",
+                "VariableEffects",
                 "Overview",
                 "WalkSpeed",
                 "StrafeSpeed",

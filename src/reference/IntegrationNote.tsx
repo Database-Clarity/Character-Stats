@@ -80,6 +80,7 @@ export function IntegrationNote() {
                         <code>PVPCooldownScalar</code>. Energy from damage dealt is{' '}
                         <code>ActiveRegenScalar</code> times the square of{' '}
                         <code>EnergyGainScalar</code> (<code>PVPEnergyGainScalar</code> in PvP).
+                        Orbs and perks use it once, times any <code>EnergyGainMultiplier</code>.
                         Movement lives under <code>data.Movement</code>: sum the class base and
                         active <code>Mobility</code> effects, clamp to <code>MaxMobility</code>,
                         then read <code>WalkSpeed</code> and the jump curves at that index.
@@ -91,6 +92,12 @@ export function IntegrationNote() {
                         against its ammo type. A source with <code>BoostRequiresAll</code> uses{' '}
                         <code>BoostedValues</code> once every listed item is equipped, so a pair of
                         weapons needs no setting of its own.
+                    </p>
+                    <p>
+                        <code>VariableEffects</code> flags what the speeds and jump heights leave
+                        out because it has no fixed size, such as a Machine Gun’s slowdown. Match{' '}
+                        <code>Hash</code> against the readied weapon or its item categories, and
+                        show the text instead of applying a value.
                     </p>
                     <p>
                         <a href={repo + 'README.md'}>README</a>

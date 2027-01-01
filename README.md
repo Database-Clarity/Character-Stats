@@ -27,7 +27,7 @@ When sources disagree, I use the values in the live game files. The [mechanics n
   - `HoldJumpHeightMin` and `HoldJumpHeightMax`, which are calculated from the game's jump physics.
 - **The Class overshield stops more than its HP.** The hit that breaks it is reduced by up to twice the HP that was left, so 10 HP stop up to 20 damage from one hit in PvP. It has no resistance against players, and smaller hits cost it their full damage.
 - **PvP cooldowns are for standard Crucible modes.** Checkmate, Mayhem and Momentum Control have their own recharge rates, and Gambit has no penalty. The descriptions of `PVPCooldownScalar` in `schema.json` have the numbers.
-- **Movement penalties of heavy weapons are left out**, such as those of One Thousand Voices and Sleeper Simulant.
+- **Movement speeds are for when you aren't aiming, and some weapons change them by an amount I can't give you.** Machine Guns and Rocket Launchers, for example, slow you down depending on their Handling. `Movement.VariableEffects` flags each of these with what the result depends on.
 - **Temporary effects are left out on purpose.** Only effects that are always active, or active while you hold a certain weapon, are included. Anything that needs a kill, a hit or a buff isn't.
 - **Tooltip text is only available in English for now.** Use the English text when a string is blank or missing in another language.
 
@@ -120,7 +120,8 @@ function cooldown(
   stat doesn't change it. `ActiveRegenScalar` and `ChunkEnergyScalar` use
   the last matching replacement for the activity.
 - Super energy from damage you deal is `ActiveRegenScalar * gain * gain`, where `gain` is
-  `EnergyGainScalar`, or `PVPEnergyGainScalar` in PvP. Orbs of Power, perks and mods use `gain` once.
+  `EnergyGainScalar`, or `PVPEnergyGainScalar` in PvP. Orbs of Power, perks and mods use `gain` once,
+  times a matching rule's `EnergyGainMultiplier` (Prismatic Supers in PvP).
 - Super duration is
   `BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100)`, rounded to two decimals.
 - Movement supports forward, backward, and sideways speed while standing or crouched. For

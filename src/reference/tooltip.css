@@ -426,6 +426,10 @@ span.stat-icon {
     line-height: 15px;
 }
 
+.note + .note {
+    margin-top: 5px;
+}
+
 /* The stat's locale text, filled in: what a partner app shows as the tooltip's description. */
 .tip-summary {
     padding: 7px 10px 9px 12px;

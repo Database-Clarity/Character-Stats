@@ -7,8 +7,11 @@ Record of deliberate decisions made during v2 development so future sessions sta
 - **Included:** Effects that are always active while equipped (`Always`) or passively active while a matching weapon is readied (`WhileHeld`), plus passive subclass/aspect/exotic cooldown and regeneration modifiers that require no combat trigger.
 - **Excluded (out of scope):**
   - Conditional combat/ability procs (e.g., kills, hits, sprinting, being Amplified/Radiant/Invisible/Surrounded, Critical Health, charged Super, active buffs like Heart of Inmost Light, Crown of Tempests, Nezarec's Sin, Fr0st-EE5, Vesper of Radius, Hallowfire Heart, Contraverse Hold, Sunbracers, Verity's Brow, Graviton Forfeit, Flow State, Spark of Recharge, etc.).
-  - Weapon-stat-dependent movement penalties (Handling-scaled ADS movement penalties and hip-fire overweight multipliers) and Sword guarding. Machine Guns and Rocket Launchers slow walking by their Handling, Sleeper Simulant's penalty while aiming scales with Handling on top of a fixed one in hand, and too many sources change Handling to track it here.
-  - Movement penalties for holding a heavy weapon, such as the One Thousand Voices and Sleeper Simulant strafe and jump penalties. `WhileHeld` covers weapon frame and synergy bonuses (Lightweight Frame, MIDA) and Exotic armor that activates while a kind of weapon is readied. Core keeps `Posture` and `JumpHeightMultiplier` support for future data.
+  - Sword guarding.
+- **Fixed size or flagged (owner decision, 2027-01-01):** movement is calculated for a character who is not aiming, from effects with a fixed size. Bonuses and penalties count the same, so the slower sideways and backward walk of Sleeper Simulant and One Thousand Voices is a `WhileHeld` source like Lightweight Frame or MIDA.
+  - A change without a fixed size is not calculated. `Movement.VariableEffects` flags it with what the result depends on: Machine Guns and Rocket Launchers in hand (Handling), every weapon while aiming (the weapon, usually Handling, and perks), and the lower jump of Sleeper Simulant and One Thousand Voices (Mobility and how long jump is held).
+  - Handling itself is not tracked, because too many sources change it.
+  - `JumpHeightMultiplier` stays in core without repository data. The two Exotics scale take-off speed, which no single height multiplier reproduces.
 - `WhileHeld` Exotic armor records the readied weapon it needs: `HeldWeaponCategories` (`DestinyItemCategoryDefinition` hashes, any one matches) and `HeldAmmoType` (`Primary`, `Special` or `Heavy`, because the Manifest has no item category for Primary weapons). A weapon's own perks and frames leave both unset. `movementSourceAppliesToHeldWeapon` evaluates them.
 
 ## 2. Exotic identity: the current Exotic item hash is primary
@@ -76,7 +79,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
 - Direction has three values, `Forward`, `Backward`, and `Sideways`. Posture is independent.
   The latter two directions share the base strafe multiplier and cap. Longitudinal perks
   apply forward and backward in either posture. An effect with a `Posture` applies only in
-  that posture (core support kept; the repository data has no such effect today).
+  that posture.
 - Armor-set sources use `RefType: 'equipableItemSet'` and store both the set and granted perk
   hashes. Core applies their effects at the specified `RequiredPieces` threshold using
   the explicit input count `equippedPieces`. Consumers count equipped armor pieces

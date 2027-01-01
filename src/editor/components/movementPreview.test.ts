@@ -9,6 +9,7 @@ import {
     reconcileMovementSources,
     reconcileWhileHeldSources,
     setMovementSourceActive,
+    variableEffectSummary,
     type ActiveMovementSource,
     type ActiveMovementSources,
 } from './movementPreview';
@@ -272,5 +273,14 @@ describe('hold-jump range with mixed endpoint deltas', () => {
             text,
             accessibleLabel: 'Mixed change compared with no sources: ' + text,
         });
+    });
+});
+
+describe('flags for changes without a fixed size', () => {
+    it('says what is left out, with the range when it is known', () => {
+        const summaries = source().VariableEffects.map(variableEffectSummary);
+        expect(summaries).toContain('Machine Guns: walk speed ×0.8–0.9 while held');
+        expect(summaries).toContain('Sleeper Simulant: jump height ×0.766–0.8 while held');
+        expect(summaries).toContain('All weapons: walk speed while aiming');
     });
 });

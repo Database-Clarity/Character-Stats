@@ -337,6 +337,25 @@
             "Notes": "MIDA Macro-Tool shotgun (item 2699423382) intrinsic: grants no base movement bonus; while MIDA Multi-Tool is equipped, grants +20 Mobility and x1.1102 forward/backward movement speed."
         },
         {
+            "Hash": 2069224589,
+            "Name": "One Thousand Voices",
+            "RefType": "item",
+            "AlsoMatches": [
+                1657056865
+            ],
+            "Activation": "WhileHeld",
+            "Effects": [
+                {
+                    "Type": "StrafeMultiplier",
+                    "Posture": "Standing",
+                    "Values": [
+                        0.8333333
+                    ]
+                }
+            ],
+            "Notes": "Intrinsic 1657056865: while readied, standing sideways and backward walk speed is multiplied by 5/6. Forward walking, crouching and sprinting are unaffected. Its lower jump is a VariableEffects entry. From live game data, not measured in game."
+        },
+        {
             "Hash": 53126580,
             "Name": "Peacekeepers",
             "RefType": "item",
@@ -396,6 +415,25 @@
                 }
             ],
             "Notes": "Exotic Hunter leg armor (intrinsic The Dance 117669763): passively active while a Primary ammo weapon is readied and not aiming down sights. Grants +30 Mobility, x1.045 forward/backward walk and sprint speed (and crouched forward/backward), x1.1 sideways strafe speed (standing and crouched), and x1.2 run/crouch acceleration."
+        },
+        {
+            "Hash": 4036115577,
+            "Name": "Sleeper Simulant",
+            "RefType": "item",
+            "AlsoMatches": [
+                3884127242
+            ],
+            "Activation": "WhileHeld",
+            "Effects": [
+                {
+                    "Type": "StrafeMultiplier",
+                    "Posture": "Standing",
+                    "Values": [
+                        0.8333333
+                    ]
+                }
+            ],
+            "Notes": "Intrinsic 3884127242: while readied, standing sideways and backward walk speed is multiplied by 5/6. Forward walking, crouching and sprinting are unaffected. Its lower jump is a VariableEffects entry. From live game data, not measured in game."
         },
         {
             "Hash": 2405271937,
@@ -465,6 +503,71 @@
                 }
             ],
             "Notes": "Exotic Warlock leg armor (intrinsic Strange Protractor 3347978673): grants the non-stacking 8.5 m/s sprint boost, extended slide, and +5 m/s crouched speed (always reaching the 4 m/s crouch speed cap)."
+        }
+    ],
+    "VariableEffects": [
+        {
+            "Hash": 1,
+            "Name": "All weapons",
+            "RefType": "itemCategory",
+            "When": "Aiming",
+            "Affects": "WalkSpeed",
+            "DependsOnStats": [
+                943549884
+            ],
+            "Notes": "The slowdown comes from the weapon and usually scales with its Handling. Perks such as Moving Target reduce it. The range across all weapons is not recorded."
+        },
+        {
+            "Hash": 12,
+            "Name": "Machine Guns",
+            "RefType": "itemCategory",
+            "When": "Held",
+            "Affects": "WalkSpeed",
+            "DependsOnStats": [
+                943549884
+            ],
+            "MinMultiplier": 0.8,
+            "MaxMultiplier": 0.9,
+            "Notes": "0.8 + 0.001 x Handling, from live game data. While aiming, the aiming slowdown replaces it. Not confirmed for crouching and sprinting."
+        },
+        {
+            "Hash": 2069224589,
+            "Name": "One Thousand Voices",
+            "RefType": "item",
+            "AlsoMatches": [
+                1657056865
+            ],
+            "When": "Held",
+            "Affects": "JumpHeight",
+            "MinMultiplier": 0.775,
+            "MaxMultiplier": 0.808,
+            "Notes": "Take-off speed is multiplied by 0.875x. The height follows from the published jump formulas, so its multiplier depends on Mobility and on how long jump is held. The range covers taps and full holds at 0 to 100 Mobility, rounded outwards."
+        },
+        {
+            "Hash": 13,
+            "Name": "Rocket Launchers",
+            "RefType": "itemCategory",
+            "When": "Held",
+            "Affects": "WalkSpeed",
+            "DependsOnStats": [
+                943549884
+            ],
+            "MinMultiplier": 0.8,
+            "MaxMultiplier": 0.9,
+            "Notes": "0.8 + 0.001 x Handling, from live game data. While aiming, the aiming slowdown replaces it. Not confirmed for crouching and sprinting."
+        },
+        {
+            "Hash": 4036115577,
+            "Name": "Sleeper Simulant",
+            "RefType": "item",
+            "AlsoMatches": [
+                3884127242
+            ],
+            "When": "Held",
+            "Affects": "JumpHeight",
+            "MinMultiplier": 0.766,
+            "MaxMultiplier": 0.8,
+            "Notes": "Take-off speed is multiplied by 0.8696x. The height follows from the published jump formulas, so its multiplier depends on Mobility and on how long jump is held. The range covers taps and full holds at 0 to 100 Mobility, rounded outwards."
         }
     ]
 }

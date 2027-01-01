@@ -70,6 +70,8 @@ export interface OverrideRule extends CooldownRule {
 
 export interface SuperOverrideRule extends CooldownRule {
     ActiveRegenOverride?: ActivityValue;
+    /** Multiplies energy from Orbs of Power, perks and mods, not from damage. */
+    EnergyGainMultiplier?: ActivityValue;
 }
 
 interface OverrideIdentity {
@@ -149,6 +151,21 @@ export interface MovementSourceEntry {
     Notes?: string;
 }
 
+/** A change to movement that the calculators leave out, because its size is not fixed. */
+export interface VariableEffect {
+    Hash: number;
+    Name: string;
+    RefType: 'item' | 'itemCategory';
+    When: 'Held' | 'Aiming';
+    Affects: 'WalkSpeed' | 'JumpHeight';
+    /** `DestinyStatDefinition` hashes of the weapon stats that set the size. */
+    DependsOnStats?: number[];
+    MinMultiplier?: number;
+    MaxMultiplier?: number;
+    AlsoMatches?: number[];
+    Notes?: string;
+}
+
 const baseCooldownField = (description: string): FieldSpec =>
     activityNumberField('BaseCooldown', {
         label: 'Base cooldown (s)',
@@ -211,12 +228,13 @@ export const superAbilitySpec: EntitySpec = {
 
         activityNumberField('ActiveRegenScalar', {
             label: 'Active regeneration scalar',
-            help: 'How much Super energy you get from dealing damage, compared with a Super without the roaming bonus (1). The Super stat’s energy gain scalar multiplies it twice. Damage you take is not included.',
+            help: 'How much Super energy you get from dealing damage, compared with a Super without the roaming bonus (1). The Super stat’s energy gain scalar multiplies it twice. Damage you take is not included, and most Bosses give only 0.4 times as much.',
             description:
                 'Super energy from damage dealt, relative to a Super without the roaming bonus ' +
                 '(1). Multiply it by the square of EnergyGainScalar in PvE or PVPEnergyGainScalar ' +
                 'in PvP. It does not cover damage taken, for which roaming Supers get 1.12 in ' +
-                'both activities, or energy from Orbs of Power, perks, and mods.',
+                'both activities, or energy from Orbs of Power, perks, and mods. It also depends ' +
+                'on the target: most Bosses give 0.4 times as much in PvE, for every Super.',
             min: 0,
         }),
 
@@ -384,6 +402,18 @@ export const superOverrideRuleSpec = ruleSpec('SuperOverrideRule', [
         required: false,
         allowPvpOnly: true,
         min: 0,
+    }),
+    activityNumberField('EnergyGainMultiplier', {
+        label: 'Energy gain multiplier',
+        rare: true,
+        help: 'Multiplies Super energy from Orbs of Power, perks and mods: 0.9 is 10% less. Energy from damage is not affected, so put any change to that in the active regeneration scalar.',
+        description:
+            'Multiplier on EnergyGainScalar (PVPEnergyGainScalar in PvP) for Super energy from ' +
+            'Orbs of Power, perks, and mods. Multiply all matching values. Do not use it for ' +
+            'energy from damage dealt: ActiveRegenScalar already includes the same change.',
+        required: false,
+        allowPvpOnly: true,
+        exclusiveMin: 0,
     }),
 ]);
 
@@ -745,6 +775,103 @@ export const movementSourceSpec: EntitySpec = {
     ],
 };
 
+export const variableEffectSpec: EntitySpec = {
+    name: 'VariableEffect',
+    aliasesKey: 'AlsoMatches',
+    fields: [
+        hashField('Hash', {
+            help: 'Pick the weapon or weapon category this flag is about. Use the Weapon category for every weapon.',
+            refTypeField: 'RefType',
+            min: 1,
+            description:
+                'Manifest hash in the definition table selected by RefType. Show this flag when the readied weapon has this hash or item category.',
+        }),
+        nameField(),
+        enumField(
+            'RefType',
+            [
+                {
+                    value: 'item',
+                    description: 'DestinyInventoryItemDefinition hash (weapon or plug).',
+                },
+                { value: 'itemCategory', description: 'DestinyItemCategoryDefinition hash.' },
+            ],
+            {
+                label: 'Reference type',
+                help: 'Which Manifest table contains the hash.',
+                description: 'Manifest definition table used by Hash.',
+            },
+        ),
+        integerArrayField('AlsoMatches', {
+            help: 'Other item or perk hashes this flag is about, such as the weapon’s intrinsic plug.',
+            label: 'Also matches',
+            itemRef: 'item',
+            minItems: 1,
+            uniqueItems: true,
+            items: { min: 1, max: 4294967295 },
+            required: false,
+            description: 'Other inventory-item or plug hashes that show this same flag.',
+        }),
+        enumField(
+            'When',
+            [
+                { value: 'Held', description: 'While the weapon is readied and not aiming.' },
+                { value: 'Aiming', description: 'While aiming down sights.' },
+            ],
+            {
+                label: 'When',
+                help: 'When the change happens: while the weapon is out, or only while aiming with it.',
+                description: 'When the change happens.',
+            },
+        ),
+        enumField(
+            'Affects',
+            [
+                {
+                    value: 'WalkSpeed',
+                    description:
+                        'Walking speed in every direction. Crouching and sprinting are not confirmed.',
+                },
+                { value: 'JumpHeight', description: 'Initial ground jump apex height.' },
+            ],
+            {
+                label: 'Affects',
+                help: 'Which calculated result is off while this applies.',
+                description: 'The calculated result that does not include this change.',
+            },
+        ),
+        integerArrayField('DependsOnStats', {
+            label: 'Depends on weapon stats',
+            help: 'Manifest hashes of the weapon stats that set the size of the change, such as 943549884 for Handling. Leave empty when no weapon stat does, and explain it in the text.',
+            minItems: 1,
+            uniqueItems: true,
+            items: { min: 1, max: 4294967295 },
+            required: false,
+            description:
+                'DestinyStatDefinition hashes of the weapon stats that set the size of the change, such as 943549884 for Handling. The Description text names anything else it depends on.',
+        }),
+        numberField('MinMultiplier', {
+            label: 'Lowest multiplier',
+            help: 'Strongest the change gets, as a multiplier on the calculated result: 0.8 is 20% less. Leave empty if the range is unknown.',
+            exclusiveMin: 0,
+            required: false,
+            requires: 'MaxMultiplier',
+            description:
+                'Lower end of the change as a multiplier on the calculated result. Omitted when the range is not known.',
+        }),
+        numberField('MaxMultiplier', {
+            label: 'Highest multiplier',
+            help: 'Upper end of the same range.',
+            exclusiveMin: 0,
+            required: false,
+            requires: 'MinMultiplier',
+            description:
+                'Upper end of the change as a multiplier on the calculated result. Omitted when the range is not known.',
+        }),
+        notesField(),
+    ],
+};
+
 export const entityRegistry = {
     Ability: abilitySpec,
     SuperAbility: superAbilitySpec,
@@ -757,4 +884,5 @@ export const entityRegistry = {
     MovementRules: movementRulesSpec,
     MovementEffect: movementEffectSpec,
     MovementSource: movementSourceSpec,
+    VariableEffect: variableEffectSpec,
 } as const;

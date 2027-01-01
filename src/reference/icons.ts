@@ -256,6 +256,10 @@ const iconFiles: Record<number, string> = {
     2699423382: '80ca57a92f19cc46f2ea4d1677e4738b.jpg', // MIDA Macro-Tool
     3026836571: 'c2dc5dee3368836a8a0f30a301ca490f.jpg', // Multimach CCX
     3946054154: '598bcad45fc6aae3fd394ec43a586c9c.jpg', // MIDA Mini-Tool
+    1363886209: 'b62083eed6a4708e581fc9a061bcc8e9.jpg', // Gjallarhorn
+    2069224589: '51c53df606cca474dce3cadbf7d5ce28.jpg', // One Thousand Voices
+    3325463374: '4a08027f7b5752f84d183ecc61682c3e.jpg', // Thunderlord
+    4036115577: 'af232d6f94c12a4cf1080e659264294f.jpg', // Sleeper Simulant
 };
 
 /** The class glyphs, by class name. They are masks, so they take the color of the text. */

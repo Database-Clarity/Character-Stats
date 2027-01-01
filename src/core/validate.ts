@@ -271,6 +271,23 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                     });
             });
         }
+        if (Array.isArray(movement.VariableEffects))
+            movement.VariableEffects.forEach((effect: unknown, index: number) => {
+                if (!isRecord(effect)) return;
+                const { Hash, MinMultiplier: min, MaxMultiplier: max } = effect;
+                if (typeof min === 'number' && typeof max === 'number' && min > max)
+                    error(
+                        'movement.VariableEffects[' + index + '].MaxMultiplier',
+                        'Must be >= MinMultiplier',
+                    );
+                const id = 'Movement.VariableEffects.' + String(Hash) + '.Description';
+                if (locale && resolveLocale(locale, id) === undefined)
+                    issues.push({
+                        path: 'locale.' + id,
+                        message: 'Missing text that says what this effect depends on',
+                        severity: 'warning',
+                    });
+            });
         if (locale)
             for (const key of movementSpec.localeKeys) {
                 const id = 'Movement.' + key;

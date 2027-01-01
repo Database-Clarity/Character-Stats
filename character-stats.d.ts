@@ -132,7 +132,8 @@ export interface SuperAbility {
      * Super energy from damage dealt, relative to a Super without the roaming bonus (1). Multiply
      * it by the square of EnergyGainScalar in PvE or PVPEnergyGainScalar in PvP. It does not cover
      * damage taken, for which roaming Supers get 1.12 in both activities, or energy from Orbs of
-     * Power, perks, and mods. PvP uses the PvE value when omitted.
+     * Power, perks, and mods. It also depends on the target: most Bosses give 0.4 times as much in
+     * PvE, for every Super. PvP uses the PvE value when omitted.
      */
     ActiveRegenScalar: {
         /** Value used in PvE. */
@@ -304,7 +305,19 @@ export type SuperOverrideRule = RequireAny<{
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
     }, ["pve"] | ["pvp"]>;
-}, ["CooldownOverride"] | ["Scalar"] | ["ActiveRegenOverride"]>;
+    /**
+     * Multiplier on EnergyGainScalar (PVPEnergyGainScalar in PvP) for Super energy from Orbs of
+     * Power, perks, and mods. Multiply all matching values. Do not use it for energy from damage
+     * dealt: ActiveRegenScalar already includes the same change. PvP uses the PvE value when
+     * omitted. When PvE is omitted, the rule has no effect in PvE.
+     */
+    EnergyGainMultiplier?: RequireAny<{
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    }, ["pve"] | ["pvp"]>;
+}, ["CooldownOverride"] | ["Scalar"] | ["ActiveRegenOverride"] | ["EnergyGainMultiplier"]>;
 
 export interface MovementClass {
     /** D2 Manifest class hash. */
@@ -411,6 +424,42 @@ export interface MovementSource {
     Effects: MovementEffect[];
     /** All listed inventory-item hashes must be equipped before BoostedValues apply. */
     BoostRequiresAll?: number[];
+}
+
+export interface VariableEffect {
+    /**
+     * Manifest hash in the definition table selected by RefType. Show this flag when the readied
+     * weapon has this hash or item category.
+     */
+    Hash: number;
+    /**
+     * For organization/debugging purposes only. Does not necessarily match the inventoryItem entry
+     * name from the D2 Manifest.
+     */
+    Name: string;
+    /** Manifest definition table used by Hash. */
+    RefType: "item" | "itemCategory";
+    /** Other inventory-item or plug hashes that show this same flag. */
+    AlsoMatches?: number[];
+    /** When the change happens. */
+    When: "Held" | "Aiming";
+    /** The calculated result that does not include this change. */
+    Affects: "WalkSpeed" | "JumpHeight";
+    /**
+     * DestinyStatDefinition hashes of the weapon stats that set the size of the change, such as
+     * 943549884 for Handling. The Description text names anything else it depends on.
+     */
+    DependsOnStats?: number[];
+    /**
+     * Lower end of the change as a multiplier on the calculated result. Omitted when the range is
+     * not known.
+     */
+    MinMultiplier?: number;
+    /**
+     * Upper end of the change as a multiplier on the calculated result. Omitted when the range is
+     * not known.
+     */
+    MaxMultiplier?: number;
 }
 
 export interface Health {
@@ -695,8 +744,9 @@ export interface Super {
     /**
      * Effectiveness of external Super energy sources in PvP, including Orbs of Power, perks, and
      * mods. Energy from damage dealt and taken is multiplied by this value twice, so use its square
-     * there. See ActiveRegenScalar. Prismatic Supers get 0.9x of every gain in PvP.
-     * ActiveRegenScalar.pvp already includes that. Stat values 0-100: index = stat value.
+     * there. See ActiveRegenScalar. Prismatic Supers get 0.9x of every gain in PvP: multiply this
+     * value by the EnergyGainMultiplier of the Prismatic subclass override. ActiveRegenScalar.pvp
+     * already includes it. Stat values 0-100: index = stat value.
      */
     PVPEnergyGainScalar: number[];
     /**
@@ -882,6 +932,7 @@ export interface Movement {
     Rules: MovementRules;
     Classes: MovementClass[];
     Sources: MovementSource[];
+    VariableEffects: VariableEffect[];
     /** Locale ID for Movement.Overview */
     Overview: string;
     /** Locale ID for Movement.WalkSpeed */

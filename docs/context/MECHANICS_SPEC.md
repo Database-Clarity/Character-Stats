@@ -59,8 +59,8 @@ Confirmed in live game data. It slows passive recharge only, for every ability:
 - **Energy from Orbs of Power, perks, and mods:** multiplied once by `EnergyGainScalar` (`0.4 → 0.9` PvE) or `PVPEnergyGainScalar` (`0.4 → 1.15` PvP).
 - **Energy from damage dealt (`ActiveRegenScalar`):** the activity value or the last matching `ActiveRegenOverride`, multiplied by the **square** of the same curve: `0.16 / 0.4214 / 0.81` at 0 / 50 / 100 in PvE and `0.16 / 0.5987 / 1.3225` in PvP. Each Super's own hit formula holds the stat curve, and every gain is multiplied by it again. Damage taken works the same way.
   - All Supers share the same values regardless of cooldown tier ([Update 8.0.0.1](https://destiny.bungie.org/patchnotes/273)). Roaming Supers have a `2.5×` higher factor against combatants, but a lower base (`1%` of the bar against `1.092%` for a hit of 200 or more): `2.5 / 1.092 = 2.289×` in PvE and `1 / 1.092 = 0.916×` in PvP. Barrow-Dyad, Hierarchy of Needs, and Outbreak Perfected have their own factors. Celestial Nighthawk and Pyrogale Gauntlets remove the `2.5×` but not the lower base, and damage from abilities then gives no Super energy.
-  - For damage taken, roaming Supers get `0.924 / 0.824 = 1.12×` in both activities. Orbs, perks, and mods have no roaming bonus. Damage to most Bosses gives `0.4×` (Update 9.7.0). None of this is in the data.
-  - Prismatic Supers get `0.9×` of every gain in PvP. `ActiveRegenScalar.pvp` includes it, and Celestial Nighthawk preserves it. For Orbs, perks, and mods only the description of `PVPEnergyGainScalar` mentions it.
+  - For damage taken, roaming Supers get `0.924 / 0.824 = 1.12×` in both activities. Orbs, perks, and mods have no roaming bonus. Damage to most Bosses gives `0.4×` (Update 9.7.0). These two are only in the field descriptions.
+  - Prismatic Supers get `0.9×` of every gain in PvP. `ActiveRegenScalar.pvp` includes it, and Celestial Nighthawk preserves it. For Orbs, perks, and mods it is `EnergyGainMultiplier` on the three Prismatic subclass overrides.
 - **Enhanced Super damage** applies to all Super damage. Well of Radiance and Ward of Dawn have no exception, so their longer duration comes on top of it.
 - **Enhanced Super duration (`100–200`):** `roundValue(BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100), 2)` — currently `0 → 33.33%` (`30s → 40.0s`) for Well of Radiance and Ward of Dawn.
 
@@ -164,8 +164,12 @@ Exotic entries use the current Exotic item hash (Armor 3.0 or the current weapon
 - Held weapon requirements: Peacekeepers needs a Submachine Gun (`HeldWeaponCategories`
   `[3954685534]`), Lucky Pants a Hand Cannon (`[6]`), and Radiant Dance Machines any Primary
   ammo weapon (`HeldAmmoType: "Primary"`).
-- Heavy weapon movement penalties (One Thousand Voices, Sleeper Simulant) are out of scope and
-  not in the data. Core still supports standing-only strafe effects and `JumpHeightMultiplier`.
+- Sleeper Simulant (`4036115577`) and One Thousand Voices (`2069224589`) multiply standing sideways
+  and backward speed by `5/6` while held. They also multiply take-off speed by `0.8696` and `0.875`,
+  which lowers a jump to `0.766–0.8×` and `0.775–0.808×` of its height.
+- Machine Guns and Rocket Launchers multiply walking speed by `0.8 + 0.001 × Handling` while held and
+  not aiming. Aiming replaces that with its own slowdown. Crouching and sprinting are not confirmed.
+- The jump and Handling changes are flags in `VariableEffects`, not calculated.
 - Sublime Transit gives `+15` Mobility and an `8.5 m/s` sprint floor at four equipped pieces of
   Per Audacia (set `2618364783`, sandbox perk `3091068917`). The two-piece perk requires kills.
 - Lion Rampant and Lunafaction Boots do not change movement. Their hip-fire bonus for Primary

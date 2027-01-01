@@ -655,10 +655,13 @@
                     "Match": {},
                     "Scalar": {
                         "pvp": 1.0526315789
+                    },
+                    "EnergyGainMultiplier": {
+                        "pvp": 0.9
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data."
+            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data. Prismatic Supers also get 0.9x energy from Orbs of Power, perks and mods in PvP (EnergyGainMultiplier). For damage dealt the 0.9x is already in ActiveRegenScalar.pvp."
         },
         {
             "Hash": 1616346845,
@@ -668,10 +671,13 @@
                     "Match": {},
                     "Scalar": {
                         "pvp": 1.0526315789
+                    },
+                    "EnergyGainMultiplier": {
+                        "pvp": 0.9
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data."
+            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data. Prismatic Supers also get 0.9x energy from Orbs of Power, perks and mods in PvP (EnergyGainMultiplier). For damage dealt the 0.9x is already in ActiveRegenScalar.pvp."
         },
         {
             "Hash": 3893112950,
@@ -681,10 +687,13 @@
                     "Match": {},
                     "Scalar": {
                         "pvp": 1.0526315789
+                    },
+                    "EnergyGainMultiplier": {
+                        "pvp": 0.9
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data."
+            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data. Prismatic Supers also get 0.9x energy from Orbs of Power, perks and mods in PvP (EnergyGainMultiplier). For damage dealt the 0.9x is already in ActiveRegenScalar.pvp."
         },
         {
             "Hash": 864224653,

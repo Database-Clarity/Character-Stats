@@ -752,6 +752,10 @@ describe('ability tooltips', () => {
                 items: [{ name: 'Celestial Nighthawk', icon: iconFor(nighthawk) }],
                 effects: [{ text: 'ability scalar ×2.289 → ×0.916', tag: 'PvE' }],
             },
+            {
+                ...prismaticPenalty,
+                effects: [{ text: '×0.9 energy gain (−10%)', tag: 'PvP' }],
+            },
         ]);
         // The override sits under the value it changes.
         const order = model.lines.map((line) => ('label' in line ? line.label : ''));
@@ -759,6 +763,24 @@ describe('ability tooltips', () => {
             order.lastIndexOf('Active Super Regen') + 1,
         );
         expect(findRow(model, 'External Energy Gain').hint).toBe('Orbs & perks');
+    });
+
+    it('takes the Prismatic penalty off Orb and perk energy in PvP, in the rows and the text', () => {
+        const full = (loadout: Loadout): Loadout => ({
+            ...loadout,
+            points: { ...loadout.points, Super: 100 },
+        });
+        const gains = (loadout: Loadout) =>
+            activities.map(
+                (activity) =>
+                    findRow(buildTooltip(full(loadout), 'Super'), 'External Energy Gain', activity)
+                        .cells[1]!.text,
+            );
+        expect(gains(hunter)).toEqual(['×0.900', '×1.035']);
+        expect(gains(voidTitan)).toEqual(['×0.900', '×1.150']);
+        const text = (loadout: Loadout) => buildTooltip(full(loadout), 'Super').summary.join(' ');
+        expect(text(hunter)).toContain('90% effectiveness in PvE and 103.5% effectiveness in PvP');
+        expect(text(voidTitan)).toContain('90% effectiveness in PvE and 115% effectiveness in PvP');
     });
 
     it('adds enhanced duration and its note only for timed Supers', () => {
@@ -1031,6 +1053,29 @@ describe('Mobility tooltip', () => {
         expect(mobilityMods(dilation)).toMatchObject([
             { label: 'Echo of Dilation', effects: [{ text: '×2 crouched' }] },
         ]);
+    });
+
+    it('notes what the held weapon changes by no fixed amount', () => {
+        const notes = (...held: string[]) =>
+            buildTooltip(armed(voidTitan, ...held), 'Mobility').lines.flatMap((line) =>
+                line.kind === 'note' ? [line.text] : [],
+            );
+        expect(notes()).toEqual([]);
+        expect(notes('Ace of Spades')).toEqual([expect.stringMatching(/^Aiming down sights/)]);
+        for (const [name, about] of [
+            ['Thunderlord', /^Machine Guns .*Handling/],
+            ['Gjallarhorn', /^Rocket Launchers .*Handling/],
+            ['Sleeper Simulant', /^Sleeper Simulant .*Mobility/],
+            ['One Thousand Voices', /^One Thousand Voices .*Mobility/],
+        ] as const)
+            expect(notes(name)).toEqual(
+                expect.arrayContaining([
+                    expect.stringMatching(/^Aiming down sights/),
+                    expect.stringMatching(about),
+                ]),
+            );
+        // Only the weapon in hand counts.
+        expect(notes('Ace of Spades', 'Thunderlord')).toHaveLength(1);
     });
 
     it('offers the held-weapon switch with two weapons, and switching changes the tooltip', () => {

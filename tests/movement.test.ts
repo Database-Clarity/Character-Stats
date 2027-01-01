@@ -7,6 +7,8 @@ import {
     movementSourceHasEffect,
     movementSpeed as calculateMovementSpeed,
     validateSources,
+    variableEffects,
+    type LocaleData,
     type MovementJumpHeightInput,
     type MovementSource,
     type MovementSourceEntry,
@@ -29,7 +31,7 @@ const titan = 3655393761,
     hunter = 671679327,
     warlock = 2271682572;
 const data = () => structuredClone(movementData) as unknown as MovementSource;
-/** A weapon-held penalty shaped like the Heavy Fusion Rifle intrinsics (not in repository data). */
+/** A weapon-held penalty shaped like the Heavy Fusion Rifle intrinsics plus an approximate jump multiplier. */
 const heavyPenalty = (jump: number): MovementSourceEntry => ({
     Hash: 123,
     Name: 'Heavy weapon penalty',
@@ -646,20 +648,67 @@ describe('movement source validation', () => {
         }
         expect(movementSpeed(input({ sources }), penalty).speed).toBe(5.6);
     });
-    it('drops weapon-held movement penalties from repository data', () => {
-        const hashes = data().Sources.flatMap((entry) => [
-            entry.Hash,
-            ...(entry.AlsoMatches ?? []),
-        ]);
-        // One Thousand Voices and Sleeper Simulant intrinsics
-        expect(hashes).not.toContain(1657056865);
-        expect(hashes).not.toContain(3884127242);
-        for (const entry of data().Sources) {
-            for (const effect of entry.Effects) {
-                expect(effect.Type).not.toBe('JumpHeightMultiplier');
-                expect(effect.Posture).toBeUndefined();
+    it.each([
+        { name: 'Sleeper Simulant', hash: 4036115577, intrinsic: 3884127242, takeOff: 1 / 1.15 },
+        { name: 'One Thousand Voices', hash: 2069224589, intrinsic: 1657056865, takeOff: 0.875 },
+    ])('slows $name sideways and flags its lower jump', ({ hash, intrinsic, takeOff }) => {
+        for (const active of [hash, intrinsic]) {
+            const sources = [{ hash: active }];
+            expect(movementSpeed(input({ sources })).speed).toBe(5.6);
+            for (const direction of ['Backward', 'Sideways'] as const) {
+                expect(movementSpeed(input({ direction, sources })).speed).toBeCloseTo(3.96667, 5);
+                expect(
+                    movementSpeed(input({ direction, posture: 'Crouched', sources })).speed,
+                ).toBeCloseTo(2.618, 12);
             }
         }
+        const flags = variableEffects(data(), { hashes: [hash], itemCategoryHashes: [1] });
+        expect(flags.map(({ When, Affects }) => [When, Affects])).toEqual([
+            ['Aiming', 'WalkSpeed'],
+            ['Held', 'JumpHeight'],
+        ]);
+        // The flagged range holds for a tap at either end of Mobility.
+        const tap = (speed: number) => (speed + 0.33528) ** 2 / 25.428;
+        const { MinMultiplier, MaxMultiplier } = flags[1]!;
+        for (const speed of [5.6, 7.35]) {
+            const change = tap(speed * takeOff) / tap(speed);
+            expect(change).toBeGreaterThanOrEqual(MinMultiplier!);
+            expect(change).toBeLessThanOrEqual(MaxMultiplier!);
+        }
+    });
+    it('flags what Handling decides for Machine Guns and Rocket Launchers', () => {
+        const handling = 943549884;
+        for (const category of [12, 13]) {
+            const flags = variableEffects(data(), { itemCategoryHashes: [1, category] });
+            expect(flags).toHaveLength(2);
+            expect(flags.find(({ Hash }) => Hash === category)).toMatchObject({
+                When: 'Held',
+                Affects: 'WalkSpeed',
+                DependsOnStats: [handling],
+                MinMultiplier: 0.8,
+                MaxMultiplier: 0.9,
+            });
+        }
+        // Any other weapon only has the slowdown while aiming.
+        expect(variableEffects(data(), { itemCategoryHashes: [1, 6] })).toMatchObject([
+            { Hash: 1, When: 'Aiming', DependsOnStats: [handling] },
+        ]);
+        expect(variableEffects(data(), {})).toEqual([]);
+    });
+    it('explains every flag in the English text and checks its range', () => {
+        const source = data();
+        const sources = { stats: [], movement: source };
+        const flagIssues = (text: LocaleData) =>
+            validateSources(sources, text).filter(({ path }) => path.includes('VariableEffects'));
+        expect(flagIssues(english)).toEqual([]);
+        expect(flagIssues({})).toHaveLength(source.VariableEffects.length);
+        const ranged = source.VariableEffects.find(({ MinMultiplier }) => MinMultiplier)!;
+        ranged.MinMultiplier = 0.95;
+        expect(flagIssues(english)).toMatchObject([
+            { message: 'Must be >= MinMultiplier', severity: 'error' },
+        ]);
+        delete ranged.MinMultiplier;
+        expect(flagIssues(english)).toMatchObject([{ severity: 'error' }]);
     });
     it.each([
         { hash: 1331482397, boosted: false, base: 6, longitudinal: 1.1102, sideways: 1 },

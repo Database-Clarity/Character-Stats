@@ -356,3 +356,11 @@ export function formatMovementDelta(
         unit: unit === 'mobility' ? 'Mobility' : unit,
     });
 }
+
+/** One line for a flag the preview leaves out: "Machine Guns: walk speed ×0.8–0.9 while held". */
+export function variableEffectSummary(entry: MovementSource['VariableEffects'][number]): string {
+    const { Name, When, Affects, MinMultiplier: min, MaxMultiplier: max } = entry;
+    const affected = Affects === 'WalkSpeed' ? 'walk speed' : 'jump height';
+    const range = min === undefined || max === undefined ? '' : ` ×${min}–${max}`;
+    return `${Name}: ${affected}${range} while ${When === 'Held' ? 'held' : 'aiming'}`;
+}

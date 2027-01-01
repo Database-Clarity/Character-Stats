@@ -32,6 +32,8 @@ _Last updated: 2027-01-01_
     charge, Arbor Warden with Bastion, Threaded Spike, Phantom Surge, and the PvP Class overshield.
   - Third comparison with live game data (2027-01-01): the Super stat counts twice on hits, `ActiveRegenScalar` of
     roaming Supers is `2.289` / `0.916`, `HoldJumpHeightMin` is `1.899–3.018 m`, and large ammo bricks are PvE only.
+  - Movement changes without a fixed size are flagged in `VariableEffects`; Sleeper Simulant and One Thousand
+    Voices are back as `WhileHeld` sources. Prismatic Supers' `0.9×` from Orbs and perks in PvP is `EnergyGainMultiplier`.
   - This replaces the unmerged `data/passive-regen-overrides` branch.
 
 ## Recent merged milestones on `master`

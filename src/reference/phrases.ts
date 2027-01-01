@@ -187,6 +187,13 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         tokens: ['{from}', '{to}'],
     },
     {
+        key: 'mod.energyGain',
+        group: 'Modifiers',
+        label: 'Orb and perk energy multiplier',
+        defaultText: '×{scale} energy gain ({pct}%)',
+        tokens: ['{scale}', '{pct}'],
+    },
+    {
         key: 'mod.noChange',
         group: 'Modifiers',
         label: 'Modifier with no net change',

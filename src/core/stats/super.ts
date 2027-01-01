@@ -23,7 +23,7 @@ export const superSpec: StatSpec = {
         }),
 
         curve('PVPEnergyGainScalar', {
-            help: 'How effective outside sources of Super energy (Orbs of Power, perks, mods) are in PvP at each stat value (0–100), as a multiplier: 1 is normal. Energy from damage you deal or take is multiplied by it twice. Prismatic Supers get another 0.9x. Stat values above 100 use the value at 100.',
+            help: 'How effective outside sources of Super energy (Orbs of Power, perks, mods) are in PvP at each stat value (0–100), as a multiplier: 1 is normal. Energy from damage you deal or take is multiplied by it twice. Prismatic Supers get another 0.9x, which is an Energy gain multiplier on the Prismatic subclass overrides. Stat values above 100 use the value at 100.',
             domain: [0, 100],
             items: { min: 0 },
             label: 'PvP energy gain scalar',
@@ -31,7 +31,8 @@ export const superSpec: StatSpec = {
                 'Effectiveness of external Super energy sources in PvP, including Orbs of Power, ' +
                 'perks, and mods. Energy from damage dealt and taken is multiplied by this value ' +
                 'twice, so use its square there. See ActiveRegenScalar. Prismatic Supers get 0.9x ' +
-                'of every gain in PvP. ActiveRegenScalar.pvp already includes that.',
+                'of every gain in PvP: multiply this value by the EnergyGainMultiplier of the ' +
+                'Prismatic subclass override. ActiveRegenScalar.pvp already includes it.',
         }),
 
         curve('SuperDamageIncrease', {

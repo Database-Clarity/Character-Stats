@@ -29,7 +29,7 @@ This release rebuilds the database for the Edge of Fate stats. Nothing from v1.9
 - Crucible recharges abilities more slowly. In PvP, multiply the cooldown by the stat's `PVPCooldownScalar`. Prismatic has a further penalty, stored as an override for each Prismatic subclass.
 - `ChunkEnergyScalar` now has PvE and PvP values. `ChargeBasedScaling` works as before.
 - Supers are listed under `Abilities` instead of `SuperAbilities`, and `SuperTier` is gone. The Super stat no longer changes a Super's passive cooldown.
-- `ActiveRegenScalar` is now the Super energy from damage you deal, compared with a Super without the roaming bonus. Multiply it by the square of the Super stat's `EnergyGainScalar` in PvE or `PVPEnergyGainScalar` in PvP, because the game applies the stat twice to hits. Orbs of Power, perks and mods use the stat once.
+- `ActiveRegenScalar` is now the Super energy from damage you deal, compared with a Super without the roaming bonus. Multiply it by the square of the Super stat's `EnergyGainScalar` in PvE or `PVPEnergyGainScalar` in PvP, because the game applies the stat twice to hits. Orbs of Power, perks and mods use the stat once. In PvP, Prismatic Supers get 0.9 times as much from them, stored as `EnergyGainMultiplier` on the Prismatic subclass overrides.
 - Well of Radiance and Ward of Dawn have a `BaseDuration`, which `SuperDurationIncrease` extends above 100 Super.
 
 ### Overrides
@@ -56,6 +56,7 @@ This release rebuilds the database for the Edge of Fate stats. Nothing from v1.9
 - Jump height is new. `TapJumpHeight` is a quick tap. `HoldJumpHeightMin` and `HoldJumpHeightMax` are the range for a held jump at 30 FPS and at high frame rates.
 - `Sources` lists the Exotics, weapon frames and perks, mods, Fragments and set bonuses that change movement. They apply while equipped (`Always`) or while a matching weapon is in your hands (`WhileHeld`).
 - Movement while aiming down sights isn't included.
+- `VariableEffects` flags what the calculated speeds and jump heights leave out because it has no fixed size, such as the slowdown from Machine Guns and Rocket Launchers, which depends on Handling. Don't apply these. Show their text from `locale/en.json` (`Movement.VariableEffects.<Hash>.Description`) instead.
 - The development guide has the [full movement formulas](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/DEVELOPMENT.md#movement-data-and-calculations).
 
 ### Tooltip text

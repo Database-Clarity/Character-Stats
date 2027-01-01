@@ -1,5 +1,10 @@
 import { objectField } from '../fields/builders';
-import { movementClassSpec, movementRulesSpec, movementSourceSpec } from '../entities';
+import {
+    movementClassSpec,
+    movementRulesSpec,
+    movementSourceSpec,
+    variableEffectSpec,
+} from '../entities';
 
 export const movementSpec = {
     name: 'Movement',
@@ -10,7 +15,11 @@ export const movementSpec = {
             description: 'Shared movement curves, state multipliers, and caps.',
         }),
     ],
-    collections: { Classes: movementClassSpec, Sources: movementSourceSpec },
+    collections: {
+        Classes: movementClassSpec,
+        Sources: movementSourceSpec,
+        VariableEffects: variableEffectSpec,
+    },
     localeKeys: [
         'Overview',
         'WalkSpeed',

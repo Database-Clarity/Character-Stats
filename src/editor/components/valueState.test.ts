@@ -204,7 +204,7 @@ describe('rowLayout', () => {
                 'Scalar',
                 ...(spec === overrideRuleSpec
                     ? ['ChunkEnergyOverride', 'FlatRegenBonus', 'ScaledRegenBonus']
-                    : ['ActiveRegenOverride']),
+                    : ['ActiveRegenOverride', 'EnergyGainMultiplier']),
             ]);
             expect(layout.matrix?.rows.map((row) => row.key)).toEqual(['pve', 'pvp']);
             expect(layout.lines.map((line) => line.path)).toEqual(

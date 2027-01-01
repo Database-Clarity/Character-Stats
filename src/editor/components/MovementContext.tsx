@@ -15,6 +15,7 @@ import {
     reconcileMovementSources,
     setMovementSourceActive,
     SPEED_CAP_LABELS,
+    variableEffectSummary,
     type ActiveMovementSource,
     type ActiveMovementSources,
     type MovementStat,
@@ -38,7 +39,8 @@ export function movementSummaryText(value: unknown, scenario: MovementScenario):
         structuralFileIssues(MOVEMENT_FILE, value).some((issue) => issue.severity === 'error') ||
         !isRecord(value) ||
         !Array.isArray(value.Classes) ||
-        !Array.isArray(value.Sources)
+        !Array.isArray(value.Sources) ||
+        !Array.isArray(value.VariableEffects)
     )
         return 'Speed preview paused: fix Movement errors';
     const source = value as unknown as MovementSource;
@@ -92,7 +94,8 @@ export function MovementContext({
         hasErrors ||
         !isRecord(value) ||
         !Array.isArray(value.Classes) ||
-        !Array.isArray(value.Sources)
+        !Array.isArray(value.Sources) ||
+        !Array.isArray(value.VariableEffects)
     )
         return (
             <aside className="context" aria-label="Movement preview">
@@ -348,6 +351,16 @@ function MovementControls({
                             <legend>Always · while equipped</legend>
                             {always.map(sourceRow)}
                         </fieldset>
+                    )}
+                    {source.VariableEffects.length > 0 && (
+                        <div className="movement-source-group movement-not-calculated">
+                            <strong>Not calculated · no fixed size</strong>
+                            <ul>
+                                {source.VariableEffects.map((entry) => (
+                                    <li key={entry.Hash}>{variableEffectSummary(entry)}</li>
+                                ))}
+                            </ul>
+                        </div>
                     )}
                 </div>
             </section>

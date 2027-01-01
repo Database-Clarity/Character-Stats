@@ -402,7 +402,7 @@ describe('reference loadout', () => {
 });
 
 describe('weapons', () => {
-    it('describes six real weapons the way the Manifest does', () => {
+    it('describes ten real weapons the way the Manifest does', () => {
         expect(
             weapons.map(({ name, slot, ammoType, ...rest }) => [
                 name,
@@ -417,12 +417,17 @@ describe('weapons', () => {
             ['Ace of Spades', 'Kinetic', 'Hand Cannon', 'Primary'],
             ['MIDA Mini-Tool', 'Energy', 'Submachine Gun', 'Primary'],
             ['MIDA Macro-Tool', 'Energy', 'Shotgun', 'Special'],
+            ['Sleeper Simulant', 'Power', 'Linear Fusion Rifle', 'Heavy'],
+            ['One Thousand Voices', 'Power', 'Fusion Rifle', 'Heavy'],
+            ['Thunderlord', 'Power', 'Machine Gun', 'Heavy'],
+            ['Gjallarhorn', 'Power', 'Rocket Launcher', 'Heavy'],
         ]);
-        expect(new Set(weapons.map(({ hash }) => hash)).size).toBe(6);
+        expect(new Set(weapons.map(({ hash }) => hash)).size).toBe(10);
         for (const { name, hash, slot, itemCategoryHashes, icon } of weapons) {
             expect(Number.isInteger(hash) && hash > 0, name).toBe(true);
             expect(weaponSlots).toContain(slot);
-            expect(itemCategoryHashes).toHaveLength(1);
+            expect(itemCategoryHashes).toHaveLength(2);
+            expect(itemCategoryHashes[0]).toBe(1);
             expect(icon.src.startsWith(cdn), name).toBe(true);
             expect(icon).toEqual(iconFor(hash));
         }
@@ -439,6 +444,10 @@ describe('weapons', () => {
             undefined,
             'MIDA Synergy',
             'MIDA Synergy (Macro-Tool)',
+            'Sleeper Simulant',
+            'One Thousand Voices',
+            undefined,
+            undefined,
         ]);
     });
 

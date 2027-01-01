@@ -10,6 +10,8 @@ import {
     movementRulesSpec,
     movementEffectSpec,
     movementSourceSpec,
+    variableEffectSpec,
+    type VariableEffect,
     type MovementRules,
     type MovementEffect,
     type MovementSourceEntry,
@@ -100,6 +102,19 @@ const movementSourceKeys = {
     Notes: true,
 } satisfies Record<keyof MovementSourceEntry, true>;
 
+const variableEffectKeys = {
+    Hash: true,
+    Name: true,
+    RefType: true,
+    When: true,
+    Affects: true,
+    DependsOnStats: true,
+    MinMultiplier: true,
+    MaxMultiplier: true,
+    AlsoMatches: true,
+    Notes: true,
+} satisfies Record<keyof VariableEffect, true>;
+
 const matchKeys = {
     Ability: true,
     Subclass: true,
@@ -121,6 +136,7 @@ const superOverrideRuleKeys = {
     CooldownOverride: true,
     Scalar: true,
     ActiveRegenOverride: true,
+    EnergyGainMultiplier: true,
 } satisfies Record<keyof SuperOverrideRule, true>;
 describe('explicit entity interfaces', () => {
     it.each([
@@ -139,6 +155,7 @@ describe('explicit entity interfaces', () => {
         { name: 'MovementRules', spec: movementRulesSpec, keys: movementRulesKeys },
         { name: 'MovementEffect', spec: movementEffectSpec, keys: movementEffectKeys },
         { name: 'MovementSource', spec: movementSourceSpec, keys: movementSourceKeys },
+        { name: 'VariableEffect', spec: variableEffectSpec, keys: variableEffectKeys },
     ])('keeps the $name interface keys in sync with its spec', ({ spec, keys }) => {
         expect(spec.fields.map((field) => field.key).sort()).toEqual(Object.keys(keys).sort());
     });

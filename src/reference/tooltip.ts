@@ -5,6 +5,7 @@ import {
     effectiveSuperDuration,
     loadoutActiveRegen,
     loadoutCooldown,
+    loadoutSuperEnergyGain,
     matchesRule,
     overrideHashes,
     movementJumpHeight,
@@ -33,6 +34,7 @@ import {
     equippedOverrides,
     equippedWeapons,
     loadoutOptions,
+    movementFlags,
     resolveMovement,
     ruleContext,
     selectedAbility,
@@ -595,6 +597,8 @@ interface OverrideEffect {
     cooldown: string[];
     chunk: string[];
     regen: string[];
+    /** Changes to Super energy from Orbs of Power, perks and mods. */
+    gain: string[];
     /** The override matches this ability's active regen, even if it changes nothing. */
     regenRule: boolean;
 }
@@ -624,6 +628,7 @@ function overrideEffects(
             cooldown: [],
             chunk: [],
             regen: [],
+            gain: [],
             regenRule: false,
         };
         let scale = 1;
@@ -685,6 +690,18 @@ function overrideEffects(
                 ];
                 regen = regenOverride;
             }
+            const gain =
+                'EnergyGainMultiplier' in rule
+                    ? activityValue(rule.EnergyGainMultiplier, activity)
+                    : undefined;
+            if (gain !== undefined && gain !== 1)
+                effect.gain.push(
+                    formatPhrase(
+                        'mod.energyGain',
+                        { scale: trim(gain, 3), pct: signed((gain - 1) * 100, 1) },
+                        phrases,
+                    ),
+                );
         }
         if (scale !== 1) {
             effect.cooldown.push(
@@ -1033,7 +1050,13 @@ function superLines(
             (activity) => ({
                 cells: statCells(
                     columns,
-                    field('Super', prefix(activity) + 'EnergyGainScalar'),
+                    (statValue) =>
+                        loadoutSuperEnergyGain(
+                            source,
+                            ability,
+                            statValue,
+                            loadoutOptions(loadout, activity),
+                        ),
                     fmtFor(
                         'Super',
                         'External Energy Gain',
@@ -1046,6 +1069,14 @@ function superLines(
                 ),
             }),
             { hint: 'Orbs & perks' },
+        ),
+        ...overrideMods(
+            loadout,
+            'Super',
+            effects,
+            ({ gain }) => gain,
+            ({ gain }) => gain.length > 0,
+            phrases,
         ),
     ];
     if (!enhanced) return lines;
@@ -1334,7 +1365,10 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
         };
     };
     const meters = formatMovementSpeed;
+    const text = (id: string) =>
+        resolveText('Movement.' + id, config?.localeOverrides, config?.baseLocale);
     const wielded = equippedWeapons(loadout);
+    const flags = movementFlags(loadout);
     const lines: Line[] = [
         head('Community Insight', { layout: 'wide' }),
         // Only the readied weapon counts, so with two equipped the tooltip offers the switch.
@@ -1427,9 +1461,12 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
             }),
             { layout: 'pair', hint: 'hold: 30 fps to uncapped' },
         ),
+        // What the held weapon changes by an amount these rows cannot know.
+        ...flags.flatMap(({ Hash }): Line[] => {
+            const note = text('VariableEffects.' + Hash + '.Description');
+            return note === undefined ? [] : [{ kind: 'note', text: note }];
+        }),
     ];
-    const text = (id: string) =>
-        resolveText('Movement.' + id, config?.localeOverrides, config?.baseLocale);
     const rawEntries: { localeId: string; label: string; template: string | undefined }[] = [
         { localeId: 'Movement.Overview', label: 'Overview', template: text('Overview') },
         {
@@ -1503,6 +1540,11 @@ export function renderMobilityLocaleEntries(
                       label: displayName(source.Name),
                       template: text('Sources.' + source.Hash + '.Description'),
                   })),
+                  ...movement.VariableEffects.map(({ Hash, Name }) => ({
+                      localeId: 'Movement.VariableEffects.' + Hash + '.Description',
+                      label: Name + ' (not calculated)',
+                      template: text('VariableEffects.' + Hash + '.Description'),
+                  })),
               ];
     return raw
         .filter(
@@ -1551,6 +1593,20 @@ export function renderStatLocaleEntry(
             renderable = renderable.replaceAll('{{Cooldown}}{{Time}}', '{{Cooldown}}');
             context.Cooldown = pve + 's (PvE) / ' + pvp + 's (PvP)';
         }
+        // The plain field leaves out what the loadout does to it (Prismatic Supers in PvP).
+        if (stat === 'Super')
+            activities.forEach((activity) => {
+                const gain = loadoutSuperEnergyGain(
+                    source,
+                    ability as SuperAbility,
+                    sampleValue,
+                    loadoutOptions(loadout, activity),
+                );
+                renderable = renderable.replaceAll(
+                    '{{' + (activity === 'PVP' ? 'PVP' : '') + 'EnergyGainScalar|ScalarPercent}}',
+                    trim(gain * 100, 2) + '%',
+                );
+            });
     }
     const labelMap: Record<typeof key, string> = {
         BaseStatTooltip: 'Base tooltip (0–100)',

@@ -14,6 +14,7 @@ import type {
     SuperOverrideRule,
     MovementEffect,
     MovementSourceEntry,
+    VariableEffect,
 } from './entities';
 import type { StatSource, MovementSource } from './sources';
 import { evaluateCurve, roundValue, type Curve } from './curves';
@@ -282,15 +283,39 @@ export function effectiveActiveRegen(
     activity: ActivityMode = 'PVE',
     context: RuleContext = {},
 ): number {
+    const curve = superEnergyGainCurve(source, activity);
+    return calculateActiveRegen(ability, curve, statValue, overrides, activity, context);
+}
+
+function superEnergyGainCurve(source: StatSource, activity: ActivityMode): Curve {
     const curve = (
         activity === 'PVP'
             ? (source.Fields.PVPEnergyGainScalar ?? source.Fields.EnergyGainScalar)
             : source.Fields.EnergyGainScalar
     ) as Curve | undefined;
-    if (curve === undefined) {
-        throw new Error('Super energy gain curve is required for active regen');
-    }
-    return calculateActiveRegen(ability, curve, statValue, overrides, activity, context);
+    if (curve === undefined) throw new Error('Super energy gain curve is required');
+    return curve;
+}
+
+/**
+ * How effective Orbs of Power, perks and mods are at filling the Super, using only the loadout's
+ * active hashes: the stat's energy gain times every matching `EnergyGainMultiplier`.
+ */
+export function loadoutSuperEnergyGain(
+    source: StatSource,
+    ability: SuperAbility,
+    statValue: number,
+    { activeOverrides, activity = 'PVE', ...context }: LoadoutOptions = {},
+): number {
+    if (!Number.isFinite(statValue)) throw new Error('Stat value must be finite');
+    const overrides = loadoutOverrides(source, activeOverrides);
+    const active = overrideHashes(overrides);
+    let gain = evaluateCurve(superEnergyGainCurve(source, activity), baseStat(statValue), [0, 100]);
+    for (const { Rules } of overrides)
+        for (const rule of Rules)
+            if ('EnergyGainMultiplier' in rule && matchesRule(rule.Match, ability, context, active))
+                gain *= activityValue(rule.EnergyGainMultiplier, activity) ?? 1;
+    return gain;
 }
 
 /** Calculates Super energy from damage dealt using only the loadout's active hashes, in source order. */
@@ -376,6 +401,8 @@ export interface HeldWeapon {
     itemCategoryHashes?: readonly number[];
     /** The weapon's `equippingBlock.ammoType` (`DestinyAmmunitionType` 1, 2, 3). */
     ammoType?: HeldWeaponAmmoType;
+    /** The weapon's item hash and the hashes of its plugs. Only `variableEffects` reads them. */
+    hashes?: readonly number[];
 }
 
 export interface MovementSourceOptions {
@@ -449,6 +476,18 @@ export function movementSourceAppliesToHeldWeapon(
     )
         return false;
     return entry.HeldAmmoType === undefined || heldWeapon.ammoType === entry.HeldAmmoType;
+}
+
+/**
+ * The flags to show with this weapon readied: changes to its movement that `movementSpeed` and
+ * `movementJumpHeight` leave out, because their size depends on something else.
+ */
+export function variableEffects(source: MovementSource, heldWeapon: HeldWeapon): VariableEffect[] {
+    return source.VariableEffects.filter(({ Hash, AlsoMatches, RefType }) =>
+        RefType === 'itemCategory'
+            ? heldWeapon.itemCategoryHashes?.includes(Hash)
+            : heldWeapon.hashes?.some((hash) => hash === Hash || AlsoMatches?.includes(hash)),
+    );
 }
 
 function resolveMovementContext(
