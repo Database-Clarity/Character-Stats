@@ -131,3 +131,9 @@ _Last updated: 2027-01-01_
   paired perks resolve from them automatically, shown as two-item combos. A **Summary text**
   toggle shows each stat's locale text filled in for the loadout. This supersedes the Round 2
   rules about muting the other activity and reserving line counts.
+- Redesign v3 of the reference (PR #48) makes each card explain itself. The locale text opens
+  the card and its toggle is gone. PvE and PvP are two fixed columns instead of badged row
+  pairs. Every calculated value has its breakdown under it, with overrides highlighted in the
+  place where they apply, and `ChunkEnergyScalar` is a named step of Chunk Energy Gain. Names
+  come from the registry labels and open a note with an explanation and the data path. The ±10
+  columns became optional rows. Text is larger and no longer faded.

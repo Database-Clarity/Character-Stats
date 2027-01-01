@@ -18,7 +18,7 @@ import {
 } from './draft';
 import { GameIcon } from './GameIcon';
 import { InlineEdit } from './InlineEdit';
-import type { Loadout } from './loadout';
+import type { Loadout, SourceItem } from './loadout';
 import {
     getPhrase,
     LEGEND_DEFAULT_ENTRIES,
@@ -26,7 +26,10 @@ import {
     LEGEND_DEFAULT_TITLE,
 } from './phrases';
 import { SummaryEditor } from './SummaryEditor';
-import type { Activity, Cell, Effect, Layout, Line, Tone, TooltipModel } from './tooltip';
+import { Breakdown, ValueCell } from './Breakdown';
+import { Explained } from './Explained';
+import type { Activity, Line } from './lines';
+import { CREDIT, type TooltipModel } from './tooltip';
 import './tooltip.css';
 
 export function StatIcon({ stat, size }: { stat: StatId; size: number }) {
@@ -70,56 +73,29 @@ const ActivityTag = ({
     </i>
 );
 
-// Only stat rows compare neighbors, so only their cells carry a column to dim or hide.
-const statColumns = [' c-prev', ' c-now', ' c-next'];
-const columnClass = (layout: Layout, index: number) =>
-    layout === 'stat' ? statColumns[index]! : '';
-const toneClass = (tone: Tone) => (tone === 'on' ? '' : ' ' + tone);
+/** The PvE or PvP column heading, in the same words and color as everywhere else. */
+const columnLabel = (column: string, phrases?: Readonly<Record<string, string>>) =>
+    column === 'PvE' || column === 'PvP' ? (
+        <ActivityTag activity={column} phrases={phrases} />
+    ) : (
+        column
+    );
 
-/**
- * A value, right-aligned in its column. A neighbor equal to the current value shows as a dash.
- * The unrounded value is a desktop-only `title`: nothing depends on reading it.
- */
-function ValueCell({
-    cell,
-    column,
-    phrases,
-}: {
-    cell: Cell | null;
-    column: string;
-    phrases?: Readonly<Record<string, string>> | undefined;
-}) {
-    if (!cell) return <span className={'cell' + column} role="cell" />;
+/** Small icons of the equipped items that change a value, beside its name. */
+function ChangedBy({ items }: { items: readonly SourceItem[] }) {
     return (
         <span
-            className={'cell' + toneClass(cell.tone) + column + (cell.same ? ' same' : '')}
-            role="cell"
-            title={cell.exact}
-            {...(cell.same ? { 'aria-label': cell.text } : {})}
+            className="changed-by"
+            title={'Changed by ' + items.map(({ name }) => name).join(', ')}
         >
-            {cell.capped && <i className="tag">{getPhrase('tag.cap', phrases)}</i>}
-            {cell.same ? getPhrase('cell.same', phrases) : cell.text}
+            {items.map(({ name, icon }) => (
+                <GameIcon key={name} icon={icon} name={name} size={16} />
+            ))}
+            <span className="sr-only">
+                {'changed by ' + items.map(({ name }) => name).join(', ')}
+            </span>
         </span>
     );
-}
-
-/** A label's hint. Each part between dots wraps whole, so a line never ends mid-phrase. */
-function Hint({ text }: { text: string | undefined }) {
-    const parts = text?.split(' · ') ?? [];
-    return parts.map((part, index) => (
-        <small key={part}>{index < parts.length - 1 ? part + ' ·' : part}</small>
-    ));
-}
-
-/** A modifier's effects as lines: one for what holds in both activities, one per tagged activity. */
-function effectLines(effects: Effect[]) {
-    const lines: { tag: Activity | undefined; texts: string[] }[] = [];
-    for (const { tag, text } of effects) {
-        const last = lines.at(-1);
-        if (last && last.tag === tag) last.texts.push(text);
-        else lines.push({ tag, texts: [text] });
-    }
-    return lines;
 }
 
 export interface TooltipEditorProps {
@@ -256,7 +232,7 @@ function RowToolsBar({
     editor: TooltipEditorProps;
 }) {
     const [formatOpen, setFormatOpen] = useState(Boolean(meta.formatOverride));
-    const canHaveHint = (line.kind === 'row' && !line.continued) || line.kind === 'head';
+    const canHaveHint = line.kind === 'row' || line.kind === 'head';
     const hasHint = canHaveHint && Boolean(line.hint);
     const isRow = line.kind === 'row';
 
@@ -391,29 +367,24 @@ function RowToolsBar({
 
 function TipLine({
     line,
-    primaryLine,
     onHold,
     phrases,
     meta,
     editor,
     divider,
     toolsOpen,
-    renderToolsAfter,
     onToggleTools,
 }: {
     line: Line;
-    primaryLine?: Line | undefined;
     onHold: ((hash: number) => void) | undefined;
     phrases?: Readonly<Record<string, string>> | undefined;
     meta?: DisplayLineMeta | undefined;
     editor?: TooltipEditorProps | undefined;
     divider?: boolean | undefined;
     toolsOpen?: boolean | undefined;
-    renderToolsAfter?: boolean | undefined;
     onToggleTools?: (() => void) | undefined;
 }) {
     const editing = Boolean(editor && meta);
-    const isPrimary = Boolean(editing && meta && !meta.isContinuation);
     const hidden = Boolean(meta?.hidden);
     const modified = Boolean(meta?.modified);
 
@@ -433,32 +404,25 @@ function TipLine({
                 className="ln-edit-item"
                 data-hidden={hidden}
                 data-modified={modified}
-                data-continuation={Boolean(meta.isContinuation)}
                 data-divider={Boolean(divider)}
             >
                 <div className="ln-edit-main">
-                    {isPrimary ? (
-                        <button
-                            type="button"
-                            className="ln-handle"
-                            aria-label={`Row actions for ${'label' in line ? line.label : 'note'}`}
-                            aria-expanded={Boolean(toolsOpen)}
-                            aria-pressed={Boolean(toolsOpen)}
-                            data-modified={modified}
-                            data-hidden={hidden}
-                            title="Style, format, move, hide, or reset row"
-                            onClick={onToggleTools}
-                        >
-                            ≡
-                        </button>
-                    ) : (
-                        <span className="ln-handle-spacer" aria-hidden />
-                    )}
+                    <button
+                        type="button"
+                        className="ln-handle"
+                        aria-label={`Row actions for ${'label' in line ? line.label : 'note'}`}
+                        aria-expanded={Boolean(toolsOpen)}
+                        aria-pressed={Boolean(toolsOpen)}
+                        data-modified={modified}
+                        data-hidden={hidden}
+                        title="Style, format, move, hide, or reset row"
+                        onClick={onToggleTools}
+                    >
+                        ≡
+                    </button>
                     <div className="ln-edit-content">{content}</div>
                 </div>
-                {renderToolsAfter && toolsOpen && (
-                    <RowToolsBar meta={meta} line={primaryLine ?? line} editor={editor} />
-                )}
+                {toolsOpen && <RowToolsBar meta={meta} line={line} editor={editor} />}
             </div>
         );
     };
@@ -466,218 +430,165 @@ function TipLine({
     const dividerAttr =
         !editing && divider !== undefined ? { 'data-divider': String(divider) } : {};
 
+    /** The line's name and hint: editable for the owner, explained on hover for everyone else. */
+    const label = (named: Extract<Line, { kind: 'head' | 'row' }>) =>
+        editing && meta && editor ? (
+            <>
+                <InlineEdit
+                    className="name"
+                    value={named.label}
+                    ariaLabel={`Edit label ${meta.defaults.label ?? named.label}`}
+                    modified={
+                        meta.isCustom ||
+                        (meta.defaults.label !== undefined && named.label !== meta.defaults.label)
+                    }
+                    onCommit={(next) => commitLineField({ label: next })}
+                />
+                {named.hint !== undefined && (
+                    <InlineEdit
+                        className="hint-edit"
+                        value={named.hint}
+                        allowEmpty
+                        placeholder="+ hint"
+                        ariaLabel={`Edit hint for ${named.label}`}
+                        modified={named.hint !== (meta.defaults.hint ?? '')}
+                        onCommit={(next) => commitLineField({ hint: next })}
+                    />
+                )}
+                {hidden && <i className="tag">Hidden</i>}
+            </>
+        ) : (
+            <>
+                {named.kind === 'row' && named.explain ? (
+                    <Explained
+                        explanation={named.explain}
+                        steps={named.changedBy && named.steps}
+                        phrases={phrases}
+                    >
+                        {named.label}
+                    </Explained>
+                ) : (
+                    <span className="name">{named.label}</span>
+                )}
+                {named.hint && <span className="hint">{named.hint}</span>}
+            </>
+        );
+
     switch (line.kind) {
         case 'head':
             return wrapEditable(
                 <div
-                    className={`ln head ${line.layout}${toneClass(line.tone)}`}
+                    className={'ln head' + (line.tone === 'on' ? '' : ' ' + line.tone)}
                     role="row"
                     {...dividerAttr}
                 >
                     <span className="lbl" role="columnheader">
-                        {line.credit ? (
-                            <a className="credit" href="https://d2clarity.com">
-                                <img src={clarityLogo} width={16} height={16} alt="" />
-                                <b>{line.label}</b>
-                            </a>
-                        ) : isPrimary && meta && editor ? (
-                            <>
-                                <InlineEdit
-                                    className="name"
-                                    value={line.label}
-                                    ariaLabel={`Edit heading ${meta.defaults.label ?? line.label}`}
-                                    modified={
-                                        meta.isCustom ||
-                                        (meta.defaults.label !== undefined &&
-                                            line.label !== meta.defaults.label)
-                                    }
-                                    onCommit={(next) => commitLineField({ label: next })}
-                                />
-                                {line.hint !== undefined && (
-                                    <InlineEdit
-                                        className="hint-edit"
-                                        value={line.hint}
-                                        allowEmpty
-                                        placeholder="+ hint"
-                                        ariaLabel={`Edit hint for ${line.label}`}
-                                        modified={line.hint !== (meta.defaults.hint ?? '')}
-                                        onCommit={(next) => commitLineField({ hint: next })}
-                                    />
-                                )}
-                                {hidden && <i className="tag">Hidden</i>}
-                            </>
-                        ) : (
-                            <>
-                                <b className="name">{line.label}</b>
-                                <Hint text={line.hint} />
-                            </>
-                        )}
+                        {label(line)}
                     </span>
-                    {line.columns.map((column, index) => (
-                        <span
-                            key={index + column}
-                            className={'cell' + columnClass(line.layout, index)}
-                            role="columnheader"
-                        >
-                            {isPrimary && meta && editor && line.layout === 'pair' ? (
-                                <InlineEdit
-                                    className="col-edit"
-                                    value={column}
-                                    ariaLabel={`Edit column ${column}`}
-                                    modified={column !== meta.defaults.columns?.[index]}
-                                    onCommit={(next) => {
-                                        const cols = [...line.columns];
-                                        cols[index] = next;
-                                        editor.onUpdateLine(
-                                            meta.id,
-                                            { columns: cols },
-                                            meta.defaults,
-                                        );
-                                    }}
-                                />
-                            ) : (
-                                column
-                            )}
+                    {line.columns.map((column) => (
+                        <span key={column} className="cell" role="columnheader">
+                            {columnLabel(column, phrases)}
                         </span>
                     ))}
                 </div>,
             );
-        case 'row':
+        case 'row': {
+            const single = line.cells.length < 2;
+            // With `changedBy` set, the steps are in the explanation instead of under the value.
+            const steps = line.changedBy ? undefined : line.steps;
             return wrapEditable(
                 <div
                     className={
-                        `ln row ${line.layout}` +
+                        'block' +
                         (line.strong ? ' strong' : '') +
                         (line.total ? ' total' : '') +
                         (line.indent ? ' indent' : '') +
-                        (line.continued ? ' cont' : '')
+                        (steps?.length ? ' worked' : '')
                     }
-                    role="row"
+                    role="rowgroup"
                     {...dividerAttr}
                 >
-                    <span
-                        className="lbl"
-                        role="rowheader"
-                        {...(line.continued
-                            ? {
-                                  'aria-label': [line.tag, line.label, line.hint]
-                                      .filter(Boolean)
-                                      .join(' '),
-                              }
-                            : {})}
-                    >
-                        {line.tag && <ActivityTag activity={line.tag} phrases={phrases} />}
-                        {!line.continued &&
-                            (isPrimary && meta && editor ? (
-                                <InlineEdit
-                                    className="name"
-                                    value={line.label}
-                                    ariaLabel={`Edit label ${meta.defaults.label ?? line.label}`}
-                                    modified={
-                                        meta.isCustom ||
-                                        (meta.defaults.label !== undefined &&
-                                            line.label !== meta.defaults.label)
-                                    }
-                                    onCommit={(next) => commitLineField({ label: next })}
-                                />
-                            ) : (
-                                <span className="name">{line.label}</span>
-                            ))}
-                        {!line.continued && isPrimary && meta && editor ? (
-                            line.hint !== undefined ? (
-                                <InlineEdit
-                                    className="hint-edit"
-                                    value={line.hint}
-                                    allowEmpty
-                                    placeholder="+ hint"
-                                    ariaLabel={`Edit hint for ${line.label}`}
-                                    modified={line.hint !== (meta.defaults.hint ?? '')}
-                                    onCommit={(next) => commitLineField({ hint: next })}
-                                />
-                            ) : null
-                        ) : line.continued &&
-                          editing &&
-                          meta &&
-                          editor &&
-                          line.hint !== undefined ? (
-                            <InlineEdit
-                                className="hint-edit"
-                                value={line.hint}
-                                allowEmpty
-                                placeholder="+ PvP hint"
-                                ariaLabel={`Edit PvP hint for ${line.label}`}
-                                modified={line.hint !== (meta.defaults.pvpHint ?? '')}
-                                onCommit={(next) =>
-                                    editor.onUpdateLine(meta.id, { pvpHint: next }, meta.defaults)
-                                }
-                            />
-                        ) : (
-                            <Hint text={line.hint} />
-                        )}
-                        {isPrimary && hidden && <i className="tag">Hidden</i>}
-                    </span>
-                    {meta?.isCustom && isPrimary && editor ? (
-                        <span className="cell" role="cell">
-                            <InlineEdit
-                                className="col-edit"
-                                value={line.cells[0]?.text ?? ''}
-                                allowEmpty
-                                placeholder="+ value"
-                                ariaLabel={`Edit value for ${line.label}`}
-                                modified
-                                onCommit={(next) =>
-                                    editor.onUpdateCustomLine(meta.id, { value: next })
-                                }
-                            />
+                    <div className={'ln row' + (single ? ' single' : '')} role="row">
+                        <span className="lbl" role="rowheader">
+                            {label(line)}
+                            {line.changedBy && <ChangedBy items={line.changedBy} />}
                         </span>
-                    ) : (
-                        line.cells.map((cell, index) => (
-                            <ValueCell
-                                key={index + (cell?.same ? '=' : '') + (cell?.text ?? '')}
-                                cell={cell}
-                                column={columnClass(line.layout, index)}
-                                phrases={phrases}
-                            />
-                        ))
-                    )}
+                        {meta?.isCustom && editor ? (
+                            <span className="cell" role="cell">
+                                <InlineEdit
+                                    className="col-edit"
+                                    value={line.cells[0]?.text ?? ''}
+                                    allowEmpty
+                                    placeholder="+ value"
+                                    ariaLabel={`Edit value for ${line.label}`}
+                                    modified
+                                    onCommit={(next) =>
+                                        editor.onUpdateCustomLine(meta.id, { value: next })
+                                    }
+                                />
+                            </span>
+                        ) : (
+                            line.cells.map((cell, index) => (
+                                <ValueCell key={index} cell={cell} phrases={phrases} />
+                            ))
+                        )}
+                    </div>
+                    {steps && <Breakdown steps={steps} phrases={phrases} />}
+                    {line.compare?.map((near) => (
+                        <div className="ln near" role="row" key={near.label}>
+                            <span className="lbl" role="rowheader">
+                                {near.label}
+                            </span>
+                            {near.cells.map((cell, index) => (
+                                <ValueCell key={index} cell={cell} phrases={phrases} />
+                            ))}
+                        </div>
+                    ))}
                 </div>,
             );
+        }
         case 'mod':
             return wrapEditable(
-                <div className="ln mod" role="row" {...dividerAttr}>
-                    <span className="mod-name" role="rowheader">
-                        {line.items.map((item, index) => (
-                            <Fragment key={item.name}>
-                                {index > 0 && <span className="plus">+</span>}
-                                <span className="mod-item">
-                                    <GameIcon icon={item.icon} name={item.name} size={16} />
-                                    {item.name}
-                                </span>
-                            </Fragment>
-                        ))}
-                        {line.note && <small>{line.note}</small>}
-                        {isPrimary && hidden && <i className="tag">Hidden</i>}
-                    </span>
-                    <span className="mod-effects" role="cell">
-                        {effectLines(line.effects).map(({ tag, texts }) => (
-                            <span className="eff" key={(tag ?? '') + texts.join()}>
-                                {tag && <ActivityTag activity={tag} phrases={phrases} />}
-                                {texts.map((text, index) => (
-                                    <Fragment key={text}>
-                                        {index > 0 && ' · '}
-                                        <span className="chunk">{text}</span>
-                                    </Fragment>
-                                ))}
+                <div className="mod" role="rowgroup" {...dividerAttr}>
+                    <div className="mod-name" role="row">
+                        <span role="rowheader">
+                            {line.items.map((item, index) => (
+                                <Fragment key={item.name}>
+                                    {index > 0 && <span className="plus">+</span>}
+                                    <span className="mod-item">
+                                        <GameIcon icon={item.icon} name={item.name} size={18} />
+                                        {index === 0 && line.explain ? (
+                                            <Explained explanation={line.explain}>
+                                                {item.name}
+                                            </Explained>
+                                        ) : (
+                                            <b>{item.name}</b>
+                                        )}
+                                    </span>
+                                </Fragment>
+                            ))}
+                            {line.note && <span className="hint">{line.note}</span>}
+                            {hidden && <i className="tag">Hidden</i>}
+                        </span>
+                    </div>
+                    {line.effects.map(({ name, scope, value }) => (
+                        <div className="ln single" role="row" key={name + scope}>
+                            <span className="lbl" role="rowheader">
+                                {name}
+                                {scope && <span className="hint">{scope}</span>}
                             </span>
-                        ))}
-                    </span>
+                            <span className="cell" role="cell">
+                                {value}
+                            </span>
+                        </div>
+                    ))}
                 </div>,
             );
         case 'held':
             return wrapEditable(
                 <div className="ln held" role="row" {...dividerAttr}>
                     <span className="lbl" role="rowheader">
-                        {isPrimary && meta && editor ? (
+                        {editing && meta && editor ? (
                             <InlineEdit
                                 className="name"
                                 value={line.label}
@@ -713,7 +624,7 @@ function TipLine({
             return wrapEditable(
                 <small className="ln note" role="row" {...dividerAttr}>
                     <span role="cell">
-                        {isPrimary && meta && editor ? (
+                        {editing && meta && editor ? (
                             <InlineEdit
                                 className="note-edit"
                                 multiline
@@ -757,9 +668,6 @@ const paragraph = (text: string): ReactNode =>
 
 interface CardProps {
     model: TooltipModel;
-    compare: boolean;
-    /** Shows the stat's locale text, filled in for this loadout, under its lines. */
-    summary?: boolean;
     /** Active committed/draft layout for card header overrides, dividers, and badge phrases. */
     layout?: ReferenceLayout | undefined;
     /** Line metadata for view-mode explicit dividers. */
@@ -773,16 +681,7 @@ interface CardProps {
 }
 
 /** One stat's tooltip. The strip popover, the touch sheet, and the grid all render this. */
-export function StatTooltipCard({
-    model,
-    compare,
-    summary = false,
-    layout,
-    lineMeta,
-    onHold,
-    onClose,
-    editor,
-}: CardProps) {
+export function StatTooltipCard({ model, layout, lineMeta, onHold, onClose, editor }: CardProps) {
     const [activeToolsId, setActiveToolsId] = useState<string | null>(null);
     const split = model.pvpValue !== undefined;
     const phrases = layout?.phrases;
@@ -795,7 +694,6 @@ export function StatTooltipCard({
         <article
             className="tip"
             data-stat={model.stat}
-            data-compare={compare}
             data-enhanced={model.enhanced}
             data-editing={Boolean(editor)}
             aria-label={
@@ -816,6 +714,8 @@ export function StatTooltipCard({
                                     modified={displayTitle !== model.stat}
                                     onCommit={(next) => editor.onUpdateCard({ title: next })}
                                 />
+                            ) : model.about ? (
+                                <Explained explanation={model.about}>{displayTitle}</Explained>
                             ) : (
                                 displayTitle
                             )}
@@ -877,41 +777,43 @@ export function StatTooltipCard({
                     </button>
                 )}
             </header>
-            <div className="tip-body" role="table" aria-label={displayTitle + ' effects'}>
+            <a className="credit" href="https://d2clarity.com">
+                <img src={clarityLogo} width={18} height={18} alt="" />
+                {CREDIT}
+            </a>
+            {editor ? (
+                <SummaryEditor
+                    model={model}
+                    loadout={editor.loadout}
+                    draft={editor.draft}
+                    liveLocale={editor.liveLocale}
+                    syncing={editor.syncing}
+                    renderParagraph={paragraph}
+                    onChangeLocale={editor.onChangeLocale}
+                    onResetLocale={editor.onResetLocale}
+                />
+            ) : (
+                <div className="tip-text">
+                    {model.summary.map((text, index) => (
+                        <p key={index}>{paragraph(text)}</p>
+                    ))}
+                </div>
+            )}
+            <div className="tip-body" role="table" aria-label={displayTitle + ' values'}>
                 {model.lines.map((line, index) => {
                     const meta = resolvedMeta?.[index];
-                    const nextMeta = resolvedMeta?.[index + 1];
-                    const hasNextContinuation = Boolean(
-                        meta && nextMeta && nextMeta.id === meta.id && nextMeta.isContinuation,
-                    );
-                    const blockPrimaryMeta =
-                        meta?.isContinuation && index > 0 ? resolvedMeta?.[index - 1] : meta;
-                    const primaryLine =
-                        meta?.isContinuation && index > 0 ? model.lines[index - 1] : line;
-                    const divider = meta?.isContinuation ? false : meta?.divider;
-                    const key = meta
-                        ? meta.id + (meta.isContinuation ? ':cont' : '')
-                        : index + line.kind + ('label' in line ? line.label : '');
                     return (
                         <TipLine
-                            key={key}
+                            key={meta?.id ?? index}
                             line={line}
-                            primaryLine={primaryLine}
                             onHold={onHold}
                             phrases={phrases}
-                            meta={
-                                editor
-                                    ? meta?.isContinuation && blockPrimaryMeta
-                                        ? { ...blockPrimaryMeta, isContinuation: true }
-                                        : meta
-                                    : undefined
-                            }
+                            meta={editor ? meta : undefined}
                             editor={editor}
-                            divider={divider}
+                            divider={meta?.divider}
                             toolsOpen={Boolean(editor && meta && activeToolsId === meta.id)}
-                            renderToolsAfter={Boolean(editor && meta && !hasNextContinuation)}
                             onToggleTools={
-                                editor && meta && !meta.isContinuation
+                                editor && meta
                                     ? () =>
                                           setActiveToolsId((current) =>
                                               current === meta.id ? null : meta.id,
@@ -951,30 +853,6 @@ export function StatTooltipCard({
                     </div>
                 )}
             </div>
-            {editor ? (
-                <SummaryEditor
-                    model={model}
-                    loadout={editor.loadout}
-                    draft={editor.draft}
-                    liveLocale={editor.liveLocale}
-                    syncing={editor.syncing}
-                    renderParagraph={paragraph}
-                    onChangeLocale={editor.onChangeLocale}
-                    onResetLocale={editor.onResetLocale}
-                />
-            ) : (
-                summary &&
-                model.summary.length > 0 && (
-                    <section className="tip-summary" aria-label={displayTitle + ' summary text'}>
-                        <h4 className="label">
-                            Summary text <small>locale/en.json, filled in for this loadout</small>
-                        </h4>
-                        {model.summary.map((text, index) => (
-                            <p key={index}>{paragraph(text)}</p>
-                        ))}
-                    </section>
-                )
-            )}
         </article>
     );
 }
@@ -1001,19 +879,14 @@ export function LegendCard({
     const subtitle = legend?.subtitle ?? LEGEND_DEFAULT_SUBTITLE;
 
     const samples: Record<string, ReactNode> = {
-        activity: (
-            <>
-                <ActivityTag activity="PvE" phrases={phrases} />
-                <ActivityTag activity="PvP" phrases={phrases} />
-            </>
-        ),
-        shared: <span>+15.0%</span>,
+        term: <span className="term">Name</span>,
+        override: <span className="legend-override">×0.909</span>,
+        replaced: <s>105.4s</s>,
         enhanced: <span className="gold">+32.5%</span>,
-        preview: <span className="off">+0.0%</span>,
-        same: <span className="same">{getPhrase('cell.same', phrases)}</span>,
+        none: <span>{getPhrase('cell.none', phrases)}</span>,
         cap: (
             <>
-                <i className="tag">{getPhrase('tag.cap', phrases)}</i>6.00
+                <i className="tag">{getPhrase('tag.cap', phrases)}</i>9.00
             </>
         ),
         combo: (
@@ -1027,8 +900,6 @@ export function LegendCard({
                 </span>
             </>
         ),
-        hidden: <i className="tag">{getPhrase('tag.hidden', phrases)}</i>,
-        clarity: <span className="legend-bar" aria-hidden />,
     };
 
     const naturalIds = LEGEND_DEFAULT_ENTRIES.map((item) => item.id);

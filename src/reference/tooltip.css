@@ -17,8 +17,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 42px;
-    padding: 4px 10px;
+    min-height: 48px;
+    padding: 6px 12px;
     background: #15171e;
     color: #fff;
 }
@@ -34,15 +34,14 @@
 
 .tip-name {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    line-height: 16px;
+    gap: 2px 6px;
+    line-height: 20px;
 }
 
 .tip-head h3 {
-    font-size: 13px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 16px;
 }
 
 .tip-sub {
@@ -51,8 +50,7 @@
     gap: 5px;
     min-width: 0;
     color: var(--text);
-    font-size: 12px;
-    line-height: 16px;
+    line-height: 20px;
 }
 
 .tip-sub > span:last-child {
@@ -67,7 +65,11 @@
     flex: none;
     align-items: center;
     gap: 5px;
-    font-size: 15px;
+    font-size: 18px;
+}
+
+.tip-value small {
+    font-size: 14px;
 }
 
 .tip-value .tag + b {
@@ -102,7 +104,7 @@ span.stat-icon {
     display: inline-block;
     border: 1px solid var(--line);
     color: var(--dim);
-    font-size: 10px;
+    font-size: 12px;
     text-align: center;
 }
 
@@ -118,7 +120,7 @@ span.stat-icon {
 
 .game-icon.letter {
     color: var(--dim);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 400;
     text-align: center;
     text-transform: uppercase;
@@ -138,15 +140,13 @@ span.stat-icon {
 .tag {
     display: inline-block;
     flex: none;
-    padding: 0 3px;
+    padding: 0 5px;
     border: 1px solid var(--line);
-    color: var(--dim2);
-    font-size: 10px;
+    color: var(--text);
+    font-size: 12px;
     font-style: normal;
-    font-weight: 400;
-    letter-spacing: 0.04em;
-    line-height: 12px;
-    text-transform: uppercase;
+    font-weight: 600;
+    line-height: 16px;
 }
 
 /* The two activities are equals: each badge has its own color and neither is ever dimmed. */
@@ -167,239 +167,279 @@ span.stat-icon {
     vertical-align: 1px;
 }
 
-/* Clarity's community data sits on its blue, as in DIM. */
-.tip-body {
-    padding: 6px 10px 8px 9px;
-    border-left: 3px solid var(--blue);
-    background: rgb(98 151 239 / 0.05);
-}
-
-/*
- * One line: a label, then its value columns. A line is as tall as its text: a label or a list
- * of effects that does not fit wraps, and nothing is ever cut off.
- */
-.ln {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    column-gap: 4px;
-    min-height: var(--row);
-}
-
-.stat {
-    grid-template-columns: minmax(0, 1fr) repeat(3, 50px);
-}
-
-.pair {
-    grid-template-columns: minmax(0, 1fr) repeat(2, 84px);
-}
-
-/* A narrow card, as on a small phone: slimmer value columns leave the labels their room. */
-@container (max-width: 350px) {
-    .stat {
-        grid-template-columns: minmax(0, 1fr) repeat(3, 46px);
-    }
-
-    .pair {
-        grid-template-columns: minmax(0, 1fr) repeat(2, 68px);
-    }
-}
-
-/* Without the ±10 columns, the label takes their room. The card keeps its width. */
-[data-compare='false'] :is(.c-prev, .c-next) {
-    display: none;
-}
-
-[data-compare='false'] .stat {
-    grid-template-columns: minmax(0, 1fr) 72px;
-}
-
-/* A wide line puts its label and one value side by side. */
-.wide {
-    display: flex;
-    gap: 8px;
-}
-
-.wide > .lbl {
-    flex: 1 1 auto;
-}
-
-.wide > .cell {
-    flex: 0 1 auto;
-}
-
-/*
- * A label is a name and its hints, wrapping as text: a hint that does not fit beside the name
- * moves under it whole. An activity badge floats at the end of the first line, by its values.
- */
-.lbl {
-    display: block;
-    min-width: 0;
-}
-
-.lbl .name {
-    margin-right: 6px;
-}
-
-.lbl small {
-    display: inline-block;
-    margin-right: 4px;
-}
-
-/* Centered on a line of text: the line is one --row tall and the badge 14px. */
-.lbl .tag {
-    float: right;
-    margin: calc((var(--row) - 14px) / 2) 2px 0 6px;
-}
-
-.indent .lbl {
-    padding-left: 12px;
-}
-
-.cell {
-    text-align: right;
-}
-
-/* Neighbor columns: dimmer than the current value, with their own colors rather than opacity. */
-:is(.c-prev, .c-next) {
-    color: var(--dim2);
-}
-
-:is(.c-prev, .c-next).gold {
-    color: var(--gold-dim);
-}
-
-.cell.same {
-    color: var(--dim2);
-}
-
-/* Not in effect yet: an enhanced value at 100 or below. */
-.ln .off {
-    color: var(--off);
-}
-
-:is(.strong, .total) .name {
-    color: #fff;
-    font-weight: 600;
-}
-
-.total .c-now,
-.total.wide .cell {
-    color: #fff;
-    font-weight: 600;
-}
-
-.ln + :is(.total, .head):not(.cont) {
-    margin-top: 4px;
-    padding-top: 4px;
-    border-top: 1px solid var(--line);
-}
-
-.ln[data-divider='true'] {
-    margin-top: 4px;
-    padding-top: 4px;
-    border-top: 1px solid var(--line);
-}
-
-.ln[data-divider='false'] {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-}
-
-.head {
-    color: var(--dim);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.head :is(small, .cell) {
-    letter-spacing: 0;
-    text-transform: none;
-}
-
+/* Who the data is from, before anything else. */
 .credit {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+    background: #191b23;
     color: #fff;
-    font-size: 12px;
-    letter-spacing: 0;
+    font-weight: 600;
     text-decoration: none;
-    text-transform: none;
 }
 
-.credit:hover b {
+.credit:hover {
     text-decoration: underline;
 }
 
-.head .c-now {
+/* The stat's locale text, filled in: what a partner app shows as the tooltip's description. */
+.tip-text,
+.tip-summary {
+    padding: 10px 12px 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.tip-text p,
+.tip-summary p {
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.tip-text p + p,
+.tip-summary p + p {
+    margin-top: 8px;
+}
+
+.tip-body {
+    padding: 4px 0 8px;
+}
+
+/*
+ * One line: a name, then its PvE and PvP values. A line is as tall as its text: a name that does
+ * not fit wraps, and nothing is ever cut off.
+ */
+.ln {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(76px, auto));
+    align-items: baseline;
+    column-gap: 4px;
+    min-height: var(--row);
+    padding: 2px 12px;
+}
+
+.ln.single {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+}
+
+/* A narrow card, as on a small phone: slimmer value columns leave the names their room. */
+@container (max-width: 380px) {
+    .ln {
+        grid-template-columns: minmax(0, 1fr) repeat(2, minmax(70px, auto));
+    }
+}
+
+.lbl {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.hint {
+    margin-left: 8px;
+    color: var(--dim);
+}
+
+.cell {
+    /* Keeps two long ranges apart when they widen their columns. */
+    padding-left: 6px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.cell s {
+    color: var(--dim);
+}
+
+/* A name with an explanation: the dotted line is the sign that it can be hovered or tapped. */
+.term {
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    text-align: left;
+    text-decoration: underline dotted rgb(218 218 234 / 0.6);
+    text-transform: inherit;
+    text-underline-offset: 4px;
+    /* A wrapped name keeps its values on its first line. */
+    vertical-align: top;
+    white-space: normal;
+    cursor: help;
+}
+
+@media (hover: hover) {
+    button.term:hover:not([aria-pressed='true']) {
+        background: none;
+        color: #fff;
+        text-decoration-color: #fff;
+    }
+}
+
+.head {
     color: #fff;
     font-weight: 600;
 }
 
-.head.gold b {
-    color: var(--gold);
+.head .hint {
+    font-weight: 400;
 }
 
-.head.off,
-.head.off small {
-    color: var(--off);
+.head.gold .lbl {
+    color: var(--gold);
 }
 
 .gold {
     color: var(--gold);
 }
 
-/*
- * A modifier under the value it changes: its items, each with an icon, then what it does. The
- * effects keep to the right and move to their own line when the names need the room.
- */
-.mod {
+.ln .off {
+    color: var(--dim);
+}
+
+/* Sections and worked-out values are separated by a line; plain values in a list are not. */
+.tip-body > :is(.head, .block.worked) {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+}
+
+.tip-body > :is(.head, .block.worked):first-child,
+.tip-body > .head + .block.worked {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+.block.worked + .block:not(.worked) {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+}
+
+[data-divider='true']:not(.ln-edit-item) {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+}
+
+:is(.strong, .total) > .row {
+    color: #fff;
+    font-weight: 600;
+}
+
+:is(.strong, .total) > .row .cell {
+    font-size: 15px;
+}
+
+:is(.strong, .total) > .row .gold {
+    color: var(--gold);
+}
+
+.indent > .row .lbl {
+    padding-left: 16px;
+}
+
+/* How the value above is worked out, in the order it happens. */
+.step {
+    padding-left: 24px;
+}
+
+.step .lbl {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1px 10px;
-    padding: 1px 0 2px 12px;
-    font-size: 11px;
+    align-items: flex-start;
+    gap: 7px;
+}
+
+.step .game-icon {
+    margin-top: 2px;
+}
+
+.step-text {
+    align-self: baseline;
+    min-width: 0;
+}
+
+.step b,
+.mod b {
+    color: #fff;
+    font-weight: 600;
+}
+
+/* An override: an equipped item, class or subclass changes the value here. */
+.step[data-override='true'] {
+    border-left: 3px solid var(--blue);
+    padding-left: 21px;
+    background: rgb(98 151 239 / 0.16);
+}
+
+.step[data-override='true'] .cell {
+    color: #fff;
+    font-weight: 600;
+}
+
+/* The same value ten stat points away. */
+.near .lbl {
+    padding-left: 12px;
+}
+
+.changed-by {
+    display: inline-flex;
+    gap: 3px;
+    margin-left: 8px;
+    vertical-align: -3px;
+}
+
+/* A movement source: its items, each with an icon, then one line per effect. */
+.mod {
+    padding: 3px 0;
+    border-left: 3px solid var(--blue);
+    background: rgb(98 151 239 / 0.16);
+}
+
+.mod + .mod {
+    margin-top: 4px;
 }
 
 .mod-name {
+    padding: 2px 12px 2px 9px;
+}
+
+.mod-name > span {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px 5px;
-    min-width: 0;
+    gap: 2px 7px;
+}
+
+.mod-name .hint {
+    margin-left: 0;
 }
 
 .mod-item {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 7px;
     color: #fff;
-    white-space: nowrap;
+    font-weight: 600;
+}
+
+.mod .ln {
+    padding-left: 34px;
+}
+
+.mod .cell {
+    color: #fff;
+    font-weight: 600;
 }
 
 .plus {
-    color: var(--dim2);
-}
-
-.mod-effects {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    margin-left: auto;
-    text-align: right;
-}
-
-.eff .tag {
-    margin-right: 5px;
-    vertical-align: 1px;
-}
-
-.chunk {
-    white-space: nowrap;
+    color: var(--dim);
 }
 
 /* The readied weapon, switched from inside the tooltip. */
@@ -407,13 +447,11 @@ span.stat-icon {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 3px 8px;
-    padding-bottom: 4px;
+    gap: 4px 10px;
 }
 
 .held .lbl {
     flex: none;
-    color: var(--dim);
 }
 
 .held-options {
@@ -431,81 +469,96 @@ span.stat-icon {
     flex: 0 1 auto;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    padding: 0 7px 0 4px;
+    gap: 6px;
+    padding: 0 8px 0 5px;
 }
 
 .note {
     display: block;
-    padding-left: 12px;
-    line-height: 15px;
 }
 
-.note + .note {
-    margin-top: 5px;
+/* The note a name opens. It never takes the pointer, so leaving the name closes it. */
+.note-pop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    width: max-content;
+    max-width: min(380px, calc(100vw - 16px));
+    padding: 10px 12px 12px;
+    border: 1px solid rgb(255 255 255 / 0.4);
+    background: #0c0d12;
+    box-shadow: 0 10px 28px rgb(0 0 0 / 0.75);
+    font-size: 14px;
+    line-height: 20px;
+    pointer-events: none;
 }
 
-/* The stat's locale text, filled in: what a partner app shows as the tooltip's description. */
-.tip-summary {
-    padding: 7px 10px 9px 12px;
+.note-pop > b {
+    color: #fff;
+}
+
+.note-pop p {
+    margin-top: 4px;
+}
+
+.note-steps {
+    margin: 10px -12px 0;
     border-top: 1px solid var(--line);
-    background: #191b23;
+    padding-top: 6px;
 }
 
-.tip-summary .label {
-    margin-bottom: 3px;
+.note-steps .ln {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(72px, auto));
 }
 
-.tip-summary .label small {
-    margin-left: 4px;
+.note-path {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
 }
 
-.tip-summary p {
-    line-height: 17px;
+.note-path code {
+    color: #fff;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 13px;
     overflow-wrap: anywhere;
 }
 
-.tip-summary p + p {
-    margin-top: 6px;
+/* Legend: one sample per line beside what it means. */
+.legend .tip-body {
+    padding-block: 8px;
 }
 
-/* Legend: one sample per line beside what it means. */
 .legend-row {
-    grid-template-columns: 62px minmax(0, 1fr);
-    column-gap: 10px;
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: 12px;
     align-items: center;
-    padding: 1px 0;
+    padding-block: 3px;
 }
 
 .legend-row .cell {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 4px;
+    gap: 5px;
 }
 
-.legend-row .cell .tag {
-    margin: 0;
-}
-
-.legend-row .same {
-    color: var(--dim2);
-}
-
-.legend-text {
-    color: var(--dim2);
+.legend-override {
+    padding: 0 6px;
+    border-left: 3px solid var(--blue);
+    background: rgb(98 151 239 / 0.16);
+    color: #fff;
+    font-weight: 600;
 }
 
 .legend-icon {
-    width: 16px;
-    height: 16px;
-    line-height: 14px;
-}
-
-.legend-bar {
-    width: 3px;
-    height: 14px;
-    background: var(--blue);
+    width: 18px;
+    height: 18px;
+    line-height: 16px;
 }
 
 /* WYSIWYG-lite inline editing inside tooltip cards. */
@@ -519,7 +572,7 @@ span.stat-icon {
     padding: 0 5px;
     border-color: rgb(98 151 239 / 0.55);
     color: #9ec0fa;
-    font-size: 10px;
+    font-size: 12px;
     line-height: 16px;
 }
 
@@ -531,12 +584,6 @@ span.stat-icon {
     margin-top: 4px;
     padding-top: 4px;
     border-top: 1px solid var(--line);
-}
-
-.ln-edit-item .ln + :is(.total, .head):not(.cont) {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
 }
 
 .ln-edit-item[data-hidden='true'] .ln-edit-content {
@@ -594,11 +641,6 @@ span.stat-icon {
     }
 }
 
-.ln-handle-spacer {
-    flex: none;
-    width: 18px;
-}
-
 .ln-tools-wrap {
     margin: 2px 0 4px 22px;
     border: 1px solid var(--line);
@@ -618,7 +660,7 @@ span.stat-icon {
     height: 22px;
     min-width: 0;
     padding: 0 6px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 20px;
 }
 
@@ -648,7 +690,7 @@ span.stat-icon {
     gap: 2px;
     min-width: 0;
     color: var(--dim);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 13px;
 }
 
@@ -662,7 +704,7 @@ span.stat-icon {
     background: #101218;
     color: var(--text);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .ln-format-grid select {
@@ -683,7 +725,7 @@ span.stat-icon {
     height: 22px;
     min-width: 0;
     padding: 0 7px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--dim2);
 }
 
@@ -713,7 +755,7 @@ span.stat-icon {
 
 .tip .inline-trigger.hint-edit {
     color: var(--dim);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 400;
     letter-spacing: 0;
     text-transform: none;
@@ -755,7 +797,7 @@ span.stat-icon {
 }
 
 .tip .inline-input.hint-edit {
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .tip .inline-input.col-edit {
@@ -769,7 +811,7 @@ span.stat-icon {
     width: 100%;
     height: auto;
     padding: 4px 6px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 15px;
     resize: vertical;
 }
@@ -802,7 +844,7 @@ span.stat-icon {
     height: 20px;
     min-width: 0;
     padding: 0 6px;
-    font-size: 10px;
+    font-size: 12px;
     line-height: 18px;
 }
 
@@ -833,14 +875,14 @@ span.stat-icon {
     gap: 4px 6px;
     min-width: 0;
     color: #fff;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
 }
 
 .summary-edit-key {
     color: var(--dim);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 400;
     overflow-wrap: anywhere;
 }
@@ -870,7 +912,7 @@ span.stat-icon {
     background: #101218;
     color: var(--text);
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 16px;
     resize: vertical;
 }
@@ -886,7 +928,7 @@ span.stat-icon {
     border: 1px solid rgb(240 160 140 / 0.45);
     background: rgb(240 160 140 / 0.08);
     color: var(--pvp);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 15px;
 }
 
@@ -898,7 +940,7 @@ span.stat-icon {
 
 .tip-summary.editing button.token-chip {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--dim2);
 }
 
@@ -907,10 +949,6 @@ span.stat-icon {
         width: 22px;
         min-width: 22px;
         height: 22px;
-    }
-
-    .ln-handle-spacer {
-        width: 22px;
     }
 
     .ln-tools-wrap {

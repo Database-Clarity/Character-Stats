@@ -46,22 +46,18 @@ describe('reference default layout & live-synced editing', () => {
         expect(parseLayoutJson(serializeLayout(defaultLayout))).toEqual(defaultLayout);
     });
 
-    it('derives deterministic IDs and shares IDs across PvE/PvP continued rows', () => {
+    it('derives deterministic IDs and uses each once', () => {
         const model = buildTooltip(warlock, 'Health');
         const ids = lineIdsFor('Health', model.lines);
         expect(ids.every((id) => typeof id === 'string' && id.length > 0)).toBe(true);
-        const baseHealthIndices = model.lines.flatMap((line, index) =>
-            line.kind === 'row' && line.label === 'Base Health' ? [index] : [],
-        );
-        expect(baseHealthIndices).toHaveLength(2);
-        expect(ids[baseHealthIndices[0]!]).toBe(ids[baseHealthIndices[1]!]);
+        expect(new Set(ids).size).toBe(ids.length);
     });
 
     it('renames labels and clears or sets hints, reverting cleanly when restored to default', () => {
         const model = buildTooltip(warlock, 'Health');
         const ids = lineIdsFor('Health', model.lines);
         const orbIndex = model.lines.findIndex(
-            (line) => line.kind === 'row' && line.label === 'Health from Orbs of Power',
+            (line) => line.kind === 'row' && line.label === 'Orb of Power Health Restore',
         );
         const id = ids[orbIndex]!;
 
@@ -69,7 +65,7 @@ describe('reference default layout & live-synced editing', () => {
             emptyDraft(),
             id,
             { label: 'Orb Heal', hint: '' },
-            { label: 'Health from Orbs of Power', hint: 'over 1.5s' },
+            { label: 'Orb of Power Health Restore', hint: 'over 1.5s' },
         );
         expect(layoutEquals(draft, emptyLayout())).toBe(false);
 
@@ -81,38 +77,34 @@ describe('reference default layout & live-synced editing', () => {
         draft = setLineOverride(
             draft,
             id,
-            { label: 'Health from Orbs of Power', hint: 'over 1.5s' },
-            { label: 'Health from Orbs of Power', hint: 'over 1.5s' },
+            { label: 'Orb of Power Health Restore', hint: 'over 1.5s' },
+            { label: 'Orb of Power Health Restore', hint: 'over 1.5s' },
         );
         expect(layoutEquals(draft, emptyLayout())).toBe(true);
     });
 
-    it('hides both PvE and PvP halves in view mode while keeping them restorable in edit mode', () => {
+    it('hides a row with its breakdown in view mode while keeping it restorable in edit mode', () => {
         const model = buildTooltip(warlock, 'Health');
         const ids = lineIdsFor('Health', model.lines);
-        const baseHealthIndex = model.lines.findIndex(
-            (line) => line.kind === 'row' && line.label === 'Base Health',
+        const totalIndex = model.lines.findIndex(
+            (line) => line.kind === 'row' && line.label === 'Total HP',
         );
-        const baseHealthId = ids[baseHealthIndex]!;
-        const draft = setLineOverride(emptyDraft(), baseHealthId, { hidden: true });
+        const totalId = ids[totalIndex]!;
+        const draft = setLineOverride(emptyDraft(), totalId, { hidden: true });
 
         const view = applyDraftToModel(model, draft, false);
         expect(
-            view.model.lines.some((line) => line.kind === 'row' && line.label === 'Base Health'),
+            view.model.lines.some((line) => line.kind === 'row' && line.label === 'Total HP'),
         ).toBe(false);
 
         const edit = applyDraftToModel(model, draft, true);
         const shown = edit.model.lines.filter(
-            (line) => line.kind === 'row' && line.label === 'Base Health',
+            (line) => line.kind === 'row' && line.label === 'Total HP',
         );
-        expect(shown).toHaveLength(2);
-        const primaryIndex = edit.lineMeta.findIndex(
-            (meta) => meta?.id === baseHealthId && !meta.isContinuation,
-        );
-        expect(edit.lineMeta[primaryIndex]?.hidden).toBe(true);
-        expect(edit.lineMeta[primaryIndex + 1]?.isContinuation).toBe(true);
+        expect(shown).toHaveLength(1);
+        expect(edit.lineMeta.find((meta) => meta?.id === totalId)?.hidden).toBe(true);
 
-        const cleared = resetLineOverride(draft, baseHealthId);
+        const cleared = resetLineOverride(draft, totalId);
         expect(layoutEquals(cleared, emptyLayout())).toBe(true);
     });
 
@@ -261,21 +253,16 @@ describe('reference default layout & live-synced editing', () => {
         const melee = buildTooltip(warlock, 'Melee', {
             lineFormats: {
                 'Melee.row.passive-cooldown': { unit: 'seconds', decimals: 1 },
-                'Melee.row.external-energy-gain': { unit: 'scalarPercent', decimals: 1 },
-                'Melee.row.chunk-energy-return': { unit: 'percentDelta', decimals: 1 },
+                'Melee.row.chunk-energy-gain': { unit: 'percentDelta', decimals: 1 },
             },
         });
         const cooldown = melee.lines.find(
             (line) => line.kind === 'row' && line.label === 'Passive Cooldown',
         );
-        const gain = melee.lines.find(
-            (line) => line.kind === 'row' && line.label === 'External Energy Gain',
-        );
         const chunk = melee.lines.find(
-            (line) => line.kind === 'row' && line.label === 'Chunk Energy Return',
+            (line) => line.kind === 'row' && line.label === 'Chunk Energy Gain',
         );
-        expect(cooldown?.kind === 'row' && cooldown.cells[1]?.text).toMatch(/^\d+\.\ds$/);
-        expect(gain?.kind === 'row' && gain.cells[1]?.text).toMatch(/^\d+\.\d%$/);
+        expect(cooldown?.kind === 'row' && cooldown.cells[0]?.text).toMatch(/^\d+\.\ds$/);
         expect(chunk?.kind === 'row' && chunk.cells[1]?.text).toMatch(/^[+−]\d+\.\d%$/);
     });
 
@@ -292,11 +279,11 @@ describe('reference default layout & live-synced editing', () => {
             divider: true,
         });
         draft = setCardOverride(draft, 'Health', { title: 'Survivability' });
-        draft = setPhraseOverride(draft, 'value.baseShields', '{hp} Shield HP');
-        draft = setPhraseOverride(draft, 'mod.cooldownScale', 'CD ×{scale} ({pct}%)');
+        draft = setPhraseOverride(draft, 'hint.base', 'up to 100');
+        draft = setPhraseOverride(draft, 'step.stat', '{stat} at {value}');
         draft = setLegendMetaOverride(draft, { title: 'Key', subtitle: 'How to read cards' });
-        draft = setLegendEntryOverride(draft, 'same', { text: 'No change', hidden: true });
-        draft = moveLegendEntry(draft, 'clarity', -1);
+        draft = setLegendEntryOverride(draft, 'none', { text: 'No change', hidden: true });
+        draft = moveLegendEntry(draft, 'override', -1);
 
         // Round-trip through layout.json serialization
         const serialized = serializeLayout(draft);
@@ -312,14 +299,11 @@ describe('reference default layout & live-synced editing', () => {
 
         // Phrases apply live in buildTooltip
         const healthModel = buildTooltip(warlock, 'Health', { phrases: draft.phrases! });
-        const baseShields = healthModel.lines.find(
-            (line) => line.kind === 'row' && line.label === 'Base Shields',
-        );
-        expect(baseShields?.kind === 'row' && baseShields.cells[0]?.text).toBe('130 Shield HP');
-
+        const heading = healthModel.lines[0];
+        expect(heading?.kind === 'head' && heading.hint).toBe('up to 100');
         const grenadeModel = buildTooltip(warlock, 'Grenade', { phrases: draft.phrases! });
-        const warlockMod = grenadeModel.lines.find((line) => line.kind === 'mod');
-        expect(warlockMod?.kind === 'mod' && warlockMod.effects[0]?.text).toContain('CD ×');
+        const cooldown = grenadeModel.lines.find((line) => line.kind === 'row');
+        expect(cooldown?.steps?.map(({ source }) => source)).toContain('Grenade at 150');
 
         // Custom lines appear on the applied model and can be removed cleanly
         const applied = applyDraftToModel(healthModel, draft, true);
@@ -332,7 +316,7 @@ describe('reference default layout & live-synced editing', () => {
         draft = removeCustomLine(draft, 'Health', customRow.id);
         expect(draft.customLines!.Health!.some((item) => item.id === customRow.id)).toBe(false);
 
-        draft = resetPhraseOverride(draft, 'value.baseShields');
+        draft = resetPhraseOverride(draft, 'hint.base');
         draft = resetLegendOverride(draft);
         expect(draft.legend).toBeUndefined();
     });

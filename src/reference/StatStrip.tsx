@@ -8,9 +8,6 @@ interface Props {
     models: Record<StatId, TooltipModel>;
     layout?: ReferenceLayout | undefined;
     lineMetaByStat?: Record<StatId, (DisplayLineMeta | undefined)[]> | undefined;
-    compare: boolean;
-    /** Shows each tooltip's summary text. */
-    summary: boolean;
     /** The stat whose popover is open: the pinned, hovered, or keyboard-focused one. */
     open: StatId | null;
     pinned: StatId | null;
@@ -36,8 +33,7 @@ const spokenValue = ({ value, pvpValue }: TooltipModel) =>
 
 /** The seven stats as a character header shows them, each with its tooltip attached. */
 export function StatStrip(props: Props) {
-    const { models, layout, lineMetaByStat, compare, summary, open, pinned, focused, sheet } =
-        props;
+    const { models, layout, lineMetaByStat, open, pinned, focused, sheet } = props;
     const { onPin, onHover, onFocusStat, onHold } = props;
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
     const timer = useRef<number | undefined>(undefined);
@@ -148,8 +144,6 @@ export function StatStrip(props: Props) {
                             >
                                 <StatTooltipCard
                                     model={model}
-                                    compare={compare}
-                                    summary={summary}
                                     layout={layout}
                                     lineMeta={lineMetaByStat?.[stat]}
                                     onHold={onHold}
@@ -177,15 +171,10 @@ export function TooltipSheet({
     models,
     layout,
     lineMetaByStat,
-    compare,
-    summary,
     stat,
     onPin,
     onHold,
-}: Pick<
-    Props,
-    'models' | 'layout' | 'lineMetaByStat' | 'compare' | 'summary' | 'onPin' | 'onHold'
-> & {
+}: Pick<Props, 'models' | 'layout' | 'lineMetaByStat' | 'onPin' | 'onHold'> & {
     stat: StatId;
 }) {
     const model = models[stat];
@@ -198,8 +187,6 @@ export function TooltipSheet({
                 <StatTooltipCard
                     key={stat}
                     model={model}
-                    compare={compare}
-                    summary={summary}
                     layout={layout}
                     lineMeta={lineMetaByStat?.[stat]}
                     onHold={onHold}

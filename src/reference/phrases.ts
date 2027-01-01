@@ -1,8 +1,17 @@
 import type { MovementEffectType } from '../core/entities';
 
+export const PHRASE_GROUPS = [
+    'Badges',
+    'Values',
+    'Headings',
+    'Breakdown',
+    'Movement scopes',
+] as const;
+type PhraseGroup = (typeof PHRASE_GROUPS)[number];
+
 export interface PhraseMeta {
     key: string;
-    group: 'Badges' | 'Values' | 'Hints' | 'Modifiers' | 'Movement scopes';
+    group: PhraseGroup;
     label: string;
     defaultText: string;
     tokens?: readonly string[];
@@ -10,271 +19,112 @@ export interface PhraseMeta {
 
 export const PHRASE_CATALOG: readonly PhraseMeta[] = [
     // Badges
-    { key: 'tag.pve', group: 'Badges', label: 'PvE badge', defaultText: 'PvE' },
-    { key: 'tag.pvp', group: 'Badges', label: 'PvP badge', defaultText: 'PvP' },
-    { key: 'tag.cap', group: 'Badges', label: 'Speed cap badge', defaultText: 'cap' },
+    { key: 'tag.pve', group: 'Badges', label: 'PvE column', defaultText: 'PvE' },
+    { key: 'tag.pvp', group: 'Badges', label: 'PvP column', defaultText: 'PvP' },
+    { key: 'tag.cap', group: 'Badges', label: 'Cap badge', defaultText: 'max' },
     { key: 'tag.hidden', group: 'Badges', label: 'Hidden stat badge', defaultText: 'Hidden' },
-    { key: 'cell.same', group: 'Badges', label: 'Unchanged neighbor symbol', defaultText: '–' },
+    { key: 'cell.none', group: 'Badges', label: 'Does not apply', defaultText: '–' },
 
-    // Combined values
+    // Values
     {
-        key: 'value.healthBasePve',
+        key: 'value.range',
         group: 'Values',
-        label: 'Base Health (PvE)',
-        defaultText: '{hp} HP · {dr}% DR',
-        tokens: ['{hp}', '{dr}'],
-    },
-    {
-        key: 'value.healthBasePvp',
-        group: 'Values',
-        label: 'Base Health (PvP)',
-        defaultText: '{hp} HP',
-        tokens: ['{hp}'],
-    },
-    {
-        key: 'value.baseShields',
-        group: 'Values',
-        label: 'Base Shields',
-        defaultText: '{hp} HP',
-        tokens: ['{hp}'],
-    },
-    {
-        key: 'value.healthRegen',
-        group: 'Values',
-        label: 'Health Regen',
-        defaultText: 'starts after {delay}s · {rate}%/s',
-        tokens: ['{delay}', '{rate}'],
-    },
-    {
-        key: 'value.effectiveMobility',
-        group: 'Values',
-        label: 'Effective Mobility',
-        defaultText: '{value} / {max}',
-        tokens: ['{value}', '{max}'],
-    },
-    {
-        key: 'value.sprintCrouchedNa',
-        group: 'Values',
-        label: 'Sprint (crouched) N/A',
-        defaultText: 'n/a',
-    },
-    {
-        key: 'value.jumpHoldRange',
-        group: 'Values',
-        label: 'Hold jump apex range',
+        label: 'Range of values',
         defaultText: '{min}–{max}',
         tokens: ['{min}', '{max}'],
     },
     {
-        key: 'value.speedRange',
+        key: 'compare.at',
         group: 'Values',
-        label: 'Speed range without Handling',
-        defaultText: '{min}–{max}',
-        tokens: ['{min}', '{max}'],
+        label: 'Compared stat value',
+        defaultText: 'At {value} {stat}',
+        tokens: ['{value}', '{stat}'],
     },
 
-    // Hints
+    // Section headings
+    { key: 'hint.base', group: 'Headings', label: 'Base section', defaultText: '0–100' },
     {
         key: 'hint.enhancedActive',
-        group: 'Hints',
-        label: 'Enhanced header hint (active)',
-        defaultText: '(101–200)',
+        group: 'Headings',
+        label: 'Enhanced section',
+        defaultText: '101–200',
     },
     {
         key: 'hint.enhancedInactive',
-        group: 'Hints',
-        label: 'Enhanced header hint (preview)',
-        defaultText: '(101–200) · not active yet',
-    },
-    {
-        key: 'hint.chargesEqual',
-        group: 'Hints',
-        label: 'Multi-charge equal rate hint',
-        defaultText: 'each of {count} charges',
-        tokens: ['{count}'],
-    },
-    {
-        key: 'hint.chargeRegenRate',
-        group: 'Hints',
-        label: 'Stored charge regen hint',
-        defaultText: '+{pct}% regen rate',
-        tokens: ['{pct}'],
-    },
-    {
-        key: 'hint.crucibleRecharge',
-        group: 'Hints',
-        label: 'Crucible recharge detail',
-        defaultText: '×{rate} recharge in Crucible',
-        tokens: ['{rate}'],
-    },
-    {
-        key: 'hint.chunkDetail',
-        group: 'Hints',
-        label: 'Chunk Energy Return detail',
-        defaultText: '×{chunk} ability × stat',
-        tokens: ['{chunk}'],
-    },
-    {
-        key: 'hint.overshieldDr',
-        group: 'Hints',
-        label: 'Class Cast Overshield DR detail',
-        defaultText: '{dr}% DR',
-        tokens: ['{dr}'],
-    },
-    {
-        key: 'hint.activeRegenDetail',
-        group: 'Hints',
-        label: 'Active Super Regen detail',
-        defaultText: '×{regen} ability × stat²',
-        tokens: ['{regen}'],
-    },
-    {
-        key: 'hint.superDurationBase',
-        group: 'Hints',
-        label: 'Super Duration base hint',
-        defaultText: 'base {base}s',
-        tokens: ['{base}'],
-    },
-    {
-        key: 'hint.mobilityUncapped',
-        group: 'Hints',
-        label: 'Effective Mobility over-cap detail',
-        defaultText: '{uncapped} before the cap',
-        tokens: ['{uncapped}'],
+        group: 'Headings',
+        label: 'Enhanced section before 101',
+        defaultText: '101–200, not active yet',
     },
 
-    // Modifier phrasing
+    // Breakdown lines
     {
-        key: 'mod.cooldownReplace',
-        group: 'Modifiers',
-        label: 'Cooldown override',
-        defaultText: 'base cooldown {from} → {to}',
-        tokens: ['{from}', '{to}'],
+        key: 'step.stat',
+        group: 'Breakdown',
+        label: 'The stat itself',
+        defaultText: '{value} {stat}',
+        tokens: ['{value}', '{stat}'],
+    },
+    { key: 'step.crucible', group: 'Breakdown', label: 'Crucible', defaultText: 'Crucible' },
+    {
+        key: 'step.twice',
+        group: 'Breakdown',
+        label: 'Super stat applied twice',
+        defaultText: '{field}, applied twice',
+        tokens: ['{field}'],
     },
     {
-        key: 'mod.cooldownScale',
-        group: 'Modifiers',
-        label: 'Cooldown multiplier',
-        defaultText: 'cooldown ×{scale} ({pct}%)',
-        tokens: ['{scale}', '{pct}'],
-    },
-    {
-        key: 'mod.flatRegenBonus',
-        group: 'Modifiers',
-        label: 'Flat regeneration bonus',
-        defaultText: '+{pct}% base recharge rate',
-        tokens: ['{pct}'],
-    },
-    {
-        key: 'mod.scaledRegenBonus',
-        group: 'Modifiers',
-        label: 'Scaled regeneration bonus',
-        defaultText: '+{pct}% base recharge rate × energy gain',
-        tokens: ['{pct}'],
-    },
-    {
-        key: 'mod.extraCharges',
-        group: 'Modifiers',
-        label: 'Extra charges',
-        defaultText: 'max charges +{count}',
+        key: 'step.chargesStored',
+        group: 'Breakdown',
+        label: 'Cooldown with stored charges',
+        defaultText: 'Passive Cooldown with {count} stored',
         tokens: ['{count}'],
     },
-    {
-        key: 'mod.chunkOverride',
-        group: 'Modifiers',
-        label: 'Chunk energy override',
-        defaultText: 'chunk energy ×{chunk}',
-        tokens: ['{chunk}'],
-    },
-    {
-        key: 'mod.activeRegenOverride',
-        group: 'Modifiers',
-        label: 'Active Super regen override',
-        defaultText: 'ability scalar ×{from} → ×{to}',
-        tokens: ['{from}', '{to}'],
-    },
-    {
-        key: 'mod.energyGain',
-        group: 'Modifiers',
-        label: 'Orb and perk energy multiplier',
-        defaultText: '×{scale} energy gain ({pct}%)',
-        tokens: ['{scale}', '{pct}'],
-    },
-    {
-        key: 'mod.noChange',
-        group: 'Modifiers',
-        label: 'Modifier with no net change',
-        defaultText: 'no change',
-    },
-    {
-        key: 'mod.mobilityDelta',
-        group: 'Modifiers',
-        label: 'Mobility bonus',
-        defaultText: '{value} Mobility{posture}',
-        tokens: ['{value}', '{posture}'],
-    },
-    {
-        key: 'mod.sprintFloor',
-        group: 'Modifiers',
-        label: 'Sprint speed floor',
-        defaultText: 'Sprint floor {value} m/s{gain}',
-        tokens: ['{value}', '{gain}'],
-    },
-    {
-        key: 'mod.sprintFloorNoGain',
-        group: 'Modifiers',
-        label: 'Sprint floor no-gain note',
-        defaultText: ' (no gain over {base})',
-        tokens: ['{base}'],
-    },
-    {
-        key: 'mod.additiveSpeed',
-        group: 'Modifiers',
-        label: 'Additive movement speed',
-        defaultText: '{value} m/s {scope}{posture}',
-        tokens: ['{value}', '{scope}', '{posture}'],
-    },
-    {
-        key: 'mod.multiplierSpeed',
-        group: 'Modifiers',
-        label: 'Multiplicative movement speed',
-        defaultText: '{amount} {scope}{posture}',
-        tokens: ['{amount}', '{scope}', '{posture}'],
-    },
-    {
-        key: 'mod.weaponWalkPenalty',
-        group: 'Modifiers',
-        label: 'Held weapon walk penalty',
-        defaultText: '−{min}–{max}% walk speed, by Handling',
-        tokens: ['{min}', '{max}'],
-    },
-    {
-        key: 'mod.weaponJumpPenalty',
-        group: 'Modifiers',
-        label: 'Held weapon jump penalty',
-        defaultText: '−{min}–{max}% jump height',
-        tokens: ['{min}', '{max}'],
-    },
-    {
-        key: 'mod.whilePosture',
-        group: 'Modifiers',
-        label: 'Posture suffix',
-        defaultText: ' while {posture}',
-        tokens: ['{posture}'],
-    },
+    { key: 'step.speedCap', group: 'Breakdown', label: 'Speed cap', defaultText: 'Speed cap' },
 
     // Movement effect scopes
+    {
+        key: 'scope.SprintBoost',
+        group: 'Movement scopes',
+        label: 'Sprint boost',
+        defaultText: 'minimum base sprint speed',
+    },
+    {
+        key: 'scope.noGain',
+        group: 'Movement scopes',
+        label: 'Sprint boost below the class speed',
+        defaultText: '{scope}, no gain over {base} m/s',
+        tokens: ['{scope}', '{base}'],
+    },
+    {
+        key: 'scope.posture',
+        group: 'Movement scopes',
+        label: 'Only in one posture',
+        defaultText: '{scope}, only {posture}',
+        tokens: ['{scope}', '{posture}'],
+    },
+    {
+        key: 'scope.byHandling',
+        group: 'Movement scopes',
+        label: 'Depends on Handling',
+        defaultText: 'walking, by Handling',
+    },
+    {
+        key: 'scope.byMobility',
+        group: 'Movement scopes',
+        label: 'Depends on Mobility',
+        defaultText: 'ground jumps, by Mobility',
+    },
     {
         key: 'scope.ForwardMultiplier',
         group: 'Movement scopes',
         label: 'Forward multiplier',
-        defaultText: 'forward & sprint',
+        defaultText: 'forward and sprint',
     },
     {
         key: 'scope.LongitudinalMultiplier',
         group: 'Movement scopes',
         label: 'Longitudinal multiplier',
-        defaultText: 'fwd/back & sprint',
+        defaultText: 'forward, backward and sprint',
     },
     {
         key: 'scope.SidewaysMultiplier',
@@ -292,7 +142,7 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         key: 'scope.StrafeMultiplier',
         group: 'Movement scopes',
         label: 'Strafe multiplier',
-        defaultText: 'back & sideways',
+        defaultText: 'backward and sideways',
     },
     {
         key: 'scope.CrouchMultiplier',
@@ -304,19 +154,19 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         key: 'scope.GroundedMultiplier',
         group: 'Movement scopes',
         label: 'Grounded multiplier',
-        defaultText: 'on the ground',
+        defaultText: 'all ground speeds',
     },
     {
         key: 'scope.JumpHeightMultiplier',
         group: 'Movement scopes',
         label: 'Jump height multiplier',
-        defaultText: 'jump height',
+        defaultText: 'ground jumps',
     },
     {
         key: 'scope.StrafeAdditive',
         group: 'Movement scopes',
         label: 'Strafe additive',
-        defaultText: 'back & sideways',
+        defaultText: 'backward and sideways',
     },
     {
         key: 'scope.CrouchAdditive',
@@ -329,8 +179,6 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
 export const DEFAULT_PHRASES: Readonly<Record<string, string>> = Object.fromEntries(
     PHRASE_CATALOG.map((entry) => [entry.key, entry.defaultText]),
 );
-
-export const PHRASE_GROUPS = ['Badges', 'Values', 'Hints', 'Modifiers', 'Movement scopes'] as const;
 
 export function getPhrase(key: string, overrides?: Readonly<Record<string, string>>): string {
     if (overrides && Object.hasOwn(overrides, key)) return overrides[key]!;
@@ -348,9 +196,7 @@ export function formatPhrase(
     );
 }
 
-export function scopePhraseKey(
-    type: Exclude<MovementEffectType, 'Mobility' | 'SprintBoost'>,
-): string {
+export function scopePhraseKey(type: Exclude<MovementEffectType, 'Mobility'>): string {
     return 'scope.' + type;
 }
 
@@ -364,15 +210,13 @@ export const LEGEND_DEFAULT_SUBTITLE = 'How to read these tooltips';
 
 export const LEGEND_DEFAULT_ENTRIES: readonly LegendDefaultEntry[] = [
     {
-        id: 'activity',
-        defaultText: 'The value for that activity. Both show whenever they differ',
+        id: 'term',
+        defaultText: 'Hover or tap a name for what it means and where it is in the data',
     },
-    { id: 'shared', defaultText: 'No badge: the same in PvE and PvP' },
+    { id: 'override', defaultText: 'Changed by your class, subclass or an equipped item' },
+    { id: 'replaced', defaultText: 'Replaced by a highlighted line below it' },
     { id: 'enhanced', defaultText: 'Enhanced bonus, active above 100' },
-    { id: 'preview', defaultText: 'Enhanced bonus not reached yet: a preview of +10' },
-    { id: 'same', defaultText: 'Same as the current value' },
-    { id: 'cap', defaultText: 'Held at a movement speed cap' },
-    { id: 'combo', defaultText: 'A combo: active only with both items' },
-    { id: 'hidden', defaultText: 'Not shown in game' },
-    { id: 'clarity', defaultText: 'Data from Clarity, not shown in game' },
+    { id: 'none', defaultText: 'Does not apply in that activity' },
+    { id: 'cap', defaultText: 'At the cap: more bonuses do nothing' },
+    { id: 'combo', defaultText: 'Active only with both items' },
 ];

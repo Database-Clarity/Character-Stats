@@ -63,7 +63,7 @@ import { buildTooltip, type TooltipModel } from './tooltip';
 // The widths at which the page fits four, three and two tooltips across. styles.css sets the
 // page's width at the same points. Below the last one the page is a single column, and the
 // tooltips open in a sheet above the docked stat bar.
-const columnQueries = ['(min-width: 1624px)', '(min-width: 1228px)', '(min-width: 720px)'];
+const columnQueries = ['(min-width: 1800px)', '(min-width: 1358px)', '(min-width: 720px)'];
 const watchColumns = (notify: () => void) => {
     const queries = columnQueries.map((query) => window.matchMedia(query));
     for (const query of queries) query.addEventListener('change', notify);
@@ -77,21 +77,28 @@ const columnCount = () => {
 };
 
 // Static column assignments keep every column balanced in height without moving cards while
-// stats change. Only 3-column needs a custom order because mod-3 stacks Health, Super and
-// Mobility (the three tallest tooltips) into column 0.
-const threeColumnOrder: readonly (readonly number[])[] = [
-    [0, 4, 5], // Health, Class, Weapons
-    [1, 3, 7], // Melee, Super, Legend
-    [2, 6], // Grenade, Mobility
-];
+// stats change. Mobility is the tallest tooltip, so it never shares a column with Super.
+const columnOrders: Readonly<Record<number, readonly (readonly number[])[]>> = {
+    4: [
+        [0, 6], // Health, Mobility
+        [1, 5], // Melee, Weapons
+        [2, 4], // Grenade, Class
+        [3, 7], // Super, Legend
+    ],
+    3: [
+        [0, 4, 5], // Health, Class, Weapons
+        [1, 3, 7], // Melee, Super, Legend
+        [2, 6], // Grenade, Mobility
+    ],
+    2: [
+        [0, 2, 6, 7], // Health, Grenade, Mobility, Legend
+        [1, 3, 4, 5], // Melee, Super, Class, Weapons
+    ],
+};
 
 function dealColumns<T>(cards: readonly T[], columns: number): T[][] {
-    if (columns === 3) {
-        return threeColumnOrder.map((indices) => indices.map((index) => cards[index]!));
-    }
-    return Array.from({ length: columns }, (_, column) =>
-        cards.filter((_, index) => index % columns === column),
-    );
+    const order = columnOrders[columns];
+    return order ? order.map((indices) => indices.map((index) => cards[index]!)) : [[...cards]];
 }
 
 const wantsEditParam = () =>
@@ -99,8 +106,7 @@ const wantsEditParam = () =>
 
 export default function App() {
     const [loadout, setLoadout] = useState<Loadout>(presets[0]!.loadout);
-    const [compare, setCompare] = useState(true);
-    const [showSummary, setShowSummary] = useState(false);
+    const [compare, setCompare] = useState(false);
 
     // Owner-only live-synced editing state. Public visitors never receive a backend or Edit UI.
     const [session] = useState(() => new OAuthSession());
@@ -456,8 +462,6 @@ export default function App() {
                 <div className="slot" key={stat} data-linked={open === stat}>
                     <StatTooltipCard
                         model={state.model}
-                        compare={compare}
-                        summary={showSummary}
                         layout={effectiveDraft}
                         lineMeta={state.lineMeta}
                         onHold={hold}
@@ -492,16 +496,8 @@ export default function App() {
                 )}
                 <button
                     type="button"
-                    aria-pressed={showSummary}
-                    aria-label="Summary text: each stat's locale text, filled in for this loadout"
-                    onClick={() => setShowSummary(!showSummary)}
-                >
-                    Summary<span className="bar-word"> text</span>
-                </button>
-                <button
-                    type="button"
                     aria-pressed={compare}
-                    aria-label="Compare ±10: values ten points below and above"
+                    aria-label="Compare ±10: also show the values ten stat points below and above"
                     onClick={() => setCompare(!compare)}
                 >
                     <span className="bar-word">Compare </span>±10
@@ -547,8 +543,6 @@ export default function App() {
                     models={previewModels}
                     layout={effectiveDraft}
                     lineMetaByStat={previewLineMeta}
-                    compare={compare}
-                    summary={showSummary}
                     open={open}
                     pinned={pinned}
                     focused={focused}
@@ -565,7 +559,7 @@ export default function App() {
                             ·{' '}
                             {isEditing
                                 ? 'editing committed defaults & live locale/en.json'
-                                : 'PvE and PvP together, live for this loadout'}
+                                : 'worked out live for this loadout'}
                         </small>
                     </h2>
                     {/*
@@ -592,8 +586,6 @@ export default function App() {
                     models={previewModels}
                     layout={effectiveDraft}
                     lineMetaByStat={previewLineMeta}
-                    compare={compare}
-                    summary={showSummary}
                     stat={sheetStat}
                     onPin={setPinned}
                     onHold={hold}

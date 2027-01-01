@@ -41,32 +41,43 @@ shows one tooltip per character stat (the six armor stats and hidden Mobility) f
 you can edit in place: what a partner app would attach to each stat.
 
 - `src/reference/tooltip.ts` builds each tooltip as a list of lines and has no React or DOM
-  dependency. One model covers PvE and PvP: a loadout has no activity setting and the page has
-  no activity switch. `buildTooltip(loadout, stat, { compare })` also returns `summary`, the
-  stat's `locale/en.json` text with every placeholder filled in by the core `renderTooltip`
-  (the base text through 100, the enhanced text above it, the charge text for abilities whose
-  stored charges recharge at different rates, the duration text for an enhanced timed Super,
-  and for Mobility the overview, the class, and each active source). The header's
-  **Summary text** button shows it under each card.
+  dependency. `lines.ts` has the line types and number formats, and `mobility.ts` the Mobility
+  lines. One model covers PvE and PvP: a loadout has no activity setting and the page has no
+  activity switch. `buildTooltip(loadout, stat)` also returns `summary`, the stat's
+  `locale/en.json` text with every placeholder filled in by the core `renderTooltip` (the base
+  text through 100, the enhanced text above it, the charge text for abilities whose stored
+  charges recharge at different rates, the duration text for an enhanced timed Super, and for
+  Mobility the overview and the class).
 - The model's conventions, which partner apps are meant to copy:
-  - PvE and PvP are shown together. A property that reads the same in both is one row with no
-    badge. One that differs is a `PvE` row followed by a `continued` `PvP` row with the same
-    label: both are lit, and neither is ever muted. A row that exists in one activity only
-    (Bonus Shields, Damage vs Players) carries that activity's badge. Large ammo bricks
-    exist only in PvE and not in Gambit, so their chance is a `PvE` row with that hint. PvP targets are called Players.
-  - The `Enhanced (101–200)` section and its rows appear only when the stat is above 100, or
-    when the ±10 columns are shown and the +10 column reaches 101 (`showsEnhanced`). In that
-    preview the heading reads `not active yet`. Health always shows Base Shields and shield
-    recharge, which exist at every stat value.
-  - Gold means an enhanced (101–200) value in effect now; `off` means not in effect at this
-    stat value. Each row keeps one precision for its whole field, so values do not change
-    width while a stat is scrubbed. A neighbor equal to the current value renders as a dash.
-  - A modifier line lists its `items`, each with an icon, then its `effects`. Override lines
-    show what they replace (`ability scalar ×2.7 → ×0.9`), and an effect that happens in one
-    activity only is tagged with it. A movement source that needs a second item is a combo of
-    two items (`Peacekeepers + MIDA Mini-Tool`, `MIDA Macro-Tool + MIDA Multi-Tool`).
-  - The equipped ability's name and icon are the card's subtitle; its first row is always
-    `Passive Cooldown`.
+  - A card reads from top to bottom: the stat and the equipped ability, the Clarity credit,
+    the filled-in text, then the values. The text is always shown.
+  - Every row has a PvE and a PvP column. A dash means the row does not apply in that activity
+    (Bonus Shield in PvP). PvP targets are called Players.
+  - A calculated value is a bold row with its breakdown under it: the base value, then
+    everything that changes it, in the order the core applies it. Each step names who
+    contributes (`Fusion Grenade`, `150 Grenade`, `Starfire Protocol`), the data field, and the
+    amount in each activity. An override's step is highlighted, and a value it replaces is
+    crossed out. A step that changes nothing has no line. The tests work every breakdown out
+    and compare it with the core calculators, so a new rule field needs a step here.
+  - Movement speeds have the icons of the items that change them, and their breakdown is in the
+    note behind the name. `Active Movement Sources` lists each source's effects by their data
+    name. A source that needs a second item is a combo of two
+    (`Peacekeepers + MIDA Mini-Tool`, `MIDA Macro-Tool + MIDA Multi-Tool`).
+  - Names are the registry labels in title case without their units (`terms.ts`), so renaming a
+    label in `src/core` renames it here. Every name opens a note on hover, focus, or tap with a
+    plain explanation and the field's path in the data. Movement rules and sources use their
+    `locale/en.json` text and stats their `Overview`. The other explanations are in `terms.ts`:
+    they are written for this page and are not translated.
+  - Ability cooldowns are in seconds, so a breakdown can be checked by hand. Supers and their
+    base cooldowns are in minutes and seconds.
+  - The `Enhanced 101–200` section and its rows appear only when the stat is above 100, or when
+    **Compare ±10** is on and ten points more reach 101 (`showsEnhanced`). In that preview the
+    heading reads `not active yet`. Gold means an enhanced value in effect now.
+  - **Compare ±10** is off by default. It adds a row such as `At 160 Grenade` under each value
+    that differs there. Each row keeps one precision for its whole field, so values do not
+    change width while a stat is scrubbed.
+- No text on the page is smaller than 12px, and secondary text keeps a contrast of at least 6:1
+  (`--dim` in `styles.css`).
 - Lines are as tall as their text. Nothing reserves room for a taller tooltip, a label that
   does not fit wraps, and the page deals the cards into columns (`App.tsx` picks the count
   with the same breakpoints as `styles.css`) so a short card leaves no gap under it.

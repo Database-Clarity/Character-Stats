@@ -72,7 +72,7 @@ export const weaponsSpec: StatSpec = {
             help: 'Chance, in %, that an ammo brick contains more ammo in PvE activities other than Gambit, for an enhanced Weapons stat (100–200). Stat 100 means no enhancement.',
             domain: ENHANCED_STAT_DOMAIN,
             items: { min: 0 },
-            label: 'Increased ammo brick contents chance (%)',
+            label: 'Large ammo brick chance (%)',
             description:
                 'Chance that an ammo brick contains more ammo when the Weapons stat is enhanced. ' +
                 'It has no effect in PvP and Gambit.',

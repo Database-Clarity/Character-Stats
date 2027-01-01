@@ -42,8 +42,6 @@ export interface LineOverride {
     label?: string;
     /** Empty string explicitly clears a default hint. */
     hint?: string;
-    /** Empty string explicitly clears the PvP continuation row's hint. */
-    pvpHint?: string;
     text?: string;
     columns?: string[];
     hidden?: boolean;
@@ -102,7 +100,6 @@ export interface ReferenceDraft extends ReferenceLayout {
 export interface LineDefaults {
     label?: string;
     hint?: string;
-    pvpHint?: string;
     text?: string;
     columns?: string[];
     strong?: boolean;
@@ -115,8 +112,6 @@ export interface DisplayLineMeta {
     id: string;
     modified: boolean;
     hidden: boolean;
-    /** True on the PvP second half of a split PvE/PvP row pair. */
-    isContinuation?: boolean;
     /** True when this line was inserted by the owner via `customLines`. */
     isCustom?: boolean;
     /** True when this row's numeric cells support unit/decimal/sign format overrides. */
@@ -206,7 +201,6 @@ function cleanLineOverride(override: LineOverride): LineOverride | undefined {
     const cleaned: LineOverride = {};
     if (override.label !== undefined) cleaned.label = override.label;
     if (override.hint !== undefined) cleaned.hint = override.hint;
-    if (override.pvpHint !== undefined) cleaned.pvpHint = override.pvpHint;
     if (override.text !== undefined) cleaned.text = override.text;
     if (override.columns !== undefined) cleaned.columns = [...override.columns];
     if (override.hidden) cleaned.hidden = true;
@@ -288,7 +282,6 @@ export function parseLayoutJson(raw: string): ReferenceLayout {
             const entry: LineOverride = {};
             if (typeof value.label === 'string') entry.label = value.label;
             if (typeof value.hint === 'string') entry.hint = value.hint;
-            if (typeof value.pvpHint === 'string') entry.pvpHint = value.pvpHint;
             if (typeof value.text === 'string') entry.text = value.text;
             if (
                 Array.isArray(value.columns) &&
@@ -455,9 +448,6 @@ export function setLineOverride(
     }
     if (merged.hint !== undefined && merged.hint === (defaults.hint ?? '')) {
         delete merged.hint;
-    }
-    if (merged.pvpHint !== undefined && merged.pvpHint === (defaults.pvpHint ?? '')) {
-        delete merged.pvpHint;
     }
     if (merged.text !== undefined && defaults.text !== undefined && merged.text === defaults.text) {
         delete merged.text;
@@ -668,17 +658,10 @@ const slugify = (value: string) =>
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'item';
 
-/**
- * Derives stable logical IDs for a tooltip's lines. A `continued` PvP row shares the ID of the
- * PvE row immediately above it so both halves rename, hide, and reorder as one logical entry.
- */
+/** Derives stable logical IDs for a tooltip's lines. */
 export function lineIdsFor(stat: StatId, lines: readonly Line[]): string[] {
     const counts = new Map<string, number>();
-    let lastId: string | undefined;
     return lines.map((line) => {
-        if (line.kind === 'row' && line.continued && lastId) {
-            return lastId;
-        }
         const rawKey =
             line.kind === 'note'
                 ? 'note'
@@ -686,9 +669,7 @@ export function lineIdsFor(stat: StatId, lines: readonly Line[]): string[] {
         const base = `${stat}.${rawKey}`;
         const seen = counts.get(base) ?? 0;
         counts.set(base, seen + 1);
-        const id = seen === 0 ? base : `${base}.${seen + 1}`;
-        lastId = id;
-        return id;
+        return seen === 0 ? base : `${base}.${seen + 1}`;
     });
 }
 
@@ -700,7 +681,6 @@ function customLineToLine(entry: CustomLine): Line {
                 label: entry.label ?? 'Section Heading',
                 ...(entry.hint ? { hint: entry.hint } : {}),
                 tone: 'on',
-                layout: 'wide',
                 columns: [],
             };
         case 'note':
@@ -713,34 +693,32 @@ function customLineToLine(entry: CustomLine): Line {
                 ...(entry.strong ? { strong: true } : {}),
                 ...(entry.total ? { total: true } : {}),
                 ...(entry.indent ? { indent: true } : {}),
-                layout: 'wide',
                 cells: entry.value ? [{ text: entry.value, tone: 'on' }] : [],
             };
     }
 }
 
-function groupLogicalBlocks(
+interface Block {
+    id: string;
+    line: Line;
+    custom?: CustomLine;
+}
+
+const logicalBlocks = (
     stat: StatId,
     lines: Line[],
     customLines: readonly CustomLine[] = [],
-): { id: string; lines: Line[]; custom?: CustomLine }[] {
+): Block[] => {
     const ids = lineIdsFor(stat, lines);
-    const blocks: { id: string; lines: Line[]; custom?: CustomLine }[] = [];
-    for (let index = 0; index < lines.length; index++) {
-        const line = lines[index]!;
-        const id = ids[index]!;
-        const prev = blocks.at(-1);
-        if (prev && prev.id === id) {
-            prev.lines.push(line);
-        } else {
-            blocks.push({ id, lines: [line] });
-        }
-    }
-    for (const custom of customLines) {
-        blocks.push({ id: custom.id, lines: [customLineToLine(custom)], custom });
-    }
-    return blocks;
-}
+    return [
+        ...lines.map((line, index) => ({ id: ids[index]!, line })),
+        ...customLines.map((custom) => ({
+            id: custom.id,
+            line: customLineToLine(custom),
+            custom,
+        })),
+    ];
+};
 
 /**
  * Reconciles a saved ID order with the current natural IDs so newly active lines (for example
@@ -802,7 +780,7 @@ export function resetStatOrder(draft: ReferenceDraft, stat: StatId): ReferenceDr
     return { ...draft, order: nextOrder };
 }
 
-function defaultsOf(line: Line, pvpLine?: Line, defaultDivider = false): LineDefaults {
+function defaultsOf(line: Line, defaultDivider = false): LineDefaults {
     switch (line.kind) {
         case 'head':
             return {
@@ -815,9 +793,6 @@ function defaultsOf(line: Line, pvpLine?: Line, defaultDivider = false): LineDef
             return {
                 label: line.label,
                 ...(line.hint !== undefined ? { hint: line.hint } : {}),
-                ...(pvpLine?.kind === 'row' && pvpLine.hint !== undefined
-                    ? { pvpHint: pvpLine.hint }
-                    : {}),
                 strong: Boolean(line.strong),
                 total: Boolean(line.total),
                 indent: Boolean(line.indent),
@@ -837,8 +812,7 @@ function applyOverrideToLine(line: Line, override: LineOverride): Line {
         case 'head': {
             const next: Extract<Line, { kind: 'head' }> = {
                 ...line,
-                // The credit always names Clarity.
-                label: line.credit ? line.label : (override.label ?? line.label),
+                label: override.label ?? line.label,
                 columns:
                     override.columns && override.columns.length === line.columns.length
                         ? override.columns
@@ -855,12 +829,8 @@ function applyOverrideToLine(line: Line, override: LineOverride): Line {
                 ...line,
                 label: override.label ?? line.label,
             };
-            if (!line.continued && override.hint !== undefined) {
+            if (override.hint !== undefined) {
                 if (override.hint) next.hint = override.hint;
-                else delete next.hint;
-            }
-            if (line.continued && override.pvpHint !== undefined) {
-                if (override.pvpHint) next.hint = override.pvpHint;
                 else delete next.hint;
             }
             if (override.strong !== undefined) {
@@ -896,12 +866,12 @@ export function applyDraftToModel(
     editMode: boolean,
 ): AppliedTooltipModel {
     const customList = draft.customLines?.[model.stat] ?? [];
-    const blocks = groupLogicalBlocks(model.stat, model.lines, customList);
+    const blocks = logicalBlocks(model.stat, model.lines, customList);
     const naturalOrder = blocks.map((block) => block.id);
     const logicalOrder = reconcileOrder(naturalOrder, draft.order[model.stat]);
     const blockById = new Map(blocks.map((block) => [block.id, block]));
     const firstBlock = blocks[0];
-    const minMovableIndex = firstBlock?.lines[0]?.kind === 'head' && !firstBlock.custom ? 1 : 0;
+    const minMovableIndex = firstBlock?.line.kind === 'head' && !firstBlock.custom ? 1 : 0;
 
     const lines: Line[] = [];
     const lineMeta: (DisplayLineMeta | undefined)[] = [];
@@ -915,51 +885,21 @@ export function applyDraftToModel(
         if (override || block.custom) affectedLineIds.add(id);
         if (hidden && !editMode) return;
         const canMove = blockIndex >= minMovableIndex;
-        const primaryRaw = block.lines[0]!;
-        const pvpRaw = block.lines[1];
+        const raw = block.line;
         const defaultDivider =
-            blockIndex > 0 &&
-            (primaryRaw.kind === 'head' ||
-                (primaryRaw.kind === 'row' && Boolean(primaryRaw.total)));
-        const effectiveDivider =
-            block.custom?.divider !== undefined
-                ? block.custom.divider
-                : override?.divider !== undefined
-                  ? override.divider
-                  : defaultDivider;
-        const canFormat =
-            !block.custom &&
-            primaryRaw.kind === 'row' &&
-            primaryRaw.layout === 'stat' &&
-            primaryRaw.cells.some((cell) => cell !== null);
-
-        block.lines.forEach((rawLine, subIndex) => {
-            const nextLine = override ? applyOverrideToLine(rawLine, override) : rawLine;
-            lines.push(nextLine);
-            if (subIndex === 0) {
-                lineMeta.push({
-                    id,
-                    modified: Boolean(override || block.custom),
-                    hidden,
-                    ...(block.custom ? { isCustom: true } : {}),
-                    ...(canFormat ? { canFormat: true } : {}),
-                    ...(override?.format ? { formatOverride: override.format } : {}),
-                    divider: effectiveDivider,
-                    defaults: defaultsOf(primaryRaw, pvpRaw, defaultDivider),
-                    canMoveUp: canMove && blockIndex > minMovableIndex,
-                    canMoveDown: canMove && blockIndex < logicalOrder.length - 1,
-                });
-            } else {
-                lineMeta.push({
-                    id,
-                    modified: Boolean(override),
-                    hidden,
-                    isContinuation: true,
-                    defaults: defaultsOf(primaryRaw, pvpRaw, defaultDivider),
-                    canMoveUp: false,
-                    canMoveDown: false,
-                });
-            }
+            blockIndex > 0 && (raw.kind === 'head' || (raw.kind === 'row' && Boolean(raw.total)));
+        lines.push(override ? applyOverrideToLine(raw, override) : raw);
+        lineMeta.push({
+            id,
+            modified: Boolean(override || block.custom),
+            hidden,
+            ...(block.custom ? { isCustom: true } : {}),
+            ...(!block.custom && raw.kind === 'row' && raw.formattable ? { canFormat: true } : {}),
+            ...(override?.format ? { formatOverride: override.format } : {}),
+            divider: block.custom?.divider ?? override?.divider ?? defaultDivider,
+            defaults: defaultsOf(raw, defaultDivider),
+            canMoveUp: canMove && blockIndex > minMovableIndex,
+            canMoveDown: canMove && blockIndex < logicalOrder.length - 1,
         });
     });
 
