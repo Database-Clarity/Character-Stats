@@ -11,12 +11,11 @@ Tracks mechanics questions that live game data does not answer. Move items to [D
 
 ## Values in live game data that the data does not have
 
-Adding them later does not break consumers. Movement penalties are [out of scope](DECISIONS.md#1-passive-only-scope-across-movement-and-overrides); the two below are listed because they do not depend on Handling.
+Adding them later does not break consumers. Movement penalties are not listed: they stay [out of scope](DECISIONS.md#1-passive-only-scope-across-movement-and-overrides).
 
 - Hunters' Ready and Stow times: `0.9×` in PvE and `0.95×` in PvP with every weapon (Update 9.1.5).
 - Super energy from damage taken (roaming `1.12×`), from damage to most Bosses (`0.4×`), and the `0.9×` on every gain of Prismatic Supers in PvP.
 - Moebius Quiver lasts `16 s`, or `20 s` with Orpheus Rig. The duration of Marksman Golden Gun with Knock 'Em Down is not settled: live game data gives `14.93 s`, Destiny Data Compendium `16 s`.
-- Sleeper Simulant (`4036115577`) and One Thousand Voices (`2069224589`) in hand: backward and sideways speed `0.8333×`, and take-off speed `0.8696×` and `0.875×`. Jump height changes by more than the take-off speed.
 
 ## OQ-7: Schema versioning before publishing v2 to consumers
 
