@@ -7,6 +7,9 @@ import {
     movementSourceHasEffect,
     movementSpeed as calculateMovementSpeed,
     validateSources,
+    aimingWalkSpeedPenalty,
+    type HeldWeapon,
+    type LocaleData,
     type MovementJumpHeightInput,
     type MovementSource,
     type MovementSourceEntry,
@@ -29,7 +32,7 @@ const titan = 3655393761,
     hunter = 671679327,
     warlock = 2271682572;
 const data = () => structuredClone(movementData) as unknown as MovementSource;
-/** A weapon-held penalty shaped like the Heavy Fusion Rifle intrinsics (not in repository data). */
+/** A weapon-held penalty shaped like the Heavy Fusion Rifle intrinsics plus an approximate jump multiplier. */
 const heavyPenalty = (jump: number): MovementSourceEntry => ({
     Hash: 123,
     Name: 'Heavy weapon penalty',
@@ -318,20 +321,20 @@ describe('movement calculator', () => {
         expect(movementJumpHeight({ classHash: titan, activity: 'PVE', sources: [] })).toEqual({
             mobility: 0,
             tap: 1.385,
-            holdMin: 1.87,
+            holdMin: 1.899,
             holdMax: 2.066,
         });
         // Hunter PvP (40 Mobility) and PvE (70 Mobility)
         expect(movementJumpHeight({ classHash: hunter, activity: 'PVP', sources: [] })).toEqual({
             mobility: 40,
             tap: 1.705,
-            holdMin: 2.254,
+            holdMin: 2.286,
             holdMax: 2.47,
         });
         expect(movementJumpHeight({ classHash: hunter, activity: 'PVE', sources: [] })).toEqual({
             mobility: 70,
             tap: 2.002,
-            holdMin: 2.606,
+            holdMin: 2.64,
             holdMax: 2.838,
         });
         // Max Mobility (100)
@@ -344,7 +347,7 @@ describe('movement calculator', () => {
         ).toEqual({
             mobility: 100,
             tap: 2.323,
-            holdMin: 2.981,
+            holdMin: 3.018,
             holdMax: 3.23,
         });
         // Lightweight (+20 Mobility) increases Titan ground jump height
@@ -355,7 +358,7 @@ describe('movement calculator', () => {
         });
         expect(lightweightJump.mobility).toBe(20);
         expect(lightweightJump.tap).toBeGreaterThan(1.385);
-        expect(lightweightJump.holdMin).toBeGreaterThan(1.87);
+        expect(lightweightJump.holdMin).toBeGreaterThan(1.899);
         expect(lightweightJump.holdMax).toBeGreaterThan(2.066);
         // A JumpHeightMultiplier scales every ground jump apex height
         for (const jump of [0.78, 0.79]) {
@@ -364,7 +367,7 @@ describe('movement calculator', () => {
                 withSource(heavyPenalty(jump)),
             );
             expect(penalized.tap).toBeCloseTo(1.385 * jump, 12);
-            expect(penalized.holdMin).toBeCloseTo(1.87 * jump, 12);
+            expect(penalized.holdMin).toBeCloseTo(1.899 * jump, 12);
             expect(penalized.holdMax).toBeCloseTo(2.066 * jump, 12);
         }
         // JumpHeightMultiplier does not change walk or sprint speed
@@ -646,20 +649,128 @@ describe('movement source validation', () => {
         }
         expect(movementSpeed(input({ sources }), penalty).speed).toBe(5.6);
     });
-    it('drops weapon-held movement penalties from repository data', () => {
-        const hashes = data().Sources.flatMap((entry) => [
-            entry.Hash,
-            ...(entry.AlsoMatches ?? []),
-        ]);
-        // One Thousand Voices and Sleeper Simulant intrinsics
-        expect(hashes).not.toContain(1657056865);
-        expect(hashes).not.toContain(3884127242);
-        for (const entry of data().Sources) {
-            for (const effect of entry.Effects) {
-                expect(effect.Type).not.toBe('JumpHeightMultiplier');
-                expect(effect.Posture).toBeUndefined();
+    it.each([
+        { name: 'Sleeper Simulant', hash: 4036115577, intrinsic: 3884127242, takeOff: 1 / 1.15 },
+        { name: 'One Thousand Voices', hash: 2069224589, intrinsic: 1657056865, takeOff: 0.875 },
+    ])('slows $name sideways and lowers its jumps', ({ hash, intrinsic, takeOff }) => {
+        // The published jump formulas, as functions of take-off speed.
+        const tap = (v: number) => (v + 0.33528) ** 2 / 25.428;
+        const holdMin = (v: number) => 0.03956929 * v ** 2 + 0.12695706 * v - 0.05281965;
+        const holdMax = (v: number) => 0.0393267264 * v ** 2 + 0.1559248858 * v - 0.0408893388;
+        for (const active of [hash, intrinsic]) {
+            const sources = [{ hash: active }];
+            const weapon = { hashes: [active], itemCategoryHashes: [1, 9] };
+            expect(movementSpeed(input({ sources, weapon })).speed).toBe(5.6);
+            for (const direction of ['Backward', 'Sideways'] as const) {
+                expect(movementSpeed(input({ direction, sources, weapon })).speed).toBeCloseTo(
+                    3.96667,
+                    5,
+                );
+                expect(
+                    movementSpeed(input({ direction, posture: 'Crouched', sources, weapon })).speed,
+                ).toBeCloseTo(2.618, 12);
+            }
+            for (const [mobility, speed] of [
+                [0, 5.6],
+                [10, 5.7],
+                [50, 5.7 + (1.65 / 90) * 40],
+                [100, 7.35],
+            ] as const) {
+                const source = data();
+                source.Classes[1]!.BaseMobility = { pve: mobility };
+                const jump = movementJumpHeight(
+                    { classHash: source.Classes[1]!.ClassHash, activity: 'PVE', sources, weapon },
+                    source,
+                );
+                // The heights are published to the millimeter.
+                expect(Math.abs(jump.tap - tap(speed * takeOff))).toBeLessThan(0.001);
+                expect(Math.abs(jump.holdMin - holdMin(speed * takeOff))).toBeLessThan(0.001);
+                expect(Math.abs(jump.holdMax - holdMax(speed * takeOff))).toBeLessThan(0.001);
             }
         }
+    });
+    it('slows walking with Machine Guns and Rocket Launchers by Handling', () => {
+        for (const category of [12, 13]) {
+            const held = (handling?: number) => ({
+                itemCategoryHashes: [1, category],
+                ...(handling === undefined ? {} : { handling }),
+            });
+            for (const [handling, multiplier] of [
+                [0, 0.8],
+                [50, 0.85],
+                [63, 0.863],
+                [100, 0.9],
+                [130, 0.9],
+            ] as const)
+                for (const direction of ['Forward', 'Backward', 'Sideways'] as const)
+                    for (const posture of ['Standing', 'Crouched'] as const) {
+                        const unarmed = movementSpeed(input({ direction, posture })).speed;
+                        const result = movementSpeed(
+                            input({ direction, posture, weapon: held(handling) }),
+                        );
+                        expect(result.speed).toBeCloseTo(unarmed * multiplier, 12);
+                        expect(result.speedMax).toBeUndefined();
+                    }
+            const range = movementSpeed(input({ weapon: held() }));
+            expect(range.speed).toBeCloseTo(4.48, 12);
+            expect(range.speedMax).toBeCloseTo(5.04, 12);
+            expect(movementSpeed(input({ sprint: true, weapon: held(0) })).speed).toBe(8);
+            expect(() => movementSpeed(input({ weapon: held(NaN) }))).toThrow('Handling');
+        }
+        // Nothing else slows you down without aiming.
+        expect(movementSpeed(input({ weapon: { itemCategoryHashes: [1, 6] } }))).toEqual(
+            movementSpeed(input()),
+        );
+    });
+    it('caps both ends of a speed range', () => {
+        const source = data();
+        source.Rules.ForwardSpeedCap = 4.8;
+        const weapon = { itemCategoryHashes: [12] };
+        expect(movementSpeed(input({ weapon }), source).speedMax).toBe(4.8);
+        source.Rules.ForwardSpeedCap = 4;
+        expect(movementSpeed(input({ weapon }), source)).toEqual({
+            mobility: 0,
+            speed: 4,
+            cappedBy: 'ForwardSpeedCap',
+        });
+    });
+    it('gives the aiming penalty by weapon, frame and Handling', () => {
+        const penalty = (weapon: HeldWeapon) => {
+            const value = aimingWalkSpeedPenalty(data(), weapon);
+            return value && [value.min, value.max];
+        };
+        const BOW = 3317538576;
+        expect(penalty({ itemCategoryHashes: [1, 6] })).toEqual([0.225, 0.275]);
+        expect(penalty({ itemCategoryHashes: [1, 6], handling: 50 })![0]).toBeCloseTo(0.25, 12);
+        expect(penalty({ itemCategoryHashes: [1, 5] })).toEqual([0.25, 0.25]);
+        expect(penalty({ itemCategoryHashes: [1, 12], handling: 0 })).toEqual([0.275, 0.275]);
+        // Linear Fusion Rifles are Fusion Rifles too.
+        expect(penalty({ itemCategoryHashes: [1, 9, 1504945536] })).toEqual([0.22, 0.28]);
+        // An item entry replaces its category's entry.
+        expect(penalty({ itemCategoryHashes: [1, 9], hashes: [4289226715] })).toEqual([0.25, 0.25]);
+        // The High-Impact Frame plug is shared, and only Bows differ with it.
+        expect(penalty({ itemCategoryHashes: [1, BOW], hashes: [1019291327] })).toEqual([
+            0.125, 0.175,
+        ]);
+        expect(penalty({ itemCategoryHashes: [1, 5], hashes: [1019291327] })).toEqual([0.25, 0.25]);
+        // Glaives and Swords have no value.
+        expect(penalty({ itemCategoryHashes: [1, 3871742104] })).toBeUndefined();
+        expect(penalty({ itemCategoryHashes: [1, 54] })).toBeUndefined();
+    });
+    it('checks the number of values and that a penalty is below 1', () => {
+        const source = data();
+        const issues = () =>
+            validateSources({ stats: [], movement: source }, english).filter(({ path }) =>
+                path.includes('Weapons'),
+            );
+        expect(issues()).toEqual([]);
+        const effect = source.Weapons.find(({ Hash }) => Hash === 12)!.Effects[0]!;
+        effect.Values = [0.2];
+        expect(issues()).toMatchObject([{ message: expect.stringContaining('two values') }]);
+        delete effect.DependsOn;
+        expect(issues()).toEqual([]);
+        effect.Values = [1];
+        expect(issues()).toMatchObject([{ message: expect.stringContaining('below 1') }]);
     });
     it.each([
         { hash: 1331482397, boosted: false, base: 6, longitudinal: 1.1102, sideways: 1 },

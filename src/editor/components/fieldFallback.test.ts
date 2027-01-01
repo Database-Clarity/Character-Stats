@@ -35,7 +35,7 @@ describe('declarative nested field controls', () => {
         ])
             expect(html).toContain(`data-stat-key="${key}"`);
         expect(html).toContain('2.00 m');
-        expect(html).toContain('2.61–2.84 m');
+        expect(html).toContain('2.64–2.84 m');
         expect(html).toContain('frame rate');
         expect(html).toContain('no sources');
         expect(html).not.toContain('aria-label="Direction"');

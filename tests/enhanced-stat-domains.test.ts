@@ -41,6 +41,7 @@ describe('enhanced stat curve domains', () => {
                 'Class.PVEOvershieldHP',
                 'Class.PVPClassAbilityDamageIncrease',
                 'Class.PVPOvershieldHP',
+                'Grenade.PVEGrappleMeleeBossDamageIncrease',
                 'Grenade.PVEGrenadeDamageIncrease',
                 'Grenade.PVPGrenadeDamageIncrease',
                 'Health.PVEBonusShieldHP',
@@ -132,25 +133,26 @@ describe('enhanced stat curve domains', () => {
 
         expect(classSource.Fields.PVEOvershieldDamageResistance).toBe(25);
         expect(exported.PVEOvershieldDamageResistance).toBe(25);
-        expect(classSource.Fields.PVPOvershieldDamageResistance).toBe(50);
-        expect(exported.PVPOvershieldDamageResistance).toBe(50);
+        expect(classSource.Fields.PVPOvershieldDamageResistance).toBe(0);
+        expect(exported.PVPOvershieldDamageResistance).toBe(0);
         expect(
             checkpoints.map((statValue) =>
                 renderTooltip(tooltip, classSource, classSpec, statValue, { Cooldown: 1 }),
             ),
         ).toEqual([
             expect.stringContaining(
-                '0 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 0 HP raw Overshield HP in PvP (50% damage resistance against Players)',
+                '0 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 0 HP raw Overshield HP in PvP.',
             ),
             expect.stringContaining(
-                '20 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 5 HP raw Overshield HP in PvP (50% damage resistance against Players)',
+                '20 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 5 HP raw Overshield HP in PvP.',
             ),
             expect.stringContaining(
-                '40 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 10 HP raw Overshield HP in PvP (50% damage resistance against Players)',
+                '40 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 10 HP raw Overshield HP in PvP.',
             ),
         ]);
         expect(tooltip).toContain('{{PVEOvershieldDamageResistance}}{{Percent}}');
-        expect(tooltip).toContain('{{PVPOvershieldDamageResistance}}{{Percent}}');
+        // Players' damage is not reduced, so the text only names the PvE resistance.
+        expect(tooltip).not.toContain('PVPOvershieldDamageResistance');
         expect(tooltip).toContain('{{PVEClassAbilityDamageIncrease}}{{Percent}}');
         expect(tooltip).toContain('{{PVPClassAbilityDamageIncrease}}{{Percent}}');
     });
@@ -259,8 +261,17 @@ describe('enhanced stat curve domains', () => {
                 }),
             );
             if (name === 'Grenade') {
-                expect(tooltip).toContain(
-                    'Grapple melee caps at +32.5% at 200 Grenade and adds to the Melee stat bonus',
+                // Update 9.7.0 halved Grapple's bonus against bosses, so it has its own curve.
+                expect(
+                    [100, 150, 200].map(
+                        (statValue) =>
+                            (exported.PVEGrappleMeleeBossDamageIncrease as number[])[
+                                statValue - 100
+                            ],
+                    ),
+                ).toEqual([0, 16.25, 32.5]);
+                expect(renderTooltip(tooltip, source, spec, 200, { Cooldown: 1 })).toContain(
+                    'on top of your Melee stat bonus, but 32.5% against bosses',
                 );
             }
         }

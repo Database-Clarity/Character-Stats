@@ -220,7 +220,9 @@ export function structuredDiff(
                         ? `Segment ${index + 1}`
                         : spec?.stackCounts
                           ? `Stack ${index + 1}`
-                          : `${spec?.indexLabel ?? 'Index'} ${index}`,
+                          : spec?.positionLabels
+                            ? `Value ${spec.positionLabels[index] ?? index}`
+                            : `${spec?.indexLabel ?? 'Index'} ${index}`,
                 before: oldValue,
                 after: newValue,
             });

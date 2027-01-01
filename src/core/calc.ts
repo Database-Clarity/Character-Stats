@@ -10,8 +10,12 @@ import type {
     ActivityValue,
     RuleMatch,
     HeldWeaponAmmoType,
+    OverrideRule,
+    SuperOverrideRule,
     MovementEffect,
     MovementSourceEntry,
+    MovementWeapon,
+    MovementWeaponEffectType,
 } from './entities';
 import type { StatSource, MovementSource } from './sources';
 import { evaluateCurve, roundValue, type Curve } from './curves';
@@ -28,6 +32,19 @@ export interface LoadoutOptions extends RuleContext {
     activeOverrides?: readonly number[];
     activity?: ActivityMode;
 }
+
+/** Stat fields that change passive cooldowns besides the `CooldownScalars` curve. */
+export interface CooldownModifiers {
+    /** `EnergyGainScalar`, needed when a matching rule has a `ScaledRegenBonus`. */
+    energyGainScalar?: Curve;
+    /** `PVPCooldownScalar`, applied in PvP. */
+    pvpCooldownScalar?: number;
+}
+
+/** Primary hashes of the active overrides, for the `Equipped` and `NotEquipped` selectors. */
+export const overrideHashes = (
+    active: readonly (Override | SuperOverride)[],
+): ReadonlySet<number> => new Set(active.map(({ Hash }) => Hash));
 
 function loadoutOverrides(source: StatSource, activeOverrides: readonly number[] = []) {
     const active = new Set(activeOverrides);
@@ -46,22 +63,36 @@ export function activityValue(value: ActivityValue | undefined, activity: Activi
     return activity === 'PVP' ? (value?.pvp ?? value?.pve) : value?.pve;
 }
 
+/** `active` comes from `overrideHashes` and holds every active override of the stat. */
 export function matchesRule(
     match: RuleMatch,
     ability: Ability | SuperAbility,
     context: RuleContext = {},
+    active: ReadonlySet<number> = new Set(),
 ): boolean {
     const superHash =
         context.superHash ?? ('ActiveRegenScalar' in ability ? ability.Hash : undefined);
     return (
         (match.Ability === undefined || match.Ability === ability.Hash) &&
         (match.Subclass === undefined || match.Subclass === context.subclassHash) &&
-        (match.Super === undefined || match.Super === superHash)
+        (match.Super === undefined || match.Super === superHash) &&
+        (match.Equipped === undefined || active.has(match.Equipped)) &&
+        (match.NotEquipped === undefined || !active.has(match.NotEquipped))
+    );
+}
+
+/** Whether a matching rule changes anything in this activity. */
+function ruleHasEffect(rule: OverrideRule | SuperOverrideRule, activity: ActivityMode): boolean {
+    const { Match: _match, ...effects } = rule;
+    return Object.values(effects).some(
+        (value: ActivityValue | number) =>
+            typeof value === 'number' || activityValue(value, activity) !== undefined,
     );
 }
 
 export interface CooldownResult {
     cooldown: number;
+    /** Base cooldown after overrides, before the stat, regen bonuses and `PVPCooldownScalar`. */
     effectiveBase: number;
     appliedOverrides: number[];
 }
@@ -73,28 +104,30 @@ export function calculateCooldown(
     statValue: number,
     activity: ActivityMode = 'PVE',
     context: RuleContext = {},
+    { energyGainScalar, pvpCooldownScalar = 1 }: CooldownModifiers = {},
 ): CooldownResult {
     if (!Number.isFinite(statValue)) {
         throw new Error('Stat value must be finite');
     }
     let base = activityValue(ability.BaseCooldown, activity);
+    let flatBonus = 0;
+    let scaledBonus = 0;
     const appliedOverrides: number[] = [];
     const scalars: number[] = [];
+    const active = overrideHashes(overrides);
     for (const override of overrides) {
         let applied = false;
         for (const rule of override.Rules) {
-            if (!matchesRule(rule.Match, ability, context)) continue;
+            if (!matchesRule(rule.Match, ability, context, active)) continue;
             const replacement = activityValue(rule.CooldownOverride, activity);
             const scalar = activityValue(rule.Scalar, activity);
-            const other =
-                'ActiveRegenOverride' in rule
-                    ? activityValue(rule.ActiveRegenOverride, activity)
-                    : 'ChunkEnergyOverride' in rule
-                      ? activityValue(rule.ChunkEnergyOverride, activity)
-                      : undefined;
             if (replacement !== undefined) base = replacement;
             if (scalar !== undefined) scalars.push(scalar);
-            applied ||= replacement !== undefined || scalar !== undefined || other !== undefined;
+            if ('FlatRegenBonus' in rule)
+                flatBonus += activityValue(rule.FlatRegenBonus, activity) ?? 0;
+            if ('ScaledRegenBonus' in rule)
+                scaledBonus += activityValue(rule.ScaledRegenBonus, activity) ?? 0;
+            applied ||= ruleHasEffect(rule, activity);
         }
         if (applied) appliedOverrides.push(override.Hash);
     }
@@ -103,6 +136,17 @@ export function calculateCooldown(
     if (!('ActiveRegenScalar' in ability) && cooldownScalars !== undefined) {
         scalar = evaluateCurve(cooldownScalars, baseStat(statValue), [0, 100]);
     }
+    if (scaledBonus && energyGainScalar === undefined) {
+        throw new Error('Energy gain curve is required for scaled regeneration bonuses');
+    }
+    const bonus =
+        flatBonus +
+        (scaledBonus && energyGainScalar !== undefined
+            ? scaledBonus * evaluateCurve(energyGainScalar, baseStat(statValue), [0, 100])
+            : 0);
+    // Bonuses add to the recharge rate (1 / scalar), which multiplies everything else.
+    if (bonus) scalar /= 1 + bonus * scalar;
+    if (activity === 'PVP') scalar *= pvpCooldownScalar;
     return {
         cooldown: roundValue(base * scalar, 3),
         effectiveBase: base,
@@ -127,6 +171,14 @@ export function effectiveCooldown(
         statValue,
         activity,
         context,
+        {
+            ...(source.Fields.EnergyGainScalar === undefined
+                ? {}
+                : { energyGainScalar: source.Fields.EnergyGainScalar as Curve }),
+            ...(source.Fields.PVPCooldownScalar === undefined
+                ? {}
+                : { pvpCooldownScalar: source.Fields.PVPCooldownScalar as number }),
+        },
     );
 }
 
@@ -154,9 +206,13 @@ export function calculateChunkEnergy(
     context: RuleContext = {},
 ): number {
     let scalar = activityValue(ability.ChunkEnergyScalar, activity);
+    const active = overrideHashes(overrides);
     for (const override of overrides) {
         for (const rule of override.Rules) {
-            if ('ChunkEnergyOverride' in rule && matchesRule(rule.Match, ability, context)) {
+            if (
+                'ChunkEnergyOverride' in rule &&
+                matchesRule(rule.Match, ability, context, active)
+            ) {
                 scalar = activityValue(rule.ChunkEnergyOverride, activity) ?? scalar;
             }
         }
@@ -164,6 +220,36 @@ export function calculateChunkEnergy(
     return scalar;
 }
 
+/**
+ * The recharge-rate multiplier for each number of stored charges, including charges added by
+ * overrides. Its length is the maximum number of charges. Extra charges repeat the last rate.
+ */
+export function chargeScaling(
+    ability: Ability,
+    overrides: readonly (Override | SuperOverride)[] = [],
+    context: RuleContext = {},
+): number[] {
+    const rates = ability.ChargeBasedScaling?.length ? [...ability.ChargeBasedScaling] : [1];
+    const last = rates[rates.length - 1]!;
+    const active = overrideHashes(overrides);
+    for (const override of overrides) {
+        for (const rule of override.Rules) {
+            if (
+                'ExtraCharges' in rule &&
+                rule.ExtraCharges !== undefined &&
+                matchesRule(rule.Match, ability, context, active)
+            ) {
+                rates.push(...Array.from({ length: rule.ExtraCharges }, () => last));
+            }
+        }
+    }
+    return rates;
+}
+
+/**
+ * Super energy from damage dealt, relative to a Super without the roaming bonus at a gain of 1.
+ * Hits use the stat twice, so the curve is squared.
+ */
 export function calculateActiveRegen(
     ability: SuperAbility,
     curve: Curve,
@@ -176,14 +262,18 @@ export function calculateActiveRegen(
         throw new Error('Stat value must be finite');
     }
     let scalar = activityValue(ability.ActiveRegenScalar, activity);
+    const active = overrideHashes(overrides);
     for (const override of overrides) {
         for (const rule of override.Rules) {
-            if ('ActiveRegenOverride' in rule && matchesRule(rule.Match, ability, context)) {
+            if (
+                'ActiveRegenOverride' in rule &&
+                matchesRule(rule.Match, ability, context, active)
+            ) {
                 scalar = activityValue(rule.ActiveRegenOverride, activity) ?? scalar;
             }
         }
     }
-    return scalar * evaluateCurve(curve, baseStat(statValue), [0, 100]);
+    return scalar * evaluateCurve(curve, baseStat(statValue), [0, 100]) ** 2;
 }
 
 export function effectiveActiveRegen(
@@ -194,18 +284,42 @@ export function effectiveActiveRegen(
     activity: ActivityMode = 'PVE',
     context: RuleContext = {},
 ): number {
+    const curve = superEnergyGainCurve(source, activity);
+    return calculateActiveRegen(ability, curve, statValue, overrides, activity, context);
+}
+
+function superEnergyGainCurve(source: StatSource, activity: ActivityMode): Curve {
     const curve = (
         activity === 'PVP'
             ? (source.Fields.PVPEnergyGainScalar ?? source.Fields.EnergyGainScalar)
             : source.Fields.EnergyGainScalar
     ) as Curve | undefined;
-    if (curve === undefined) {
-        throw new Error('Super energy gain curve is required for active regen');
-    }
-    return calculateActiveRegen(ability, curve, statValue, overrides, activity, context);
+    if (curve === undefined) throw new Error('Super energy gain curve is required');
+    return curve;
 }
 
-/** Calculates active Super regeneration using only the loadout's active hashes, in source order. */
+/**
+ * How effective Orbs of Power, perks and mods are at filling the Super, using only the loadout's
+ * active hashes: the stat's energy gain times every matching `EnergyGainMultiplier`.
+ */
+export function loadoutSuperEnergyGain(
+    source: StatSource,
+    ability: SuperAbility,
+    statValue: number,
+    { activeOverrides, activity = 'PVE', ...context }: LoadoutOptions = {},
+): number {
+    if (!Number.isFinite(statValue)) throw new Error('Stat value must be finite');
+    const overrides = loadoutOverrides(source, activeOverrides);
+    const active = overrideHashes(overrides);
+    let gain = evaluateCurve(superEnergyGainCurve(source, activity), baseStat(statValue), [0, 100]);
+    for (const { Rules } of overrides)
+        for (const rule of Rules)
+            if ('EnergyGainMultiplier' in rule && matchesRule(rule.Match, ability, context, active))
+                gain *= activityValue(rule.EnergyGainMultiplier, activity) ?? 1;
+    return gain;
+}
+
+/** Calculates Super energy from damage dealt using only the loadout's active hashes, in source order. */
 export function loadoutActiveRegen(
     source: StatSource,
     ability: SuperAbility,
@@ -260,6 +374,11 @@ export interface MovementSpeedInput extends MovementJumpHeightInput {
 export interface MovementSpeedResult {
     mobility: number;
     speed: number;
+    /**
+     * Set only when the speed depends on the weapon's Handling and `weapon.handling` is missing:
+     * `speed` is then the slowest and `speedMax` the fastest it can be.
+     */
+    speedMax?: number;
     cappedBy?: 'ForwardSpeedCap' | 'StrafeSpeedCap' | 'CrouchSpeedCap';
 }
 
@@ -273,6 +392,8 @@ export interface MovementJumpHeightInput {
         boosted?: boolean;
         equippedPieces?: number;
     }[];
+    /** The readied weapon, for what `Weapons` records about it. Omit to calculate without one. */
+    weapon?: HeldWeapon;
 }
 
 export interface MovementJumpHeightResult {
@@ -288,6 +409,10 @@ export interface HeldWeapon {
     itemCategoryHashes?: readonly number[];
     /** The weapon's `equippingBlock.ammoType` (`DestinyAmmunitionType` 1, 2, 3). */
     ammoType?: HeldWeaponAmmoType;
+    /** The weapon's item hash and the hashes of its plugs. Only `movementWeapon` reads them. */
+    hashes?: readonly number[];
+    /** The weapon's Handling with every bonus the caller knows about. Clamped to 0–100. */
+    handling?: number;
 }
 
 export interface MovementSourceOptions {
@@ -361,6 +486,62 @@ export function movementSourceAppliesToHeldWeapon(
     )
         return false;
     return entry.HeldAmmoType === undefined || heldWeapon.ammoType === entry.HeldAmmoType;
+}
+
+/**
+ * The `Weapons` entry for the readied weapon. An `item` entry (the weapon or one of its plugs)
+ * replaces the entry for the weapon's category.
+ */
+export function movementWeapon(
+    source: MovementSource,
+    { hashes, itemCategoryHashes }: HeldWeapon,
+): MovementWeapon | undefined {
+    const inCategory = (hash: number) => !!itemCategoryHashes?.includes(hash);
+    return (
+        source.Weapons.find(
+            ({ RefType, Hash, AlsoMatches, HeldWeaponCategories }) =>
+                RefType === 'item' &&
+                hashes?.some((hash) => hash === Hash || AlsoMatches?.includes(hash)) &&
+                (!HeldWeaponCategories?.length || HeldWeaponCategories.some(inCategory)),
+        ) ??
+        source.Weapons.find(({ RefType, Hash }) => RefType === 'itemCategory' && inCategory(Hash))
+    );
+}
+
+/** The lowest and highest a value can be. They differ only while the stat behind it is unknown. */
+export interface MovementValueRange {
+    min: number;
+    max: number;
+}
+
+function weaponEffectValue(
+    source: MovementSource,
+    weapon: HeldWeapon | undefined,
+    type: MovementWeaponEffectType,
+    mobility?: number,
+): MovementValueRange | undefined {
+    const effect =
+        weapon && movementWeapon(source, weapon)?.Effects.find(({ Type }) => Type === type);
+    if (!effect) return undefined;
+    const [first, last = first] = effect.Values;
+    if (first === undefined || last === undefined)
+        throw new Error('Invalid weapon movement values');
+    const stat = effect.DependsOn === 'Handling' ? weapon.handling : mobility;
+    if (stat === undefined) return { min: Math.min(first, last), max: Math.max(first, last) };
+    if (!Number.isFinite(stat)) throw new Error('Handling must be finite');
+    const value = first + ((last - first) * Math.max(0, Math.min(100, stat))) / 100;
+    return { min: value, max: value };
+}
+
+/**
+ * The share of walking speed lost while aiming down sights with this weapon, before perks: 0.25 is
+ * 25% slower. Without `weapon.handling` it can be a range. `undefined` when the data has no value.
+ */
+export function aimingWalkSpeedPenalty(
+    source: MovementSource,
+    weapon: HeldWeapon,
+): MovementValueRange | undefined {
+    return weaponEffectValue(source, weapon, 'AimingWalkSpeedPenalty');
 }
 
 function resolveMovementContext(
@@ -450,6 +631,7 @@ export function movementSpeed(
         resolveMovementContext(input, source, input.posture);
     const strafe = input.direction !== 'Forward';
     let speed: number;
+    let penalty: MovementValueRange = { min: 0, max: 0 };
     if (input.sprint) {
         const baseSprint = Math.max(character.BaseSprintSpeed, sprintBoost);
         speed =
@@ -472,13 +654,20 @@ export function movementSpeed(
         if (strafe) speed *= multipliers.StrafeMultiplier;
         if (input.posture === 'Crouched') speed *= multipliers.CrouchMultiplier;
         speed *= multipliers.GroundedMultiplier;
+        penalty = weaponEffectValue(source, input.weapon, 'WalkSpeedPenalty') ?? penalty;
     }
     let cappedBy: NonNullable<MovementSpeedResult['cappedBy']> = 'ForwardSpeedCap';
     if (strafe && rules.StrafeSpeedCap < rules[cappedBy]) cappedBy = 'StrafeSpeedCap';
     if (input.posture === 'Crouched' && rules.CrouchSpeedCap < rules[cappedBy])
         cappedBy = 'CrouchSpeedCap';
     const cap = rules[cappedBy];
-    return speed > cap ? { mobility, speed: cap, cappedBy } : { mobility, speed };
+    const [slowest, fastest] = [speed * (1 - penalty.max), speed * (1 - penalty.min)];
+    return {
+        mobility,
+        speed: Math.min(slowest, cap),
+        ...(fastest > slowest && slowest < cap ? { speedMax: Math.min(fastest, cap) } : {}),
+        ...(slowest > cap ? { cappedBy } : {}),
+    };
 }
 
 /** Initial ground jump apex heights (tap and full-hold FPS range) in meters. */
@@ -487,16 +676,20 @@ export function movementJumpHeight(
     source: MovementSource,
 ): MovementJumpHeightResult {
     const { rules, mobility, multipliers } = resolveMovementContext(input, source);
+    // Jump multipliers depend on Mobility at most, so they are never a range.
+    const multiplier = (type: MovementWeaponEffectType) =>
+        multipliers.JumpHeightMultiplier *
+        (weaponEffectValue(source, input.weapon, type, mobility)?.min ?? 1);
     return {
         mobility,
         tap:
             evaluateCurve(rules.TapJumpHeight, mobility, [0, 100]) *
-            multipliers.JumpHeightMultiplier,
+            multiplier('TapJumpHeightMultiplier'),
         holdMin:
             evaluateCurve(rules.HoldJumpHeightMin, mobility, [0, 100]) *
-            multipliers.JumpHeightMultiplier,
+            multiplier('HoldJumpHeightMinMultiplier'),
         holdMax:
             evaluateCurve(rules.HoldJumpHeightMax, mobility, [0, 100]) *
-            multipliers.JumpHeightMultiplier,
+            multiplier('HoldJumpHeightMaxMultiplier'),
     };
 }

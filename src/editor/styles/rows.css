@@ -337,9 +337,9 @@
     top: 0;
     z-index: var(--layer-sticky);
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: auto auto auto minmax(0, 1fr);
     column-gap: 10px;
-    grid-template-areas: 'title add status';
+    grid-template-areas: 'title add more status';
     align-items: center;
     margin: 0 0 6px;
     padding: 4px var(--rt-pad-end-head, 0px) 4px var(--rt-pad-start-head, 0px);
@@ -368,6 +368,12 @@
 .rt-add {
     grid-area: add;
     margin: 0;
+    font-size: var(--text-label-sm);
+}
+/* Shows the seldom used fields on every row. Off, a row shows only the ones it uses. */
+.rt-more {
+    grid-area: more;
+    margin: 0 0 0 -6px;
     font-size: var(--text-label-sm);
 }
 .rt-status {
@@ -492,7 +498,7 @@
     color: inherit;
 }
 /* "Any equipped super" fits in 19ch; the first selector (Ability) takes the rest. A first enum
-   rendered as a select (Effects Type) stays at 26ch so a segmented Posture fits beside it. */
+   rendered as a select (Effects Type) starts at 26ch so a segmented Posture fits beside it. */
 .rt-selector {
     --sel-scale: 1;
     position: relative;
@@ -510,10 +516,26 @@
     }
 }
 .rt-selector:first-of-type:has(> select) {
-    flex: 0 1 26ch;
+    flex: 0 1 calc(max(26, var(--sel-ch, 0) + 6) * 1ch);
 }
 .rt-selector:has(> .segmented-choice) {
     flex: 1 1 auto;
+}
+/* A selector that needs its label ("Without Arbor Warden") reads it before the value. */
+.rt-selector-named {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 1 calc((max(16, var(--sel-ch, 0) + 6) + 14) * 1ch * var(--sel-scale));
+}
+.rt-selector-named > .selector-combobox {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.rt-selector-name {
+    flex: none;
+    color: var(--text-2);
+    font-size: var(--text-label-sm);
 }
 .rt-selector > select,
 .rt-selector > input {
@@ -627,8 +649,14 @@
 .rt-line-field {
     display: block;
 }
+.rt-line .number-array-compact :is(.array-elements, .array-element) {
+    min-width: 0;
+    max-width: 100%;
+}
 .rt-line .number-array-compact .array-element > .stepped-number-input {
+    flex: 0 1 auto;
     width: var(--w-value);
+    min-width: 0;
 }
 .rt-line .array-index {
     flex: none;
@@ -734,210 +762,262 @@
    pair of cells, and the PvE | PvP labels sit once above the first pair. Thresholds follow the
    column count (label + cells + gaps, plus the 17px of card border and band padding). */
 @container (max-width: 159px) {
-    .rt-rows[data-cols='1'] .rt-matrix {
+    .rt-row[data-cols='1'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         justify-content: stretch;
     }
-    .rt-rows[data-cols='1'] .rt-leaf-head {
+    .rt-row[data-cols='1'] .rt-leaf-head {
         display: grid;
     }
-    .rt-rows[data-cols='1'] .rt-leaf-label {
+    .rt-row[data-cols='1'] .rt-leaf-label {
         display: none;
     }
-    .rt-rows[data-cols='1'] .rt-col-label {
+    .rt-row[data-cols='1'] .rt-col-label {
         grid-row: var(--tr);
         grid-column: 1 / -1;
         align-self: start;
         margin-top: 10px;
         font-size: var(--text-label);
     }
-    .rt-rows[data-cols='1'] .rt-col-first {
+    .rt-row[data-cols='1'] .rt-col-first {
         margin-top: 0;
     }
-    .rt-rows[data-cols='1'] .rt-cell {
+    .rt-row[data-cols='1'] .rt-cell {
         grid-row: var(--tr);
         grid-column: var(--tc);
     }
 }
 @container (max-width: 275px) {
-    .rt-rows[data-cols='2'] .rt-matrix {
+    .rt-row[data-cols='2'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         justify-content: stretch;
     }
-    .rt-rows[data-cols='2'] .rt-leaf-head {
+    .rt-row[data-cols='2'] .rt-leaf-head {
         display: grid;
     }
-    .rt-rows[data-cols='2'] .rt-leaf-label {
+    .rt-row[data-cols='2'] .rt-leaf-label {
         display: none;
     }
-    .rt-rows[data-cols='2'] .rt-col-label {
+    .rt-row[data-cols='2'] .rt-col-label {
         grid-row: var(--tr);
         grid-column: 1 / -1;
         align-self: start;
         margin-top: 10px;
         font-size: var(--text-label);
     }
-    .rt-rows[data-cols='2'] .rt-col-first {
+    .rt-row[data-cols='2'] .rt-col-first {
         margin-top: 0;
     }
-    .rt-rows[data-cols='2'] .rt-cell {
+    .rt-row[data-cols='2'] .rt-cell {
         grid-row: var(--tr);
         grid-column: var(--tc);
     }
 }
 @container (max-width: 391px) {
-    .rt-rows[data-cols='3'] .rt-matrix {
+    .rt-row[data-cols='3'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         justify-content: stretch;
     }
-    .rt-rows[data-cols='3'] .rt-leaf-head {
+    .rt-row[data-cols='3'] .rt-leaf-head {
         display: grid;
     }
-    .rt-rows[data-cols='3'] .rt-leaf-label {
+    .rt-row[data-cols='3'] .rt-leaf-label {
         display: none;
     }
-    .rt-rows[data-cols='3'] .rt-col-label {
+    .rt-row[data-cols='3'] .rt-col-label {
         grid-row: var(--tr);
         grid-column: 1 / -1;
         align-self: start;
         margin-top: 10px;
         font-size: var(--text-label);
     }
-    .rt-rows[data-cols='3'] .rt-col-first {
+    .rt-row[data-cols='3'] .rt-col-first {
         margin-top: 0;
     }
-    .rt-rows[data-cols='3'] .rt-cell {
+    .rt-row[data-cols='3'] .rt-cell {
         grid-row: var(--tr);
         grid-column: var(--tc);
     }
 }
 @container (max-width: 507px) {
-    .rt-rows[data-cols='4'] .rt-matrix {
+    .rt-row[data-cols='4'] .rt-matrix {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         justify-content: stretch;
     }
-    .rt-rows[data-cols='4'] .rt-leaf-head {
+    .rt-row[data-cols='4'] .rt-leaf-head {
         display: grid;
     }
-    .rt-rows[data-cols='4'] .rt-leaf-label {
+    .rt-row[data-cols='4'] .rt-leaf-label {
         display: none;
     }
-    .rt-rows[data-cols='4'] .rt-col-label {
+    .rt-row[data-cols='4'] .rt-col-label {
         grid-row: var(--tr);
         grid-column: 1 / -1;
         align-self: start;
         margin-top: 10px;
         font-size: var(--text-label);
     }
-    .rt-rows[data-cols='4'] .rt-col-first {
+    .rt-row[data-cols='4'] .rt-col-first {
         margin-top: 0;
     }
-    .rt-rows[data-cols='4'] .rt-cell {
+    .rt-row[data-cols='4'] .rt-cell {
+        grid-row: var(--tr);
+        grid-column: var(--tc);
+    }
+}
+@container (max-width: 623px) {
+    .rt-row[data-cols='5'] .rt-matrix {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        justify-content: stretch;
+    }
+    .rt-row[data-cols='5'] .rt-leaf-head {
+        display: grid;
+    }
+    .rt-row[data-cols='5'] .rt-leaf-label {
+        display: none;
+    }
+    .rt-row[data-cols='5'] .rt-col-label {
+        grid-row: var(--tr);
+        grid-column: 1 / -1;
+        align-self: start;
+        margin-top: 10px;
+        font-size: var(--text-label);
+    }
+    .rt-row[data-cols='5'] .rt-col-first {
+        margin-top: 0;
+    }
+    .rt-row[data-cols='5'] .rt-cell {
         grid-row: var(--tr);
         grid-column: var(--tc);
     }
 }
 @media (pointer: coarse) {
     @container (max-width: 216px) {
-        .rt-rows[data-cols='1'] .rt-matrix {
+        .rt-row[data-cols='1'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             justify-content: stretch;
         }
-        .rt-rows[data-cols='1'] .rt-leaf-head {
+        .rt-row[data-cols='1'] .rt-leaf-head {
             display: grid;
         }
-        .rt-rows[data-cols='1'] .rt-leaf-label {
+        .rt-row[data-cols='1'] .rt-leaf-label {
             display: none;
         }
-        .rt-rows[data-cols='1'] .rt-col-label {
+        .rt-row[data-cols='1'] .rt-col-label {
             grid-row: var(--tr);
             grid-column: 1 / -1;
             align-self: start;
             margin-top: 10px;
             font-size: var(--text-label);
         }
-        .rt-rows[data-cols='1'] .rt-col-first {
+        .rt-row[data-cols='1'] .rt-col-first {
             margin-top: 0;
         }
-        .rt-rows[data-cols='1'] .rt-cell {
+        .rt-row[data-cols='1'] .rt-cell {
             grid-row: var(--tr);
             grid-column: var(--tc);
         }
     }
     @container (max-width: 384px) {
-        .rt-rows[data-cols='2'] .rt-matrix {
+        .rt-row[data-cols='2'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             justify-content: stretch;
         }
-        .rt-rows[data-cols='2'] .rt-leaf-head {
+        .rt-row[data-cols='2'] .rt-leaf-head {
             display: grid;
         }
-        .rt-rows[data-cols='2'] .rt-leaf-label {
+        .rt-row[data-cols='2'] .rt-leaf-label {
             display: none;
         }
-        .rt-rows[data-cols='2'] .rt-col-label {
+        .rt-row[data-cols='2'] .rt-col-label {
             grid-row: var(--tr);
             grid-column: 1 / -1;
             align-self: start;
             margin-top: 10px;
             font-size: var(--text-label);
         }
-        .rt-rows[data-cols='2'] .rt-col-first {
+        .rt-row[data-cols='2'] .rt-col-first {
             margin-top: 0;
         }
-        .rt-rows[data-cols='2'] .rt-cell {
+        .rt-row[data-cols='2'] .rt-cell {
             grid-row: var(--tr);
             grid-column: var(--tc);
         }
     }
     @container (max-width: 552px) {
-        .rt-rows[data-cols='3'] .rt-matrix {
+        .rt-row[data-cols='3'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             justify-content: stretch;
         }
-        .rt-rows[data-cols='3'] .rt-leaf-head {
+        .rt-row[data-cols='3'] .rt-leaf-head {
             display: grid;
         }
-        .rt-rows[data-cols='3'] .rt-leaf-label {
+        .rt-row[data-cols='3'] .rt-leaf-label {
             display: none;
         }
-        .rt-rows[data-cols='3'] .rt-col-label {
+        .rt-row[data-cols='3'] .rt-col-label {
             grid-row: var(--tr);
             grid-column: 1 / -1;
             align-self: start;
             margin-top: 10px;
             font-size: var(--text-label);
         }
-        .rt-rows[data-cols='3'] .rt-col-first {
+        .rt-row[data-cols='3'] .rt-col-first {
             margin-top: 0;
         }
-        .rt-rows[data-cols='3'] .rt-cell {
+        .rt-row[data-cols='3'] .rt-cell {
             grid-row: var(--tr);
             grid-column: var(--tc);
         }
     }
     @container (max-width: 720px) {
-        .rt-rows[data-cols='4'] .rt-matrix {
+        .rt-row[data-cols='4'] .rt-matrix {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             justify-content: stretch;
         }
-        .rt-rows[data-cols='4'] .rt-leaf-head {
+        .rt-row[data-cols='4'] .rt-leaf-head {
             display: grid;
         }
-        .rt-rows[data-cols='4'] .rt-leaf-label {
+        .rt-row[data-cols='4'] .rt-leaf-label {
             display: none;
         }
-        .rt-rows[data-cols='4'] .rt-col-label {
+        .rt-row[data-cols='4'] .rt-col-label {
             grid-row: var(--tr);
             grid-column: 1 / -1;
             align-self: start;
             margin-top: 10px;
             font-size: var(--text-label);
         }
-        .rt-rows[data-cols='4'] .rt-col-first {
+        .rt-row[data-cols='4'] .rt-col-first {
             margin-top: 0;
         }
-        .rt-rows[data-cols='4'] .rt-cell {
+        .rt-row[data-cols='4'] .rt-cell {
+            grid-row: var(--tr);
+            grid-column: var(--tc);
+        }
+    }
+    @container (max-width: 888px) {
+        .rt-row[data-cols='5'] .rt-matrix {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            justify-content: stretch;
+        }
+        .rt-row[data-cols='5'] .rt-leaf-head {
+            display: grid;
+        }
+        .rt-row[data-cols='5'] .rt-leaf-label {
+            display: none;
+        }
+        .rt-row[data-cols='5'] .rt-col-label {
+            grid-row: var(--tr);
+            grid-column: 1 / -1;
+            align-self: start;
+            margin-top: 10px;
+            font-size: var(--text-label);
+        }
+        .rt-row[data-cols='5'] .rt-col-first {
+            margin-top: 0;
+        }
+        .rt-row[data-cols='5'] .rt-cell {
             grid-row: var(--tr);
             grid-column: var(--tc);
         }
@@ -947,39 +1027,41 @@
    side): each value is a label line followed by full-width PvE and PvP cells with a 32px inline
    label. */
 @container (max-width: 248px) {
-    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
+    .rt-row:is([data-cols='2'], [data-cols='3'], [data-cols='4'], [data-cols='5']) .rt-leaf-head {
         display: none;
     }
-    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-matrix {
+    .rt-row:is([data-cols='2'], [data-cols='3'], [data-cols='4'], [data-cols='5']) .rt-matrix {
         display: flex;
         flex-direction: column;
         gap: 2px;
     }
-    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell {
+    .rt-row:is([data-cols='2'], [data-cols='3'], [data-cols='4'], [data-cols='5']) .rt-cell {
         display: grid;
         grid-template-columns: 32px minmax(0, 1fr);
         align-items: center;
     }
-    .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell-leaf {
+    .rt-row:is([data-cols='2'], [data-cols='3'], [data-cols='4'], [data-cols='5']) .rt-cell-leaf {
         display: block;
     }
 }
 @media (pointer: coarse) {
     @container (max-width: 367px) {
-        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-leaf-head {
+        .rt-row:is([data-cols='2'], [data-cols='3'], [data-cols='4'], [data-cols='5'])
+            .rt-leaf-head {
             display: none;
         }
-        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-matrix {
+        .rt-row:is([data-cols='2'], [data-cols='3'], [data-cols='4'], [data-cols='5']) .rt-matrix {
             display: flex;
             flex-direction: column;
             gap: 2px;
         }
-        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell {
+        .rt-row:is([data-cols='2'], [data-cols='3'], [data-cols='4'], [data-cols='5']) .rt-cell {
             display: grid;
             grid-template-columns: 32px minmax(0, 1fr);
             align-items: center;
         }
-        .rt-rows:is([data-cols='2'], [data-cols='3'], [data-cols='4']) .rt-cell-leaf {
+        .rt-row:is([data-cols='2'], [data-cols='3'], [data-cols='4'], [data-cols='5'])
+            .rt-cell-leaf {
             display: block;
         }
     }

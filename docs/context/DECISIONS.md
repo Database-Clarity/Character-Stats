@@ -7,8 +7,13 @@ Record of deliberate decisions made during v2 development so future sessions sta
 - **Included:** Effects that are always active while equipped (`Always`) or passively active while a matching weapon is readied (`WhileHeld`), plus passive subclass/aspect/exotic cooldown and regeneration modifiers that require no combat trigger.
 - **Excluded (out of scope):**
   - Conditional combat/ability procs (e.g., kills, hits, sprinting, being Amplified/Radiant/Invisible/Surrounded, Critical Health, charged Super, active buffs like Heart of Inmost Light, Crown of Tempests, Nezarec's Sin, Fr0st-EE5, Vesper of Radius, Hallowfire Heart, Contraverse Hold, Sunbracers, Verity's Brow, Graviton Forfeit, Flow State, Spark of Recharge, etc.).
-  - Weapon-stat-dependent movement penalties (Handling-scaled ADS movement penalties and hip-fire overweight multipliers) and Sword guarding.
-  - Movement penalties for holding a heavy weapon, such as the One Thousand Voices and Sleeper Simulant strafe and jump penalties. `WhileHeld` covers weapon frame and synergy bonuses (Lightweight Frame, MIDA) and Exotic armor that activates while a kind of weapon is readied. Core keeps `Posture` and `JumpHeightMultiplier` support for future data.
+  - Sword guarding.
+- **State-based bonuses stay out (owner decision, 2027-01-01).** A sweep of Exotics, mods, set bonuses, artifact perks, Aspects, Fragments and weapon perks in live game data found no missing source that is always on. What is left needs a state: Font mods and Well Prepared (Armor Charge), Hallowfire Heart (full Super), Arc Soul and Network Admin (allies nearby), and everything that needs a buff, sprinting or enemies nearby. Apps can add a bonus such as a Font mod to the stat themselves and read the result. Unflinching mods are not in the data either.
+- **The readied weapon is part of the calculation, with a range where its Handling is unknown (owner decision, 2027-01-01).** Movement is calculated for a character who is not aiming. Bonuses and penalties count the same, so the slower sideways and backward walk of Sleeper Simulant and One Thousand Voices is a `WhileHeld` source like Lightweight Frame or MIDA.
+  - `Movement.Weapons` has the slowdown from Machine Guns and Rocket Launchers in hand (by Handling) and the lower jumps of Sleeper Simulant and One Thousand Voices (by Mobility).
+  - Handling itself is not tracked, because too many sources change it. Apps that know it pass it, and everyone else gets the range.
+  - Aiming is published as a penalty and never calculated into a speed, because perks scale the penalty.
+  - The two Exotics scale take-off speed. Their height multipliers follow from the published jump formulas, as a straight line over Mobility that is within 0.5 mm. `JumpHeightMultiplier` stays in core without repository data.
 - `WhileHeld` Exotic armor records the readied weapon it needs: `HeldWeaponCategories` (`DestinyItemCategoryDefinition` hashes, any one matches) and `HeldAmmoType` (`Primary`, `Special` or `Heavy`, because the Manifest has no item category for Primary weapons). A weapon's own perks and frames leave both unset. `movementSourceAppliesToHeldWeapon` evaluates them.
 
 ## 2. Exotic identity: the current Exotic item hash is primary
@@ -24,7 +29,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
 - **Rescaled Mobility (`0–100`):** Hidden Mobility is rescaled with legacy `30` mapped to `0` (`domain: [0, 100]`, `MaxMobility: 100`). Titan and Warlock start at `BaseMobility: { pve: 0 }`. Hunter uses `BaseMobility: { pve: 70, pvp: 40 }`. Mobility bonuses (`+20`, `+30/+50/+60`, etc.) remain unchanged deltas.
 - **Jump height over jump velocity:** Raw jump velocity is not consumer-friendly; the database publishes initial ground jump **apex heights** in meters across `0–100` hidden Mobility:
   - `TapJumpHeight` — quick-tap jump apex (`1.385–2.323 m`), independent of frame rate.
-  - `HoldJumpHeightMin` — 30 FPS lower bound of full-hold jump apex (`1.870–2.981 m`).
+  - `HoldJumpHeightMin` — 30 FPS lower bound of full-hold jump apex (`1.899–3.018 m`).
   - `HoldJumpHeightMax` — uncapped/high-FPS upper bound of full-hold jump apex (`2.066–3.230 m`).
   - `JumpHeightMultiplier` — approximate apex-height multiplier for passive movement sources that alter jump velocity.
 - Tooltips and editor previews explicitly note that where a player lands inside the hold-jump range depends on frame rate. Class jump abilities (Lift, Glide, Double/Triple Jump, Blink) are out of scope.
@@ -44,8 +49,9 @@ Record of deliberate decisions made during v2 development so future sessions sta
   them separately, including the `PVE...` and `PVP...` curves and the Super energy
   curves. Preserve Crowdin placeholder keys and keep raw HP separate from damage resistance.
 - Overrides and their `Rules` are ordered. An empty `Match` matches all loadouts.
-  Supplied positive `Ability`, `Subclass`, and `Super` selectors must all match.
-  The last replacement wins and matching cooldown scalars multiply.
+  Every supplied selector (`Ability`, `Subclass`, `Super`, `Equipped`, `NotEquipped`) must match.
+  The last replacement wins, matching cooldown scalars multiply, and regeneration bonuses and
+  extra charges add up.
 - Every ability collection is exported as `Abilities`. The `superAbility` role supplies
   the Super-only data contract.
 
@@ -75,7 +81,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
 - Direction has three values, `Forward`, `Backward`, and `Sideways`. Posture is independent.
   The latter two directions share the base strafe multiplier and cap. Longitudinal perks
   apply forward and backward in either posture. An effect with a `Posture` applies only in
-  that posture (core support kept; the repository data has no such effect today).
+  that posture.
 - Armor-set sources use `RefType: 'equipableItemSet'` and store both the set and granted perk
   hashes. Core applies their effects at the specified `RequiredPieces` threshold using
   the explicit input count `equippedPieces`. Consumers count equipped armor pieces
@@ -99,8 +105,19 @@ Record of deliberate decisions made during v2 development so future sessions sta
 ## 12. v2.0.0 launches with documented limits
 
 - Owner decision (2026-12-26): publish v2.0.0 without waiting for the remaining in-game tests.
-  Unconfirmed mode-wide Crucible regeneration penalties ([OQ-10](OPEN_QUESTIONS.md#oq-10-global-crucible-passive-cooldown-penalties))
-  stay out of the data, and partners are told to treat passive cooldowns as PvE values.
-- The README's **Known limits** section is the public list of unconfirmed, provisional and missing
-  values, because source `Notes` are not exported. Update it when a question is settled.
+- The README's **Known limits** section is the public list of unconfirmed and missing values,
+  because source `Notes` are not exported. Update it when a question is settled.
 - v2.0.0 launches with English text only.
+
+## 13. Live game data is the source of truth
+
+- Owner decision (2026-12-30): when sources disagree, use live game data. Record what the others
+  say in the entry's `Notes` and in
+  [MECHANICS_SPEC.md](MECHANICS_SPEC.md#6-where-other-sources-differ-from-live-game-data).
+  Clarity's own live text can lag behind the Compendium, so it is not evidence.
+- A value the format cannot express is a reason to extend the format, not to publish an
+  approximation. This added `PVPCooldownScalar`, `Equipped` / `NotEquipped`, `FlatRegenBonus`,
+  `ScaledRegenBonus`, `ExtraCharges`, and `PVEGrappleMeleeBossDamageIncrease`.
+- Mode-wide rules belong to stat fields. A rule that depends on another item uses the other
+  override's primary hash, and is written on the item whose effect changes.
+- Fields that few rules need are marked `rare`, so the editor keeps ordinary rules short.

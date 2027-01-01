@@ -46,7 +46,16 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
         value: unknown,
         path: string,
         abilities: Set<unknown>,
+        /** The other overrides of this stat. */
+        overrides: ReadonlySet<unknown>,
     ) {
+        if (
+            field.itemRef === 'override' &&
+            typeof value === 'number' &&
+            value > 0 &&
+            !overrides.has(value)
+        )
+            error(path, 'Not the hash of another override in this stat: ' + value);
         const hashes =
             field.itemRef === 'ability'
                 ? abilities
@@ -70,8 +79,17 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
         if (!field.entity) return;
         const check = (entry: unknown, at: string) => {
             if (!isRecord(entry)) return;
+            const refs = field.entity!.fields.filter(
+                ({ key, itemRef }) => itemRef === 'override' && entry[key] !== undefined,
+            );
+            for (const [index, ref] of refs.entries())
+                if (refs.slice(0, index).some(({ key }) => entry[key] === entry[ref.key]))
+                    error(
+                        at + '.' + ref.key,
+                        'The same override cannot be both required and excluded',
+                    );
             for (const child of field.entity!.fields)
-                checkSelectors(child, entry[child.key], at + '.' + child.key, abilities);
+                checkSelectors(child, entry[child.key], at + '.' + child.key, abilities, overrides);
         };
         if (Array.isArray(value))
             value.forEach((entry, index) => check(entry, path + '[' + index + ']'));
@@ -139,14 +157,19 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
         const abilities = registered(source, 'ability');
         for (const [key, entity] of Object.entries(spec.collections)) {
             if (entity.role !== 'override' || !Array.isArray(source[key])) continue;
-            source[key].forEach((override: unknown, index: number) => {
+            const rows: unknown[] = source[key];
+            rows.forEach((override: unknown, index: number) => {
                 if (!isRecord(override)) return;
+                const others = new Set(
+                    rows.flatMap((row) => (isRecord(row) && row !== override ? [row.Hash] : [])),
+                );
                 for (const field of entity.fields)
                     checkSelectors(
                         field,
                         override[field.key],
                         `${path}.${key}[${index}].${field.key}`,
                         abilities,
+                        others,
                     );
             });
         }
@@ -248,6 +271,29 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                     });
             });
         }
+        if (Array.isArray(movement.Weapons))
+            movement.Weapons.forEach((weapon: unknown, index: number) => {
+                if (!isRecord(weapon) || !Array.isArray(weapon.Effects)) return;
+                weapon.Effects.forEach((effect: unknown, effectIndex: number) => {
+                    if (!isRecord(effect) || !Array.isArray(effect.Values)) return;
+                    const expected = effect.DependsOn === undefined ? 1 : 2;
+                    if (effect.Values.length !== expected)
+                        error(
+                            `movement.Weapons[${index}].Effects[${effectIndex}].Values`,
+                            expected === 1
+                                ? 'A fixed value needs exactly one entry'
+                                : 'Needs two values: at 0 and at 100 of the stat in DependsOn',
+                        );
+                    if (!String(effect.Type).endsWith('Penalty')) return;
+                    effect.Values.forEach((value: unknown, valueIndex: number) => {
+                        if (typeof value === 'number' && value >= 1)
+                            error(
+                                `movement.Weapons[${index}].Effects[${effectIndex}].Values[${valueIndex}]`,
+                                'A penalty is a share of speed and must be below 1',
+                            );
+                    });
+                });
+            });
         if (locale)
             for (const key of movementSpec.localeKeys) {
                 const id = 'Movement.' + key;

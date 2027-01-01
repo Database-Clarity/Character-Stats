@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import movementData from '../../../sources/movement.json';
-import { movementSpeed, type MovementSource } from '../../core';
+import { aimingWalkSpeedPenalty, movementSpeed, type MovementSource } from '../../core';
 import {
     calculateMovementStats,
     formatMovementDelta,
@@ -9,6 +9,8 @@ import {
     reconcileMovementSources,
     reconcileWhileHeldSources,
     setMovementSourceActive,
+    formatPenalty,
+    previewWeapon,
     type ActiveMovementSource,
     type ActiveMovementSources,
 } from './movementPreview';
@@ -60,9 +62,9 @@ describe('movement preview calculations', () => {
             unit: 'm',
         });
         expect(row(stats, 'holdJump')).toMatchObject({
-            value: 1.87,
+            value: 1.899,
             valueMax: 2.066,
-            baseline: 1.87,
+            baseline: 1.899,
             baselineMax: 2.066,
             delta: 0,
             deltaMax: 0,
@@ -89,7 +91,7 @@ describe('movement preview calculations', () => {
         expect(row(stats, 'walk')).toMatchObject({ baseline: 5.6, value: 5.6, delta: 0 });
         expect(row(stats, 'sideways').value).toBeCloseTo(5.6 * 0.85 * 0.8333333, 12);
         expect(row(stats, 'tapJump').value).toBeCloseTo(1.385 * 0.78, 12);
-        expect(row(stats, 'holdJump').value).toBeCloseTo(1.87 * 0.78, 12);
+        expect(row(stats, 'holdJump').value).toBeCloseTo(1.899 * 0.78, 12);
         expect(row(stats, 'holdJump').valueMax).toBeCloseTo(2.066 * 0.78, 12);
     });
 
@@ -272,5 +274,35 @@ describe('hold-jump range with mixed endpoint deltas', () => {
             text,
             accessibleLabel: 'Mixed change compared with no sources: ' + text,
         });
+    });
+});
+
+describe('weapon in hand', () => {
+    const weapon = (name: string, handling?: number) =>
+        previewWeapon(
+            source().Weapons.find(({ Name }) => Name === name)!,
+            handling,
+        );
+    const walk = (held?: ReturnType<typeof weapon>) =>
+        calculateMovementStats(source(), titan, 'PVE', {}, held).find(({ key }) => key === 'walk')!;
+
+    it('gives a speed range without Handling and one speed with it', () => {
+        const range = walk(weapon('Machine Guns'));
+        expect(range.value).toBeCloseTo(4.48, 12);
+        expect(range.valueMax).toBeCloseTo(5.04, 12);
+        expect(range.delta).toBeCloseTo(-1.12, 12);
+        expect(range.deltaMax).toBeCloseTo(-0.56, 12);
+        const known = walk(weapon('Machine Guns', 50));
+        expect(known.value).toBeCloseTo(4.76, 12);
+        expect(known.valueMax).toBeUndefined();
+        expect(walk(weapon('Hand Cannons')).value).toBe(walk().value);
+    });
+    it('finds the aiming penalty of every entry, including the shared Bow frame', () => {
+        const penalty = (name: string, handling?: number) =>
+            formatPenalty(aimingWalkSpeedPenalty(source(), weapon(name, handling))!);
+        expect(penalty('High-Impact Frame (Combat Bows)')).toBe('12.5–17.5%');
+        expect(penalty('Hand Cannons', 30)).toBe('26%');
+        expect(penalty('Auto Rifles')).toBe('25%');
+        for (const { Name } of source().Weapons) expect(penalty(Name)).toMatch(/%$/);
     });
 });

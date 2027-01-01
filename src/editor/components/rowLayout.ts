@@ -78,6 +78,30 @@ export function rowLayout(entity: EntitySpec): RowLayout {
     };
 }
 
+/**
+ * The part of a layout one row shows: fields whose `onlyWhen` sibling matches, without the `rare`
+ * ones that are unset. `showRare` brings those back, for the paths it accepts.
+ */
+export function visibleLayout(
+    layout: RowLayout,
+    row: Record<string, unknown>,
+    showRare: (path: string) => boolean,
+): RowLayout {
+    const visible = (field: FieldSpec, path: string) =>
+        (!field.onlyWhen || row[field.onlyWhen.key] === field.onlyWhen.value) &&
+        (!field.rare || readPath(row, path) !== undefined || showRare(path));
+    const columns = layout.matrix?.columns.filter((field) => visible(field, field.key)) ?? [];
+    return {
+        selectors: layout.selectors.filter(({ field, path }) => visible(field, path)),
+        ...(layout.matrix && columns.length ? { matrix: { ...layout.matrix, columns } } : {}),
+        lines: layout.lines.filter(({ field, path }) => visible(field, path)),
+    };
+}
+
+export const hasRareFields = (layout: RowLayout): boolean =>
+    [...layout.selectors, ...layout.lines].some(({ field }) => field.rare) ||
+    !!layout.matrix?.columns.some((field) => field.rare);
+
 /** Reads a dotted row-relative path (`Match.Ability`). */
 export function readPath(row: Record<string, unknown>, path: string): unknown {
     return path.split('.').reduce<unknown>((value, key) => {

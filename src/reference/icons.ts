@@ -60,8 +60,16 @@ const iconFiles: Record<number, string> = {
     4220332374: '18ba97e43f603ca3cbc1507255992d39.jpg', // Shield Throw
     4220332375: '7a7f502312a1217de5b76e416fb85677.jpg', // Shield Bash
     // Melee overrides
+    171695625: '76cac5fbab0144f75832a21c50abb96f.jpg', // Claws of Ahamkara
+    183430247: '569a1a4cbdd7a014159ebdf304c8a9b5.png', // Spirit of the Claw - Exotic Class Item Perk
+    1563930741: 'cc2ac1ffdba3d5dc32afdaef4b002505.png', // Howl of the Storm - Stasis Aspect
     1616346845: 'c1740d829e62afc40a9e57af4e3cad4c.png', // Prismatic Titan - Subclass
     3893112950: '652406349e99e3db0c3198f78af4eeae.png', // Prismatic Warlock - Subclass
+    3642110725: 'dac0f107efc0dc9c887ffef83fc1bf62.jpg', // Ophidia Spathe
+    4157369212: 'e276ddbfe120ed49c38f24a5390143e1.jpg', // Wishful Ignorance
+    4255001288: '9b5e31b72b4c2b7061a7857eba7f8863.jpg', // Omnioculus
+    4268030601: '5c2dbf43518ab15f556b39bbaac0122b.jpg', // Second Chance
+    4282591831: 'fab506e62fa4f188bfe2fb6d56b39614.png', // Prismatic Hunter - Subclass
     // Grenade abilities
     1399216: '5ed90305d6131582eb76abd99c487826.png', // Duskfield Grenade
     1399217: '08b4d8632636f78c57425b844d7b42e4.png', // Glacier Grenade
@@ -109,11 +117,19 @@ const iconFiles: Record<number, string> = {
     4241856103: '9f4ace2bd6ab050148f54ff6f4ce9a0f.jpg', // Storm Grenade - Prismatic
     4265391440: 'ff53139f18628530891598936e7a8c13.png', // Coldsnap Grenade - Prismatic
     // Grenade overrides
+    599049453: 'e101d5271789720c8930459168603398.jpg', // Starfire Protocol
     790664813: '51d335e369d83d303203448c75fce439.png', // Bleak Watcher - Prismatic Aspect
     1262901521: '717e2702d16fb2175f81b54c2d62b7be.jpg', // Unbreakable - Prismatic Aspect
     1602994571: '717e2702d16fb2175f81b54c2d62b7be.jpg', // Unbreakable - Void Aspect
+    1611241895: '8ea4e6ce75fcf446b699029aab9d6060.jpg', // Shinobu's Vow
+    1656549672: '2e639c65526c331f1d97623d51ca3a09.jpg', // Touch of Thunder - Arc Aspect
     2321824285: '5a8a03d4876d34a89db6aedf6189ab86.jpg', // Chaos Accelerant - Void Aspect
+    2555349547: '50c84155502586d5b852ce853131ee48.jpg', // Osmiomancy Gloves
     2642597904: '51d335e369d83d303203448c75fce439.png', // Bleak Watcher - Stasis Aspect
+    2999866952: 'f1fd65d0fc4a21dcf29c4a18f347a62d.jpg', // Armamentarium
+    3573490500: '87ed6eb97c923d6a8d0e14639f4b7791.png', // Spirit of the Armamentarium - Exotic Class Item Perk
+    3982932616: '8c81d44ddde6e10ea83f65929c482dcb.jpg', // Nothing Manacles
+    4249729127: '87de51bca878ac633a107e805426e95c.jpg', // Widow's Silk - Strand Aspect
     // Super abilities
     119041298: 'adb140aba83a6c14345852531d4ee2e0.png', // Thundercrash
     119041299: '5bc4f4029b38fd41d0232460b4295600.png', // Fists of Havoc
@@ -209,12 +225,15 @@ const iconFiles: Record<number, string> = {
     // Class overrides
     508515818: 'd2fdd193c4536cbc9cdaa82e24b7125a.jpg', // Mask of Bakris
     523456396: '387f53c382d5e3ef7156e2149f79a57b.jpg', // Arbor Warden
+    925466717: 'f2099f4fcd39c3ed4f87ec55e05a68ea.jpg', // Eye of Another World
+    1168370782: 'fe62cafbd9124a2ee12d35dbe6fdde3a.jpg', // The Sixth Coyote
     1262901525: '921a526761ce27c1f419d0bc1aafbf5f.jpg', // Drengr's Lash - Prismatic Aspect
     1602994569: '5428b311ff07d2bacb073e551ed2bea1.jpg', // Bastion - Void Aspect
     1734674241: '8c6e9159014b670c7e316aee4b1df3a8.jpg', // Icefall Mantle
     2835214897: 'f0311771bc0f771779301102d62c0ae0.jpg', // Threaded Specter - Prismatic
     3066103997: 'c1f8cb8d59fc2d885b607e68020465b6.jpg', // Crackshot - Solar Aspect
     3573490508: 'f093d552bec2248e94fed1a960d62dde.png', // Spirit of Hoarfrost - Exotic Class Item Perk
+    3751917990: 'aa2934eb8a1990f6a1e76402ba12f26a.png', // Spirit of the Coyote - Exotic Class Item Perk
     4165710258: 'e1c35c4941cc7848e2b5de7bacd17232.jpg', // Hoarfrost-Z
     4249729125: 'f0311771bc0f771779301102d62c0ae0.jpg', // Threaded Specter
     // Movement sources
@@ -237,6 +256,10 @@ const iconFiles: Record<number, string> = {
     2699423382: '80ca57a92f19cc46f2ea4d1677e4738b.jpg', // MIDA Macro-Tool
     3026836571: 'c2dc5dee3368836a8a0f30a301ca490f.jpg', // Multimach CCX
     3946054154: '598bcad45fc6aae3fd394ec43a586c9c.jpg', // MIDA Mini-Tool
+    1363886209: 'b62083eed6a4708e581fc9a061bcc8e9.jpg', // Gjallarhorn
+    2069224589: '51c53df606cca474dce3cadbf7d5ce28.jpg', // One Thousand Voices
+    3325463374: '4a08027f7b5752f84d183ecc61682c3e.jpg', // Thunderlord
+    4036115577: 'af232d6f94c12a4cf1080e659264294f.jpg', // Sleeper Simulant
 };
 
 /** The class glyphs, by class name. They are masks, so they take the color of the text. */

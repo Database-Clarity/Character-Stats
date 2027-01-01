@@ -6,6 +6,7 @@ import type {
     MovementClass,
     MovementRules,
     MovementSourceEntry,
+    MovementWeapon,
 } from './entities';
 import type { Curve } from './curves';
 import { entityRegistry } from './entities';
@@ -28,6 +29,7 @@ export interface MovementSource {
     Rules: MovementRules;
     Classes: MovementClass[];
     Sources: MovementSourceEntry[];
+    Weapons: MovementWeapon[];
     Notes?: string;
 }
 

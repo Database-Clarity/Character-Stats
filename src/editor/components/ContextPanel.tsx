@@ -73,6 +73,7 @@ export function cooldownSummaryText(input: CooldownPreviewInput): string {
     const fields = isRecord(source.Fields) ? source.Fields : {};
     const previewSource = fields === source.Fields ? source : { ...source, Fields: fields };
     const context = selectorContext(state.selectorValues);
+    const { without, withAlso } = alsoEquipped(state.selectorValues, overrides);
     const cooldown = (ability: Ability | SuperAbility, applied: (Override | SuperOverride)[]) => {
         try {
             const result = effectiveCooldown(
@@ -94,9 +95,9 @@ export function cooldownSummaryText(input: CooldownPreviewInput): string {
         return `${activity}${at} · ${groupMembers.length} grouped entries`;
     if (!selected) return `${activity}${at} · select an entry`;
     if (isAbilityRole(role) && isPreviewAbility(selected)) {
-        const base = cooldown(selected, []);
+        const base = cooldown(selected, without());
         const applying = overrides.filter((override) =>
-            cooldown(selected, [override])?.appliedOverrides.includes(override.Hash),
+            cooldown(selected, withAlso(override))?.appliedOverrides.includes(override.Hash),
         ).length;
         return `${activity}${at} · ${base ? `${base.cooldown} s` : 'invalid data'} · ${applying} override${applying === 1 ? '' : 's'}`;
     }
@@ -110,11 +111,28 @@ export function cooldownSummaryText(input: CooldownPreviewInput): string {
         const affected = abilities
             .filter(isPreviewAbility)
             .filter((ability) =>
-                cooldown(ability, [selected])?.appliedOverrides.includes(selected.Hash),
+                cooldown(ability, withAlso(selected))?.appliedOverrides.includes(selected.Hash),
             ).length;
         return `${activity}${at} · affects ${affected} abilit${affected === 1 ? 'y' : 'ies'}`;
     }
     return `${activity} · fix validation errors to preview`;
+}
+
+/**
+ * What the preview equips beside the override it looks at: the "Also equipped" choice, if this
+ * stat has it. `withAlso` keeps the source order that rules are evaluated in.
+ */
+function alsoEquipped<T extends Override | SuperOverride>(
+    values: Readonly<Record<string, string>>,
+    overrides: readonly T[],
+) {
+    const also = overrides.find(({ Hash }) => String(Hash) === values.override);
+    const without = (override?: T) => (also && also.Hash !== override?.Hash ? [also] : []);
+    const withAlso = (override: T) =>
+        also && also.Hash !== override.Hash
+            ? overrides.filter(({ Hash }) => Hash === also.Hash || Hash === override.Hash)
+            : [override];
+    return { also, without, withAlso };
 }
 
 function selectorContext(values: Readonly<Record<string, string>>): RuleContext {
@@ -172,6 +190,7 @@ export function ContextPanel({
     const selectedOverride =
         role === 'override' && !selectedIssue && isPreviewOverride(selected) ? selected : undefined;
     const context = selectorContext(selectorValues);
+    const { also, without, withAlso } = alsoEquipped(selectorValues, overrides);
     const abilities = useMemo(() => allAbilities.filter(isPreviewAbility), [allAbilities]);
     const abilityCollectionSpecs = Object.entries(collections).filter(([, spec]) =>
         isAbilityRole(spec.role),
@@ -273,11 +292,11 @@ export function ContextPanel({
     }
     entityRowKeys(overrides, 'Hash');
     entityRowKeys(abilities, 'Hash');
-    const selectedBase = selectedAbility ? result(selectedAbility, []) : undefined;
+    const selectedBase = selectedAbility ? result(selectedAbility, without()) : undefined;
     const groupOverrideEffects = selectedGroup.flatMap((ability) => {
-        const base = result(ability, []);
         return overrides.flatMap((override) => {
-            const applied = result(ability, [override]);
+            const base = result(ability, without(override));
+            const applied = result(ability, withAlso(override));
             return applied?.appliedOverrides.includes(override.Hash)
                 ? [{ ability, override, before: base?.cooldown, after: applied.cooldown }]
                 : [];
@@ -306,8 +325,8 @@ export function ContextPanel({
     ).map(([, group]) => group);
     const rows = selectedAbility
         ? overrides.flatMap((override) => {
-              const base = selectedBase,
-                  applied = result(selectedAbility, [override]);
+              const base = result(selectedAbility, without(override)),
+                  applied = result(selectedAbility, withAlso(override));
               return applied?.appliedOverrides.includes(override.Hash)
                   ? [
                         {
@@ -323,8 +342,8 @@ export function ContextPanel({
           })
         : selectedOverride
           ? abilities.flatMap((ability) => {
-                const base = result(ability, []),
-                    applied = result(ability, [selectedOverride]);
+                const base = result(ability, without(selectedOverride)),
+                    applied = result(ability, withAlso(selectedOverride));
                 return applied?.appliedOverrides.includes(selectedOverride.Hash)
                     ? [
                           {
@@ -361,29 +380,39 @@ export function ContextPanel({
                     />
                 </div>
                 {selectorFields.map((field) => {
-                    const options =
-                        field.itemRef === 'subclass'
-                            ? subclassOptions.map((option) => ({
-                                  value: String(option.hash),
-                                  label: `${option.note} ${option.name}`,
-                              }))
-                            : supers
-                                  .filter((entry) => typeof entry.Hash === 'number')
-                                  .map((entry) => ({
-                                      value: String(entry.Hash),
-                                      label: String(entry.Name),
-                                  }));
-                    const label = field.label ?? field.key;
+                    const hashes = (entries: readonly Record<string, unknown>[]) =>
+                        entries
+                            .filter((entry) => typeof entry.Hash === 'number')
+                            .map((entry) => ({
+                                value: String(entry.Hash),
+                                label: String(entry.Name),
+                            }));
+                    const other = field.itemRef === 'override';
+                    const options = other
+                        ? hashes(overrides)
+                        : field.itemRef === 'subclass'
+                          ? subclassOptions.map((option) => ({
+                                value: String(option.hash),
+                                label: `${option.note} ${option.name}`,
+                            }))
+                          : hashes(supers);
+                    const label = other ? 'Also equipped' : (field.label ?? field.key);
+                    // Another stat's override stays chosen, but this stat does not have it.
+                    const value = other
+                        ? also && String(also.Hash)
+                        : selectorValues[field.itemRef!];
                     return (
                         <label className="inline context-control" key={field.itemRef}>
                             {label}
                             <select
-                                value={selectorValues[field.itemRef!] ?? ''}
+                                value={value ?? ''}
                                 onChange={(event) =>
                                     setSelectorValue(field.itemRef!, event.target.value)
                                 }
                             >
-                                <option value="">Any {label.toLowerCase()}</option>
+                                <option value="">
+                                    {other ? 'Nothing else' : `Any ${label.toLowerCase()}`}
+                                </option>
                                 {options.map((option) => (
                                     <option key={option.value} value={option.value}>
                                         {option.label}

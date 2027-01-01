@@ -41,11 +41,15 @@ export interface SuperAbility {
     Notes?: string;
 }
 
-/** An empty selector matches all abilities. Every supplied hash must match. */
+/** An empty selector matches all abilities. Every supplied selector must match. */
 export interface RuleMatch {
     Ability?: number;
     Subclass?: number;
     Super?: number;
+    /** `Hash` of another override in this stat that must be active. */
+    Equipped?: number;
+    /** `Hash` of another override in this stat that must not be active. */
+    NotEquipped?: number;
 }
 
 interface CooldownRule {
@@ -56,10 +60,18 @@ interface CooldownRule {
 
 export interface OverrideRule extends CooldownRule {
     ChunkEnergyOverride?: ActivityValue;
+    /** Added to the recharge rate `1 / CooldownScalars`. */
+    FlatRegenBonus?: ActivityValue;
+    /** Added to the recharge rate after multiplying by `EnergyGainScalar`. */
+    ScaledRegenBonus?: ActivityValue;
+    /** Charges added to the ability's maximum. */
+    ExtraCharges?: number;
 }
 
 export interface SuperOverrideRule extends CooldownRule {
     ActiveRegenOverride?: ActivityValue;
+    /** Multiplies energy from Orbs of Power, perks and mods, not from damage. */
+    EnergyGainMultiplier?: ActivityValue;
 }
 
 interface OverrideIdentity {
@@ -139,6 +151,32 @@ export interface MovementSourceEntry {
     Notes?: string;
 }
 
+export type MovementWeaponEffectType =
+    | 'WalkSpeedPenalty'
+    | 'AimingWalkSpeedPenalty'
+    | 'TapJumpHeightMultiplier'
+    | 'HoldJumpHeightMinMultiplier'
+    | 'HoldJumpHeightMaxMultiplier';
+
+export interface MovementWeaponEffect {
+    Type: MovementWeaponEffectType;
+    /** The stat `Values` runs over. Omitted when the value is fixed. */
+    DependsOn?: 'Handling' | 'Mobility';
+    /** The fixed value, or the values at 0 and 100 of `DependsOn`. */
+    Values: number[];
+}
+
+/** What the readied weapon does to walking and jumping. */
+export interface MovementWeapon {
+    Hash: number;
+    Name: string;
+    RefType: 'item' | 'itemCategory';
+    AlsoMatches?: number[];
+    HeldWeaponCategories?: number[];
+    Effects: MovementWeaponEffect[];
+    Notes?: string;
+}
+
 const baseCooldownField = (description: string): FieldSpec =>
     activityNumberField('BaseCooldown', {
         label: 'Base cooldown (s)',
@@ -201,8 +239,13 @@ export const superAbilitySpec: EntitySpec = {
 
         activityNumberField('ActiveRegenScalar', {
             label: 'Active regeneration scalar',
-            help: 'Active regeneration multiplier before the Super stat’s activity-specific energy gain curve.',
-            description: 'Nonnegative active Super regeneration multiplier before stat scaling.',
+            help: 'How much Super energy you get from dealing damage, compared with a Super without the roaming bonus (1). The Super stat’s energy gain scalar multiplies it twice. Damage you take is not included, and most Bosses give only 0.4 times as much.',
+            description:
+                'Super energy from damage dealt, relative to a Super without the roaming bonus ' +
+                '(1). Multiply it by the square of EnergyGainScalar in PvE or PVPEnergyGainScalar ' +
+                'in PvP. It does not cover damage taken, for which roaming Supers get 1.12 in ' +
+                'both activities, or energy from Orbs of Power, perks, and mods. It also depends ' +
+                'on the target: most Bosses give 0.4 times as much in PvE, for every Super.',
             min: 0,
         }),
 
@@ -258,15 +301,36 @@ const ruleMatchSpec: EntitySpec = {
             min: 1,
             required: false,
         }),
+        hashField('Equipped', {
+            label: 'Together with',
+            unsetLabel: 'Anything',
+            rare: true,
+            help: 'Limit this rule to loadouts that also have this other override active. Use it when the game sets its own value for the combination. Leave blank if it does not matter.',
+            description:
+                'Hash of another override in this stat that must also be active. An override is active when its Hash or one of its AlsoMatches is equipped.',
+            itemRef: 'override',
+            min: 1,
+            required: false,
+        }),
+        hashField('NotEquipped', {
+            label: 'Without',
+            unsetLabel: 'No exclusion',
+            rare: true,
+            help: 'Skip this rule in loadouts that have this other override active. Leave blank if it does not matter.',
+            description: 'Hash of another override in this stat that must not be active.',
+            itemRef: 'override',
+            min: 1,
+            required: false,
+        }),
     ],
 };
 
-function ruleSpec(name: string, effect: FieldSpec): EntitySpec {
+function ruleSpec(name: string, effects: readonly FieldSpec[]): EntitySpec {
     return {
         name,
         uniqueKey: 'Match',
         orderSensitive: true,
-        anyOf: [['CooldownOverride'], ['Scalar'], [effect.key]],
+        anyOf: [['CooldownOverride'], ['Scalar'], ...effects.map(({ key }) => [key])],
         fields: [
             objectField('Match', ruleMatchSpec, {
                 label: 'Match',
@@ -292,13 +356,12 @@ function ruleSpec(name: string, effect: FieldSpec): EntitySpec {
                 allowPvpOnly: true,
                 exclusiveMin: 0,
             }),
-            effect,
+            ...effects,
         ],
     };
 }
 
-export const overrideRuleSpec = ruleSpec(
-    'OverrideRule',
+export const overrideRuleSpec = ruleSpec('OverrideRule', [
     activityNumberField('ChunkEnergyOverride', {
         label: 'Chunk energy override',
         help: 'Replaces the ability’s chunk energy scalar. The last matching replacement wins.',
@@ -307,10 +370,42 @@ export const overrideRuleSpec = ruleSpec(
         allowPvpOnly: true,
         min: 0,
     }),
-);
+    activityNumberField('FlatRegenBonus', {
+        label: 'Flat regeneration bonus',
+        rare: true,
+        help: 'Extra passive recharge speed that stays the same at every stat value: 0.2 adds 20% of the base recharge rate. It adds to the stat’s own recharge rate instead of multiplying it, so it matters less at high stats.',
+        description:
+            'Added to the recharge rate 1 / CooldownScalars. Sum every matching bonus. The ' +
+            'cooldown is the resolved base cooldown divided by that total rate.',
+        required: false,
+        allowPvpOnly: true,
+        exclusiveMin: 0,
+    }),
+    activityNumberField('ScaledRegenBonus', {
+        label: 'Scaled regeneration bonus',
+        rare: true,
+        help: 'Extra passive recharge speed that the stat’s Energy gain scalar multiplies first: 0.5 adds 20% of the base recharge rate at stat 0 (0.5 × 0.4) and 45% at stat 100 (0.5 × 0.9).',
+        description:
+            'Multiplied by EnergyGainScalar at the stat value, then added to the recharge rate ' +
+            '1 / CooldownScalars. Sum every matching bonus.',
+        required: false,
+        allowPvpOnly: true,
+        exclusiveMin: 0,
+    }),
+    integerField('ExtraCharges', {
+        label: 'Extra charges',
+        rare: true,
+        help: 'How many charges this adds to the ability. Bonuses from several items add up.',
+        description:
+            'Charges added to the maximum, which is the length of ChargeBasedScaling, or 1 ' +
+            'without it. Sum every matching rule. While more charges are stored than ' +
+            'ChargeBasedScaling has entries, its last entry applies.',
+        required: false,
+        min: 1,
+    }),
+]);
 
-export const superOverrideRuleSpec = ruleSpec(
-    'SuperOverrideRule',
+export const superOverrideRuleSpec = ruleSpec('SuperOverrideRule', [
     activityNumberField('ActiveRegenOverride', {
         label: 'Active regeneration override',
         help: 'Replaces the Super’s active regeneration scalar. The last matching replacement wins.',
@@ -319,7 +414,19 @@ export const superOverrideRuleSpec = ruleSpec(
         allowPvpOnly: true,
         min: 0,
     }),
-);
+    activityNumberField('EnergyGainMultiplier', {
+        label: 'Energy gain multiplier',
+        rare: true,
+        help: 'Multiplies Super energy from Orbs of Power, perks and mods: 0.9 is 10% less. Energy from damage is not affected, so put any change to that in the active regeneration scalar.',
+        description:
+            'Multiplier on EnergyGainScalar (PVPEnergyGainScalar in PvP) for Super energy from ' +
+            'Orbs of Power, perks, and mods. Multiply all matching values. Do not use it for ' +
+            'energy from damage dealt: ActiveRegenScalar already includes the same change.',
+        required: false,
+        allowPvpOnly: true,
+        exclusiveMin: 0,
+    }),
+]);
 
 function overrideEntity(name: string, rule: EntitySpec): EntitySpec {
     return {
@@ -399,11 +506,11 @@ export const movementRulesSpec: EntitySpec = {
             description: 'Forward walk speed in m/s by hidden Mobility stat (0–100).',
         }),
         curve('TapJumpHeight', {
-            help: 'Estimated initial ground jump apex height in meters from a quick tap at each hidden Mobility stat value (0–100). Update timing can shift the result by about 2–3 cm at 30 FPS.',
+            help: 'Initial ground jump apex height in meters from a quick tap at each hidden Mobility stat value (0–100). It does not depend on frame rate.',
             label: 'Tap jump height (m)',
             domain: [0, 100],
             description:
-                'Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).',
+                'Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).',
         }),
         curve('HoldJumpHeightMin', {
             help: 'Lower bound of the full-hold ground jump apex height range in meters (30 FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
@@ -679,6 +786,138 @@ export const movementSourceSpec: EntitySpec = {
     ],
 };
 
+export const movementWeaponEffectSpec: EntitySpec = {
+    name: 'MovementWeaponEffect',
+    uniqueKey: 'Type',
+    fields: [
+        enumField(
+            'Type',
+            [
+                {
+                    value: 'WalkSpeedPenalty',
+                    description:
+                        'Share of walking speed lost in every direction, standing or crouched, while the weapon is readied and not aiming: speed times (1 - penalty). Sprinting is not included.',
+                },
+                {
+                    value: 'AimingWalkSpeedPenalty',
+                    description:
+                        'Share of walking speed lost in every direction while aiming down sights. Replaces WalkSpeedPenalty; the two never add up. Perks such as Moving Target scale this penalty, not the speed.',
+                },
+                {
+                    value: 'TapJumpHeightMultiplier',
+                    description: 'Multiplies TapJumpHeight while the weapon is readied.',
+                },
+                {
+                    value: 'HoldJumpHeightMinMultiplier',
+                    description: 'Multiplies HoldJumpHeightMin while the weapon is readied.',
+                },
+                {
+                    value: 'HoldJumpHeightMaxMultiplier',
+                    description: 'Multiplies HoldJumpHeightMax while the weapon is readied.',
+                },
+            ],
+            {
+                label: 'Effect type',
+                help: 'What the value is. Penalties are the share of speed lost: 0.25 is 25% slower. The aiming penalty is only shown, never calculated into a speed.',
+                description: 'What Values holds: a walking penalty or a jump height multiplier.',
+            },
+        ),
+        enumField(
+            'DependsOn',
+            [
+                {
+                    value: 'Handling',
+                    description:
+                        'The weapon’s Handling stat (DestinyStatDefinition 943549884), from 0 to 100. Without it, show the two values as a range.',
+                },
+                {
+                    value: 'Mobility',
+                    description: 'The character’s hidden Mobility after adding every bonus.',
+                },
+            ],
+            {
+                label: 'Depends on',
+                help: 'The stat that sets the size of the change. Leave empty if it is always the same.',
+                description:
+                    'The stat Values runs over, in a straight line. Omitted when the value is fixed.',
+                required: false,
+                unsetLabel: 'Nothing (fixed)',
+            },
+        ),
+        numberArrayField('Values', {
+            label: 'Values',
+            help: 'One value if the change is fixed. Otherwise two: at 0 and at 100 of the stat it depends on.',
+            minItems: 1,
+            maxItems: 2,
+            items: { exclusiveMin: 0, precision: 4 },
+            positionLabels: ['at 0', 'at 100'],
+            description:
+                'With DependsOn: the values at 0 and at 100 of that stat, with a straight line between them. Without it: one fixed value.',
+        }),
+    ],
+};
+
+export const movementWeaponSpec: EntitySpec = {
+    name: 'MovementWeapon',
+    aliasesKey: 'AlsoMatches',
+    fields: [
+        hashField('Hash', {
+            help: 'Pick the weapon category, or the weapon or frame that differs from the rest of its category.',
+            refTypeField: 'RefType',
+            min: 1,
+            description:
+                'Manifest hash in the definition table selected by RefType. Use one entry per readied weapon: an item entry (weapon or plug) replaces the entry for its item category.',
+        }),
+        nameField(),
+        enumField(
+            'RefType',
+            [
+                {
+                    value: 'item',
+                    description:
+                        'DestinyInventoryItemDefinition hash (weapon or plug). Comes before itemCategory.',
+                },
+                { value: 'itemCategory', description: 'DestinyItemCategoryDefinition hash.' },
+            ],
+            {
+                label: 'Reference type',
+                help: 'Which Manifest table contains the hash. An item entry is used instead of its category’s entry, so it needs every effect of the weapon.',
+                description: 'Manifest definition table used by Hash.',
+            },
+        ),
+        integerArrayField('AlsoMatches', {
+            help: 'Other item or perk hashes this entry is about, such as the weapon’s intrinsic plug.',
+            label: 'Also matches',
+            itemRef: 'item',
+            minItems: 1,
+            uniqueItems: true,
+            items: { min: 1, max: 4294967295 },
+            required: false,
+            description: 'Other inventory-item or plug hashes that select this same entry.',
+        }),
+        integerArrayField('HeldWeaponCategories', {
+            label: 'Held weapon categories',
+            help: 'For a frame plug that several weapon types share: the weapon categories this entry is about.',
+            description:
+                'DestinyItemCategoryDefinition hashes. When set, the readied weapon must also belong to one of them.',
+            itemRef: 'itemCategory',
+            minItems: 1,
+            uniqueItems: true,
+            items: { min: 1, max: 4294967295 },
+            required: false,
+            onlyWhen: { key: 'RefType', value: 'item', optional: true },
+        }),
+        objectArrayField('Effects', movementWeaponEffectSpec, {
+            help: 'What the weapon changes. Add at most one effect of each type.',
+            label: 'Effects',
+            minItems: 1,
+            description:
+                'Penalties and multipliers from this weapon, with at most one entry for each type.',
+        }),
+        notesField(),
+    ],
+};
+
 export const entityRegistry = {
     Ability: abilitySpec,
     SuperAbility: superAbilitySpec,
@@ -691,4 +930,6 @@ export const entityRegistry = {
     MovementRules: movementRulesSpec,
     MovementEffect: movementEffectSpec,
     MovementSource: movementSourceSpec,
+    MovementWeapon: movementWeaponSpec,
+    MovementWeaponEffect: movementWeaponEffectSpec,
 } as const;

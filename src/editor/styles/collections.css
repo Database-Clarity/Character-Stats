@@ -1163,6 +1163,34 @@ th {
     font-size: var(--text-caption);
     font-weight: 600;
 }
+/* The weapon in hand: what it is, its Handling, and the penalty while aiming with it. */
+.movement-context .movement-weapon {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px;
+    gap: 4px 8px;
+    flex-shrink: 0;
+    padding: 6px 8px 8px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-2);
+    font-size: var(--text-caption);
+}
+.movement-context .movement-weapon > label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+.movement-context .movement-weapon :is(select, input) {
+    width: 100%;
+    min-width: 0;
+}
+.movement-context .movement-weapon-aiming {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+.movement-context .movement-weapon-aiming strong {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
 .movement-context .movement-source-list {
     container-type: inline-size;
 }

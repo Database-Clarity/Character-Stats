@@ -41,32 +41,43 @@ shows one tooltip per character stat (the six armor stats and hidden Mobility) f
 you can edit in place: what a partner app would attach to each stat.
 
 - `src/reference/tooltip.ts` builds each tooltip as a list of lines and has no React or DOM
-  dependency. One model covers PvE and PvP: a loadout has no activity setting and the page has
-  no activity switch. `buildTooltip(loadout, stat, { compare })` also returns `summary`, the
-  stat's `locale/en.json` text with every placeholder filled in by the core `renderTooltip`
-  (the base text through 100, the enhanced text above it, the charge text for abilities whose
-  stored charges recharge at different rates, the duration text for an enhanced timed Super,
-  and for Mobility the overview, the class, and each active source). The header's
-  **Summary text** button shows it under each card.
+  dependency. `lines.ts` has the line types and number formats, and `mobility.ts` the Mobility
+  lines. One model covers PvE and PvP: a loadout has no activity setting and the page has no
+  activity switch. `buildTooltip(loadout, stat)` also returns `summary`, the stat's
+  `locale/en.json` text with every placeholder filled in by the core `renderTooltip` (the base
+  text through 100, the enhanced text above it, the charge text for abilities whose stored
+  charges recharge at different rates, the duration text for an enhanced timed Super, and for
+  Mobility the overview and the class).
 - The model's conventions, which partner apps are meant to copy:
-  - PvE and PvP are shown together. A property that reads the same in both is one row with no
-    badge. One that differs is a `PvE` row followed by a `continued` `PvP` row with the same
-    label: both are lit, and neither is ever muted. A row that exists in one activity only
-    (Bonus Shields, Damage vs Players) carries that activity's badge. Bonus ammo brick chance
-    is not scoped in the data, so it is not scoped here. PvP targets are called Players.
-  - The `Enhanced (101–200)` section and its rows appear only when the stat is above 100, or
-    when the ±10 columns are shown and the +10 column reaches 101 (`showsEnhanced`). In that
-    preview the heading reads `not active yet`. Health always shows Base Shields and shield
-    recharge, which exist at every stat value.
-  - Gold means an enhanced (101–200) value in effect now; `off` means not in effect at this
-    stat value. Each row keeps one precision for its whole field, so values do not change
-    width while a stat is scrubbed. A neighbor equal to the current value renders as a dash.
-  - A modifier line lists its `items`, each with an icon, then its `effects`. Override lines
-    show what they replace (`ability scalar ×2.7 → ×0.9`), and an effect that happens in one
-    activity only is tagged with it. A movement source that needs a second item is a combo of
-    two items (`Peacekeepers + MIDA Mini-Tool`, `MIDA Macro-Tool + MIDA Multi-Tool`).
-  - The equipped ability's name and icon are the card's subtitle; its first row is always
-    `Passive Cooldown`.
+  - A card reads from top to bottom: the stat and the equipped ability, the Clarity credit,
+    the filled-in text, then the values. The text is always shown.
+  - Every row has a PvE and a PvP column. A dash means the row does not apply in that activity
+    (Bonus Shield in PvP). PvP targets are called Players.
+  - A calculated value is a bold row with its breakdown under it: the base value, then
+    everything that changes it, in the order the core applies it. Each step names who
+    contributes (`Fusion Grenade`, `150 Grenade`, `Starfire Protocol`), the data field, and the
+    amount in each activity. An override's step is highlighted, and a value it replaces is
+    crossed out. A step that changes nothing has no line. The tests work every breakdown out
+    and compare it with the core calculators, so a new rule field needs a step here.
+  - Movement speeds have the icons of the items that change them, and their breakdown is in the
+    note behind the name. `Active Movement Sources` lists each source's effects by their data
+    name. A source that needs a second item is a combo of two
+    (`Peacekeepers + MIDA Mini-Tool`, `MIDA Macro-Tool + MIDA Multi-Tool`).
+  - Names are the registry labels in title case without their units (`terms.ts`), so renaming a
+    label in `src/core` renames it here. Every name opens a note on hover, focus, or tap with a
+    plain explanation and the field's path in the data. Movement rules and sources use their
+    `locale/en.json` text and stats their `Overview`. The other explanations are in `terms.ts`:
+    they are written for this page and are not translated.
+  - Ability cooldowns are in seconds, so a breakdown can be checked by hand. Supers and their
+    base cooldowns are in minutes and seconds.
+  - The `Enhanced 101–200` section and its rows appear only when the stat is above 100, or when
+    **Compare ±10** is on and ten points more reach 101 (`showsEnhanced`). In that preview the
+    heading reads `not active yet`. Gold means an enhanced value in effect now.
+  - **Compare ±10** is off by default. It adds a row such as `At 160 Grenade` under each value
+    that differs there. Each row keeps one precision for its whole field, so values do not
+    change width while a stat is scrubbed.
+- No text on the page is smaller than 12px, and secondary text keeps a contrast of at least 6:1
+  (`--dim` in `styles.css`).
 - Lines are as tall as their text. Nothing reserves room for a taller tooltip, a label that
   does not fit wraps, and the page deals the cards into columns (`App.tsx` picks the count
   with the same breakpoints as `styles.css`) so a short card leaves no gap under it.
@@ -206,9 +217,12 @@ objectArrayField('Effects', effectSpec, {
 });
 ```
 
-Both nested helpers take an `EntitySpec`. Fields validate recursively, nested curves expand on export, and nested `Notes` stay editor-only. The editor renders every `objectArray` as a compact row table whose layout comes from the entity spec alone (`rowLayout` in `src/editor/components/rowLayout.ts`): `object` fields whose sub-fields are all `hash` fields with an `itemRef`, plus `enum` and `hash` leaves, form the selector line; `activityValue` fields become matrix columns with one row per activity leaf (primary first, then the `fallbackTo` leaves); numeric arrays get their own line, with a `lengthOf` array directly under its source. No collection or field name is consulted, so a new object array needs no editor wiring. A selector's `itemRef` also decides its choices: `ability` offers the stat's registered abilities, `super` the registered Supers and `subclass` the fixed playable list, matching what validation accepts. Arrays support `minItems`, `maxItems`, and `lengthOf`; an entity's `uniqueKey` controls duplicate checks (Movement effects use `Type`). Nested specs drive both the generated contracts and the editor controls. Use `onlyWhen` for fields required only under a particular enum selection and `aliasesKey` for collections with alternate hashes in the primary identity namespace.
+Both nested helpers take an `EntitySpec`. Fields validate recursively, nested curves expand on export, and nested `Notes` stay editor-only. The editor renders every `objectArray` as a compact row table whose layout comes from the entity spec alone (`rowLayout` in `src/editor/components/rowLayout.ts`): `object` fields whose sub-fields are all `hash` fields with an `itemRef`, plus `enum` and `hash` leaves, form the selector line; `activityValue` fields become matrix columns with one row per activity leaf (primary first, then the `fallbackTo` leaves); numeric arrays get their own line, with a `lengthOf` array directly under its source. No collection or field name is consulted, so a new object array needs no editor wiring. A selector's `itemRef` also decides its choices: `ability` offers the stat's registered abilities, `super` the registered Supers, `override` the stat's other overrides and `subclass` the fixed playable list, matching what validation accepts. Arrays support `minItems`, `maxItems`, and `lengthOf`; an entity's `uniqueKey` controls duplicate checks (Movement effects use `Type`). Nested specs drive both the generated contracts and the editor controls. Use `onlyWhen` for fields required only under a particular enum selection and `aliasesKey` for collections with alternate hashes in the primary identity namespace.
 
-`fallbackTo` is a semantic `FieldSpec` key: "when omitted, consumers use this sibling instead". Like the other editor-facing keys it is not read by `schemaGen`, so adding it leaves `schema.json` and `character-stats.d.ts` unchanged.
+`fallbackTo` is a semantic `FieldSpec` key: "when omitted, consumers use this sibling instead". Like the other editor-facing keys it is not read by `schemaGen`, so adding it leaves `schema.json` and `character-stats.d.ts` unchanged. Two more keys only change how the editor shows a field:
+
+- `rare: true` keeps a seldom used field out of a row table until it has a value or the author turns on **More fields**.
+- `unsetLabel` replaces the usual _Any &lt;label&gt;_ text of an empty optional selector, for selectors where "any" would be wrong. The editor also shows the selector's label in front of it, for example _Without_ · _No exclusion_.
 
 Set `published: false` on a field whose source data must be retained and validated but is not ready for consumers. The editor marks it **Unpublished**; export and schema omit it recursively. This is distinct from `exported: false`, which is for permanent author-only metadata such as `Notes`. Change `published` to `true` (or remove it) when measurements are ready, then regenerate the schema.
 
@@ -224,25 +238,70 @@ The override collection is filtered in source order using each row's `Hash` and
 weapons use the current Exotic item hash as `Hash` and the Exotic item name as `Name`;
 `AlsoMatches` lists older item versions and the intrinsic plug, so apps that match
 equipped items and apps that match socketed plugs both find the row. Each ordered rule
-matches all supplied positive Manifest selectors in `Match` (`Ability`, `Subclass`,
-`Super`). `Match: {}` applies to all. A missing loadout hash cannot satisfy a selector.
-For Super abilities, the ability's hash is the default equipped Super. Validation
-checks ability and Super selectors against their collections and subclass selectors
-against the playable Manifest hashes in `src/core/subclasses.ts`.
+matches all supplied positive Manifest selectors in `Match`:
 
-Resolve activity values for `BaseCooldown` and the matching rule effects. Use the
-last replacement in override and rule order. Then multiply all matching `Scalar`
-values, apply `CooldownScalars` at the truncated stat clamped to 0–100, and round
-to three decimals. Super cooldown and stats without a cooldown curve use a curve
-factor of 1. Chunk energy and active Super regeneration use the last replacement
-for the activity. Active Super regeneration additionally multiplies by
-`EnergyGainScalar` or `PVPEnergyGainScalar` at the same stat index.
-`effectiveCooldown` and `effectiveActiveRegen` can preview explicit override rows
-and accept the same selector context as a final argument.
+- `Ability`, `Subclass` and `Super` name what the loadout uses. A missing loadout hash cannot
+  satisfy a selector. For Super abilities, the ability's hash is the default equipped Super.
+- `Equipped` and `NotEquipped` name another override of the same stat, by its primary `Hash`.
+  They are for pairs whose combined result is not the product of their separate effects, such as
+  Arbor Warden with Bastion. The other override counts through any of its `AlsoMatches` too.
+
+`Match: {}` applies to all. Validation checks ability, Super and override selectors against
+their collections and subclass selectors against the playable Manifest hashes in
+`src/core/subclasses.ts`.
+
+### Passive cooldown
+
+```text
+base     = the last matching CooldownOverride, else BaseCooldown   (activity values)
+rate     = 1 / CooldownScalars[stat]
+           + sum of FlatRegenBonus
+           + sum of ScaledRegenBonus * EnergyGainScalar[stat]
+cooldown = base * (product of Scalar) * (PvP ? PVPCooldownScalar : 1) / rate
+```
+
+`stat` is truncated and clamped to 0–100, and the result is rounded to three decimals. Super
+has no cooldown or bonus terms, so its rate is 1. `PVPCooldownScalar` is the slower passive
+recharge of standard Crucible modes (`1.25` for Grenade, Melee and Class, `1.3333` for Super).
+It is a stat field because it applies to every ability. The Prismatic part of the penalty is a
+`Scalar.pvp` on the three Prismatic subclass overrides, so callers pass the subclass hash in
+`activeOverrides`. Modes with their own recharge rules (Checkmate, Mayhem, Momentum Control) and
+Gambit are listed in the field's description, not modeled.
+
+`calculateCooldown` also returns `effectiveBase`, the base after `CooldownOverride` and `Scalar`
+but before the rate and `PVPCooldownScalar`.
+
+### Charges
+
+`ExtraCharges` adds to the maximum number of charges, which is the length of
+`ChargeBasedScaling`, or 1 without it. Charges from several overrides add up. `chargeScaling`
+returns the recharge rate per stored charge with the extra charges included; they repeat the
+last known rate.
+
+### Energy gains
+
+Chunk energy and `ActiveRegenScalar` use the last replacement for the activity.
+`ActiveRegenScalar` is the Super energy from damage dealt, relative to a Super without the
+roaming bonus. The game applies the Super stat twice to hits:
+
+```text
+chunk energy              = ChunkEnergyScalar * gain
+Orbs, perks, mods (Super) = EnergyGainMultiplier * gain
+energy from damage dealt  = ActiveRegenScalar * gain * gain
+gain                      = EnergyGainScalar[stat]   (Super in PvP: PVPEnergyGainScalar[stat])
+```
+
+`EnergyGainMultiplier` is a rule value, `1` when no active rule has one, and all matching values
+multiply. Prismatic Supers have `0.9` in PvP. Energy from damage never uses it, because
+`ActiveRegenScalar` already includes the same change. `loadoutSuperEnergyGain` calculates it.
+
+Damage taken uses `gain` twice as well, but its roaming bonus (`1.12` in both activities) is not in
+the data. Neither is the `0.4` that most Bosses give in PvE when damaged, which depends on the target. `effectiveCooldown` and `effectiveActiveRegen` can preview explicit override
+rows and accept the same selector context as a final argument.
 
 ## Movement data and calculations
 
-`sources/movement.json` contains one `Rules` object, `Classes`, and `Sources`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (estimated `1.385–2.323 m`, with about `2–3 cm` of uncertainty from update order at 30 FPS), and the full-hold range `HoldJumpHeightMin` (`1.870–2.981 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
+`sources/movement.json` contains one `Rules` object, `Classes`, `Sources`, and `Weapons`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (`1.385–2.323 m`, independent of frame rate), and the full-hold range `HoldJumpHeightMin` (`1.899–3.018 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
 `GroundedMultiplier` affects all grounded movement, including sprint, without changing jump height. `JumpHeightMultiplier` scales initial ground jump apex height (derived from jump velocity modifiers; class jump abilities are unaffected). `SprintBoost` represents the non-stacking sprint speed floor (such as `8.5 m/s` from movement Exotics), applied as `max(BaseSprintSpeed, SprintBoost)` before sprint/forward multipliers. `StrafeAdditive` and `CrouchAdditive` add flat m/s to their respective lanes before multipliers and caps.
 
 `RefType` selects `DestinyInventoryItemDefinition` (`item`), `DestinyItemCategoryDefinition` (`itemCategory`), or
@@ -250,9 +309,9 @@ and accept the same selector context as a final argument.
 `PerkHash` identifies the granted `DestinySandboxPerkDefinition`, and `RequiredPieces` gives
 the minimum number of equipped pieces. Count equipped pieces with the matching Manifest
 `equipableItemSetHash` and pass that count as `equippedPieces` on the active source.
-Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs, weapon-stat-dependent penalties (such as Handling-scaled ADS and hip-fire overweight penalties), and heavy weapon movement penalties are out of scope for this database. A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
+Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs are out of scope for this database. Sources have a fixed size, bonuses and penalties alike, and the speeds are for a character who is not aiming. What the readied weapon does by type, such as the slowdown from Machine Guns, is in [`Weapons`](#what-the-readied-weapon-does). A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
 
-`movementSpeed({ classHash, activity, sources, direction, posture, sprint? }, movement)` takes the movement rules as a validated `MovementSource`: the repository's `sources/movement.json` or an edited copy for previews (core does not import repository data). `activity` is `PVE` or `PVP`. Direction (`Forward`, `Backward`, or `Sideways`) and posture (`Standing` or `Crouched`) are independent. `sprint: true` requires `Forward` and `Standing`. It returns `{ mobility, speed, cappedBy? }` with unrounded m/s, and `cappedBy` names the limiting rule. `movementJumpHeight({ classHash, activity, sources }, movement)` resolves the same Mobility and active sources and returns `{ mobility, tap, holdMin, holdMax }` in meters.
+`movementSpeed({ classHash, activity, sources, direction, posture, sprint? }, movement)` takes the movement rules as a validated `MovementSource`: the repository's `sources/movement.json` or an edited copy for previews (core does not import repository data). `activity` is `PVE` or `PVP`. Direction (`Forward`, `Backward`, or `Sideways`) and posture (`Standing` or `Crouched`) are independent. `sprint: true` requires `Forward` and `Standing`. It returns `{ mobility, speed, cappedBy? }` with unrounded m/s, and `cappedBy` names the limiting rule. `movementJumpHeight({ classHash, activity, sources }, movement)` resolves the same Mobility and active sources and returns `{ mobility, tap, holdMin, holdMax }` in meters. Both take an optional `weapon` for what [`Weapons`](#what-the-readied-weapon-does) records about it.
 
 Callers resolve equipped items and held weapons before passing active movement bonuses.
 A `WhileHeld` source may name the readied weapon it needs: `HeldWeaponCategories` lists
@@ -275,11 +334,41 @@ then add the applicable lane bonuses and floor the result at zero. Apply speed e
 match the direction and optional `Posture`. `LongitudinalMultiplier` applies to forward and
 backward movement, `SidewaysMultiplier` applies to sideways movement, and
 `StrafeMultiplier` effects apply to both backward and sideways. A specified posture limits
-a speed effect to that posture (the repository data has no posture-limited effect today).
+a speed effect to that posture (the slower sideways and backward walk of Sleeper Simulant and One Thousand Voices is `Standing` only).
 Sprint begins at `max(BaseSprintSpeed, SprintBoost)` and receives sprint, forward,
 longitudinal, and grounded multipliers. Apply the lowest applicable speed cap at the end.
 The forward cap applies to every lane, the strafe cap also applies backward and sideways,
 and the crouch cap also applies in all crouched lanes.
+
+### What the readied weapon does
+
+`Weapons` lists what a weapon does to walking and jumping by its type, its frame, or itself.
+
+- Use one entry per readied weapon. An `item` entry (the weapon or one of its plugs, through `Hash`
+  or `AlsoMatches`) replaces the `itemCategory` entry, so it lists every effect of that weapon.
+  When an `item` entry has `HeldWeaponCategories`, the weapon must also belong to one of them: the
+  High-Impact Frame plug is shared by several types, but only Combat Bows differ with it.
+- Each effect has one `Type`, and `Values` with one or two numbers. One number is fixed. Two are the
+  values at `0` and at `100` of the stat in `DependsOn`, with a straight line between them:
+  `Values[0] + (Values[1] - Values[0]) * stat / 100`.
+- `DependsOn` is `Handling` (the weapon's stat, `DestinyStatDefinition` `943549884`) or `Mobility`
+  (the hidden stat after every bonus). Without the weapon's Handling, use the two values as a range.
+- `WalkSpeedPenalty` is the share of walking speed lost in every direction and posture while the
+  weapon is readied: multiply the speed by `1 - penalty` before the caps. It is not confirmed for
+  sprinting, so it is not applied there.
+- `AimingWalkSpeedPenalty` is the same share while aiming, and takes the place of
+  `WalkSpeedPenalty`. Show it as a penalty. Perks such as Moving Target scale the penalty, not the
+  speed, and they are not in the data, so the calculators never turn it into a speed.
+- `TapJumpHeightMultiplier`, `HoldJumpHeightMinMultiplier`, and `HoldJumpHeightMaxMultiplier` multiply
+  the jump heights.
+
+Glaives and Swords have no entry. Pass the weapon as
+`weapon: { hashes, itemCategoryHashes, handling? }` to `movementSpeed` and `movementJumpHeight`.
+Without `handling`, a speed that depends on it comes back as a range: `speed` is the slowest and
+`speedMax` the fastest. `aimingWalkSpeedPenalty(movement, weapon)` returns `{ min, max }`, or
+`undefined` without an entry, and `movementWeapon(movement, weapon)` returns the entry itself.
+
+### Display
 
 Keep core calculation results exact. Speed previews use `formatMovementSpeed` from the browser-safe display helpers in [`src/core/format.ts`](../src/core/format.ts) for fixed two-decimal display (6.39625 becomes **6.40**, 3.825 becomes **3.83**, 7.225 becomes **7.23** where plain `toFixed` would print 7.22). The formatter handles floating-point noise without changing the core result. The editor re-exports it from `src/editor/components/previewData.ts`, and the partner reference imports it with `formatDecimal` directly.
 

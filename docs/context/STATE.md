@@ -1,13 +1,13 @@
 # Current Project State
 
-_Last updated: 2026-12-30_
+_Last updated: 2027-01-01_
 
 ## v2.0.0 launch status
 
 - The editor, the partner reference and all v2 code are live from `master`. **v2 data has not been
   published yet:** `versions/2/` does not exist and `update.json` still reports `1.9`. The first
   **Publish** (`build-data.yml`) will create v2.0.0 and date the pending `CHANGELOGS.md` entry.
-- v2.0.0 launches with documented limits instead of waiting for in-game tests. See
+- v2.0.0 launches with a short list of documented limits. See
   [DECISIONS.md](DECISIONS.md#12-v200-launches-with-documented-limits) and the README's
   **Known limits** section. Keep that section in sync with [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 - The old `database-clarity.github.io/Character-Stats` URLs redirect to
@@ -23,8 +23,19 @@ _Last updated: 2026-12-30_
 - Corrected: Slicewire Grenade, Scatter Grenade's chunk scalar, Arcane Needle, active Super
   regeneration for all Supers, and the Arbor Warden, Hoarfrost, Unbreakable, and Bleak Watcher rules.
 - Added: Chaos Accelerant and Drengr's Lash (Prismatic).
-- What is left needs an in-game test: OQ-5, OQ-6, OQ-10, OQ-14, OQ-16, and OQ-17 in
-  [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+- Second pass (branch `data/game-files-second-pass`), with live game data as the source of truth: settled every question that was waiting
+  for an in-game test. What is left is in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+  - Format: `PVPCooldownScalar`, rules that depend on another override, additive regeneration
+    bonuses, extra charges, and Grapple's boss bonus. The editor, the
+    calculators and the partner reference support them.
+  - Data: Crucible recharge penalties, Eye of Another World, Starfire Protocol, every passive extra
+    charge, Arbor Warden with Bastion, Threaded Spike, Phantom Surge, and the PvP Class overshield.
+  - Third comparison with live game data (2027-01-01): the Super stat counts twice on hits, `ActiveRegenScalar` of
+    roaming Supers is `2.289` / `0.916`, `HoldJumpHeightMin` is `1.899–3.018 m`, and large ammo bricks are PvE only.
+  - `Movement.Weapons` has what the readied weapon does by itself: walk penalties in hand and while aiming (by Handling) and
+    lower jumps (by Mobility). Unknown Handling gives a range, and aiming is only a penalty, never a speed. Sleeper Simulant and One Thousand
+    Voices are back as `WhileHeld` sources. Prismatic Supers' `0.9×` from Orbs and perks in PvP is `EnergyGainMultiplier`.
+  - This replaces the unmerged `data/passive-regen-overrides` branch.
 
 ## Recent merged milestones on `master`
 
@@ -110,8 +121,7 @@ _Last updated: 2026-12-30_
   muted, no gold or untagged rows for the other activity), moves ability names into the card
   header, compacts Health, Class, Weapons, and Mobility, merges the deck's override and
   movement lists into one Modifiers grid, and adds a legend card, a docked phone stat bar, a
-  custom stat slider, and a popover-to-grid spotlight. The Grapple boss-melee figure is still
-  read from locale text: see [OQ-15](OPEN_QUESTIONS.md).
+  custom stat slider, and a popover-to-grid spotlight.
 - Redesign v2 of the reference (PR #41) trades compactness for
   clarity. PvE and PvP values show together (one row when they agree, a badged pair when not)
   and the activity switch is gone. Cards are wider and as tall as their content, with no
@@ -121,10 +131,9 @@ _Last updated: 2026-12-30_
   paired perks resolve from them automatically, shown as two-item combos. A **Summary text**
   toggle shows each stat's locale text filled in for the loadout. This supersedes the Round 2
   rules about muting the other activity and reserving line counts.
-
-## Paused additive regeneration proposal
-
-`data/passive-regen-overrides` at `41e729c` models Eye of Another World, Starfire Protocol,
-and Chaos Accelerant. Its additive formula depends on
-[OQ-1](OPEN_QUESTIONS.md#oq-1-blocking-does-additionalbaseregenrate-scale-with-energygainscalar).
-If verified, port the effects to the new ordered rules and retain the established Exotic identities.
+- Redesign v3 of the reference (PR #48) makes each card explain itself. The locale text opens
+  the card and its toggle is gone. PvE and PvP are two fixed columns instead of badged row
+  pairs. Every calculated value has its breakdown under it, with overrides highlighted in the
+  place where they apply, and `ChunkEnergyScalar` is a named step of Chunk Energy Gain. Names
+  come from the registry labels and open a note with an explanation and the data path. The ±10
+  columns became optional rows. Text is larger and no longer faded.

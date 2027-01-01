@@ -10,6 +10,10 @@ import {
     movementRulesSpec,
     movementEffectSpec,
     movementSourceSpec,
+    movementWeaponEffectSpec,
+    movementWeaponSpec,
+    type MovementWeapon,
+    type MovementWeaponEffect,
     type MovementRules,
     type MovementEffect,
     type MovementSourceEntry,
@@ -100,21 +104,43 @@ const movementSourceKeys = {
     Notes: true,
 } satisfies Record<keyof MovementSourceEntry, true>;
 
-const matchKeys = { Ability: true, Subclass: true, Super: true } satisfies Record<
-    keyof RuleMatch,
-    true
->;
+const movementWeaponKeys = {
+    Hash: true,
+    Name: true,
+    RefType: true,
+    AlsoMatches: true,
+    HeldWeaponCategories: true,
+    Effects: true,
+    Notes: true,
+} satisfies Record<keyof MovementWeapon, true>;
+const movementWeaponEffectKeys = {
+    Type: true,
+    DependsOn: true,
+    Values: true,
+} satisfies Record<keyof MovementWeaponEffect, true>;
+
+const matchKeys = {
+    Ability: true,
+    Subclass: true,
+    Super: true,
+    Equipped: true,
+    NotEquipped: true,
+} satisfies Record<keyof RuleMatch, true>;
 const overrideRuleKeys = {
     Match: true,
     CooldownOverride: true,
     Scalar: true,
     ChunkEnergyOverride: true,
+    FlatRegenBonus: true,
+    ScaledRegenBonus: true,
+    ExtraCharges: true,
 } satisfies Record<keyof OverrideRule, true>;
 const superOverrideRuleKeys = {
     Match: true,
     CooldownOverride: true,
     Scalar: true,
     ActiveRegenOverride: true,
+    EnergyGainMultiplier: true,
 } satisfies Record<keyof SuperOverrideRule, true>;
 describe('explicit entity interfaces', () => {
     it.each([
@@ -133,6 +159,12 @@ describe('explicit entity interfaces', () => {
         { name: 'MovementRules', spec: movementRulesSpec, keys: movementRulesKeys },
         { name: 'MovementEffect', spec: movementEffectSpec, keys: movementEffectKeys },
         { name: 'MovementSource', spec: movementSourceSpec, keys: movementSourceKeys },
+        { name: 'MovementWeapon', spec: movementWeaponSpec, keys: movementWeaponKeys },
+        {
+            name: 'MovementWeaponEffect',
+            spec: movementWeaponEffectSpec,
+            keys: movementWeaponEffectKeys,
+        },
     ])('keeps the $name interface keys in sync with its spec', ({ spec, keys }) => {
         expect(spec.fields.map((field) => field.key).sort()).toEqual(Object.keys(keys).sort());
     });

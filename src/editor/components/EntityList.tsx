@@ -167,6 +167,10 @@ export function EntityList({
             ),
         [superSource, superSpec],
     );
+    const overrides = useMemo(
+        () => collectionItems(source, statSpec.collections, (entity) => entity.role === 'override'),
+        [source, statSpec],
+    );
     const manifestTable = (item: Record<string, unknown>) => entityManifestTable(spec, item);
     const idKey = identityKey(spec),
         draftKey = `${file}:${collection}`,
@@ -661,6 +665,7 @@ export function EntityList({
                     saved={selected === 'draft' ? (editorValue ?? {}) : (original ?? {})}
                     abilities={abilities}
                     supers={supers}
+                    overrides={overrides}
                     hash={hash}
                     manifestName={manifest?.name}
                     manifestTable={editorValue ? manifestTable(editorValue) : undefined}

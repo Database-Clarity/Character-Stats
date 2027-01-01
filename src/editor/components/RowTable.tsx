@@ -15,7 +15,7 @@ import { NumberInput } from './NumberInput';
 import { Segmented } from './Segmented';
 import { SelectorCombobox } from './SelectorCombobox';
 import { selectorOptions } from './selectorOptions';
-import { readPath, rowLayout, type SelectorCell } from './rowLayout';
+import { hasRareFields, readPath, rowLayout, visibleLayout, type SelectorCell } from './rowLayout';
 import { draftMessage, isRequiredLeaf, leafState, numericInputMode } from './valueState';
 import { numberStep } from './numberStep';
 import { sentenceCase, singular } from './textFormat';
@@ -63,6 +63,7 @@ export function RowTable({
     fieldPath,
     abilities,
     supers,
+    overrides,
     onChange,
 }: {
     spec: FieldSpec;
@@ -72,10 +73,19 @@ export function RowTable({
     fieldPath: string;
     abilities: readonly Record<string, unknown>[];
     supers: readonly Record<string, unknown>[];
+    overrides: readonly Record<string, unknown>[];
     onChange(value: unknown): void;
 }) {
     const entity = spec.entity!;
     const layout = useMemo(() => rowLayout(entity), [entity]);
+    const [showRare, setShowRare] = useState(false);
+    // Rare fields that have had a value stay, so clearing one to retype it never removes the input.
+    const usedRare = useRef(new Set<string>());
+    // A rule names another override of the stat, never the one it belongs to.
+    const others = useMemo(
+        () => overrides.filter((entry) => entry.Hash !== siblings.Hash),
+        [overrides, siblings.Hash],
+    );
     const rows: unknown[] = Array.isArray(value) ? value : [];
     const savedRows: unknown[] = Array.isArray(saved) ? saved : [];
     const label = spec.label ?? spec.key;
@@ -150,27 +160,30 @@ export function RowTable({
      */
     function selectorChars(cell: SelectorCell, stored: unknown): number {
         if (stored === undefined) return 0;
-        const option = selectorOptions(cell.field, abilities, supers)?.find(
+        const option = selectorOptions(cell.field, abilities, supers, others)?.find(
             (entry) => entry.hash === stored,
         );
         return option
             ? option.name.length + (option.note ? option.note.length + 1 : 0)
-            : String(stored).length;
+            : cell.field.kind === 'enum'
+              ? sentenceCase(String(stored)).length
+              : String(stored).length;
     }
     /** "Towering Barricade - Arc · Any subclass": the selectors of a saved row, for Revert labels. */
     function rowSummary(saved: Record<string, unknown>): string {
         const parts = layout.selectors.flatMap(({ field, path }) => {
             const stored = readPath(saved, path);
             if (stored === undefined) return [];
-            const option = selectorOptions(field, abilities, supers)?.find(
+            const option = selectorOptions(field, abilities, supers, others)?.find(
                 (entry) => entry.hash === stored,
             );
+            const name = option
+                ? `${option.name}${option.note ? ` ${option.note}` : ''}`
+                : typeof stored === 'number'
+                  ? `#${stored}`
+                  : sentenceCase(String(stored));
             return [
-                option
-                    ? `${option.name}${option.note ? ` ${option.note}` : ''}`
-                    : typeof stored === 'number'
-                      ? `#${stored}`
-                      : sentenceCase(String(stored)),
+                field.unsetLabel ? `${(field.label ?? field.key).toLowerCase()} ${name}` : name,
             ];
         });
         const first = layout.selectors[0]?.field;
@@ -233,19 +246,33 @@ export function RowTable({
         focusRow(Math.min(undo.index, next.length - 1), '.rt-index');
         setUndo(null);
     }
-    // Column help sits on the first row that renders a matrix, so a malformed first row (shown
-    // as a repair card) never takes the help buttons with it.
-    const helpRow = rows.findIndex(isRecord);
+    // Each column's help sits on the first row that shows it, so a malformed first row (a repair
+    // card) or a row without a rare column never takes the help button with it.
+    const parts = rows.map((row, index) => {
+        if (!isRecord(row)) return undefined;
+        const part = visibleLayout(
+            layout,
+            row,
+            (path) => showRare || usedRare.current.has(`${keys[index]}:${path}`),
+        );
+        for (const { path, field } of [
+            ...part.selectors,
+            ...part.lines,
+            ...(part.matrix?.columns ?? []).map((column) => ({ path: column.key, field: column })),
+        ])
+            if (field.rare && readPath(row, path) !== undefined)
+                usedRare.current.add(`${keys[index]}:${path}`);
+        return part;
+    });
+    const helpRow = (column: FieldSpec) =>
+        parts.findIndex((part) => part?.matrix?.columns.includes(column));
 
     return (
         <div
             className={`row-table${matrix ? ' has-matrix' : ''}`}
             ref={root}
             data-field={fieldPath}
-            style={cellStyle({
-                'rt-cols': matrix?.columns.length ?? 0,
-                'rt-label-ch': leafLabelChars,
-            })}
+            style={cellStyle({ 'rt-label-ch': leafLabelChars })}
             onFocus={(event) => {
                 const cell = (event.target as Element).closest<HTMLElement>('[data-cell]');
                 setFocusedCell(cell?.dataset.cell);
@@ -278,6 +305,17 @@ export function RowTable({
                 >
                     + {rowName}
                 </button>
+                {hasRareFields(layout) && (
+                    <button
+                        type="button"
+                        className="rt-more"
+                        aria-pressed={showRare}
+                        title={`Show the seldom used fields on every ${lowerRow}. Fields with a value always show.`}
+                        onClick={() => setShowRare((current) => !current)}
+                    >
+                        More fields
+                    </button>
+                )}
                 <div className={`rt-status ${status.tone}`} role="status">
                     <StatusText className="rt-status-text" text={status.text} tone={status.tone} />
                     <button
@@ -291,7 +329,7 @@ export function RowTable({
                     </button>
                 </div>
             </div>
-            <ol className="rt-rows" data-cols={matrix?.columns.length ?? 0}>
+            <ol className="rt-rows">
                 {rows.map((row, index) => {
                     const rowKey = keys[index]!;
                     if (!isRecord(row))
@@ -321,10 +359,8 @@ export function RowTable({
                     const changed = (path: string) =>
                         !!original && !equal(readPath(row, path), readPath(original, path));
                     const rowPath = `${fieldPath}.${index}`;
-                    const selectors = layout.selectors.filter(
-                        ({ field }) =>
-                            !field.onlyWhen || row[field.onlyWhen.key] === field.onlyWhen.value,
-                    );
+                    const { selectors, matrix, lines } = parts[index]!;
+                    const columnCount = matrix?.columns.length ?? 0;
                     // Selectors flattened from a match object read as a condition ("When …").
                     const conditional = selectors.some((cell) => cell.parent !== undefined);
                     return (
@@ -332,6 +368,8 @@ export function RowTable({
                             className="rt-row"
                             key={rowKey}
                             data-row-index={index}
+                            data-cols={columnCount}
+                            style={cellStyle({ 'rt-cols': columnCount })}
                             data-field={rowPath}
                             data-invalid={
                                 rowIssues.some((issue) => issue.severity === 'error') || undefined
@@ -402,7 +440,7 @@ export function RowTable({
                                 <div className="rt-selectors">
                                     {selectors.map((cell, position) => (
                                         <div
-                                            className="rt-selector"
+                                            className={`rt-selector${cell.field.unsetLabel ? ' rt-selector-named' : ''}`}
                                             key={cell.path}
                                             style={cellStyle({
                                                 'sel-ch': selectorChars(
@@ -414,6 +452,14 @@ export function RowTable({
                                             data-field={`${rowPath}.${cell.path}`}
                                             data-modified={changed(cell.path) || undefined}
                                         >
+                                            {cell.field.unsetLabel && (
+                                                <span
+                                                    className="rt-selector-name"
+                                                    aria-hidden="true"
+                                                >
+                                                    {cell.field.label ?? cell.field.key}
+                                                </span>
+                                            )}
                                             <SelectorCellControl
                                                 cell={cell}
                                                 first={position === 0}
@@ -422,6 +468,7 @@ export function RowTable({
                                                 invalid={cellIssue(cell.path)}
                                                 abilities={abilities}
                                                 supers={supers}
+                                                overrides={others}
                                                 onDraftChange={(message) =>
                                                     reportDraft(`${rowKey}:${cell.path}`, message)
                                                 }
@@ -475,7 +522,7 @@ export function RowTable({
                                                 <span className="rt-col-name" aria-hidden="true">
                                                     {column.label ?? column.key}
                                                 </span>
-                                                {index === helpRow && (
+                                                {index === helpRow(column) && (
                                                     <FieldHelp
                                                         label={column.label ?? column.key}
                                                         text={fieldHelpText(column)}
@@ -589,30 +636,25 @@ export function RowTable({
                                     })}
                                 </div>
                             )}
-                            {layout.lines
-                                .filter(
-                                    ({ field }) =>
-                                        !field.onlyWhen ||
-                                        row[field.onlyWhen.key] === field.onlyWhen.value,
-                                )
-                                .map(({ field, path }) => (
-                                    <RowLine
-                                        key={path}
-                                        cellKey={`${rowKey}:${path}`}
-                                        onDraftChange={reportDraft}
-                                        field={field}
-                                        fields={entity.fields}
-                                        row={row}
-                                        original={original}
-                                        rowPath={rowPath}
-                                        rowLabel={`${rowName} ${index + 1}`}
-                                        invalid={cellIssue(path)}
-                                        modified={changed(path)}
-                                        abilities={abilities}
-                                        supers={supers}
-                                        onChange={(next) => replaceRow(index, next)}
-                                    />
-                                ))}
+                            {lines.map(({ field, path }) => (
+                                <RowLine
+                                    key={path}
+                                    cellKey={`${rowKey}:${path}`}
+                                    onDraftChange={reportDraft}
+                                    field={field}
+                                    fields={entity.fields}
+                                    row={row}
+                                    original={original}
+                                    rowPath={rowPath}
+                                    rowLabel={`${rowName} ${index + 1}`}
+                                    invalid={cellIssue(path)}
+                                    modified={changed(path)}
+                                    abilities={abilities}
+                                    supers={supers}
+                                    overrides={others}
+                                    onChange={(next) => replaceRow(index, next)}
+                                />
+                            ))}
                         </li>
                     );
                 })}
@@ -634,6 +676,7 @@ function SelectorCellControl({
     invalid,
     abilities,
     supers,
+    overrides,
     onDraftChange,
     onChange,
 }: {
@@ -644,12 +687,13 @@ function SelectorCellControl({
     invalid: boolean;
     abilities: readonly Record<string, unknown>[];
     supers: readonly Record<string, unknown>[];
+    overrides: readonly Record<string, unknown>[];
     onDraftChange(message: string | undefined): void;
     onChange(next: unknown): void;
 }) {
     const { field } = cell;
     const label = field.label ?? field.key;
-    const options = selectorOptions(field, abilities, supers);
+    const options = selectorOptions(field, abilities, supers, overrides);
     if (field.kind === 'hash' && options)
         return (
             <SelectorCombobox
@@ -657,6 +701,7 @@ function SelectorCellControl({
                 value={value}
                 options={options}
                 itemRef={field.itemRef}
+                unsetLabel={field.unsetLabel}
                 invalid={invalid}
                 inputRef={(input) => {
                     input?.classList.toggle('rt-first', first);
@@ -667,8 +712,9 @@ function SelectorCellControl({
         );
     if (field.kind === 'enum') {
         const values = field.values ?? [];
+        const unset = field.unsetLabel ?? `Any ${label.toLowerCase()}`;
         const choices = [
-            ...(field.required ? [] : [{ value: '', label: `Any ${label.toLowerCase()}` }]),
+            ...(field.required ? [] : [{ value: '', label: unset }]),
             ...values.map((entry) => ({ value: entry.value, label: sentenceCase(entry.value) })),
         ];
         if (choices.length <= 4)
@@ -693,7 +739,7 @@ function SelectorCellControl({
             >
                 {(!field.required || !values.some((entry) => entry.value === value)) && (
                     <option value={String(value ?? '')}>
-                        {value === undefined ? `Any ${label.toLowerCase()}` : String(value)}
+                        {value === undefined ? unset : String(value)}
                     </option>
                 )}
                 {values.map((entry) => (
@@ -734,6 +780,7 @@ function RowLine({
     modified,
     abilities,
     supers,
+    overrides,
     onChange,
 }: {
     cellKey: string;
@@ -748,6 +795,7 @@ function RowLine({
     modified: boolean;
     abilities: readonly Record<string, unknown>[];
     supers: readonly Record<string, unknown>[];
+    overrides: readonly Record<string, unknown>[];
     onChange(next: Record<string, unknown>): void;
 }): ReactNode {
     const label = field.label ?? field.key;
@@ -812,6 +860,7 @@ function RowLine({
                 fieldPath={`${rowPath}.${field.key}`}
                 abilities={abilities}
                 supers={supers}
+                overrides={overrides}
                 onChange={(next) => onChange(updateNestedField(row, field.key, next))}
             />
         </div>

@@ -12,30 +12,30 @@
     "Grenade": {
         "Overview": "Grenade governs your Grenade Ability's passive cooldown and how much Grenade Energy you gain from eligible external sources.\n\nIncreases Grenade Damage when enhanced.\n\nWarlock grenades inherently recharge 10% faster and deal 5%|2.5% more damage in PvE|PvP.",
         "BaseStatTooltip": "Your Grenade Ability has a {{Cooldown}}{{Time}} passive cooldown, and eligible external sources of Grenade Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.",
-        "EnhancedStatTooltip": "Your Grenade Ability has a {{Cooldown}}{{Time}} passive cooldown, and eligible external sources of Grenade Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.\n\n{{Enhancement}} Your Grenade Ability deals {{PVEGrenadeDamageIncrease}}{{Percent}} increased damage in PvE and {{PVPGrenadeDamageIncrease}}{{Percent}} increased damage in PvP.\n\nAgainst bosses, the Grenade stat bonus to Grapple melee caps at +32.5% at 200 Grenade and adds to the Melee stat bonus."
+        "EnhancedStatTooltip": "Your Grenade Ability has a {{Cooldown}}{{Time}} passive cooldown, and eligible external sources of Grenade Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.\n\n{{Enhancement}} Your Grenade Ability deals {{PVEGrenadeDamageIncrease}}{{Percent}} increased damage in PvE and {{PVPGrenadeDamageIncrease}}{{Percent}} increased damage in PvP.\n\nGrapple melee gets the same increase on top of your Melee stat bonus, but {{PVEGrappleMeleeBossDamageIncrease}}{{Percent}} against bosses."
     },
     "Super": {
-        "Overview": "Super governs how much Super energy you gain from Orbs of Power, Perks, or other sources.\n\nEnhanced Super stat increases Super damage in PvE and PvP. Well of Radiance and Ward of Dawn have an enhanced duration benefit; whether that replaces or adds to any Super damage change is unconfirmed.",
-        "BaseStatTooltip": "Your Super Ability's passive cooldown does not depend on the Super stat. External sources of Super Energy (Orbs of Power, exchanging damage, perks, etc.) function at {{EnergyGainScalar|ScalarPercent}} effectiveness in PvE and {{PVPEnergyGainScalar|ScalarPercent}} effectiveness in PvP.",
-        "EnhancedStatTooltip": "Your Super Ability's passive cooldown does not depend on the Super stat. External sources of Super Energy (Orbs of Power, exchanging damage, perks, etc.) function at {{EnergyGainScalar|ScalarPercent}} effectiveness in PvE and {{PVPEnergyGainScalar|ScalarPercent}} effectiveness in PvP.\n\n{{Enhancement}} Your Super Ability deals {{SuperDamageIncrease}}{{Percent}} increased damage in PvE and {{PVPSuperDamageIncrease}}{{Percent}} increased damage in PvP. For Well of Radiance and Ward of Dawn, the enhanced benefit is increased duration (shown in their ability details); whether this replaces or adds to the Super damage increase is unconfirmed.",
+        "Overview": "Super governs how much Super energy you gain from Orbs of Power, Perks, or other sources.\n\nEnhanced Super stat increases Super damage in PvE and PvP. It also makes Well of Radiance and Ward of Dawn last longer.",
+        "BaseStatTooltip": "Your Super Ability's passive cooldown does not depend on the Super stat. External sources of Super Energy (Orbs of Power, perks, etc.) function at {{EnergyGainScalar|ScalarPercent}} effectiveness in PvE and {{PVPEnergyGainScalar|ScalarPercent}} effectiveness in PvP. This effectiveness applies twice to Super Energy from dealing and taking damage.",
+        "EnhancedStatTooltip": "Your Super Ability's passive cooldown does not depend on the Super stat. External sources of Super Energy (Orbs of Power, perks, etc.) function at {{EnergyGainScalar|ScalarPercent}} effectiveness in PvE and {{PVPEnergyGainScalar|ScalarPercent}} effectiveness in PvP. This effectiveness applies twice to Super Energy from dealing and taking damage.\n\n{{Enhancement}} Your Super Ability deals {{SuperDamageIncrease}}{{Percent}} increased damage in PvE and {{PVPSuperDamageIncrease}}{{Percent}} increased damage in PvP. Well of Radiance and Ward of Dawn also last longer (shown in their ability details).",
         "SuperAbilities": {
             "2274196887": {
-                "EnhancedDurationTooltip": "Enhanced Super stat increases {{AbilityName}}'s duration by {{SuperDurationIncrease}}{{Percent}}, from {{BaseDuration}}{{Time}} to {{SuperDuration}}{{Time}}. Whether this duration benefit replaces or adds to the Super Damage increase is unconfirmed."
+                "EnhancedDurationTooltip": "Enhanced Super stat increases {{AbilityName}}'s duration by {{SuperDurationIncrease}}{{Percent}}, from {{BaseDuration}}{{Time}} to {{SuperDuration}}{{Time}}. This is in addition to the Super damage increase."
             },
             "4260353953": {
-                "EnhancedDurationTooltip": "Enhanced Super stat increases {{AbilityName}}'s duration by {{SuperDurationIncrease}}{{Percent}}, from {{BaseDuration}}{{Time}} to {{SuperDuration}}{{Time}}. Whether this duration benefit replaces or adds to the Super Damage increase is unconfirmed."
+                "EnhancedDurationTooltip": "Enhanced Super stat increases {{AbilityName}}'s duration by {{SuperDurationIncrease}}{{Percent}}, from {{BaseDuration}}{{Time}} to {{SuperDuration}}{{Time}}. This is in addition to the Super damage increase."
             }
         }
     },
     "Class": {
         "Overview": "Class governs your Class Ability's passive cooldown and how much Class Ability Energy you gain from eligible external sources.\n\nWhen enhanced, casting your Class Ability grants you an Overshield and eligible Class ability damage increases.",
         "BaseStatTooltip": "Your Class Ability has a {{Cooldown}}{{Time}} passive cooldown and eligible external sources of Class Ability Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.",
-        "EnhancedStatTooltip": "Your Class Ability has a {{Cooldown}}{{Time}} passive cooldown and eligible external sources of Class Ability Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.\n\n{{Enhancement}} Casting your Class Ability grants {{PVEOvershieldHP}}{{HP}} raw Overshield HP in PvE ({{PVEOvershieldDamageResistance}}{{Percent}} damage resistance against combatants) and {{PVPOvershieldHP}}{{HP}} raw Overshield HP in PvP ({{PVPOvershieldDamageResistance}}{{Percent}} damage resistance against Players). Your eligible Class ability damage increases by {{PVEClassAbilityDamageIncrease}}{{Percent}} in PvE and {{PVPClassAbilityDamageIncrease}}{{Percent}} in PvP."
+        "EnhancedStatTooltip": "Your Class Ability has a {{Cooldown}}{{Time}} passive cooldown and eligible external sources of Class Ability Energy function at {{EnergyGainScalar|ScalarPercent}} effectiveness.\n\n{{Enhancement}} Casting your Class Ability grants {{PVEOvershieldHP}}{{HP}} raw Overshield HP in PvE ({{PVEOvershieldDamageResistance}}{{Percent}} damage resistance against combatants) and {{PVPOvershieldHP}}{{HP}} raw Overshield HP in PvP. The hit that breaks the Overshield is reduced by up to twice its remaining HP. Your eligible Class ability damage increases by {{PVEClassAbilityDamageIncrease}}{{Percent}} in PvE and {{PVPClassAbilityDamageIncrease}}{{Percent}} in PvP."
     },
     "Weapons": {
-        "Overview": "Weapons grants you passive Reload Speed and Handling bonuses and increases your weapons' damage against Minor and Elite combatants.\n\nWhen enhanced, it increases your weapons' damage against Minibosses, Champions, Bosses, and Players. It also grants you a chance for ammo bricks to contain more ammo.",
+        "Overview": "Weapons grants you passive Reload Speed and Handling bonuses and increases your weapons' damage against Minor and Elite combatants.\n\nWhen enhanced, it increases your weapons' damage against Minibosses, Champions, Bosses, and Players. It also grants you a chance for ammo bricks to contain more ammo in PvE activities, except Gambit.",
         "BaseStatTooltip": "Your weapons' Reload and Handling animation durations are reduced by {{ReloadSpeed}}{{Percent}} and {{Handling}}{{Percent}}, respectively.\n\nYour weapons deal {{NonBossDamageIncrease}}{{Percent}} increased damage against Minor and Elite combatants.",
-        "EnhancedStatTooltip": "Your weapons' Reload and Handling animation durations are reduced by {{ReloadSpeed}}{{Percent}} and {{Handling}}{{Percent}}, respectively.\n\nYour weapons deal {{NonBossDamageIncrease}}{{Percent}} increased damage against Minor and Elite combatants.\n\n{{Enhancement}} Primary and Special weapons deal {{SpecialDamageIncrease}}{{Percent}} increased damage and Power weapons deal {{PowerDamageIncrease}}{{Percent}} increased damage against Minibosses, Champions, and Bosses. All weapons deal {{PVPDamageIncrease}}{{Percent}} increased damage against Players.\n\nYou have a {{LargeAmmoBrickChance}}{{Percent}} chance for ammo bricks to contain more ammo."
+        "EnhancedStatTooltip": "Your weapons' Reload and Handling animation durations are reduced by {{ReloadSpeed}}{{Percent}} and {{Handling}}{{Percent}}, respectively.\n\nYour weapons deal {{NonBossDamageIncrease}}{{Percent}} increased damage against Minor and Elite combatants.\n\n{{Enhancement}} Primary and Special weapons deal {{SpecialDamageIncrease}}{{Percent}} increased damage and Power weapons deal {{PowerDamageIncrease}}{{Percent}} increased damage against Minibosses, Champions, and Bosses. All weapons deal {{PVPDamageIncrease}}{{Percent}} increased damage against Players.\n\nYou have a {{LargeAmmoBrickChance}}{{Percent}} chance for ammo bricks to contain more ammo in PvE activities, except Gambit."
     },
     "ChargeBasedScaling": "With {{ChargeCount|ChargeList}} stored charges, {{AbilityName}} recharges {{ChargeBasedScaling|ChargeList}} faster than at 0 stored charges.",
     "Movement": {
@@ -44,8 +44,10 @@
         "StrafeSpeed": "Backward and sideways movement each use 0.85 times your base walk speed and share the 6 m/s cap. Some bonuses or penalties affect only one direction or posture.",
         "CrouchSpeed": "Crouching uses 0.55 times the base speed for your direction, with a cap of 4 m/s. Standing-only penalties do not apply while crouched.",
         "SprintSpeed": "Base sprint speed is 8 m/s for Titans and Warlocks, and 8.6 m/s for Hunters. Non-stacking sprint boosts (such as movement Exotics) raise base sprint speed to at least 8.5 m/s before multipliers. Lightweight weapons provide a 1.0625 longitudinal multiplier that stacks up to the 9 m/s cap.",
-        "TapJumpHeight": "A quick tap is estimated to reach 1.39 m at 0 Mobility and 2.32 m at 100 Mobility on the initial ground jump.",
-        "HoldJumpHeight": "Initial ground jump apex height when holding jump spans a range from 1.87–2.07 m at 0 Mobility up to 2.98–3.23 m at 100 Mobility. Where you land within this range depends on your frame rate (30 FPS at the lower end up to uncapped/high FPS at the upper end). Applies only to the initial ground jump, not class jump abilities.",
+        "WalkSpeedPenalty": "Machine Guns and Rocket Launchers make you walk 20% slower at 0 Handling and 10% slower at 100 while held.",
+        "AimingWalkSpeedPenalty": "Aiming down sights makes you walk about 25% slower with most weapons and about 15% slower with Sidearms. On many weapons, more Handling makes this penalty smaller. Perks such as Moving Target reduce it further.",
+        "TapJumpHeight": "A quick tap reaches 1.39 m at 0 Mobility and 2.32 m at 100 Mobility on the initial ground jump.",
+        "HoldJumpHeight": "Initial ground jump apex height when holding jump spans a range from 1.90–2.07 m at 0 Mobility up to 3.02–3.23 m at 100 Mobility. Where you land within this range depends on your frame rate (30 FPS at the lower end up to uncapped/high FPS at the upper end). Applies only to the initial ground jump, not class jump abilities.",
         "Classes": {
             "671679327": {
                 "Description": "Hunters have a 40|70 baseline Mobility stat in PvP|PvE and an 8.6 m/s base sprint speed."
@@ -79,6 +81,9 @@
             "1888623310": {
                 "Description": "While MIDA Multi-Tool is equipped, MIDA Synergy shotguns grant +20 Mobility and an 11.02% forward movement speed multiplier while held."
             },
+            "2069224589": {
+                "Description": "One Thousand Voices makes you walk 16.67% slower sideways and backward while held, unless you are crouched. It also lowers your jumps by about 19% to 22%."
+            },
             "2213377102": {
                 "Description": "MIDA Synergy grants Lightweight movement bonuses (+20 Mobility and a 6.25% forward multiplier) on Submachine Guns, increasing the forward multiplier to 11.02% when MIDA Multi-Tool is equipped."
             },
@@ -91,8 +96,14 @@
             "2405271939": {
                 "Description": "Lucky Pants grants the non-stacking 8.5 m/s sprint boost while a Hand Cannon is readied."
             },
+            "2618364783": {
+                "Description": "Sublime Transit grants +15 Mobility and the non-stacking 8.5 m/s sprint boost with at least four Per Audacia armor pieces equipped."
+            },
             "3337759189": {
                 "Description": "Transversive Steps grants the non-stacking 8.5 m/s sprint boost and maximizes crouched movement speed at the 4 m/s crouch cap."
+            },
+            "4036115577": {
+                "Description": "Sleeper Simulant makes you walk 16.67% slower sideways and backward while held, unless you are crouched. It also lowers your jumps by about 20% to 23%."
             }
         }
     }

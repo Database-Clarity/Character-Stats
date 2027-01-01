@@ -71,6 +71,7 @@
                 }
             ]
         },
+        "PVPCooldownScalar": 1.25,
         "EnergyGainScalar": {
             "Domain": [
                 0,
@@ -135,6 +136,27 @@
                         [
                             200,
                             20
+                        ]
+                    ]
+                }
+            ]
+        },
+        "PVEGrappleMeleeBossDamageIncrease": {
+            "Domain": [
+                100,
+                200
+            ],
+            "Segments": [
+                {
+                    "Type": "Linear",
+                    "Points": [
+                        [
+                            100,
+                            0
+                        ],
+                        [
+                            200,
+                            32.5
                         ]
                     ]
                 }
@@ -614,6 +636,22 @@
     ],
     "Overrides": [
         {
+            "Hash": 2999866952,
+            "Name": "Armamentarium",
+            "AlsoMatches": [
+                2829609851,
+                3874247549,
+                883550427
+            ],
+            "Rules": [
+                {
+                    "Match": {},
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra charge for every Titan grenade. Adds to other extra charges, such as Touch of Thunder. Confirmed from live game data and the Bungie Manifest description."
+        },
+        {
             "Hash": 790664813,
             "Name": "Bleak Watcher - Prismatic Aspect",
             "Rules": [
@@ -663,12 +701,16 @@
                     }
                 }
             ],
-            "Notes": "Coldsnap and Duskfield use Glacier Grenade's base cooldown (175.7s), and all three use its chunk scalar (0.625x). In live game data Shatter Grenade only receives the chunk scalar and keeps its 105.4s cooldown. Destiny Data Compendium applies Glacier's cooldown to every Stasis grenade, so Shatter needs an in-game timing."
+            "Notes": "Coldsnap and Duskfield use Glacier Grenade's base cooldown (175.7s), and all three use its chunk scalar (0.625x). Shatter Grenade only receives the chunk scalar and keeps its 105.4s cooldown. Confirmed from live game data. Destiny Data Compendium lists 175.7s for every Stasis grenade."
         },
         {
             "Hash": 2321824285,
             "Name": "Chaos Accelerant - Void Aspect",
             "Rules": [
+                {
+                    "Match": {},
+                    "ExtraCharges": 1
+                },
                 {
                     "Match": {
                         "Ability": 1547656727
@@ -702,7 +744,167 @@
                     }
                 }
             ],
-            "Notes": "The grenades that use Handheld Supernova recharge 1.154x as fast (1 / 1.1538461538 = 0.8666666667). Confirmed from live game data and Destiny Data Compendium."
+            "Notes": "One extra charge for every Void grenade since Update 9.1.5. The grenades that use Handheld Supernova also recharge 1.154x as fast (1 / 1.1538461538 = 0.8666666667). Confirmed from live game data and Destiny Data Compendium."
+        },
+        {
+            "Hash": 925466717,
+            "Name": "Eye of Another World",
+            "AlsoMatches": [
+                2523259392,
+                3381022970,
+                3927963100
+            ],
+            "Rules": [
+                {
+                    "Match": {},
+                    "ScaledRegenBonus": {
+                        "pve": 0.5
+                    }
+                }
+            ],
+            "Notes": "+0.5 to the Grenade recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The bonus and its scaling are confirmed from live game data, and match Bungie's 9.0.0.1 notes and the community cooldown sheet."
+        },
+        {
+            "Hash": 3982932616,
+            "Name": "Nothing Manacles",
+            "AlsoMatches": [
+                300502917,
+                395373724
+            ],
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 1514173218
+                    },
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra Scatter Grenade charge. Confirmed from live game data and the Bungie Manifest description."
+        },
+        {
+            "Hash": 2555349547,
+            "Name": "Osmiomancy Gloves",
+            "AlsoMatches": [
+                3259193988,
+                921817150
+            ],
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 1399219
+                    },
+                    "ExtraCharges": 1
+                },
+                {
+                    "Match": {
+                        "Ability": 4265391440
+                    },
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra Coldsnap Grenade charge. Confirmed from live game data and the Bungie Manifest description."
+        },
+        {
+            "Hash": 4282591831,
+            "Name": "Prismatic Hunter - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.25
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Grenade recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+        },
+        {
+            "Hash": 1616346845,
+            "Name": "Prismatic Titan - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.25
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Grenade recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+        },
+        {
+            "Hash": 3893112950,
+            "Name": "Prismatic Warlock - Subclass",
+            "Rules": [
+                {
+                    "Match": {},
+                    "Scalar": {
+                        "pvp": 1.25
+                    }
+                }
+            ],
+            "Notes": "Standard Crucible modes slow Grenade recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+        },
+        {
+            "Hash": 1611241895,
+            "Name": "Shinobu's Vow",
+            "AlsoMatches": [
+                1786557270,
+                1053737370,
+                3907299874
+            ],
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 146194908
+                    },
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra Skip Grenade charge. Confirmed from live game data and the Bungie Manifest description."
+        },
+        {
+            "Hash": 3573490500,
+            "Name": "Spirit of the Armamentarium - Exotic Class Item Perk",
+            "Rules": [
+                {
+                    "Match": {},
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra charge for every Prismatic Titan grenade. Confirmed from live game data and the Bungie Manifest description."
+        },
+        {
+            "Hash": 599049453,
+            "Name": "Starfire Protocol",
+            "AlsoMatches": [
+                2782999717,
+                2082483156,
+                926349161
+            ],
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 1013086087
+                    },
+                    "FlatRegenBonus": {
+                        "pve": 0.2
+                    },
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra Fusion Grenade charge and a flat +0.2 to the Grenade recharge rate (20% faster at stat 0, about 7% at stat 100). The bonus is not scaled by EnergyGainScalar in live game data, which matches community timings. The community cooldown sheet lists it as scaled (8% to 18%)."
+        },
+        {
+            "Hash": 1656549672,
+            "Name": "Touch of Thunder - Arc Aspect",
+            "Rules": [
+                {
+                    "Match": {
+                        "Ability": 2994412667
+                    },
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra Lightning Grenade charge. Confirmed from live game data and the Bungie Manifest description."
         },
         {
             "Hash": 1262901521,
@@ -760,6 +962,17 @@
                     }
                 }
             ]
+        },
+        {
+            "Hash": 4249729127,
+            "Name": "Widow's Silk - Strand Aspect",
+            "Rules": [
+                {
+                    "Match": {},
+                    "ExtraCharges": 1
+                }
+            ],
+            "Notes": "One extra charge for every Strand grenade, Grapple included. Confirmed from live game data and the Bungie Manifest description."
         }
     ]
 }

@@ -78,6 +78,7 @@ export function fixture(): SourceSet {
                 MaxMobility: 100,
             },
             Sources: [],
+            Weapons: [],
             Classes: [
                 {
                     ClassHash: 3655393761,

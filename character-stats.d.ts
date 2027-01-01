@@ -129,8 +129,11 @@ export interface SuperAbility {
         pvp?: number;
     };
     /**
-     * Nonnegative active Super regeneration multiplier before stat scaling. PvP uses the PvE value
-     * when omitted.
+     * Super energy from damage dealt, relative to a Super without the roaming bonus (1). Multiply
+     * it by the square of EnergyGainScalar in PvE or PVPEnergyGainScalar in PvP. It does not cover
+     * damage taken, for which roaming Supers get 1.12 in both activities, or energy from Orbs of
+     * Power, perks, and mods. It also depends on the target: most Bosses give 0.4 times as much in
+     * PvE, for every Super. PvP uses the PvE value when omitted.
      */
     ActiveRegenScalar: {
         /** Value used in PvE. */
@@ -197,6 +200,13 @@ export interface RuleMatch {
     Subclass?: number;
     /** Equipped Super ability hash. */
     Super?: number;
+    /**
+     * Hash of another override in this stat that must also be active. An override is active when
+     * its Hash or one of its AlsoMatches is equipped.
+     */
+    Equipped?: number;
+    /** Hash of another override in this stat that must not be active. */
+    NotEquipped?: number;
 }
 
 export type OverrideRule = RequireAny<{
@@ -232,7 +242,35 @@ export type OverrideRule = RequireAny<{
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
     }, ["pve"] | ["pvp"]>;
-}, ["CooldownOverride"] | ["Scalar"] | ["ChunkEnergyOverride"]>;
+    /**
+     * Added to the recharge rate 1 / CooldownScalars. Sum every matching bonus. The cooldown is the
+     * resolved base cooldown divided by that total rate. PvP uses the PvE value when omitted. When
+     * PvE is omitted, the rule has no effect in PvE.
+     */
+    FlatRegenBonus?: RequireAny<{
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    }, ["pve"] | ["pvp"]>;
+    /**
+     * Multiplied by EnergyGainScalar at the stat value, then added to the recharge rate 1 /
+     * CooldownScalars. Sum every matching bonus. PvP uses the PvE value when omitted. When PvE is
+     * omitted, the rule has no effect in PvE.
+     */
+    ScaledRegenBonus?: RequireAny<{
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    }, ["pve"] | ["pvp"]>;
+    /**
+     * Charges added to the maximum, which is the length of ChargeBasedScaling, or 1 without it. Sum
+     * every matching rule. While more charges are stored than ChargeBasedScaling has entries, its
+     * last entry applies.
+     */
+    ExtraCharges?: number;
+}, ["CooldownOverride"] | ["Scalar"] | ["ChunkEnergyOverride"] | ["FlatRegenBonus"] | ["ScaledRegenBonus"] | ["ExtraCharges"]>;
 
 export type SuperOverrideRule = RequireAny<{
     /** Conjunction of the supplied selectors. An empty object matches all. */
@@ -267,7 +305,19 @@ export type SuperOverrideRule = RequireAny<{
         /** PvP uses the PvE value when omitted. */
         pvp?: number;
     }, ["pve"] | ["pvp"]>;
-}, ["CooldownOverride"] | ["Scalar"] | ["ActiveRegenOverride"]>;
+    /**
+     * Multiplier on EnergyGainScalar (PVPEnergyGainScalar in PvP) for Super energy from Orbs of
+     * Power, perks, and mods. Multiply all matching values. Do not use it for energy from damage
+     * dealt: ActiveRegenScalar already includes the same change. PvP uses the PvE value when
+     * omitted. When PvE is omitted, the rule has no effect in PvE.
+     */
+    EnergyGainMultiplier?: RequireAny<{
+        /** Value used in PvE. When PvE is omitted, the rule has no effect in PvE. */
+        pve?: number;
+        /** PvP uses the PvE value when omitted. */
+        pvp?: number;
+    }, ["pve"] | ["pvp"]>;
+}, ["CooldownOverride"] | ["Scalar"] | ["ActiveRegenOverride"] | ["EnergyGainMultiplier"]>;
 
 export interface MovementClass {
     /** D2 Manifest class hash. */
@@ -295,8 +345,8 @@ export interface MovementRules {
      */
     WalkSpeed: number[];
     /**
-     * Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat
-     * (0–100). Stat values 0-100: index = stat value.
+     * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).
+     * Stat values 0-100: index = stat value.
      */
     TapJumpHeight: number[];
     /**
@@ -374,6 +424,42 @@ export interface MovementSource {
     Effects: MovementEffect[];
     /** All listed inventory-item hashes must be equipped before BoostedValues apply. */
     BoostRequiresAll?: number[];
+}
+
+export interface MovementWeapon {
+    /**
+     * Manifest hash in the definition table selected by RefType. Use one entry per readied weapon:
+     * an item entry (weapon or plug) replaces the entry for its item category.
+     */
+    Hash: number;
+    /**
+     * For organization/debugging purposes only. Does not necessarily match the inventoryItem entry
+     * name from the D2 Manifest.
+     */
+    Name: string;
+    /** Manifest definition table used by Hash. */
+    RefType: "item" | "itemCategory";
+    /** Other inventory-item or plug hashes that select this same entry. */
+    AlsoMatches?: number[];
+    /**
+     * DestinyItemCategoryDefinition hashes. When set, the readied weapon must also belong to one of
+     * them.
+     */
+    HeldWeaponCategories?: number[];
+    /** Penalties and multipliers from this weapon, with at most one entry for each type. */
+    Effects: MovementWeaponEffect[];
+}
+
+export interface MovementWeaponEffect {
+    /** What Values holds: a walking penalty or a jump height multiplier. */
+    Type: "WalkSpeedPenalty" | "AimingWalkSpeedPenalty" | "TapJumpHeightMultiplier" | "HoldJumpHeightMinMultiplier" | "HoldJumpHeightMaxMultiplier";
+    /** The stat Values runs over, in a straight line. Omitted when the value is fixed. */
+    DependsOn?: "Handling" | "Mobility";
+    /**
+     * With DependsOn: the values at 0 and at 100 of that stat, with a straight line between them.
+     * Without it: one fixed value.
+     */
+    Values: number[];
 }
 
 export interface Health {
@@ -500,10 +586,21 @@ export interface Melee {
     /**
      * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
      * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
-     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
-     * must match the loadout. Stat values 0-100: index = stat value.
+     * activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 /
+     * CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing
+     * every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides
+     * and their Rules in order. All supplied Match selectors must match the loadout. Stat values
+     * 0-100: index = stat value.
      */
     CooldownScalars: number[];
+    /**
+     * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
+     * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
+     * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 10 in
+     * Mayhem. Momentum Control has no passive recharge. The Prismatic overrides still apply in
+     * Checkmate and Mayhem.
+     */
+    PVPCooldownScalar: number;
     /**
      * Values represent how effective external sources of Melee Energy are. Stat values 0-100: index
      * = stat value.
@@ -563,27 +660,44 @@ export interface Grenade {
     /**
      * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
      * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
-     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
-     * must match the loadout. Stat values 0-100: index = stat value.
+     * activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 /
+     * CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing
+     * every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides
+     * and their Rules in order. All supplied Match selectors must match the loadout. Stat values
+     * 0-100: index = stat value.
      */
     CooldownScalars: number[];
+    /**
+     * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
+     * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
+     * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 8 in Mayhem.
+     * Momentum Control has no passive recharge. The Prismatic overrides still apply in Checkmate
+     * and Mayhem.
+     */
+    PVPCooldownScalar: number;
     /**
      * Values represent how effective external sources of Grenade Energy are. Stat values 0-100:
      * index = stat value.
      */
     EnergyGainScalar: number[];
     /**
-     * Percentage increase to Grenade Ability damage in PvE at each enhanced Grenade stat value. No
-     * ability-specific exceptions are currently known. Stat values 100-200: index = stat value -
-     * 100.
+     * Percentage increase to Grenade Ability damage in PvE at each enhanced Grenade stat value. It
+     * also applies to Grapple melee attacks, on top of the Melee stat bonus, except against bosses:
+     * use PVEGrappleMeleeBossDamageIncrease. Stat values 100-200: index = stat value - 100.
      */
     PVEGrenadeDamageIncrease: number[];
     /**
-     * Percentage increase to Grenade Ability damage in PvP at each enhanced Grenade stat value. No
-     * ability-specific exceptions are currently known. Stat values 100-200: index = stat value -
-     * 100.
+     * Percentage increase to Grenade Ability damage in PvP at each enhanced Grenade stat value. It
+     * also applies to Grapple melee attacks, on top of the Melee stat bonus. Stat values 100-200:
+     * index = stat value - 100.
      */
     PVPGrenadeDamageIncrease: number[];
+    /**
+     * Percentage increase to Grapple melee damage against bosses in PvE at each enhanced Grenade
+     * stat value. It replaces PVEGrenadeDamageIncrease for those hits and adds to the Melee stat
+     * bonus. Stat values 100-200: index = stat value - 100.
+     */
+    PVEGrappleMeleeBossDamageIncrease: number[];
     Abilities: Ability[];
     Overrides: Override[];
 }
@@ -614,15 +728,25 @@ export interface Super {
      */
     EnhancedStatTooltip: EnhancedStatTooltip;
     /**
-     * Values represent how effective external sources of Super Energy (Orbs of Power, exchanging
-     * damage, perks, etc.) are in PvE, and multiply each Super Ability's <ActiveRegenScalar> for
-     * active Super regeneration in PvE. Stat values 0-100: index = stat value.
+     * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
+     * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
+     * PvE or Gambit. Some Crucible modes replace it: divide by 0.8 in Checkmate and by 8 in Mayhem.
+     * Momentum Control has no passive recharge. The Prismatic overrides still apply in Checkmate
+     * and Mayhem.
+     */
+    PVPCooldownScalar: number;
+    /**
+     * Effectiveness of external Super energy sources in PvE, including Orbs of Power, perks, and
+     * mods. Energy from damage dealt and taken is multiplied by this value twice, so use its square
+     * there. See ActiveRegenScalar. Stat values 0-100: index = stat value.
      */
     EnergyGainScalar: number[];
     /**
-     * Effectiveness of external Super energy sources in PvP, including Orbs of Power, damage
-     * exchanges, and perks. For active Super regeneration in PvP, multiply this value by the
-     * resolved ActiveRegenScalar for the activity. Stat values 0-100: index = stat value.
+     * Effectiveness of external Super energy sources in PvP, including Orbs of Power, perks, and
+     * mods. Energy from damage dealt and taken is multiplied by this value twice, so use its square
+     * there. See ActiveRegenScalar. Prismatic Supers get 0.9x of every gain in PvP: multiply this
+     * value by the EnergyGainMultiplier of the Prismatic subclass override. ActiveRegenScalar.pvp
+     * already includes it. Stat values 0-100: index = stat value.
      */
     PVPEnergyGainScalar: number[];
     /**
@@ -683,10 +807,21 @@ export interface Class {
     /**
      * Dimensionless cooldown multiplier indexed by min(stat value, 100). Apply it after resolving
      * BaseCooldown, the last matching CooldownOverride, and every matching Scalar for the selected
-     * activity. Evaluate active Overrides and their Rules in order. All supplied Match selectors
-     * must match the loadout. Stat values 0-100: index = stat value.
+     * activity. When a matching rule has a FlatRegenBonus or ScaledRegenBonus, divide by (1 /
+     * CooldownScalars + FlatRegenBonus + ScaledRegenBonus * EnergyGainScalar) instead, summing
+     * every matching bonus. In PvP, also multiply by PVPCooldownScalar. Evaluate active Overrides
+     * and their Rules in order. All supplied Match selectors must match the loadout. Stat values
+     * 0-100: index = stat value.
      */
     CooldownScalars: number[];
+    /**
+     * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
+     * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
+     * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 4 in Mayhem.
+     * Momentum Control has no passive recharge. The Prismatic overrides still apply in Checkmate
+     * and Mayhem.
+     */
+    PVPCooldownScalar: number;
     /**
      * Values represent how effective external sources of Class Ability Energy are. Stat values
      * 0-100: index = stat value.
@@ -694,14 +829,18 @@ export interface Class {
     EnergyGainScalar: number[];
     /**
      * Values represent how much Overshield HP casting your Class Ability grants in PvE when the
-     * Class stat is enhanced. This is raw HP, not effective HP after damage resistance. Stat values
-     * 100-200: index = stat value - 100.
+     * Class stat is enhanced. This is raw HP, not effective HP after damage resistance. The hit
+     * that breaks the Overshield is reduced by up to twice the HP that was left: one hit loses at
+     * most 2 * HP / (1 - PVEOvershieldDamageResistance / 100) to it. Stat values 100-200: index =
+     * stat value - 100.
      */
     PVEOvershieldHP: number[];
     /**
      * Values represent how much raw Overshield HP casting your Class Ability grants in PvP when the
-     * Class stat is enhanced. This value is raw HP, separate from damage resistance. Stat values
-     * 100-200: index = stat value - 100.
+     * Class stat is enhanced. This value is raw HP, separate from damage resistance. The hit that
+     * breaks the Overshield is reduced by up to twice the HP that was left, so 10 HP stop up to 20
+     * from one hit. Smaller hits cost it their full damage. Stat values 100-200: index = stat value
+     * - 100.
      */
     PVPOvershieldHP: number[];
     /** PvE Class Overshield damage resistance against combatants as a percentage. */
@@ -782,8 +921,8 @@ export interface Weapons {
      */
     PVPDamageIncrease: number[];
     /**
-     * Chance that an ammo brick contains more ammo when the Weapons stat is enhanced. Stat values
-     * 100-200: index = stat value - 100.
+     * Chance that an ammo brick contains more ammo when the Weapons stat is enhanced. It has no
+     * effect in PvP and Gambit. Stat values 100-200: index = stat value - 100.
      */
     LargeAmmoBrickChance: number[];
 }
@@ -793,6 +932,7 @@ export interface Movement {
     Rules: MovementRules;
     Classes: MovementClass[];
     Sources: MovementSource[];
+    Weapons: MovementWeapon[];
     /** Locale ID for Movement.Overview */
     Overview: string;
     /** Locale ID for Movement.WalkSpeed */
@@ -803,6 +943,10 @@ export interface Movement {
     CrouchSpeed: string;
     /** Locale ID for Movement.SprintSpeed */
     SprintSpeed: string;
+    /** Locale ID for Movement.WalkSpeedPenalty */
+    WalkSpeedPenalty: string;
+    /** Locale ID for Movement.AimingWalkSpeedPenalty */
+    AimingWalkSpeedPenalty: string;
     /** Locale ID for Movement.TapJumpHeight */
     TapJumpHeight: string;
     /** Locale ID for Movement.HoldJumpHeight */

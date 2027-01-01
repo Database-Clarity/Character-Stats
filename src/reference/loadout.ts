@@ -2,6 +2,7 @@ import { isSubclassHash, subclassHashes } from '../core/subclasses';
 import {
     loadoutCooldown,
     movementSourceAppliesToHeldWeapon,
+    type HeldWeapon,
     movementSourceHasEffect,
     type ActivityMode,
     type LoadoutOptions,
@@ -210,38 +211,64 @@ export const overrideApplies = (
     loadout: Loadout,
     stat: AbilityStat,
     override: Override | SuperOverride,
-) => activities.some((activity) => appliedOverrides(loadout, stat, activity).includes(override));
+) =>
+    activities.some((activity) =>
+        appliedOverrides(loadout, stat, activity).some(({ Hash }) => Hash === override.Hash),
+    );
 
 const classHashes = new Set(movement.Classes.map(({ ClassHash }) => ClassHash));
 // These overrides match every ability or abilities shared between classes, so they need an owner.
-const overrideOwners: Record<string, [Guardian, Element]> = {
+// Without an element, every subclass of the class can use them.
+const overrideOwners: Record<string, [Guardian, Element?]> = {
     'Unbreakable - Prismatic Aspect': ['Titan', 'Prismatic'],
     'Unbreakable - Void Aspect': ['Titan', 'Void'],
+    'Touch of Thunder - Arc Aspect': ['Titan', 'Arc'],
+    Armamentarium: ['Titan'],
+    'Spirit of the Armamentarium - Exotic Class Item Perk': ['Titan', 'Prismatic'],
+    "Widow's Silk - Strand Aspect": ['Hunter', 'Strand'],
+    "Shinobu's Vow": ['Hunter'],
+    'The Sixth Coyote': ['Hunter'],
+    'Spirit of the Coyote - Exotic Class Item Perk': ['Hunter', 'Prismatic'],
     'Bleak Watcher - Stasis Aspect': ['Warlock', 'Stasis'],
     'Chaos Accelerant - Void Aspect': ['Warlock', 'Void'],
+    'Claws of Ahamkara': ['Warlock'],
+    'Spirit of the Claw - Exotic Class Item Perk': ['Warlock', 'Prismatic'],
+    'Eye of Another World': ['Warlock'],
+    'Nothing Manacles': ['Warlock'],
+    'Osmiomancy Gloves': ['Warlock'],
+    'Starfire Protocol': ['Warlock'],
 };
 
+export interface EquippableOverride {
+    /** Every stat with rules for this item. Eye of Another World has some in three. */
+    stats: AbilityStat[];
+    override: Override | SuperOverride;
+}
+
 /** Aspects and Exotics that can change an ability this class and subclass can equip. */
-export function equippableOverrides(guardian: Guardian, element: Element) {
+export function equippableOverrides(guardian: Guardian, element: Element): EquippableOverride[] {
     const subclassHash = subclassHashes[guardian][element];
     const supers = eligibleAbilities('Super', guardian, element);
     const reaches = (match: RuleMatch, ability: Ability | SuperAbility) =>
         (match.Ability === undefined || match.Ability === ability.Hash) &&
         (match.Subclass === undefined || match.Subclass === subclassHash) &&
         (match.Super === undefined || supers.some(({ Hash }) => Hash === match.Super));
-    return abilityStats.flatMap((stat) => {
+    const offered = new Map<number, EquippableOverride>();
+    for (const stat of abilityStats) {
         const options = eligibleAbilities(stat, guardian, element);
-        return (stats[stat].source.Overrides ?? [])
-            .filter(({ Hash, Name, Rules }) => {
-                if (classHashes.has(Hash) || isSubclassHash(Hash)) return false;
-                const owner = overrideOwners[Name];
-                if (owner && (owner[0] !== guardian || owner[1] !== element)) return false;
-                return Rules.some(({ Match }) =>
-                    options.some((ability) => reaches(Match, ability)),
-                );
-            })
-            .map((override) => ({ stat, override }));
-    });
+        for (const override of stats[stat].source.Overrides ?? []) {
+            const { Hash, Name, Rules } = override;
+            if (classHashes.has(Hash) || isSubclassHash(Hash)) continue;
+            const [owner = guardian, subclass = element] = overrideOwners[Name] ?? [];
+            if (owner !== guardian || subclass !== element) continue;
+            if (!Rules.some(({ Match }) => options.some((ability) => reaches(Match, ability))))
+                continue;
+            const known = offered.get(Hash);
+            if (known) known.stats.push(stat);
+            else offered.set(Hash, { stats: [stat], override });
+        }
+    }
+    return [...offered.values()];
 }
 
 const movementOwners: Record<string, Guardian> = {
@@ -301,7 +328,52 @@ export function toggleMovement(
     ];
 }
 
-export const weaponSlots = ['Kinetic', 'Energy'] as const;
+const allOverrides = abilityStats.flatMap((stat) => stats[stat].source.Overrides ?? []);
+const overrideFor = (hash: number) => allOverrides.find(({ Hash }) => Hash === hash);
+// Exotic armor lists its older versions and its intrinsic plug. Aspects have neither.
+const isExoticArmor = (hash: number) => overrideFor(hash)?.AlsoMatches !== undefined;
+// An Exotic class item is one armor piece with two of these perks.
+const isClassItemPerk = (hash: number) =>
+    overrideFor(hash)?.Name.endsWith(' - Exotic Class Item Perk') ?? false;
+const isMovementExotic = (hash: number) => {
+    const source = movement.Sources.find(({ Hash }) => Hash === hash);
+    return source !== undefined && movementOwners[source.Name] !== undefined;
+};
+
+/** Equips an aspect or Exotic. Exotic armor takes over from any other Exotic armor piece. */
+export function equipOverride(loadout: Loadout, hash: number, enabled: boolean): Loadout {
+    const others = loadout.overrides.filter((other) => other !== hash);
+    if (!enabled) return { ...loadout, overrides: others };
+    if (!isExoticArmor(hash) && !isClassItemPerk(hash))
+        return { ...loadout, overrides: [...others, hash] };
+    return {
+        ...loadout,
+        overrides: [
+            ...others.filter(
+                (other) =>
+                    !isExoticArmor(other) && !(isClassItemPerk(other) && !isClassItemPerk(hash)),
+            ),
+            hash,
+        ],
+        movement: loadout.movement.filter((source) => !isMovementExotic(source.hash)),
+    };
+}
+
+/** Equips a movement source, with the same limit of one Exotic armor piece. */
+export function equipMovement(loadout: Loadout, hash: number, enabled: boolean): Loadout {
+    return {
+        ...loadout,
+        overrides:
+            enabled && isMovementExotic(hash)
+                ? loadout.overrides.filter(
+                      (other) => !isExoticArmor(other) && !isClassItemPerk(other),
+                  )
+                : loadout.overrides,
+        movement: toggleMovement(loadout.movement, hash, enabled),
+    };
+}
+
+export const weaponSlots = ['Kinetic', 'Energy', 'Power'] as const;
 export type WeaponSlot = (typeof weaponSlots)[number];
 
 /** A weapon as a partner app reads it from the Manifest, plus the movement perk it carries. */
@@ -310,7 +382,7 @@ export interface Weapon {
     hash: number;
     name: string;
     slot: WeaponSlot;
-    /** The weapon-type entry of the item's `itemCategoryHashes`. */
+    /** The Weapon entry and the weapon-type entry of the item's `itemCategoryHashes`. */
     itemCategoryHashes: number[];
     /** The item's `equippingBlock.ammoType`. */
     ammoType: HeldWeaponAmmoType;
@@ -319,16 +391,25 @@ export interface Weapon {
     icon: Icon;
 }
 
-// Weapon-type item categories (`DestinyItemCategoryDefinition`): the ones these weapons have,
-// which are also the ones an Exotic's `HeldWeaponCategories` can ask for.
+// Item categories (`DestinyItemCategoryDefinition`): every weapon has the first one, then one for
+// its type. Exotics ask for these in `HeldWeaponCategories`, and `Weapons` lists what they do to movement.
+const WEAPON = 1;
 const HAND_CANNON = 6;
 const SCOUT_RIFLE = 8;
+const FUSION_RIFLE = 9;
 const SHOTGUN = 11;
+const MACHINE_GUN = 12;
+const ROCKET_LAUNCHER = 13;
+const LINEAR_FUSION_RIFLE = 1504945536;
 const SUBMACHINE_GUN = 3954685534;
 const weaponTypes: Record<number, string> = {
     [HAND_CANNON]: 'Hand Cannon',
     [SCOUT_RIFLE]: 'Scout Rifle',
     [SHOTGUN]: 'Shotgun',
+    [MACHINE_GUN]: 'Machine Gun',
+    [ROCKET_LAUNCHER]: 'Rocket Launcher',
+    [LINEAR_FUSION_RIFLE]: 'Linear Fusion Rifle',
+    [FUSION_RIFLE]: 'Fusion Rifle',
     [SUBMACHINE_GUN]: 'Submachine Gun',
 };
 
@@ -337,13 +418,15 @@ const MIDA_MULTI_TOOL = 1331482397;
 const LIGHTWEIGHT_FRAME = 1458010786;
 const MIDA_SYNERGY = 2213377102;
 const MIDA_SYNERGY_MACRO_TOOL = 1888623310;
+const SLEEPER_SIMULANT = 4036115577;
+const ONE_THOUSAND_VOICES = 2069224589;
 
 const weaponData: Omit<Weapon, 'icon'>[] = [
     {
         hash: 1331482397,
         name: 'MIDA Multi-Tool',
         slot: 'Kinetic',
-        itemCategoryHashes: [SCOUT_RIFLE],
+        itemCategoryHashes: [WEAPON, SCOUT_RIFLE],
         ammoType: 'Primary',
         movementSourceHash: MIDA_MULTI_TOOL,
     },
@@ -351,7 +434,7 @@ const weaponData: Omit<Weapon, 'icon'>[] = [
         hash: 882778888,
         name: 'Rose',
         slot: 'Kinetic',
-        itemCategoryHashes: [HAND_CANNON],
+        itemCategoryHashes: [WEAPON, HAND_CANNON],
         ammoType: 'Primary',
         movementSourceHash: LIGHTWEIGHT_FRAME,
     },
@@ -359,7 +442,7 @@ const weaponData: Omit<Weapon, 'icon'>[] = [
         hash: 3026836571,
         name: 'Multimach CCX',
         slot: 'Kinetic',
-        itemCategoryHashes: [SUBMACHINE_GUN],
+        itemCategoryHashes: [WEAPON, SUBMACHINE_GUN],
         ammoType: 'Primary',
         movementSourceHash: LIGHTWEIGHT_FRAME,
     },
@@ -368,14 +451,14 @@ const weaponData: Omit<Weapon, 'icon'>[] = [
         hash: 347366834,
         name: 'Ace of Spades',
         slot: 'Kinetic',
-        itemCategoryHashes: [HAND_CANNON],
+        itemCategoryHashes: [WEAPON, HAND_CANNON],
         ammoType: 'Primary',
     },
     {
         hash: 3946054154,
         name: 'MIDA Mini-Tool',
         slot: 'Energy',
-        itemCategoryHashes: [SUBMACHINE_GUN],
+        itemCategoryHashes: [WEAPON, SUBMACHINE_GUN],
         ammoType: 'Primary',
         movementSourceHash: MIDA_SYNERGY,
     },
@@ -383,15 +466,47 @@ const weaponData: Omit<Weapon, 'icon'>[] = [
         hash: 2699423382,
         name: 'MIDA Macro-Tool',
         slot: 'Energy',
-        itemCategoryHashes: [SHOTGUN],
+        itemCategoryHashes: [WEAPON, SHOTGUN],
         ammoType: 'Special',
         movementSourceHash: MIDA_SYNERGY_MACRO_TOOL,
+    },
+    // The heavy weapons slow you down or lower your jumps.
+    {
+        hash: SLEEPER_SIMULANT,
+        name: 'Sleeper Simulant',
+        slot: 'Power',
+        itemCategoryHashes: [WEAPON, LINEAR_FUSION_RIFLE],
+        ammoType: 'Heavy',
+        movementSourceHash: SLEEPER_SIMULANT,
+    },
+    {
+        hash: ONE_THOUSAND_VOICES,
+        name: 'One Thousand Voices',
+        slot: 'Power',
+        itemCategoryHashes: [WEAPON, FUSION_RIFLE],
+        ammoType: 'Heavy',
+        movementSourceHash: ONE_THOUSAND_VOICES,
+    },
+    {
+        hash: 3325463374,
+        name: 'Thunderlord',
+        slot: 'Power',
+        itemCategoryHashes: [WEAPON, MACHINE_GUN],
+        ammoType: 'Heavy',
+    },
+    {
+        hash: 1363886209,
+        name: 'Gjallarhorn',
+        slot: 'Power',
+        itemCategoryHashes: [WEAPON, ROCKET_LAUNCHER],
+        ammoType: 'Heavy',
     },
 ];
 
 /**
  * A few real weapons, enough to try every held-weapon rule in the movement data: each weapon
- * perk, both MIDA pairings, and the Exotic armor that asks for a weapon type or an ammo type.
+ * perk, both MIDA pairings, the Exotic armor that asks for a weapon type or an ammo type, and
+ * every kind of weapon that slows you down in hand or lowers your jumps.
  * They are listed in slot order, which is also the order `Loadout.weapons` keeps.
  */
 export const weapons: Weapon[] = weaponData.map((weapon) => ({
@@ -542,6 +657,12 @@ export function resolveMovement(loadout: Loadout): ResolvedSource[] {
     const perk = held && weaponPerk(loadout, held);
     return perk ? [...resolved, perk] : resolved;
 }
+
+/** The readied weapon for the core calculators. Its Handling is not known here, so they give ranges. */
+export const heldWeaponInput = (loadout: Loadout): HeldWeapon | undefined => {
+    const held = heldWeapon(loadout);
+    return held && { itemCategoryHashes: held.itemCategoryHashes, hashes: [held.hash] };
+};
 
 /** The sources to pass to `movementSpeed` and `movementJumpHeight` for this loadout. */
 export const movementSources = (loadout: Loadout): ActiveSource[] =>

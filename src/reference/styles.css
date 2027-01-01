@@ -6,25 +6,23 @@
     --hover: #2b2e3a;
     --line: rgb(255 255 255 / 0.14);
     --text: #dadaea;
-    --dim: rgb(218 218 234 / 0.58);
-    /* Explicit de-emphasis colors, never stacked opacity, so dim text keeps its contrast. */
-    --dim2: #9a9bab;
-    --off: #777a8c;
-    --gold-dim: #aa8741;
+    /* Secondary text. It stays above 6:1 on every surface: nothing worth reading is faint. */
+    --dim: #b6b8c9;
+    --dim2: #b6b8c9;
     --blue: #6297ef;
     --gold: #e5b34b;
     /* The two activities, shown side by side: one color each, both at full contrast. */
     --pve: #8fd3c0;
     --pvp: #f0a08c;
     /* The least height of a tooltip line. Lines grow with their text and never clip it. */
-    --row: 20px;
-    --ctl: 24px;
-    --mini: 18px;
-    --bar: 37px;
+    --row: 22px;
+    --ctl: 28px;
+    --mini: 24px;
+    --bar: 45px;
     --dock: 0px;
     /* A tooltip's width as a popover, and the width of each of the page's four columns. */
-    --tip-w: 384px;
-    --page-w: 1572px;
+    --tip-w: 428px;
+    --page-w: 1748px;
     /* The most a phone's tooltip sheet takes of the screen. */
     --sheet-max: 62dvh;
     color-scheme: dark;
@@ -42,7 +40,7 @@ body {
     background: var(--canvas);
     color: var(--text);
     font-family: 'Segoe UI', system-ui, sans-serif;
-    font-size: 12px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
     line-height: var(--row);
     -webkit-text-size-adjust: 100%;
@@ -55,7 +53,7 @@ body {
 
 small {
     color: var(--dim);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 400;
 }
 
@@ -106,18 +104,15 @@ button {
     }
 }
 
-/* Small uppercase captions over each group of controls. */
+/* Captions over each group of controls. */
 .label {
-    color: var(--dim);
-    font-size: 10px;
-    font-weight: 400;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .label small {
-    letter-spacing: 0;
-    text-transform: none;
+    margin-left: 4px;
 }
 
 .seg {
@@ -161,7 +156,7 @@ button {
 :is(.mini button, button.mini) {
     height: var(--mini);
     padding: 0 5px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 /* The bar and the page share one centered column. */
@@ -233,7 +228,7 @@ main > * {
     padding: 0 5px;
     border: 1px solid var(--line);
     color: var(--dim2);
-    font-size: 10px;
+    font-size: 12px;
     letter-spacing: 0.06em;
     line-height: 16px;
     text-transform: uppercase;
@@ -359,7 +354,7 @@ main > * {
 
 .edit-files {
     color: var(--dim2);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .edit-files code {
@@ -432,7 +427,7 @@ main > * {
     justify-content: space-between;
     gap: 4px 8px;
     color: var(--dim2);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 15px;
 }
 
@@ -442,7 +437,7 @@ main > * {
 
 .phrase-tokens {
     font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--dim);
 }
 
@@ -495,12 +490,11 @@ main > * {
 
 .presets button {
     flex: 1 1 150px;
-    max-width: 230px;
 }
 
 .deck-groups {
     display: grid;
-    grid-template-columns: 284px 268px repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1px;
     background: var(--line);
 }
@@ -518,6 +512,11 @@ main > * {
     align-content: start;
     gap: 4px 14px;
     margin-top: 4px;
+}
+
+/* Weapons take a row of their own, in columns. */
+.group.weapons {
+    grid-column: 1 / -1;
 }
 
 /* A wide modifier group lays its rows out in as many columns as fit. */
@@ -538,8 +537,7 @@ main > * {
 
 :is(.field-name, .stat-row label) {
     flex: none;
-    width: 56px;
-    color: var(--dim);
+    width: 66px;
 }
 
 select {
@@ -657,7 +655,7 @@ select {
     flex: 1;
     min-width: 0;
     padding: 2px 0;
-    line-height: 15px;
+    line-height: 18px;
 }
 
 .opt-name {
@@ -710,13 +708,13 @@ select {
     z-index: 2;
     display: flex;
     align-items: center;
-    height: 46px;
+    height: 52px;
 }
 
 .strip-slot {
     position: relative;
     flex: none;
-    width: 92px;
+    width: 100px;
     height: 100%;
 }
 
@@ -734,7 +732,7 @@ select {
 /* A blue underline marks the pinned stat. */
 .strip-stat {
     display: grid;
-    grid-template: 18px 12px / 20px 1fr;
+    grid-template: 20px 16px / 20px 1fr;
     align-content: center;
     column-gap: 7px;
     width: 100%;
@@ -761,7 +759,7 @@ select {
 }
 
 .strip-stat b {
-    font-size: 15px;
+    font-size: 16px;
 }
 
 .strip-stat b.split {
@@ -784,7 +782,10 @@ select {
 }
 
 .strip-stat .label {
-    line-height: 12px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 16px;
 }
 
 /*
@@ -909,7 +910,7 @@ select {
 
 .integration code {
     font-family: ui-monospace, Consolas, monospace;
-    font-size: 11px;
+    font-size: 12px;
     overflow-wrap: anywhere;
 }
 
@@ -947,45 +948,26 @@ select {
     padding-right: 0;
 }
 
-/*
- * Three tooltips across. Subclass and Stats share the deck's first row and the three modifier
- * groups its second.
- */
-@media (max-width: 1623px) {
+/* Three tooltips across. The deck has two groups in each of its first rows. */
+@media (max-width: 1799px) {
     :root {
-        --page-w: 1176px;
+        --page-w: 1308px;
     }
 
     .deck-groups {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-
-    .group {
-        grid-column: span 3;
-    }
-
-    .group.mods {
-        grid-column: span 2;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-/* Two tooltips across. Weapons take a row of their own, in columns. */
-@media (max-width: 1227px) {
+/* Two tooltips across. */
+@media (max-width: 1357px) {
     :root {
-        --page-w: 780px;
+        --page-w: 868px;
     }
 
     .strip > small,
     .bar-word {
         display: none;
-    }
-
-    .group.mods {
-        grid-column: span 3;
-    }
-
-    .group.weapons {
-        grid-column: 1 / -1;
     }
 
     .integration-body {
@@ -1023,13 +1005,6 @@ select {
     .slider {
         --thumb-w: 10px;
         --thumb-h: 28px;
-    }
-}
-
-/* Touch tablets and laptops: room for 44px subclass buttons. */
-@media (pointer: coarse) and (min-width: 1624px) {
-    .deck-groups {
-        grid-template-columns: 316px 284px repeat(3, minmax(0, 1fr));
     }
 }
 
@@ -1109,7 +1084,7 @@ select {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    :is(.group, .group.mods, .group.weapons) {
+    .group.weapons {
         grid-column: auto;
     }
 

@@ -46,13 +46,13 @@
                     "Type": "Expression",
                     "From": 0,
                     "To": 10,
-                    "Expression": "0.0397354 * (5.6 + 0.01 * x)^2 + 0.120603 * (5.6 + 0.01 * x) - 0.05191"
+                    "Expression": "0.03956929 * (5.6 + 0.01 * x)^2 + 0.12695706 * (5.6 + 0.01 * x) - 0.05281965"
                 },
                 {
                     "Type": "Expression",
                     "From": 11,
                     "To": 100,
-                    "Expression": "0.0397354 * (5.7 + 1.65 / 90 * (x - 10))^2 + 0.120603 * (5.7 + 1.65 / 90 * (x - 10)) - 0.05191"
+                    "Expression": "0.03956929 * (5.7 + 1.65 / 90 * (x - 10))^2 + 0.12695706 * (5.7 + 1.65 / 90 * (x - 10)) - 0.05281965"
                 }
             ]
         },
@@ -337,6 +337,25 @@
             "Notes": "MIDA Macro-Tool shotgun (item 2699423382) intrinsic: grants no base movement bonus; while MIDA Multi-Tool is equipped, grants +20 Mobility and x1.1102 forward/backward movement speed."
         },
         {
+            "Hash": 2069224589,
+            "Name": "One Thousand Voices",
+            "RefType": "item",
+            "AlsoMatches": [
+                1657056865
+            ],
+            "Activation": "WhileHeld",
+            "Effects": [
+                {
+                    "Type": "StrafeMultiplier",
+                    "Posture": "Standing",
+                    "Values": [
+                        0.8333333
+                    ]
+                }
+            ],
+            "Notes": "Intrinsic 1657056865: while readied, standing sideways and backward walk speed is multiplied by 5/6. Forward walking, crouching and sprinting are unaffected. Its lower jump is in Weapons. From live game data, not measured in game."
+        },
+        {
             "Hash": 53126580,
             "Name": "Peacekeepers",
             "RefType": "item",
@@ -396,6 +415,25 @@
                 }
             ],
             "Notes": "Exotic Hunter leg armor (intrinsic The Dance 117669763): passively active while a Primary ammo weapon is readied and not aiming down sights. Grants +30 Mobility, x1.045 forward/backward walk and sprint speed (and crouched forward/backward), x1.1 sideways strafe speed (standing and crouched), and x1.2 run/crouch acceleration."
+        },
+        {
+            "Hash": 4036115577,
+            "Name": "Sleeper Simulant",
+            "RefType": "item",
+            "AlsoMatches": [
+                3884127242
+            ],
+            "Activation": "WhileHeld",
+            "Effects": [
+                {
+                    "Type": "StrafeMultiplier",
+                    "Posture": "Standing",
+                    "Values": [
+                        0.8333333
+                    ]
+                }
+            ],
+            "Notes": "Intrinsic 3884127242: while readied, standing sideways and backward walk speed is multiplied by 5/6. Forward walking, crouching and sprinting are unaffected. Its lower jump is in Weapons. From live game data, not measured in game."
         },
         {
             "Hash": 2405271937,
@@ -465,6 +503,429 @@
                 }
             ],
             "Notes": "Exotic Warlock leg armor (intrinsic Strange Protractor 3347978673): grants the non-stacking 8.5 m/s sprint boost, extended slide, and +5 m/s crouched speed (always reaching the 4 m/s crouch speed cap)."
+        }
+    ],
+    "Weapons": [
+        {
+            "Hash": 5,
+            "Name": "Auto Rifles",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "Values": [
+                        0.25
+                    ]
+                }
+            ],
+            "Notes": "Handling has no effect on this type. From live game data, not measured in game."
+        },
+        {
+            "Hash": 3317538576,
+            "Name": "Combat Bows",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.275,
+                        0.225
+                    ]
+                }
+            ],
+            "Notes": "From live game data, not measured in game."
+        },
+        {
+            "Hash": 2179048386,
+            "Name": "Forerunner",
+            "RefType": "item",
+            "AlsoMatches": [
+                2984682260
+            ],
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.275,
+                        0.225
+                    ]
+                }
+            ],
+            "Notes": "Differs from other Sidearms. From live game data, not measured in game."
+        },
+        {
+            "Hash": 9,
+            "Name": "Fusion Rifles",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.28,
+                        0.22
+                    ]
+                }
+            ],
+            "Notes": "Linear Fusion Rifles are in this category too. From live game data, not measured in game."
+        },
+        {
+            "Hash": 153950757,
+            "Name": "Grenade Launchers",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.275,
+                        0.225
+                    ]
+                }
+            ],
+            "Notes": "From live game data, not measured in game."
+        },
+        {
+            "Hash": 6,
+            "Name": "Hand Cannons",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.275,
+                        0.225
+                    ]
+                }
+            ],
+            "Notes": "From live game data, not measured in game."
+        },
+        {
+            "Hash": 1685137410,
+            "Name": "Heirloom",
+            "RefType": "item",
+            "AlsoMatches": [
+                1258693557
+            ],
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.175,
+                        0.125
+                    ]
+                }
+            ],
+            "Notes": "Differs from other Combat Bows. From live game data, not measured in game."
+        },
+        {
+            "Hash": 1019291327,
+            "Name": "High-Impact Frame (Combat Bows)",
+            "RefType": "item",
+            "HeldWeaponCategories": [
+                3317538576
+            ],
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.175,
+                        0.125
+                    ]
+                }
+            ],
+            "Notes": "Several weapon types share this frame plug; only Bows differ with it. From live game data, not measured in game."
+        },
+        {
+            "Hash": 12,
+            "Name": "Machine Guns",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "WalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.2,
+                        0.1
+                    ]
+                },
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.275,
+                        0.225
+                    ]
+                }
+            ],
+            "Notes": "In hand 0.2 at 0 Handling to 0.1 at 100; aiming replaces it. Not confirmed for sprinting. From live game data, not measured in game."
+        },
+        {
+            "Hash": 2928496916,
+            "Name": "Micro-Missile Frame",
+            "RefType": "item",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.175,
+                        0.125
+                    ]
+                }
+            ],
+            "Notes": "Pulse Rifles and Sidearms with this frame plug. Grenade Launchers use another plug. From live game data, not measured in game."
+        },
+        {
+            "Hash": 1736135946,
+            "Name": "New Malpais",
+            "RefType": "item",
+            "AlsoMatches": [
+                2575933030
+            ],
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.175,
+                        0.125
+                    ]
+                }
+            ],
+            "Notes": "Differs from other Pulse Rifles. From live game data, not measured in game."
+        },
+        {
+            "Hash": 2069224589,
+            "Name": "One Thousand Voices",
+            "RefType": "item",
+            "AlsoMatches": [
+                1657056865
+            ],
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "Values": [
+                        0.25
+                    ]
+                },
+                {
+                    "Type": "TapJumpHeightMultiplier",
+                    "DependsOn": "Mobility",
+                    "Values": [
+                        0.778,
+                        0.7752
+                    ]
+                },
+                {
+                    "Type": "HoldJumpHeightMinMultiplier",
+                    "DependsOn": "Mobility",
+                    "Values": [
+                        0.8001,
+                        0.7953
+                    ]
+                },
+                {
+                    "Type": "HoldJumpHeightMaxMultiplier",
+                    "DependsOn": "Mobility",
+                    "Values": [
+                        0.8072,
+                        0.8015
+                    ]
+                }
+            ],
+            "Notes": "Take-off speed is multiplied by 0.875. The height multipliers follow from the published jump formulas, within 0.5 mm. The slower sideways and backward walk is in Sources. From live game data, not measured in game."
+        },
+        {
+            "Hash": 7,
+            "Name": "Pulse Rifles",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "Values": [
+                        0.25
+                    ]
+                }
+            ],
+            "Notes": "Handling has no effect on this type. From live game data, not measured in game."
+        },
+        {
+            "Hash": 13,
+            "Name": "Rocket Launchers",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "WalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.2,
+                        0.1
+                    ]
+                },
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.275,
+                        0.225
+                    ]
+                }
+            ],
+            "Notes": "In hand 0.2 at 0 Handling to 0.1 at 100; aiming replaces it. Not confirmed for sprinting. From live game data, not measured in game."
+        },
+        {
+            "Hash": 8,
+            "Name": "Scout Rifles",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "Values": [
+                        0.25
+                    ]
+                }
+            ],
+            "Notes": "Handling has no effect on this type. From live game data, not measured in game."
+        },
+        {
+            "Hash": 11,
+            "Name": "Shotguns",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "Values": [
+                        0.25
+                    ]
+                }
+            ],
+            "Notes": "Handling has no effect on this type. From live game data, not measured in game."
+        },
+        {
+            "Hash": 14,
+            "Name": "Sidearms",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.175,
+                        0.125
+                    ]
+                }
+            ],
+            "Notes": "From live game data, not measured in game."
+        },
+        {
+            "Hash": 4036115577,
+            "Name": "Sleeper Simulant",
+            "RefType": "item",
+            "AlsoMatches": [
+                3884127242
+            ],
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.28,
+                        0.22
+                    ]
+                },
+                {
+                    "Type": "TapJumpHeightMultiplier",
+                    "DependsOn": "Mobility",
+                    "Values": [
+                        0.769,
+                        0.7661
+                    ]
+                },
+                {
+                    "Type": "HoldJumpHeightMinMultiplier",
+                    "DependsOn": "Mobility",
+                    "Values": [
+                        0.7918,
+                        0.7869
+                    ]
+                },
+                {
+                    "Type": "HoldJumpHeightMaxMultiplier",
+                    "DependsOn": "Mobility",
+                    "Values": [
+                        0.7993,
+                        0.7933
+                    ]
+                }
+            ],
+            "Notes": "Take-off speed is multiplied by 0.8696. The height multipliers follow from the published jump formulas, within 0.5 mm. The slower sideways and backward walk is in Sources. From live game data, not measured in game."
+        },
+        {
+            "Hash": 10,
+            "Name": "Sniper Rifles",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "DependsOn": "Handling",
+                    "Values": [
+                        0.275,
+                        0.225
+                    ]
+                }
+            ],
+            "Notes": "From live game data, not measured in game."
+        },
+        {
+            "Hash": 3954685534,
+            "Name": "Submachine Guns",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "Values": [
+                        0.25
+                    ]
+                }
+            ],
+            "Notes": "Handling has no effect on this type. From live game data, not measured in game."
+        },
+        {
+            "Hash": 2489664120,
+            "Name": "Trace Rifles",
+            "RefType": "itemCategory",
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "Values": [
+                        0.25
+                    ]
+                }
+            ],
+            "Notes": "Handling has no effect on this type. From live game data, not measured in game."
+        },
+        {
+            "Hash": 4289226715,
+            "Name": "Vex Mythoclast",
+            "RefType": "item",
+            "AlsoMatches": [
+                3610750208
+            ],
+            "Effects": [
+                {
+                    "Type": "AimingWalkSpeedPenalty",
+                    "Values": [
+                        0.25
+                    ]
+                }
+            ],
+            "Notes": "Differs from other Fusion Rifles: Handling has no effect. From live game data, not measured in game."
         }
     ]
 }
