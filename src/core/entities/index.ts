@@ -151,18 +151,29 @@ export interface MovementSourceEntry {
     Notes?: string;
 }
 
-/** A change to movement that the calculators leave out, because its size is not fixed. */
-export interface VariableEffect {
+export type MovementWeaponEffectType =
+    | 'WalkSpeedPenalty'
+    | 'AimingWalkSpeedPenalty'
+    | 'TapJumpHeightMultiplier'
+    | 'HoldJumpHeightMinMultiplier'
+    | 'HoldJumpHeightMaxMultiplier';
+
+export interface MovementWeaponEffect {
+    Type: MovementWeaponEffectType;
+    /** The stat `Values` runs over. Omitted when the value is fixed. */
+    DependsOn?: 'Handling' | 'Mobility';
+    /** The fixed value, or the values at 0 and 100 of `DependsOn`. */
+    Values: number[];
+}
+
+/** What the readied weapon does to walking and jumping. */
+export interface MovementWeapon {
     Hash: number;
     Name: string;
     RefType: 'item' | 'itemCategory';
-    When: 'Held' | 'Aiming';
-    Affects: 'WalkSpeed' | 'JumpHeight';
-    /** `DestinyStatDefinition` hashes of the weapon stats that set the size. */
-    DependsOnStats?: number[];
-    MinMultiplier?: number;
-    MaxMultiplier?: number;
     AlsoMatches?: number[];
+    HeldWeaponCategories?: number[];
+    Effects: MovementWeaponEffect[];
     Notes?: string;
 }
 
@@ -775,16 +786,87 @@ export const movementSourceSpec: EntitySpec = {
     ],
 };
 
-export const variableEffectSpec: EntitySpec = {
-    name: 'VariableEffect',
+export const movementWeaponEffectSpec: EntitySpec = {
+    name: 'MovementWeaponEffect',
+    uniqueKey: 'Type',
+    fields: [
+        enumField(
+            'Type',
+            [
+                {
+                    value: 'WalkSpeedPenalty',
+                    description:
+                        'Share of walking speed lost in every direction, standing or crouched, while the weapon is readied and not aiming: speed times (1 - penalty). Sprinting is not included.',
+                },
+                {
+                    value: 'AimingWalkSpeedPenalty',
+                    description:
+                        'Share of walking speed lost in every direction while aiming down sights. Replaces WalkSpeedPenalty; the two never add up. Perks such as Moving Target scale this penalty, not the speed.',
+                },
+                {
+                    value: 'TapJumpHeightMultiplier',
+                    description: 'Multiplies TapJumpHeight while the weapon is readied.',
+                },
+                {
+                    value: 'HoldJumpHeightMinMultiplier',
+                    description: 'Multiplies HoldJumpHeightMin while the weapon is readied.',
+                },
+                {
+                    value: 'HoldJumpHeightMaxMultiplier',
+                    description: 'Multiplies HoldJumpHeightMax while the weapon is readied.',
+                },
+            ],
+            {
+                label: 'Effect type',
+                help: 'What the value is. Penalties are the share of speed lost: 0.25 is 25% slower. The aiming penalty is only shown, never calculated into a speed.',
+                description: 'What Values holds: a walking penalty or a jump height multiplier.',
+            },
+        ),
+        enumField(
+            'DependsOn',
+            [
+                {
+                    value: 'Handling',
+                    description:
+                        'The weapon’s Handling stat (DestinyStatDefinition 943549884), from 0 to 100. Without it, show the two values as a range.',
+                },
+                {
+                    value: 'Mobility',
+                    description: 'The character’s hidden Mobility after adding every bonus.',
+                },
+            ],
+            {
+                label: 'Depends on',
+                help: 'The stat that sets the size of the change. Leave empty if it is always the same.',
+                description:
+                    'The stat Values runs over, in a straight line. Omitted when the value is fixed.',
+                required: false,
+                unsetLabel: 'Nothing (fixed)',
+            },
+        ),
+        numberArrayField('Values', {
+            label: 'Values',
+            help: 'One value if the change is fixed. Otherwise two: at 0 and at 100 of the stat it depends on.',
+            minItems: 1,
+            maxItems: 2,
+            items: { exclusiveMin: 0, precision: 4 },
+            positionLabels: ['at 0', 'at 100'],
+            description:
+                'With DependsOn: the values at 0 and at 100 of that stat, with a straight line between them. Without it: one fixed value.',
+        }),
+    ],
+};
+
+export const movementWeaponSpec: EntitySpec = {
+    name: 'MovementWeapon',
     aliasesKey: 'AlsoMatches',
     fields: [
         hashField('Hash', {
-            help: 'Pick the weapon or weapon category this flag is about. Use the Weapon category for every weapon.',
+            help: 'Pick the weapon category, or the weapon or frame that differs from the rest of its category.',
             refTypeField: 'RefType',
             min: 1,
             description:
-                'Manifest hash in the definition table selected by RefType. Show this flag when the readied weapon has this hash or item category.',
+                'Manifest hash in the definition table selected by RefType. Use one entry per readied weapon: an item entry (weapon or plug) replaces the entry for its item category.',
         }),
         nameField(),
         enumField(
@@ -792,81 +874,45 @@ export const variableEffectSpec: EntitySpec = {
             [
                 {
                     value: 'item',
-                    description: 'DestinyInventoryItemDefinition hash (weapon or plug).',
+                    description:
+                        'DestinyInventoryItemDefinition hash (weapon or plug). Comes before itemCategory.',
                 },
                 { value: 'itemCategory', description: 'DestinyItemCategoryDefinition hash.' },
             ],
             {
                 label: 'Reference type',
-                help: 'Which Manifest table contains the hash.',
+                help: 'Which Manifest table contains the hash. An item entry is used instead of its category’s entry, so it needs every effect of the weapon.',
                 description: 'Manifest definition table used by Hash.',
             },
         ),
         integerArrayField('AlsoMatches', {
-            help: 'Other item or perk hashes this flag is about, such as the weapon’s intrinsic plug.',
+            help: 'Other item or perk hashes this entry is about, such as the weapon’s intrinsic plug.',
             label: 'Also matches',
             itemRef: 'item',
             minItems: 1,
             uniqueItems: true,
             items: { min: 1, max: 4294967295 },
             required: false,
-            description: 'Other inventory-item or plug hashes that show this same flag.',
+            description: 'Other inventory-item or plug hashes that select this same entry.',
         }),
-        enumField(
-            'When',
-            [
-                { value: 'Held', description: 'While the weapon is readied and not aiming.' },
-                { value: 'Aiming', description: 'While aiming down sights.' },
-            ],
-            {
-                label: 'When',
-                help: 'When the change happens: while the weapon is out, or only while aiming with it.',
-                description: 'When the change happens.',
-            },
-        ),
-        enumField(
-            'Affects',
-            [
-                {
-                    value: 'WalkSpeed',
-                    description:
-                        'Walking speed in every direction. Crouching and sprinting are not confirmed.',
-                },
-                { value: 'JumpHeight', description: 'Initial ground jump apex height.' },
-            ],
-            {
-                label: 'Affects',
-                help: 'Which calculated result is off while this applies.',
-                description: 'The calculated result that does not include this change.',
-            },
-        ),
-        integerArrayField('DependsOnStats', {
-            label: 'Depends on weapon stats',
-            help: 'Manifest hashes of the weapon stats that set the size of the change, such as 943549884 for Handling. Leave empty when no weapon stat does, and explain it in the text.',
+        integerArrayField('HeldWeaponCategories', {
+            label: 'Held weapon categories',
+            help: 'For a frame plug that several weapon types share: the weapon categories this entry is about.',
+            description:
+                'DestinyItemCategoryDefinition hashes. When set, the readied weapon must also belong to one of them.',
+            itemRef: 'itemCategory',
             minItems: 1,
             uniqueItems: true,
             items: { min: 1, max: 4294967295 },
             required: false,
-            description:
-                'DestinyStatDefinition hashes of the weapon stats that set the size of the change, such as 943549884 for Handling. The Description text names anything else it depends on.',
+            onlyWhen: { key: 'RefType', value: 'item', optional: true },
         }),
-        numberField('MinMultiplier', {
-            label: 'Lowest multiplier',
-            help: 'Strongest the change gets, as a multiplier on the calculated result: 0.8 is 20% less. Leave empty if the range is unknown.',
-            exclusiveMin: 0,
-            required: false,
-            requires: 'MaxMultiplier',
+        objectArrayField('Effects', movementWeaponEffectSpec, {
+            help: 'What the weapon changes. Add at most one effect of each type.',
+            label: 'Effects',
+            minItems: 1,
             description:
-                'Lower end of the change as a multiplier on the calculated result. Omitted when the range is not known.',
-        }),
-        numberField('MaxMultiplier', {
-            label: 'Highest multiplier',
-            help: 'Upper end of the same range.',
-            exclusiveMin: 0,
-            required: false,
-            requires: 'MinMultiplier',
-            description:
-                'Upper end of the change as a multiplier on the calculated result. Omitted when the range is not known.',
+                'Penalties and multipliers from this weapon, with at most one entry for each type.',
         }),
         notesField(),
     ],
@@ -884,5 +930,6 @@ export const entityRegistry = {
     MovementRules: movementRulesSpec,
     MovementEffect: movementEffectSpec,
     MovementSource: movementSourceSpec,
-    VariableEffect: variableEffectSpec,
+    MovementWeapon: movementWeaponSpec,
+    MovementWeaponEffect: movementWeaponEffectSpec,
 } as const;

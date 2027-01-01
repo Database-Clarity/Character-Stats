@@ -165,7 +165,9 @@ export function RowTable({
         );
         return option
             ? option.name.length + (option.note ? option.note.length + 1 : 0)
-            : String(stored).length;
+            : cell.field.kind === 'enum'
+              ? sentenceCase(String(stored)).length
+              : String(stored).length;
     }
     /** "Towering Barricade - Arc · Any subclass": the selectors of a saved row, for Revert labels. */
     function rowSummary(saved: Record<string, unknown>): string {
@@ -710,8 +712,9 @@ function SelectorCellControl({
         );
     if (field.kind === 'enum') {
         const values = field.values ?? [];
+        const unset = field.unsetLabel ?? `Any ${label.toLowerCase()}`;
         const choices = [
-            ...(field.required ? [] : [{ value: '', label: `Any ${label.toLowerCase()}` }]),
+            ...(field.required ? [] : [{ value: '', label: unset }]),
             ...values.map((entry) => ({ value: entry.value, label: sentenceCase(entry.value) })),
         ];
         if (choices.length <= 4)
@@ -736,7 +739,7 @@ function SelectorCellControl({
             >
                 {(!field.required || !values.some((entry) => entry.value === value)) && (
                     <option value={String(value ?? '')}>
-                        {value === undefined ? `Any ${label.toLowerCase()}` : String(value)}
+                        {value === undefined ? unset : String(value)}
                     </option>
                 )}
                 {values.map((entry) => (

@@ -44,6 +44,8 @@
         "StrafeSpeed": "Backward and sideways movement each use 0.85 times your base walk speed and share the 6 m/s cap. Some bonuses or penalties affect only one direction or posture.",
         "CrouchSpeed": "Crouching uses 0.55 times the base speed for your direction, with a cap of 4 m/s. Standing-only penalties do not apply while crouched.",
         "SprintSpeed": "Base sprint speed is 8 m/s for Titans and Warlocks, and 8.6 m/s for Hunters. Non-stacking sprint boosts (such as movement Exotics) raise base sprint speed to at least 8.5 m/s before multipliers. Lightweight weapons provide a 1.0625 longitudinal multiplier that stacks up to the 9 m/s cap.",
+        "WalkSpeedPenalty": "Machine Guns and Rocket Launchers make you walk 20% slower at 0 Handling and 10% slower at 100 while held.",
+        "AimingWalkSpeedPenalty": "Aiming down sights makes you walk about 25% slower with most weapons and about 15% slower with Sidearms. On many weapons, more Handling makes this penalty smaller. Perks such as Moving Target reduce it further.",
         "TapJumpHeight": "A quick tap reaches 1.39 m at 0 Mobility and 2.32 m at 100 Mobility on the initial ground jump.",
         "HoldJumpHeight": "Initial ground jump apex height when holding jump spans a range from 1.90–2.07 m at 0 Mobility up to 3.02–3.23 m at 100 Mobility. Where you land within this range depends on your frame rate (30 FPS at the lower end up to uncapped/high FPS at the upper end). Applies only to the initial ground jump, not class jump abilities.",
         "Classes": {
@@ -80,7 +82,7 @@
                 "Description": "While MIDA Multi-Tool is equipped, MIDA Synergy shotguns grant +20 Mobility and an 11.02% forward movement speed multiplier while held."
             },
             "2069224589": {
-                "Description": "One Thousand Voices makes you walk 16.67% slower sideways and backward while held, unless you are crouched."
+                "Description": "One Thousand Voices makes you walk 16.67% slower sideways and backward while held, unless you are crouched. It also lowers your jumps by about 19% to 22%."
             },
             "2213377102": {
                 "Description": "MIDA Synergy grants Lightweight movement bonuses (+20 Mobility and a 6.25% forward multiplier) on Submachine Guns, increasing the forward multiplier to 11.02% when MIDA Multi-Tool is equipped."
@@ -98,24 +100,7 @@
                 "Description": "Transversive Steps grants the non-stacking 8.5 m/s sprint boost and maximizes crouched movement speed at the 4 m/s crouch cap."
             },
             "4036115577": {
-                "Description": "Sleeper Simulant makes you walk 16.67% slower sideways and backward while held, unless you are crouched."
-            }
-        },
-        "VariableEffects": {
-            "1": {
-                "Description": "Aiming down sights slows your walking. How much depends on the weapon, usually on its Handling, and on perks such as Moving Target. The speeds shown are for when you aren't aiming."
-            },
-            "12": {
-                "Description": "Machine Guns make you walk 10% to 20% slower while held. How much depends on the weapon's Handling: 20% at 0 and 10% at 100. The speeds shown don't include this."
-            },
-            "13": {
-                "Description": "Rocket Launchers make you walk 10% to 20% slower while held. How much depends on the weapon's Handling: 20% at 0 and 10% at 100. The speeds shown don't include this."
-            },
-            "2069224589": {
-                "Description": "One Thousand Voices lowers your jumps by about 19% to 22% while held. How much depends on your Mobility and how long you hold the jump button. The heights shown don't include this."
-            },
-            "4036115577": {
-                "Description": "Sleeper Simulant lowers your jumps by about 20% to 23% while held. How much depends on your Mobility and how long you hold the jump button. The heights shown don't include this."
+                "Description": "Sleeper Simulant makes you walk 16.67% slower sideways and backward while held, unless you are crouched. It also lowers your jumps by about 20% to 23%."
             }
         }
     }

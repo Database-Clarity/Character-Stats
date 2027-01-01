@@ -78,6 +78,8 @@ export interface FieldSpec extends NumericConstraints {
      */
     unsetLabel?: string;
     indexLabel?: string;
+    /** Editor-only: names of an array's cells once it has all of them, such as "at 0" and "at 100". */
+    positionLabels?: readonly string[];
     stackCounts?: boolean;
     integerWhen?: { key: string; value: string };
     /** Editor-only: collection rows sharing this field's value are listed and edited as a group. */

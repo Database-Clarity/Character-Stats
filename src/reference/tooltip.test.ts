@@ -1055,27 +1055,36 @@ describe('Mobility tooltip', () => {
         ]);
     });
 
-    it('notes what the held weapon changes by no fixed amount', () => {
-        const notes = (...held: string[]) =>
-            buildTooltip(armed(voidTitan, ...held), 'Mobility').lines.flatMap((line) =>
-                line.kind === 'note' ? [line.text] : [],
+    it('shows what the held weapon does, as a range where Handling decides', () => {
+        const held = (...names: string[]) => armed(voidTitan, ...names);
+        const weaponMods = (...names: string[]) =>
+            mobilityMods({ ...held(...names), movement: [] }).map(({ label, effects }) => [
+                label,
+                effects.map(({ text }) => text),
+            ]);
+        const penalty = (...names: string[]) => {
+            const row = rows(buildTooltip(held(...names), 'Mobility')).find(
+                ({ label }) => label === 'ADS Speed Penalty',
             );
-        expect(notes()).toEqual([]);
-        expect(notes('Ace of Spades')).toEqual([expect.stringMatching(/^Aiming down sights/)]);
-        for (const [name, about] of [
-            ['Thunderlord', /^Machine Guns .*Handling/],
-            ['Gjallarhorn', /^Rocket Launchers .*Handling/],
-            ['Sleeper Simulant', /^Sleeper Simulant .*Mobility/],
-            ['One Thousand Voices', /^One Thousand Voices .*Mobility/],
-        ] as const)
-            expect(notes(name)).toEqual(
-                expect.arrayContaining([
-                    expect.stringMatching(/^Aiming down sights/),
-                    expect.stringMatching(about),
-                ]),
-            );
+            return row && [cellTexts(row)[0], row.hint];
+        };
+        const slower = '−10–20% walk speed, by Handling';
+        expect(weaponMods('Thunderlord')).toEqual([['Thunderlord', [slower]]]);
+        expect(weaponMods('Gjallarhorn')).toEqual([['Gjallarhorn', [slower]]]);
+        // One modifier with both what the perk and what the weapon does.
+        expect(weaponMods('Sleeper Simulant')).toEqual([
+            ['Sleeper Simulant', ['−16.67% back & sideways while standing', '−20–23% jump height']],
+        ]);
+        expect(weaponMods('Ace of Spades')).toEqual([]);
+
+        const bare = buildTooltip({ ...held('Thunderlord'), movement: [] }, 'Mobility');
+        expect(cellTexts(findRow(bare, 'Forward'))).toEqual(['4.48–5.04', '2.46–2.77']);
+
+        expect(penalty()).toBeUndefined();
+        expect(penalty('Ace of Spades')).toEqual(['22.5–27.5%', 'by Handling, before perks']);
+        expect(penalty('MIDA Multi-Tool')).toEqual(['25%', 'before perks']);
         // Only the weapon in hand counts.
-        expect(notes('Ace of Spades', 'Thunderlord')).toHaveLength(1);
+        expect(penalty('MIDA Multi-Tool', 'Thunderlord')).toEqual(penalty('MIDA Multi-Tool'));
     });
 
     it('offers the held-weapon switch with two weapons, and switching changes the tooltip', () => {

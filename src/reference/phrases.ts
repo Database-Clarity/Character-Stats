@@ -65,6 +65,13 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         defaultText: '{min}–{max}',
         tokens: ['{min}', '{max}'],
     },
+    {
+        key: 'value.speedRange',
+        group: 'Values',
+        label: 'Speed range without Handling',
+        defaultText: '{min}–{max}',
+        tokens: ['{min}', '{max}'],
+    },
 
     // Hints
     {
@@ -233,6 +240,20 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         label: 'Multiplicative movement speed',
         defaultText: '{amount} {scope}{posture}',
         tokens: ['{amount}', '{scope}', '{posture}'],
+    },
+    {
+        key: 'mod.weaponWalkPenalty',
+        group: 'Modifiers',
+        label: 'Held weapon walk penalty',
+        defaultText: '−{min}–{max}% walk speed, by Handling',
+        tokens: ['{min}', '{max}'],
+    },
+    {
+        key: 'mod.weaponJumpPenalty',
+        group: 'Modifiers',
+        label: 'Held weapon jump penalty',
+        defaultText: '−{min}–{max}% jump height',
+        tokens: ['{min}', '{max}'],
     },
     {
         key: 'mod.whilePosture',

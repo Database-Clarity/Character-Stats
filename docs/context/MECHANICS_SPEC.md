@@ -167,9 +167,20 @@ Exotic entries use the current Exotic item hash (Armor 3.0 or the current weapon
 - Sleeper Simulant (`4036115577`) and One Thousand Voices (`2069224589`) multiply standing sideways
   and backward speed by `5/6` while held. They also multiply take-off speed by `0.8696` and `0.875`,
   which lowers a jump to `0.766–0.8×` and `0.775–0.808×` of its height.
-- Machine Guns and Rocket Launchers multiply walking speed by `0.8 + 0.001 × Handling` while held and
-  not aiming. Aiming replaces that with its own slowdown. Crouching and sprinting are not confirmed.
-- The jump and Handling changes are flags in `VariableEffects`, not calculated.
+- Machine Guns and Rocket Launchers slow walking by `20%` at `0` Handling to `10%` at `100` while
+  held and not aiming, in a straight line. Crouching is most likely slowed too and is calculated that way. Sprinting is not
+  confirmed and not included.
+- Aiming replaces that with its own penalty, before perks (`0` → `100` Handling):
+
+| Weapons | Penalty while aiming |
+| --- | --- |
+| Combat Bows, Grenade Launchers, Hand Cannons, Machine Guns, Rocket Launchers, Sniper Rifles, Forerunner | `27.5%` → `22.5%` |
+| Fusion Rifles, Linear Fusion Rifles | `28%` → `22%` |
+| Sidearms, High-Impact Combat Bows, Micro-Missile Pulse Rifles, Heirloom, New Malpais | `17.5%` → `12.5%` |
+| Auto Rifles, other Pulse Rifles, Scout Rifles, Shotguns, Submachine Guns, Trace Rifles, One Thousand Voices, Vex Mythoclast | `25%`, whatever the Handling |
+
+- Glaives have no entry. Live game data gives them `15%`, `0%` or `-15%` by fire rate, and it is not
+  known whether their guard counts as aiming.
 - Sublime Transit gives `+15` Mobility and an `8.5 m/s` sprint floor at four equipped pieces of
   Per Audacia (set `2618364783`, sandbox perk `3091068917`). The two-piece perk requires kills.
 - Lion Rampant and Lunafaction Boots do not change movement. Their hip-fire bonus for Primary

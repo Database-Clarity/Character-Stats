@@ -383,7 +383,7 @@ header. Below 1024px the context opens as a sheet from the result in the item he
 
 ### Movement
 
-Movement has **Rules**, **Classes**, **Sources**, **Variable effects**, and **Text** tabs. Rules edits
+Movement has **Rules**, **Classes**, **Sources**, **Weapons**, and **Text** tabs. Rules edits
 the shared curves (`WalkSpeed`, `TapJumpHeight`, `HoldJumpHeightMin`,
 `HoldJumpHeightMax`), multipliers, and caps. Classes and Sources use the normal list, isolated
 draft, editor, and context layout. Source **RefType** chooses items, item categories, or armor sets for hash lookup and picking. **AlsoMatches** appears
@@ -401,17 +401,20 @@ use yet. Core checks their lengths and effect-type uniqueness. While the speed p
 beside the page, the **Rules** tab drops its header band (the tab already names the page); below
 1024px the header stays and holds the preview result.
 
-**Variable effects** flag changes whose size isn't fixed, such as the slowdown from a Machine Gun,
-which depends on its Handling. Apps show the entry's text instead of calculating it, so explain
-in **Text** (`Movement.VariableEffects.<Hash>.Description`) what the result depends on; a missing
-text is a validation warning. Pick a weapon or an item category, then **When**, **Affects**, the
-Manifest hashes of the weapon stats it depends on, and the range of the multiplier if you know it.
-If the size is fixed, add a source instead. The speed preview lists these below the sources.
+**Weapons** lists what the readied weapon itself does: how much it slows walking in hand and while
+aiming, and how much it lowers jumps. Pick an item category for a whole weapon type, or an item for
+a weapon or frame that differs. An item entry is used instead of its category's entry, so give it
+every effect. For a frame plug that several types share, name the type under **Held weapon
+categories**. Each effect has a **Type**, what it **Depends on** (Handling, Mobility, or nothing),
+and its **Values**: one if it is fixed, or the values at 0 and at 100 of that stat. Penalties are the
+share of speed lost, so 0.25 is 25% slower.
 
 The speed preview uses the current validated Movement data and core
 `movementSpeed` / `movementJumpHeight`. Pick a class and PvE/PvP (one-click switches) to compare Mobility, Sprint, a speed table of
 **Standing / Crouched × Forward / Backward / Sideways** (m/s), Tap jump, and the
 frame-rate-dependent Hold jump range. Every value has a reserved delta line underneath.
+Choose a **Weapon in hand** to include what its **Weapons** entry does and to see its ADS speed
+penalty. Enter its **Handling**, or leave it empty to see the range.
 Sources are grouped: **While held · one at a time** are radio buttons with a **None** row (at most
 one is active), and **Always · while equipped** sources are checkboxes. A source with piece, stack
 or **Boosted** controls shows them at all times, greyed out until the source is active, so choosing

@@ -27,7 +27,7 @@ When sources disagree, I use the values in the live game files. The [mechanics n
   - `HoldJumpHeightMin` and `HoldJumpHeightMax`, which are calculated from the game's jump physics.
 - **The Class overshield stops more than its HP.** The hit that breaks it is reduced by up to twice the HP that was left, so 10 HP stop up to 20 damage from one hit in PvP. It has no resistance against players, and smaller hits cost it their full damage.
 - **PvP cooldowns are for standard Crucible modes.** Checkmate, Mayhem and Momentum Control have their own recharge rates, and Gambit has no penalty. The descriptions of `PVPCooldownScalar` in `schema.json` have the numbers.
-- **Movement speeds are for when you aren't aiming, and some weapons change them by an amount I can't give you.** Machine Guns and Rocket Launchers, for example, slow you down depending on their Handling. `Movement.VariableEffects` flags each of these with what the result depends on.
+- **Movement speeds are for when you aren't aiming.** `Movement.Weapons` lists how much slower each weapon makes you walk while aiming, before perks such as Moving Target. Many of these penalties depend on the weapon's Handling, and so does the slowdown from just holding a Machine Gun or Rocket Launcher. If you don't know the Handling, show the range.
 - **Temporary effects are left out on purpose.** Only effects that are always active, or active while you hold a certain weapon, are included. Anything that needs a kill, a hit or a buff isn't.
 - **Tooltip text is only available in English for now.** Use the English text when a string is blank or missing in another language.
 

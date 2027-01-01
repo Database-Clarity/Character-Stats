@@ -1,5 +1,8 @@
 import { formatDelta, type FormattedDelta } from './previewData';
 import {
+    trimDecimal,
+    type HeldWeapon,
+    type MovementValueRange,
     movementJumpHeight,
     movementSpeed,
     type MovementJumpHeightResult,
@@ -196,6 +199,7 @@ export const SPEED_CAP_LABELS: Record<string, string> = {
 
 interface Calculation {
     value?: number;
+    valueMax?: number;
     mobility?: number;
     cappedBy?: string;
     error?: string;
@@ -212,11 +216,16 @@ function calculate(
     activity: MovementSpeedInput['activity'],
     scenario: Scenario,
     sources: MovementSpeedInput['sources'],
+    weapon?: HeldWeapon,
 ): Calculation {
     try {
-        const result = movementSpeed({ classHash, activity, sources, ...scenario }, source);
+        const result = movementSpeed(
+            { classHash, activity, sources, ...(weapon ? { weapon } : {}), ...scenario },
+            source,
+        );
         return {
             value: result.speed,
+            ...(result.speedMax === undefined ? {} : { valueMax: result.speedMax }),
             mobility: result.mobility,
             ...(result.cappedBy ? { cappedBy: result.cappedBy } : {}),
         };
@@ -230,9 +239,15 @@ function calculateJump(
     classHash: number,
     activity: MovementSpeedInput['activity'],
     sources: MovementSpeedInput['sources'],
+    weapon?: HeldWeapon,
 ): JumpCalculation {
     try {
-        return { result: movementJumpHeight({ classHash, activity, sources }, source) };
+        return {
+            result: movementJumpHeight(
+                { classHash, activity, sources, ...(weapon ? { weapon } : {}) },
+                source,
+            ),
+        };
     } catch (cause) {
         return { error: cause instanceof Error ? cause.message : String(cause) };
     }
@@ -243,6 +258,7 @@ export function calculateMovementStats(
     classHash: number,
     activity: MovementSpeedInput['activity'],
     active: ActiveMovementSources,
+    weapon?: HeldWeapon,
 ): MovementStat[] {
     const activeSources = source.Sources.flatMap((entry) => {
         const state = active[entry.Hash];
@@ -253,12 +269,12 @@ export function calculateMovementStats(
     for (const scenario of scenarios) {
         results.set(scenario.key, {
             baseline: calculate(source, classHash, activity, scenario.input, []),
-            current: calculate(source, classHash, activity, scenario.input, activeSources),
+            current: calculate(source, classHash, activity, scenario.input, activeSources, weapon),
         });
     }
 
     const jumpBaseline = calculateJump(source, classHash, activity, []);
-    const jumpCurrent = calculateJump(source, classHash, activity, activeSources);
+    const jumpCurrent = calculateJump(source, classHash, activity, activeSources, weapon);
 
     const row = (
         key: MovementStatKey,
@@ -282,6 +298,14 @@ export function calculateMovementStats(
             ...(baselineValue === undefined || currentValue === undefined
                 ? {}
                 : { delta: currentValue - baselineValue }),
+            ...(unit === 'mobility' || current.valueMax === undefined
+                ? {}
+                : {
+                      valueMax: current.valueMax,
+                      ...(baselineValue === undefined
+                          ? {}
+                          : { deltaMax: current.valueMax - baselineValue }),
+                  }),
             ...(current.cappedBy ? { cappedBy: current.cappedBy } : {}),
             ...(errors.length ? { error: errors.join(' · ') } : {}),
         };
@@ -357,10 +381,24 @@ export function formatMovementDelta(
     });
 }
 
-/** One line for a flag the preview leaves out: "Machine Guns: walk speed ×0.8–0.9 while held". */
-export function variableEffectSummary(entry: MovementSource['VariableEffects'][number]): string {
-    const { Name, When, Affects, MinMultiplier: min, MaxMultiplier: max } = entry;
-    const affected = Affects === 'WalkSpeed' ? 'walk speed' : 'jump height';
-    const range = min === undefined || max === undefined ? '' : ` ×${min}–${max}`;
-    return `${Name}: ${affected}${range} while ${When === 'Held' ? 'held' : 'aiming'}`;
+/** The held weapon a `Weapons` entry stands for, so the preview needs no Manifest lookup. */
+export function previewWeapon(
+    entry: MovementSource['Weapons'][number],
+    handling: number | undefined,
+): HeldWeapon {
+    return {
+        ...(entry.RefType === 'itemCategory'
+            ? { itemCategoryHashes: [entry.Hash] }
+            : { hashes: [entry.Hash], itemCategoryHashes: entry.HeldWeaponCategories ?? [] }),
+        ...(handling === undefined ? {} : { handling }),
+    };
+}
+
+export const dependsOnHandling = (entry: MovementSource['Weapons'][number]): boolean =>
+    entry.Effects.some(({ DependsOn }) => DependsOn === 'Handling');
+
+/** "25%", or "22.5–27.5%" without a Handling value. */
+export function formatPenalty({ min, max }: MovementValueRange): string {
+    const [low, high] = [min, max].map((value) => trimDecimal(value * 100, 2));
+    return (low === high ? low : `${low}–${high}`) + '%';
 }

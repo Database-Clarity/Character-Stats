@@ -1,5 +1,10 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { isRecord, type MovementSource, type MovementSpeedInput } from '../../core';
+import {
+    aimingWalkSpeedPenalty,
+    isRecord,
+    type MovementSource,
+    type MovementSpeedInput,
+} from '../../core';
 import { MOVEMENT_FILE } from '../state/paths';
 import { structuralFileIssues } from '../state/structuralValidation';
 import { HashIdentity } from './ManifestUI';
@@ -7,15 +12,17 @@ import { formatMovementSpeed } from './previewData';
 import { Segmented } from './Segmented';
 import {
     calculateMovementStats,
+    dependsOnHandling,
     formatMovementDelta,
+    formatPenalty,
     isExclusiveWhileHeld,
     MOVEMENT_DIRECTIONS,
     MOVEMENT_MATRIX,
     movementStackCount,
+    previewWeapon,
     reconcileMovementSources,
     setMovementSourceActive,
     SPEED_CAP_LABELS,
-    variableEffectSummary,
     type ActiveMovementSource,
     type ActiveMovementSources,
     type MovementStat,
@@ -25,10 +32,29 @@ export function useMovementScenario() {
     const [classHash, setClassHash] = useState<number>();
     const [activity, setActivity] = useState<MovementSpeedInput['activity']>('PVE');
     const [activeState, setActiveState] = useState<ActiveMovementSources>({});
-    return { classHash, setClassHash, activity, setActivity, activeState, setActiveState };
+    const [weaponHash, setWeaponHash] = useState<number>();
+    const [handling, setHandling] = useState<number>();
+    return {
+        classHash,
+        setClassHash,
+        activity,
+        setActivity,
+        activeState,
+        setActiveState,
+        weaponHash,
+        setWeaponHash,
+        handling,
+        setHandling,
+    };
 }
 
 type MovementScenario = ReturnType<typeof useMovementScenario>;
+
+/** The chosen `Weapons` entry and the held weapon it stands for. */
+function scenarioWeapon(source: MovementSource, { weaponHash, handling }: MovementScenario) {
+    const entry = source.Weapons.find(({ Hash }) => Hash === weaponHash);
+    return entry && { entry, weapon: previewWeapon(entry, handling) };
+}
 
 /**
  * The one-line Speed preview result shown in the editor header below 1024px, where the preview
@@ -40,15 +66,21 @@ export function movementSummaryText(value: unknown, scenario: MovementScenario):
         !isRecord(value) ||
         !Array.isArray(value.Classes) ||
         !Array.isArray(value.Sources) ||
-        !Array.isArray(value.VariableEffects)
+        !Array.isArray(value.Weapons)
     )
         return 'Speed preview paused: fix Movement errors';
     const source = value as unknown as MovementSource;
     const classHash = scenario.classHash ?? source.Classes[0]?.ClassHash ?? 0;
     const active = reconcileMovementSources(scenario.activeState, source.Sources);
-    const stats = calculateMovementStats(source, classHash, scenario.activity, active);
+    const stats = calculateMovementStats(
+        source,
+        classHash,
+        scenario.activity,
+        active,
+        scenarioWeapon(source, scenario)?.weapon,
+    );
     const mobility = stats.find((stat) => stat.key === 'mobility')?.value;
-    const walk = stats.find((stat) => stat.key === 'walk')?.value;
+    const walk = stats.find((stat) => stat.key === 'walk');
     const className =
         source.Classes.find((entry) => entry.ClassHash === classHash)?.Name ?? 'Class';
     const sources = Object.keys(active).length;
@@ -56,7 +88,7 @@ export function movementSummaryText(value: unknown, scenario: MovementScenario):
         className,
         scenario.activity === 'PVP' ? 'PvP' : 'PvE',
         mobility === undefined ? undefined : `Mobility ${formatMovementStat(mobility)}`,
-        walk === undefined ? undefined : `Walk ${formatMovementSpeed(walk)} m/s`,
+        walk?.value === undefined ? undefined : `Walk ${statValue(walk)}`,
         sources ? `${sources} active` : undefined,
     ]
         .filter(Boolean)
@@ -95,7 +127,7 @@ export function MovementContext({
         !isRecord(value) ||
         !Array.isArray(value.Classes) ||
         !Array.isArray(value.Sources) ||
-        !Array.isArray(value.VariableEffects)
+        !Array.isArray(value.Weapons)
     )
         return (
             <aside className="context" aria-label="Movement preview">
@@ -131,10 +163,10 @@ function MovementControls({
     useEffect(() => {
         if (active !== activeState) setActiveState(active);
     }, [active, activeState, setActiveState]);
-    const stats = useMemo(
-        () => calculateMovementStats(source, classHash, activity, active),
-        [source, classHash, activity, active],
-    );
+    const { weaponHash, setWeaponHash, handling, setHandling } = scenario;
+    const held = scenarioWeapon(source, scenario);
+    const stats = calculateMovementStats(source, classHash, activity, active, held?.weapon);
+    const aiming = held && aimingWalkSpeedPenalty(source, held.weapon);
 
     function update(hash: number, patch: Partial<ActiveMovementSource>) {
         setActiveState((current) => {
@@ -156,10 +188,26 @@ function MovementControls({
     );
     const always = source.Sources.filter((entry) => entry.Activation !== 'WhileHeld');
     const heldActive = whileHeldWeapon.find((entry) => active[entry.Hash] !== undefined);
+    const isWeaponSource = (hash: number | undefined) =>
+        whileHeldWeapon.some((entry) => entry.Hash === hash);
     function toggle(entry: MovementSource['Sources'][number], enabled: boolean) {
         setActiveState((current) =>
             setMovementSourceActive(current, source.Sources, entry.Hash, enabled),
         );
+        // An Exotic weapon can have a source and a Weapons entry: choosing one chooses both.
+        if (!isExclusiveWhileHeld(entry)) return;
+        if (source.Weapons.some(({ Hash }) => Hash === entry.Hash)) setWeaponHash(entry.Hash);
+        else if (isWeaponSource(weaponHash)) setWeaponHash(undefined);
+    }
+    function chooseWeapon(hash: number | undefined) {
+        setWeaponHash(hash);
+        setActiveState((current) => {
+            if (hash !== undefined && isWeaponSource(hash))
+                return setMovementSourceActive(current, source.Sources, hash, true);
+            return weaponHash !== undefined && isWeaponSource(weaponHash)
+                ? setMovementSourceActive(current, source.Sources, weaponHash, false)
+                : current;
+        });
     }
     const sourceRow = (entry: MovementSource['Sources'][number]) => {
         const state = active[entry.Hash];
@@ -302,13 +350,53 @@ function MovementControls({
                     <span
                         id="movement-summary-baseline"
                         className="movement-summary-baseline"
-                        data-visible={Object.keys(active).length > 0 ? true : undefined}
+                        data-visible={held || Object.keys(active).length > 0 ? true : undefined}
                     >
                         Δ vs no sources
                     </span>
                 </div>
                 <MovementStats stats={stats} />
             </section>
+            {source.Weapons.length > 0 && (
+                <section className="movement-weapon" aria-label="Weapon in hand">
+                    <label className="movement-weapon-type">
+                        <span>Weapon in hand</span>
+                        <select
+                            value={held ? String(weaponHash) : ''}
+                            onChange={({ currentTarget: { value } }) =>
+                                chooseWeapon(value === '' ? undefined : Number(value))
+                            }
+                        >
+                            <option value="">None</option>
+                            {source.Weapons.map(({ Hash, Name }) => (
+                                <option key={Hash} value={Hash}>
+                                    {Name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="movement-weapon-handling">
+                        <span>Handling</span>
+                        <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={100}
+                            placeholder="0–100"
+                            disabled={!held || !dependsOnHandling(held.entry)}
+                            value={handling ?? ''}
+                            onChange={({ currentTarget: { value, valueAsNumber } }) => {
+                                if (value === '') setHandling(undefined);
+                                else if (valueAsNumber >= 0 && valueAsNumber <= 100)
+                                    setHandling(valueAsNumber);
+                            }}
+                        />
+                    </label>
+                    <p className="movement-weapon-aiming">
+                        ADS speed penalty <strong>{aiming ? formatPenalty(aiming) : '—'}</strong>
+                    </p>
+                </section>
+            )}
             <section className="movement-source-selection" aria-label="Active sources">
                 <header className="movement-source-heading">
                     <strong>Active sources</strong>
@@ -322,18 +410,11 @@ function MovementControls({
                                     type="radio"
                                     name={`${radioName}-held`}
                                     checked={!heldActive}
-                                    onChange={() =>
-                                        setActiveState((current) =>
-                                            heldActive
-                                                ? setMovementSourceActive(
-                                                      current,
-                                                      source.Sources,
-                                                      heldActive.Hash,
-                                                      false,
-                                                  )
-                                                : current,
-                                        )
-                                    }
+                                    onChange={() => {
+                                        if (!heldActive) return;
+                                        if (heldActive.Hash === weaponHash) chooseWeapon(undefined);
+                                        else toggle(heldActive, false);
+                                    }}
                                 />
                                 None
                             </label>
@@ -352,16 +433,6 @@ function MovementControls({
                             {always.map(sourceRow)}
                         </fieldset>
                     )}
-                    {source.VariableEffects.length > 0 && (
-                        <div className="movement-source-group movement-not-calculated">
-                            <strong>Not calculated · no fixed size</strong>
-                            <ul>
-                                {source.VariableEffects.map((entry) => (
-                                    <li key={entry.Hash}>{variableEffectSummary(entry)}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
                 </div>
             </section>
         </aside>
@@ -373,7 +444,7 @@ function statValue(stat: MovementStat | undefined, withUnit = true): string {
     if (stat?.value === undefined) return '—';
     if (stat.key === 'mobility') return formatMovementStat(stat.value);
     const unit = withUnit ? ` ${stat.unit}` : '';
-    return stat.unit === 'm' && stat.valueMax !== undefined
+    return stat.valueMax !== undefined
         ? `${formatMovementSpeed(stat.value)}–${formatMovementSpeed(stat.valueMax)}${unit}`
         : `${formatMovementSpeed(stat.value)}${unit}`;
 }
@@ -383,7 +454,13 @@ function statValue(stat: MovementStat | undefined, withUnit = true): string {
  * report (no delta, or exactly equal) the slot holds a hidden non-breaking space, so toggling
  * sources never changes row height and the matrix is not filled with `—` glyphs.
  */
-function DeltaLine({ stat }: { stat: MovementStat | undefined }) {
+function DeltaLine({
+    stat,
+    withUnit = true,
+}: {
+    stat: MovementStat | undefined;
+    withUnit?: boolean;
+}) {
     const formatted =
         stat?.delta === undefined
             ? undefined
@@ -402,7 +479,7 @@ function DeltaLine({ stat }: { stat: MovementStat | undefined }) {
             aria-label={delta.accessibleLabel}
         >
             {delta.arrow && <span aria-hidden="true">{delta.arrow} </span>}
-            {delta.text}
+            {withUnit ? delta.text : delta.text.replace(` ${stat!.unit}`, '')}
         </span>
     );
 }
@@ -484,7 +561,11 @@ function MovementStats({ stats }: { stats: readonly MovementStat[] }) {
                                                 <span className="movement-cap"> cap</span>
                                             )}
                                         </span>
-                                        <DeltaLine stat={stat} />
+                                        {/* A range needs the room, and the table names its unit. */}
+                                        <DeltaLine
+                                            stat={stat}
+                                            withUnit={stat?.deltaMax === undefined}
+                                        />
                                     </td>
                                 );
                             })}

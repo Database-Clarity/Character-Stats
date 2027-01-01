@@ -1185,8 +1185,8 @@
                 }
             ]
         },
-        "VariableEffect": {
-            "title": "VariableEffect",
+        "MovementWeapon": {
+            "title": "MovementWeapon",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -1194,7 +1194,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 4294967295,
-                    "description": "Manifest hash in the definition table selected by RefType. Show this flag when the readied weapon has this hash or item category."
+                    "description": "Manifest hash in the definition table selected by RefType. Use one entry per readied weapon: an item entry (weapon or plug) replaces the entry for its item category."
                 },
                 "Name": {
                     "type": "string",
@@ -1210,7 +1210,7 @@
                     "oneOf": [
                         {
                             "const": "item",
-                            "description": "DestinyInventoryItemDefinition hash (weapon or plug)."
+                            "description": "DestinyInventoryItemDefinition hash (weapon or plug). Comes before itemCategory."
                         },
                         {
                             "const": "itemCategory",
@@ -1228,45 +1228,9 @@
                     },
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "Other inventory-item or plug hashes that show this same flag."
+                    "description": "Other inventory-item or plug hashes that select this same entry."
                 },
-                "When": {
-                    "type": "string",
-                    "enum": [
-                        "Held",
-                        "Aiming"
-                    ],
-                    "oneOf": [
-                        {
-                            "const": "Held",
-                            "description": "While the weapon is readied and not aiming."
-                        },
-                        {
-                            "const": "Aiming",
-                            "description": "While aiming down sights."
-                        }
-                    ],
-                    "description": "When the change happens."
-                },
-                "Affects": {
-                    "type": "string",
-                    "enum": [
-                        "WalkSpeed",
-                        "JumpHeight"
-                    ],
-                    "oneOf": [
-                        {
-                            "const": "WalkSpeed",
-                            "description": "Walking speed in every direction. Crouching and sprinting are not confirmed."
-                        },
-                        {
-                            "const": "JumpHeight",
-                            "description": "Initial ground jump apex height."
-                        }
-                    ],
-                    "description": "The calculated result that does not include this change."
-                },
-                "DependsOnStats": {
+                "HeldWeaponCategories": {
                     "type": "array",
                     "items": {
                         "type": "integer",
@@ -1275,34 +1239,118 @@
                     },
                     "minItems": 1,
                     "uniqueItems": true,
-                    "description": "DestinyStatDefinition hashes of the weapon stats that set the size of the change, such as 943549884 for Handling. The Description text names anything else it depends on."
+                    "description": "DestinyItemCategoryDefinition hashes. When set, the readied weapon must also belong to one of them."
                 },
-                "MinMultiplier": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Lower end of the change as a multiplier on the calculated result. Omitted when the range is not known."
-                },
-                "MaxMultiplier": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "description": "Upper end of the change as a multiplier on the calculated result. Omitted when the range is not known."
+                "Effects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/MovementWeaponEffect"
+                    },
+                    "minItems": 1,
+                    "description": "Penalties and multipliers from this weapon, with at most one entry for each type."
                 }
             },
             "required": [
                 "Hash",
                 "Name",
                 "RefType",
-                "When",
-                "Affects"
+                "Effects"
             ],
-            "dependencies": {
-                "MinMultiplier": [
-                    "MaxMultiplier"
-                ],
-                "MaxMultiplier": [
-                    "MinMultiplier"
-                ]
-            }
+            "allOf": [
+                {
+                    "anyOf": [
+                        {
+                            "required": [
+                                "RefType"
+                            ],
+                            "properties": {
+                                "RefType": {
+                                    "const": "item"
+                                }
+                            }
+                        },
+                        {
+                            "not": {
+                                "required": [
+                                    "HeldWeaponCategories"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        "MovementWeaponEffect": {
+            "title": "MovementWeaponEffect",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "Type": {
+                    "type": "string",
+                    "enum": [
+                        "WalkSpeedPenalty",
+                        "AimingWalkSpeedPenalty",
+                        "TapJumpHeightMultiplier",
+                        "HoldJumpHeightMinMultiplier",
+                        "HoldJumpHeightMaxMultiplier"
+                    ],
+                    "oneOf": [
+                        {
+                            "const": "WalkSpeedPenalty",
+                            "description": "Share of walking speed lost in every direction, standing or crouched, while the weapon is readied and not aiming: speed times (1 - penalty). Sprinting is not included."
+                        },
+                        {
+                            "const": "AimingWalkSpeedPenalty",
+                            "description": "Share of walking speed lost in every direction while aiming down sights. Replaces WalkSpeedPenalty; the two never add up. Perks such as Moving Target scale this penalty, not the speed."
+                        },
+                        {
+                            "const": "TapJumpHeightMultiplier",
+                            "description": "Multiplies TapJumpHeight while the weapon is readied."
+                        },
+                        {
+                            "const": "HoldJumpHeightMinMultiplier",
+                            "description": "Multiplies HoldJumpHeightMin while the weapon is readied."
+                        },
+                        {
+                            "const": "HoldJumpHeightMaxMultiplier",
+                            "description": "Multiplies HoldJumpHeightMax while the weapon is readied."
+                        }
+                    ],
+                    "description": "What Values holds: a walking penalty or a jump height multiplier."
+                },
+                "DependsOn": {
+                    "type": "string",
+                    "enum": [
+                        "Handling",
+                        "Mobility"
+                    ],
+                    "oneOf": [
+                        {
+                            "const": "Handling",
+                            "description": "The weapon’s Handling stat (DestinyStatDefinition 943549884), from 0 to 100. Without it, show the two values as a range."
+                        },
+                        {
+                            "const": "Mobility",
+                            "description": "The character’s hidden Mobility after adding every bonus."
+                        }
+                    ],
+                    "description": "The stat Values runs over, in a straight line. Omitted when the value is fixed."
+                },
+                "Values": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                    },
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "description": "With DependsOn: the values at 0 and at 100 of that stat, with a straight line between them. Without it: one fixed value."
+                }
+            },
+            "required": [
+                "Type",
+                "Values"
+            ]
         },
         "Health": {
             "title": "Health Stat",
@@ -2004,10 +2052,10 @@
                         "$ref": "#/definitions/MovementSource"
                     }
                 },
-                "VariableEffects": {
+                "Weapons": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/VariableEffect"
+                        "$ref": "#/definitions/MovementWeapon"
                     }
                 },
                 "Overview": {
@@ -2030,6 +2078,14 @@
                     "type": "string",
                     "description": "Locale ID for Movement.SprintSpeed"
                 },
+                "WalkSpeedPenalty": {
+                    "type": "string",
+                    "description": "Locale ID for Movement.WalkSpeedPenalty"
+                },
+                "AimingWalkSpeedPenalty": {
+                    "type": "string",
+                    "description": "Locale ID for Movement.AimingWalkSpeedPenalty"
+                },
                 "TapJumpHeight": {
                     "type": "string",
                     "description": "Locale ID for Movement.TapJumpHeight"
@@ -2043,12 +2099,14 @@
                 "Rules",
                 "Classes",
                 "Sources",
-                "VariableEffects",
+                "Weapons",
                 "Overview",
                 "WalkSpeed",
                 "StrafeSpeed",
                 "CrouchSpeed",
                 "SprintSpeed",
+                "WalkSpeedPenalty",
+                "AimingWalkSpeedPenalty",
                 "TapJumpHeight",
                 "HoldJumpHeight"
             ]

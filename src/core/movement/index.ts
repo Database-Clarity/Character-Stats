@@ -3,7 +3,7 @@ import {
     movementClassSpec,
     movementRulesSpec,
     movementSourceSpec,
-    variableEffectSpec,
+    movementWeaponSpec,
 } from '../entities';
 
 export const movementSpec = {
@@ -18,7 +18,7 @@ export const movementSpec = {
     collections: {
         Classes: movementClassSpec,
         Sources: movementSourceSpec,
-        VariableEffects: variableEffectSpec,
+        Weapons: movementWeaponSpec,
     },
     localeKeys: [
         'Overview',
@@ -26,6 +26,8 @@ export const movementSpec = {
         'StrafeSpeed',
         'CrouchSpeed',
         'SprintSpeed',
+        'WalkSpeedPenalty',
+        'AimingWalkSpeedPenalty',
         'TapJumpHeight',
         'HoldJumpHeight',
     ],

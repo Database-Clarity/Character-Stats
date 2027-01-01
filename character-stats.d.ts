@@ -426,10 +426,10 @@ export interface MovementSource {
     BoostRequiresAll?: number[];
 }
 
-export interface VariableEffect {
+export interface MovementWeapon {
     /**
-     * Manifest hash in the definition table selected by RefType. Show this flag when the readied
-     * weapon has this hash or item category.
+     * Manifest hash in the definition table selected by RefType. Use one entry per readied weapon:
+     * an item entry (weapon or plug) replaces the entry for its item category.
      */
     Hash: number;
     /**
@@ -439,27 +439,27 @@ export interface VariableEffect {
     Name: string;
     /** Manifest definition table used by Hash. */
     RefType: "item" | "itemCategory";
-    /** Other inventory-item or plug hashes that show this same flag. */
+    /** Other inventory-item or plug hashes that select this same entry. */
     AlsoMatches?: number[];
-    /** When the change happens. */
-    When: "Held" | "Aiming";
-    /** The calculated result that does not include this change. */
-    Affects: "WalkSpeed" | "JumpHeight";
     /**
-     * DestinyStatDefinition hashes of the weapon stats that set the size of the change, such as
-     * 943549884 for Handling. The Description text names anything else it depends on.
+     * DestinyItemCategoryDefinition hashes. When set, the readied weapon must also belong to one of
+     * them.
      */
-    DependsOnStats?: number[];
+    HeldWeaponCategories?: number[];
+    /** Penalties and multipliers from this weapon, with at most one entry for each type. */
+    Effects: MovementWeaponEffect[];
+}
+
+export interface MovementWeaponEffect {
+    /** What Values holds: a walking penalty or a jump height multiplier. */
+    Type: "WalkSpeedPenalty" | "AimingWalkSpeedPenalty" | "TapJumpHeightMultiplier" | "HoldJumpHeightMinMultiplier" | "HoldJumpHeightMaxMultiplier";
+    /** The stat Values runs over, in a straight line. Omitted when the value is fixed. */
+    DependsOn?: "Handling" | "Mobility";
     /**
-     * Lower end of the change as a multiplier on the calculated result. Omitted when the range is
-     * not known.
+     * With DependsOn: the values at 0 and at 100 of that stat, with a straight line between them.
+     * Without it: one fixed value.
      */
-    MinMultiplier?: number;
-    /**
-     * Upper end of the change as a multiplier on the calculated result. Omitted when the range is
-     * not known.
-     */
-    MaxMultiplier?: number;
+    Values: number[];
 }
 
 export interface Health {
@@ -932,7 +932,7 @@ export interface Movement {
     Rules: MovementRules;
     Classes: MovementClass[];
     Sources: MovementSource[];
-    VariableEffects: VariableEffect[];
+    Weapons: MovementWeapon[];
     /** Locale ID for Movement.Overview */
     Overview: string;
     /** Locale ID for Movement.WalkSpeed */
@@ -943,6 +943,10 @@ export interface Movement {
     CrouchSpeed: string;
     /** Locale ID for Movement.SprintSpeed */
     SprintSpeed: string;
+    /** Locale ID for Movement.WalkSpeedPenalty */
+    WalkSpeedPenalty: string;
+    /** Locale ID for Movement.AimingWalkSpeedPenalty */
+    AimingWalkSpeedPenalty: string;
     /** Locale ID for Movement.TapJumpHeight */
     TapJumpHeight: string;
     /** Locale ID for Movement.HoldJumpHeight */

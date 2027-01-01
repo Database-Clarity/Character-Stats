@@ -2,8 +2,8 @@ import { isSubclassHash, subclassHashes } from '../core/subclasses';
 import {
     loadoutCooldown,
     movementSourceAppliesToHeldWeapon,
+    type HeldWeapon,
     movementSourceHasEffect,
-    variableEffects,
     type ActivityMode,
     type LoadoutOptions,
     type MovementJumpHeightInput,
@@ -16,7 +16,6 @@ import type {
     RuleMatch,
     SuperAbility,
     SuperOverride,
-    VariableEffect,
 } from '../core/entities';
 import { abilities, abilityStats, movement, stats, type AbilityStat, type Stat } from './data';
 import { iconFor, type Icon } from './icons';
@@ -393,7 +392,7 @@ export interface Weapon {
 }
 
 // Item categories (`DestinyItemCategoryDefinition`): every weapon has the first one, then one for
-// its type. Exotics ask for these in `HeldWeaponCategories`, and `VariableEffects` names them.
+// its type. Exotics ask for these in `HeldWeaponCategories`, and `Weapons` lists what they do to movement.
 const WEAPON = 1;
 const HAND_CANNON = 6;
 const SCOUT_RIFLE = 8;
@@ -471,7 +470,7 @@ const weaponData: Omit<Weapon, 'icon'>[] = [
         ammoType: 'Special',
         movementSourceHash: MIDA_SYNERGY_MACRO_TOOL,
     },
-    // The heavy weapons show the flags for what the calculators leave out.
+    // The heavy weapons slow you down or lower your jumps.
     {
         hash: SLEEPER_SIMULANT,
         name: 'Sleeper Simulant',
@@ -507,7 +506,7 @@ const weaponData: Omit<Weapon, 'icon'>[] = [
 /**
  * A few real weapons, enough to try every held-weapon rule in the movement data: each weapon
  * perk, both MIDA pairings, the Exotic armor that asks for a weapon type or an ammo type, and
- * every weapon the data flags for a movement change of no fixed size.
+ * every kind of weapon that slows you down in hand or lowers your jumps.
  * They are listed in slot order, which is also the order `Loadout.weapons` keeps.
  */
 export const weapons: Weapon[] = weaponData.map((weapon) => ({
@@ -659,12 +658,10 @@ export function resolveMovement(loadout: Loadout): ResolvedSource[] {
     return perk ? [...resolved, perk] : resolved;
 }
 
-/** What the readied weapon also does to movement that the calculated values do not include. */
-export const movementFlags = (loadout: Loadout): VariableEffect[] => {
+/** The readied weapon for the core calculators. Its Handling is not known here, so they give ranges. */
+export const heldWeaponInput = (loadout: Loadout): HeldWeapon | undefined => {
     const held = heldWeapon(loadout);
-    const flags = held ? variableEffects(movement, { ...held, hashes: [held.hash] }) : [];
-    // The weapon's own flag first, then the one about aiming that every weapon has.
-    return flags.sort((a, b) => Number(a.When === 'Aiming') - Number(b.When === 'Aiming'));
+    return held && { itemCategoryHashes: held.itemCategoryHashes, hashes: [held.hash] };
 };
 
 /** The sources to pass to `movementSpeed` and `movementJumpHeight` for this loadout. */

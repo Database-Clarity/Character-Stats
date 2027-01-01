@@ -290,7 +290,7 @@ rows and accept the same selector context as a final argument.
 
 ## Movement data and calculations
 
-`sources/movement.json` contains one `Rules` object, `Classes`, `Sources`, and `VariableEffects`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (`1.385–2.323 m`, independent of frame rate), and the full-hold range `HoldJumpHeightMin` (`1.899–3.018 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
+`sources/movement.json` contains one `Rules` object, `Classes`, `Sources`, and `Weapons`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (`1.385–2.323 m`, independent of frame rate), and the full-hold range `HoldJumpHeightMin` (`1.899–3.018 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
 `GroundedMultiplier` affects all grounded movement, including sprint, without changing jump height. `JumpHeightMultiplier` scales initial ground jump apex height (derived from jump velocity modifiers; class jump abilities are unaffected). `SprintBoost` represents the non-stacking sprint speed floor (such as `8.5 m/s` from movement Exotics), applied as `max(BaseSprintSpeed, SprintBoost)` before sprint/forward multipliers. `StrafeAdditive` and `CrouchAdditive` add flat m/s to their respective lanes before multipliers and caps.
 
 `RefType` selects `DestinyInventoryItemDefinition` (`item`), `DestinyItemCategoryDefinition` (`itemCategory`), or
@@ -298,9 +298,9 @@ rows and accept the same selector context as a final argument.
 `PerkHash` identifies the granted `DestinySandboxPerkDefinition`, and `RequiredPieces` gives
 the minimum number of equipped pieces. Count equipped pieces with the matching Manifest
 `equipableItemSetHash` and pass that count as `equippedPieces` on the active source.
-Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs are out of scope for this database. Sources have a fixed size and apply while not aiming, bonuses and penalties alike. Changes without a fixed size go in [`VariableEffects`](#changes-without-a-fixed-size). A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
+Missing counts default to zero. Set piece counts and effect stacks are independent. `Activation` is restricted to passive sources (`Always` while equipped or `WhileHeld` while the weapon is readied); conditional combat procs are out of scope for this database. Sources have a fixed size, bonuses and penalties alike, and the speeds are for a character who is not aiming. What the readied weapon does by type, such as the slowdown from Machine Guns, is in [`Weapons`](#what-the-readied-weapon-does). A source hash of 0 is allowed with a warning through `hashField(..., { warnIfZero: true })`; use it only for unverified references. MIDA Multi-Tool (`1.1102`, +20 Mobility), boosted MIDA Synergy (`1.1102`), and core passive Exotic/fragment/frame movement effects use values verified from live game data.
 
-`movementSpeed({ classHash, activity, sources, direction, posture, sprint? }, movement)` takes the movement rules as a validated `MovementSource`: the repository's `sources/movement.json` or an edited copy for previews (core does not import repository data). `activity` is `PVE` or `PVP`. Direction (`Forward`, `Backward`, or `Sideways`) and posture (`Standing` or `Crouched`) are independent. `sprint: true` requires `Forward` and `Standing`. It returns `{ mobility, speed, cappedBy? }` with unrounded m/s, and `cappedBy` names the limiting rule. `movementJumpHeight({ classHash, activity, sources }, movement)` resolves the same Mobility and active sources and returns `{ mobility, tap, holdMin, holdMax }` in meters.
+`movementSpeed({ classHash, activity, sources, direction, posture, sprint? }, movement)` takes the movement rules as a validated `MovementSource`: the repository's `sources/movement.json` or an edited copy for previews (core does not import repository data). `activity` is `PVE` or `PVP`. Direction (`Forward`, `Backward`, or `Sideways`) and posture (`Standing` or `Crouched`) are independent. `sprint: true` requires `Forward` and `Standing`. It returns `{ mobility, speed, cappedBy? }` with unrounded m/s, and `cappedBy` names the limiting rule. `movementJumpHeight({ classHash, activity, sources }, movement)` resolves the same Mobility and active sources and returns `{ mobility, tap, holdMin, holdMax }` in meters. Both take an optional `weapon` for what [`Weapons`](#what-the-readied-weapon-does) records about it.
 
 Callers resolve equipped items and held weapons before passing active movement bonuses.
 A `WhileHeld` source may name the readied weapon it needs: `HeldWeaponCategories` lists
@@ -329,24 +329,33 @@ longitudinal, and grounded multipliers. Apply the lowest applicable speed cap at
 The forward cap applies to every lane, the strafe cap also applies backward and sideways,
 and the crouch cap also applies in all crouched lanes.
 
-### Changes without a fixed size
+### What the readied weapon does
 
-`VariableEffects` lists changes to movement that the calculators leave out, because their size
-depends on something the data does not track. Each entry is a flag, not an effect: don't apply it,
-show its text next to the result it affects.
+`Weapons` lists what a weapon does to walking and jumping by its type, its frame, or itself.
 
-- `Hash`, `RefType`, and `AlsoMatches` say which weapon it is about: a weapon or its intrinsic
-  plug (`item`), or every weapon in an item category (`itemCategory`, where `1` is every weapon).
-- `When` is `Held` or `Aiming`, and `Affects` is `WalkSpeed` or `JumpHeight`.
-- `DependsOnStats` has the `DestinyStatDefinition` hashes of the weapon stats that set the size,
-  such as Handling (`943549884`). It is omitted when no weapon stat does.
-- `MinMultiplier` and `MaxMultiplier` give the range as a multiplier on the calculated result.
-  Both are omitted when the range is not known.
-- `Movement.VariableEffects.<Hash>.Description` in the locale files says what the result really
-  depends on. Validation warns when the English text is missing.
+- Use one entry per readied weapon. An `item` entry (the weapon or one of its plugs, through `Hash`
+  or `AlsoMatches`) replaces the `itemCategory` entry, so it lists every effect of that weapon.
+  When an `item` entry has `HeldWeaponCategories`, the weapon must also belong to one of them: the
+  High-Impact Frame plug is shared by several types, but only Combat Bows differ with it.
+- Each effect has one `Type`, and `Values` with one or two numbers. One number is fixed. Two are the
+  values at `0` and at `100` of the stat in `DependsOn`, with a straight line between them:
+  `Values[0] + (Values[1] - Values[0]) * stat / 100`.
+- `DependsOn` is `Handling` (the weapon's stat, `DestinyStatDefinition` `943549884`) or `Mobility`
+  (the hidden stat after every bonus). Without the weapon's Handling, use the two values as a range.
+- `WalkSpeedPenalty` is the share of walking speed lost in every direction and posture while the
+  weapon is readied: multiply the speed by `1 - penalty` before the caps. It is not confirmed for
+  sprinting, so it is not applied there.
+- `AimingWalkSpeedPenalty` is the same share while aiming, and takes the place of
+  `WalkSpeedPenalty`. Show it as a penalty. Perks such as Moving Target scale the penalty, not the
+  speed, and they are not in the data, so the calculators never turn it into a speed.
+- `TapJumpHeightMultiplier`, `HoldJumpHeightMinMultiplier`, and `HoldJumpHeightMaxMultiplier` multiply
+  the jump heights.
 
-`variableEffects(movement, { hashes, itemCategoryHashes })` returns the flags for the readied
-weapon. An effect with a fixed size belongs in `Sources` instead.
+Glaives and Swords have no entry. Pass the weapon as
+`weapon: { hashes, itemCategoryHashes, handling? }` to `movementSpeed` and `movementJumpHeight`.
+Without `handling`, a speed that depends on it comes back as a range: `speed` is the slowest and
+`speedMax` the fastest. `aimingWalkSpeedPenalty(movement, weapon)` returns `{ min, max }`, or
+`undefined` without an entry, and `movementWeapon(movement, weapon)` returns the entry itself.
 
 ### Display
 

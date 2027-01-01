@@ -1,5 +1,6 @@
 import {
     activityValue,
+    aimingWalkSpeedPenalty,
     calculateChunkEnergy,
     chargeScaling,
     effectiveSuperDuration,
@@ -10,7 +11,9 @@ import {
     overrideHashes,
     movementJumpHeight,
     movementSpeed,
+    movementWeapon,
     type ActivityMode,
+    type MovementValueRange,
 } from '../core/calc';
 import type {
     Ability,
@@ -34,7 +37,8 @@ import {
     equippedOverrides,
     equippedWeapons,
     loadoutOptions,
-    movementFlags,
+    heldWeapon,
+    heldWeaponInput,
     resolveMovement,
     ruleContext,
     selectedAbility,
@@ -1324,12 +1328,58 @@ function sourceMod(
     };
 }
 
-/** The Mobility tooltip's modifier lines: one per source that is active right now. */
+/** "25%", or "22.5–27.5%" while the Handling behind it is unknown. */
+const penaltyText = ({ min, max }: MovementValueRange) =>
+    [...new Set([min, max].map((value) => trim(value * 100, 1)))].join('–') + '%';
+
+/** What the held weapon does to walking and jumping besides the movement source of its perk. */
+function weaponEffects(loadout: Loadout, phrases?: Readonly<Record<string, string>>): Effect[] {
+    const input = heldWeaponInput(loadout);
+    const effects = (input && movementWeapon(movement, input)?.Effects) ?? [];
+    const walk = effects.find(({ Type }) => Type === 'WalkSpeedPenalty')?.Values ?? [];
+    const jump = effects.flatMap(({ Type, Values }) => (Type.endsWith('Multiplier') ? Values : []));
+    const range = (values: number[]) => ({
+        min: trim(Math.min(...values) * 100, 0),
+        max: trim(Math.max(...values) * 100, 0),
+    });
+    return [
+        ...(walk.length
+            ? [{ text: formatPhrase('mod.weaponWalkPenalty', range(walk), phrases) }]
+            : []),
+        ...(jump.length
+            ? [
+                  {
+                      text: formatPhrase(
+                          'mod.weaponJumpPenalty',
+                          range(jump.map((value) => 1 - value)),
+                          phrases,
+                      ),
+                  },
+              ]
+            : []),
+    ];
+}
+
+/** The Mobility tooltip's modifier lines: one per active source, and what the held weapon does. */
 export function mobilityMods(loadout: Loadout, phrases?: Readonly<Record<string, string>>): Mod[] {
     const { BaseSprintSpeed } = movement.Classes.find(({ Name }) => Name === loadout.guardian)!;
-    return resolveMovement(loadout)
+    const mods = resolveMovement(loadout)
         .filter(({ active }) => active)
         .map((source) => sourceMod(source, BaseSprintSpeed, phrases));
+    const effects = weaponEffects(loadout, phrases);
+    const held = heldWeapon(loadout);
+    if (!held || !effects.length) return mods;
+    // The held weapon's own perk is one modifier with what the weapon does, not a second one.
+    const own = mods.find(({ label }) => label === held.name);
+    if (own) own.effects = [...own.effects, ...effects];
+    else
+        mods.push({
+            kind: 'mod',
+            label: held.name,
+            items: [{ name: held.name, icon: held.icon }],
+            effects,
+        });
+    return mods;
 }
 
 function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
@@ -1338,10 +1388,13 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
     const character = movement.Classes.find(({ Name }) => Name === loadout.guardian)!;
     const active = resolveMovement(loadout).filter((source) => source.active);
     const sources = active.map(({ input }) => input);
+    const weapon = heldWeaponInput(loadout);
+    const aiming = weapon && aimingWalkSpeedPenalty(movement, weapon);
     const input = (activity: ActivityMode) => ({
         classHash: character.ClassHash,
         activity,
         sources,
+        ...(weapon ? { weapon } : {}),
     });
     const jump = {
         PVE: movementJumpHeight(input('PVE'), movement),
@@ -1359,7 +1412,17 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
     ): Cell => {
         const result = movementSpeed({ ...input(activity), direction, posture, sprint }, movement);
         return {
-            text: formatMovementSpeed(result.speed),
+            text:
+                result.speedMax === undefined
+                    ? formatMovementSpeed(result.speed)
+                    : formatPhrase(
+                          'value.speedRange',
+                          {
+                              min: formatMovementSpeed(result.speed),
+                              max: formatMovementSpeed(result.speedMax),
+                          },
+                          phrases,
+                      ),
             tone: 'on',
             ...(result.cappedBy ? { capped: true } : {}),
         };
@@ -1368,7 +1431,6 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
     const text = (id: string) =>
         resolveText('Movement.' + id, config?.localeOverrides, config?.baseLocale);
     const wielded = equippedWeapons(loadout);
-    const flags = movementFlags(loadout);
     const lines: Line[] = [
         head('Community Insight', { layout: 'wide' }),
         // Only the readied weapon counts, so with two equipped the tooltip offers the switch.
@@ -1391,7 +1453,7 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
             (activity) => ({ cells: wideCell(String(base(activity))) }),
             { layout: 'wide', hint: loadout.guardian },
         ),
-        ...active.map((source) => sourceMod(source, character.BaseSprintSpeed, phrases)),
+        ...mobilityMods(loadout, phrases),
         ...byActivity(
             'Effective Mobility',
             (activity) => {
@@ -1440,6 +1502,15 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
             }),
             { layout: 'pair' },
         ),
+        ...(aiming
+            ? [
+                  row('ADS Speed Penalty', wideCell(penaltyText(aiming)), {
+                      layout: 'wide',
+                      hint:
+                          aiming.min === aiming.max ? 'before perks' : 'by Handling, before perks',
+                  }),
+              ]
+            : []),
         head('Ground Jump Apex', { hint: '(m)', layout: 'pair', columns: ['Tap', 'Hold'] }),
         ...byActivity(
             'Apex Height',
@@ -1461,11 +1532,6 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
             }),
             { layout: 'pair', hint: 'hold: 30 fps to uncapped' },
         ),
-        // What the held weapon changes by an amount these rows cannot know.
-        ...flags.flatMap(({ Hash }): Line[] => {
-            const note = text('VariableEffects.' + Hash + '.Description');
-            return note === undefined ? [] : [{ kind: 'note', text: note }];
-        }),
     ];
     const rawEntries: { localeId: string; label: string; template: string | undefined }[] = [
         { localeId: 'Movement.Overview', label: 'Overview', template: text('Overview') },
@@ -1521,6 +1587,8 @@ export function renderMobilityLocaleEntries(
                       ['StrafeSpeed', 'Strafe speed'],
                       ['CrouchSpeed', 'Crouch speed'],
                       ['SprintSpeed', 'Sprint speed'],
+                      ['WalkSpeedPenalty', 'Walk speed penalty'],
+                      ['AimingWalkSpeedPenalty', 'ADS walk speed penalty'],
                       ['TapJumpHeight', 'Tap jump height'],
                       ['HoldJumpHeight', 'Hold jump height'],
                   ] as const
@@ -1539,11 +1607,6 @@ export function renderMobilityLocaleEntries(
                       localeId: 'Movement.Sources.' + source.Hash + '.Description',
                       label: displayName(source.Name),
                       template: text('Sources.' + source.Hash + '.Description'),
-                  })),
-                  ...movement.VariableEffects.map(({ Hash, Name }) => ({
-                      localeId: 'Movement.VariableEffects.' + Hash + '.Description',
-                      label: Name + ' (not calculated)',
-                      template: text('VariableEffects.' + Hash + '.Description'),
                   })),
               ];
     return raw

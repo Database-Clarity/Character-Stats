@@ -11,9 +11,11 @@ Tracks mechanics questions that live game data does not answer. Move items to [D
 
 ## Values in live game data that the data does not have
 
-Adding them later does not break consumers. Movement changes without a fixed size are [flagged](DECISIONS.md#1-passive-only-scope-across-movement-and-overrides) in `VariableEffects`.
+Adding them later does not break consumers.
 
 - Hunters' Ready and Stow times: `0.9×` in PvE and `0.95×` in PvP with every weapon (Update 9.1.5). Left out as weapon handling, not a character stat.
+- The walking penalty of Glaives while aiming (`15%`, `0%` or `-15%` by fire rate), until someone confirms whether their guard counts as aiming.
+- Whether Machine Guns and Rocket Launchers slow sprinting. The calculators leave sprint speed unchanged.
 - Super energy from damage taken (roaming `1.12×`), and from damage to most Bosses (`0.4×`). Both are in the description of `ActiveRegenScalar`.
 - Moebius Quiver lasts `16 s`, or `20 s` with Orpheus Rig. The duration of Marksman Golden Gun with Knock 'Em Down is not settled: live game data gives `14.93 s`, Destiny Data Compendium `16 s`.
 

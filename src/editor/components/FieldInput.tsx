@@ -162,7 +162,13 @@ export function NumberArrayInput({
     const set = value !== undefined;
     const optional = !spec.required;
     const unit = stackCounts ? 'stacks' : (spec.indexLabel ?? 'index').toLowerCase();
-    const cellName = (i: number) => `${name} ${unit} ${stackCounts ? i + 1 : i}`;
+    // Cells at fixed positions have names of their own, but only once every position is filled.
+    const positions =
+        spec.positionLabels?.length === array.length ? spec.positionLabels : undefined;
+    const cellName = (i: number) =>
+        spec.positionLabels
+            ? [name, positions?.[i]].filter(Boolean).join(' ')
+            : `${name} ${unit} ${stackCounts ? i + 1 : i}`;
     const [drafts, setDrafts] = useState<DraftMap>(() => new Map());
     const report = useRef(onDraftChange);
     report.current = onDraftChange;
@@ -197,7 +203,11 @@ export function NumberArrayInput({
                     {array.map((number, i) => (
                         <div className="array-element" key={i}>
                             <span className="array-index" aria-hidden="true">
-                                {stackCounts ? `${i + 1}×` : i}
+                                {spec.positionLabels
+                                    ? positions?.[i]
+                                    : stackCounts
+                                      ? `${i + 1}×`
+                                      : i}
                             </span>
                             <NumberInput
                                 ref={(input) => {

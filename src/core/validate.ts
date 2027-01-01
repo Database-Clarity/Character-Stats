@@ -271,22 +271,28 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                     });
             });
         }
-        if (Array.isArray(movement.VariableEffects))
-            movement.VariableEffects.forEach((effect: unknown, index: number) => {
-                if (!isRecord(effect)) return;
-                const { Hash, MinMultiplier: min, MaxMultiplier: max } = effect;
-                if (typeof min === 'number' && typeof max === 'number' && min > max)
-                    error(
-                        'movement.VariableEffects[' + index + '].MaxMultiplier',
-                        'Must be >= MinMultiplier',
-                    );
-                const id = 'Movement.VariableEffects.' + String(Hash) + '.Description';
-                if (locale && resolveLocale(locale, id) === undefined)
-                    issues.push({
-                        path: 'locale.' + id,
-                        message: 'Missing text that says what this effect depends on',
-                        severity: 'warning',
+        if (Array.isArray(movement.Weapons))
+            movement.Weapons.forEach((weapon: unknown, index: number) => {
+                if (!isRecord(weapon) || !Array.isArray(weapon.Effects)) return;
+                weapon.Effects.forEach((effect: unknown, effectIndex: number) => {
+                    if (!isRecord(effect) || !Array.isArray(effect.Values)) return;
+                    const expected = effect.DependsOn === undefined ? 1 : 2;
+                    if (effect.Values.length !== expected)
+                        error(
+                            `movement.Weapons[${index}].Effects[${effectIndex}].Values`,
+                            expected === 1
+                                ? 'A fixed value needs exactly one entry'
+                                : 'Needs two values: at 0 and at 100 of the stat in DependsOn',
+                        );
+                    if (!String(effect.Type).endsWith('Penalty')) return;
+                    effect.Values.forEach((value: unknown, valueIndex: number) => {
+                        if (typeof value === 'number' && value >= 1)
+                            error(
+                                `movement.Weapons[${index}].Effects[${effectIndex}].Values[${valueIndex}]`,
+                                'A penalty is a share of speed and must be below 1',
+                            );
                     });
+                });
             });
         if (locale)
             for (const key of movementSpec.localeKeys) {

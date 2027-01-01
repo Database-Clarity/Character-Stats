@@ -55,8 +55,8 @@ This release rebuilds the database for the Edge of Fate stats. Nothing from v1.9
 - Sprint speed doesn't depend on Mobility. It starts at 8 m/s for Titans and Warlocks and 8.6 m/s for Hunters.
 - Jump height is new. `TapJumpHeight` is a quick tap. `HoldJumpHeightMin` and `HoldJumpHeightMax` are the range for a held jump at 30 FPS and at high frame rates.
 - `Sources` lists the Exotics, weapon frames and perks, mods, Fragments and set bonuses that change movement. They apply while equipped (`Always`) or while a matching weapon is in your hands (`WhileHeld`).
-- Movement while aiming down sights isn't included.
-- `VariableEffects` flags what the calculated speeds and jump heights leave out because it has no fixed size, such as the slowdown from Machine Guns and Rocket Launchers, which depends on Handling. Don't apply these. Show their text from `locale/en.json` (`Movement.VariableEffects.<Hash>.Description`) instead.
+- The speeds are for when you aren't aiming. `AimingWalkSpeedPenalty` in `Weapons` is how much slower you walk while aiming with each weapon. Show it as a penalty, because perks such as Moving Target scale the penalty and not your speed.
+- `Weapons` lists what the weapon in your hands does by itself. Machine Guns and Rocket Launchers slow your walking by 10% to 20%, depending on Handling. Sleeper Simulant and One Thousand Voices lower your jumps. `Values` has one fixed number, or the numbers at 0 and 100 of the stat in `DependsOn`, with a straight line between them.
 - The development guide has the [full movement formulas](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/DEVELOPMENT.md#movement-data-and-calculations).
 
 ### Tooltip text

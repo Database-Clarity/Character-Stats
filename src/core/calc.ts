@@ -14,7 +14,8 @@ import type {
     SuperOverrideRule,
     MovementEffect,
     MovementSourceEntry,
-    VariableEffect,
+    MovementWeapon,
+    MovementWeaponEffectType,
 } from './entities';
 import type { StatSource, MovementSource } from './sources';
 import { evaluateCurve, roundValue, type Curve } from './curves';
@@ -373,6 +374,11 @@ export interface MovementSpeedInput extends MovementJumpHeightInput {
 export interface MovementSpeedResult {
     mobility: number;
     speed: number;
+    /**
+     * Set only when the speed depends on the weapon's Handling and `weapon.handling` is missing:
+     * `speed` is then the slowest and `speedMax` the fastest it can be.
+     */
+    speedMax?: number;
     cappedBy?: 'ForwardSpeedCap' | 'StrafeSpeedCap' | 'CrouchSpeedCap';
 }
 
@@ -386,6 +392,8 @@ export interface MovementJumpHeightInput {
         boosted?: boolean;
         equippedPieces?: number;
     }[];
+    /** The readied weapon, for what `Weapons` records about it. Omit to calculate without one. */
+    weapon?: HeldWeapon;
 }
 
 export interface MovementJumpHeightResult {
@@ -401,8 +409,10 @@ export interface HeldWeapon {
     itemCategoryHashes?: readonly number[];
     /** The weapon's `equippingBlock.ammoType` (`DestinyAmmunitionType` 1, 2, 3). */
     ammoType?: HeldWeaponAmmoType;
-    /** The weapon's item hash and the hashes of its plugs. Only `variableEffects` reads them. */
+    /** The weapon's item hash and the hashes of its plugs. Only `movementWeapon` reads them. */
     hashes?: readonly number[];
+    /** The weapon's Handling with every bonus the caller knows about. Clamped to 0–100. */
+    handling?: number;
 }
 
 export interface MovementSourceOptions {
@@ -479,15 +489,59 @@ export function movementSourceAppliesToHeldWeapon(
 }
 
 /**
- * The flags to show with this weapon readied: changes to its movement that `movementSpeed` and
- * `movementJumpHeight` leave out, because their size depends on something else.
+ * The `Weapons` entry for the readied weapon. An `item` entry (the weapon or one of its plugs)
+ * replaces the entry for the weapon's category.
  */
-export function variableEffects(source: MovementSource, heldWeapon: HeldWeapon): VariableEffect[] {
-    return source.VariableEffects.filter(({ Hash, AlsoMatches, RefType }) =>
-        RefType === 'itemCategory'
-            ? heldWeapon.itemCategoryHashes?.includes(Hash)
-            : heldWeapon.hashes?.some((hash) => hash === Hash || AlsoMatches?.includes(hash)),
+export function movementWeapon(
+    source: MovementSource,
+    { hashes, itemCategoryHashes }: HeldWeapon,
+): MovementWeapon | undefined {
+    const inCategory = (hash: number) => !!itemCategoryHashes?.includes(hash);
+    return (
+        source.Weapons.find(
+            ({ RefType, Hash, AlsoMatches, HeldWeaponCategories }) =>
+                RefType === 'item' &&
+                hashes?.some((hash) => hash === Hash || AlsoMatches?.includes(hash)) &&
+                (!HeldWeaponCategories?.length || HeldWeaponCategories.some(inCategory)),
+        ) ??
+        source.Weapons.find(({ RefType, Hash }) => RefType === 'itemCategory' && inCategory(Hash))
     );
+}
+
+/** The lowest and highest a value can be. They differ only while the stat behind it is unknown. */
+export interface MovementValueRange {
+    min: number;
+    max: number;
+}
+
+function weaponEffectValue(
+    source: MovementSource,
+    weapon: HeldWeapon | undefined,
+    type: MovementWeaponEffectType,
+    mobility?: number,
+): MovementValueRange | undefined {
+    const effect =
+        weapon && movementWeapon(source, weapon)?.Effects.find(({ Type }) => Type === type);
+    if (!effect) return undefined;
+    const [first, last = first] = effect.Values;
+    if (first === undefined || last === undefined)
+        throw new Error('Invalid weapon movement values');
+    const stat = effect.DependsOn === 'Handling' ? weapon.handling : mobility;
+    if (stat === undefined) return { min: Math.min(first, last), max: Math.max(first, last) };
+    if (!Number.isFinite(stat)) throw new Error('Handling must be finite');
+    const value = first + ((last - first) * Math.max(0, Math.min(100, stat))) / 100;
+    return { min: value, max: value };
+}
+
+/**
+ * The share of walking speed lost while aiming down sights with this weapon, before perks: 0.25 is
+ * 25% slower. Without `weapon.handling` it can be a range. `undefined` when the data has no value.
+ */
+export function aimingWalkSpeedPenalty(
+    source: MovementSource,
+    weapon: HeldWeapon,
+): MovementValueRange | undefined {
+    return weaponEffectValue(source, weapon, 'AimingWalkSpeedPenalty');
 }
 
 function resolveMovementContext(
@@ -577,6 +631,7 @@ export function movementSpeed(
         resolveMovementContext(input, source, input.posture);
     const strafe = input.direction !== 'Forward';
     let speed: number;
+    let penalty: MovementValueRange = { min: 0, max: 0 };
     if (input.sprint) {
         const baseSprint = Math.max(character.BaseSprintSpeed, sprintBoost);
         speed =
@@ -599,13 +654,20 @@ export function movementSpeed(
         if (strafe) speed *= multipliers.StrafeMultiplier;
         if (input.posture === 'Crouched') speed *= multipliers.CrouchMultiplier;
         speed *= multipliers.GroundedMultiplier;
+        penalty = weaponEffectValue(source, input.weapon, 'WalkSpeedPenalty') ?? penalty;
     }
     let cappedBy: NonNullable<MovementSpeedResult['cappedBy']> = 'ForwardSpeedCap';
     if (strafe && rules.StrafeSpeedCap < rules[cappedBy]) cappedBy = 'StrafeSpeedCap';
     if (input.posture === 'Crouched' && rules.CrouchSpeedCap < rules[cappedBy])
         cappedBy = 'CrouchSpeedCap';
     const cap = rules[cappedBy];
-    return speed > cap ? { mobility, speed: cap, cappedBy } : { mobility, speed };
+    const [slowest, fastest] = [speed * (1 - penalty.max), speed * (1 - penalty.min)];
+    return {
+        mobility,
+        speed: Math.min(slowest, cap),
+        ...(fastest > slowest && slowest < cap ? { speedMax: Math.min(fastest, cap) } : {}),
+        ...(slowest > cap ? { cappedBy } : {}),
+    };
 }
 
 /** Initial ground jump apex heights (tap and full-hold FPS range) in meters. */
@@ -614,16 +676,20 @@ export function movementJumpHeight(
     source: MovementSource,
 ): MovementJumpHeightResult {
     const { rules, mobility, multipliers } = resolveMovementContext(input, source);
+    // Jump multipliers depend on Mobility at most, so they are never a range.
+    const multiplier = (type: MovementWeaponEffectType) =>
+        multipliers.JumpHeightMultiplier *
+        (weaponEffectValue(source, input.weapon, type, mobility)?.min ?? 1);
     return {
         mobility,
         tap:
             evaluateCurve(rules.TapJumpHeight, mobility, [0, 100]) *
-            multipliers.JumpHeightMultiplier,
+            multiplier('TapJumpHeightMultiplier'),
         holdMin:
             evaluateCurve(rules.HoldJumpHeightMin, mobility, [0, 100]) *
-            multipliers.JumpHeightMultiplier,
+            multiplier('HoldJumpHeightMinMultiplier'),
         holdMax:
             evaluateCurve(rules.HoldJumpHeightMax, mobility, [0, 100]) *
-            multipliers.JumpHeightMultiplier,
+            multiplier('HoldJumpHeightMaxMultiplier'),
     };
 }

@@ -498,7 +498,7 @@
     color: inherit;
 }
 /* "Any equipped super" fits in 19ch; the first selector (Ability) takes the rest. A first enum
-   rendered as a select (Effects Type) stays at 26ch so a segmented Posture fits beside it. */
+   rendered as a select (Effects Type) starts at 26ch so a segmented Posture fits beside it. */
 .rt-selector {
     --sel-scale: 1;
     position: relative;
@@ -516,7 +516,7 @@
     }
 }
 .rt-selector:first-of-type:has(> select) {
-    flex: 0 1 26ch;
+    flex: 0 1 calc(max(26, var(--sel-ch, 0) + 6) * 1ch);
 }
 .rt-selector:has(> .segmented-choice) {
     flex: 1 1 auto;
@@ -649,8 +649,14 @@
 .rt-line-field {
     display: block;
 }
+.rt-line .number-array-compact :is(.array-elements, .array-element) {
+    min-width: 0;
+    max-width: 100%;
+}
 .rt-line .number-array-compact .array-element > .stepped-number-input {
+    flex: 0 1 auto;
     width: var(--w-value);
+    min-width: 0;
 }
 .rt-line .array-index {
     flex: none;

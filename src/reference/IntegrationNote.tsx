@@ -94,10 +94,11 @@ export function IntegrationNote() {
                         weapons needs no setting of its own.
                     </p>
                     <p>
-                        <code>VariableEffects</code> flags what the speeds and jump heights leave
-                        out because it has no fixed size, such as a Machine Gun’s slowdown. Match{' '}
-                        <code>Hash</code> against the readied weapon or its item categories, and
-                        show the text instead of applying a value.
+                        <code>Weapons</code> has what the readied weapon itself does. Use one entry:{' '}
+                        an <code>item</code> match first, else its item category. Its{' '}
+                        <code>Values</code> run from 0 to 100 Handling or Mobility, and without the
+                        weapon’s Handling they are a range. Show <code>AimingWalkSpeedPenalty</code>{' '}
+                        as it is: perks scale the penalty, not the speed.
                     </p>
                     <p>
                         <a href={repo + 'README.md'}>README</a>
