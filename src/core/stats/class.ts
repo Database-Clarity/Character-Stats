@@ -30,7 +30,9 @@ export const classSpec: StatSpec = {
             description:
                 'Values represent how much Overshield HP casting your Class Ability ' +
                 'grants in PvE when the Class stat is enhanced. This is raw HP, not ' +
-                'effective HP after damage resistance.',
+                'effective HP after damage resistance. The hit that breaks the Overshield is ' +
+                'reduced by up to twice the HP that was left: one hit loses at most ' +
+                '2 * HP / (1 - PVEOvershieldDamageResistance / 100) to it.',
         }),
 
         curve('PVPOvershieldHP', {
@@ -41,7 +43,9 @@ export const classSpec: StatSpec = {
             description:
                 'Values represent how much raw Overshield HP casting your Class Ability ' +
                 'grants in PvP when the Class stat is enhanced. This value is raw HP, ' +
-                'separate from damage resistance.',
+                'separate from damage resistance. The hit that breaks the Overshield is reduced ' +
+                'by up to twice the HP that was left, so 10 HP stop up to 20 from one hit. ' +
+                'Smaller hits cost it their full damage.',
         }),
 
         numberField('PVEOvershieldDamageResistance', {

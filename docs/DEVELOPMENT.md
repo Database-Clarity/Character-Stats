@@ -52,8 +52,8 @@ you can edit in place: what a partner app would attach to each stat.
   - PvE and PvP are shown together. A property that reads the same in both is one row with no
     badge. One that differs is a `PvE` row followed by a `continued` `PvP` row with the same
     label: both are lit, and neither is ever muted. A row that exists in one activity only
-    (Bonus Shields, Damage vs Players) carries that activity's badge. Bonus ammo brick chance
-    is not scoped in the data, so it is not scoped here. PvP targets are called Players.
+    (Bonus Shields, Damage vs Players) carries that activity's badge. Large ammo bricks
+    exist only in PvE and not in Gambit, so their chance is a `PvE` row with that hint. PvP targets are called Players.
   - The `Enhanced (101–200)` section and its rows appear only when the stat is above 100, or
     when the ±10 columns are shown and the +10 column reaches 101 (`showsEnhanced`). In that
     preview the heading reads `not active yet`. Health always shows Base Shields and shield
@@ -269,14 +269,23 @@ last known rate.
 
 ### Energy gains
 
-Chunk energy and active Super regeneration use the last replacement for the activity. Active
-Super regeneration additionally multiplies by `EnergyGainScalar` or `PVPEnergyGainScalar` at the
-same stat index. `effectiveCooldown` and `effectiveActiveRegen` can preview explicit override
+Chunk energy and `ActiveRegenScalar` use the last replacement for the activity.
+`ActiveRegenScalar` is the Super energy from damage dealt, relative to a Super without the
+roaming bonus. The game applies the Super stat twice to hits:
+
+```text
+chunk energy, Orbs, perks = scalar * gain
+energy from damage dealt  = ActiveRegenScalar * gain * gain
+gain                      = EnergyGainScalar[stat]   (Super in PvP: PVPEnergyGainScalar[stat])
+```
+
+Damage taken uses `gain` twice as well, but its roaming bonus (`1.12` in both activities) is not in
+the data. `effectiveCooldown` and `effectiveActiveRegen` can preview explicit override
 rows and accept the same selector context as a final argument.
 
 ## Movement data and calculations
 
-`sources/movement.json` contains one `Rules` object, `Classes`, and `Sources`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (estimated `1.385–2.323 m`, with about `2–3 cm` of uncertainty from update order at 30 FPS), and the full-hold range `HoldJumpHeightMin` (`1.870–2.981 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
+`sources/movement.json` contains one `Rules` object, `Classes`, and `Sources`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (`1.385–2.323 m`, independent of frame rate), and the full-hold range `HoldJumpHeightMin` (`1.899–3.018 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
 `GroundedMultiplier` affects all grounded movement, including sprint, without changing jump height. `JumpHeightMultiplier` scales initial ground jump apex height (derived from jump velocity modifiers; class jump abilities are unaffected). `SprintBoost` represents the non-stacking sprint speed floor (such as `8.5 m/s` from movement Exotics), applied as `max(BaseSprintSpeed, SprintBoost)` before sprint/forward multipliers. `StrafeAdditive` and `CrouchAdditive` add flat m/s to their respective lanes before multipliers and caps.
 
 `RefType` selects `DestinyInventoryItemDefinition` (`item`), `DestinyItemCategoryDefinition` (`itemCategory`), or

@@ -129,8 +129,10 @@ export interface SuperAbility {
         pvp?: number;
     };
     /**
-     * Nonnegative active Super regeneration multiplier before stat scaling. PvP uses the PvE value
-     * when omitted.
+     * Super energy from damage dealt, relative to a Super without the roaming bonus (1). Multiply
+     * it by the square of EnergyGainScalar in PvE or PVPEnergyGainScalar in PvP. It does not cover
+     * damage taken, for which roaming Supers get 1.12 in both activities, or energy from Orbs of
+     * Power, perks, and mods. PvP uses the PvE value when omitted.
      */
     ActiveRegenScalar: {
         /** Value used in PvE. */
@@ -330,8 +332,8 @@ export interface MovementRules {
      */
     WalkSpeed: number[];
     /**
-     * Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat
-     * (0–100). Stat values 0-100: index = stat value.
+     * Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).
+     * Stat values 0-100: index = stat value.
      */
     TapJumpHeight: number[];
     /**
@@ -546,7 +548,8 @@ export interface Melee {
      * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
      * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
      * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 10 in
-     * Mayhem. Momentum Control has no passive recharge.
+     * Mayhem. Momentum Control has no passive recharge. The Prismatic overrides still apply in
+     * Checkmate and Mayhem.
      */
     PVPCooldownScalar: number;
     /**
@@ -619,7 +622,8 @@ export interface Grenade {
      * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
      * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
      * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 8 in Mayhem.
-     * Momentum Control has no passive recharge.
+     * Momentum Control has no passive recharge. The Prismatic overrides still apply in Checkmate
+     * and Mayhem.
      */
     PVPCooldownScalar: number;
     /**
@@ -678,19 +682,21 @@ export interface Super {
      * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
      * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
      * PvE or Gambit. Some Crucible modes replace it: divide by 0.8 in Checkmate and by 8 in Mayhem.
-     * Momentum Control has no passive recharge.
+     * Momentum Control has no passive recharge. The Prismatic overrides still apply in Checkmate
+     * and Mayhem.
      */
     PVPCooldownScalar: number;
     /**
-     * Values represent how effective external sources of Super Energy (Orbs of Power, exchanging
-     * damage, perks, etc.) are in PvE, and multiply each Super Ability's <ActiveRegenScalar> for
-     * active Super regeneration in PvE. Stat values 0-100: index = stat value.
+     * Effectiveness of external Super energy sources in PvE, including Orbs of Power, perks, and
+     * mods. Energy from damage dealt and taken is multiplied by this value twice, so use its square
+     * there. See ActiveRegenScalar. Stat values 0-100: index = stat value.
      */
     EnergyGainScalar: number[];
     /**
-     * Effectiveness of external Super energy sources in PvP, including Orbs of Power, damage
-     * exchanges, and perks. For active Super regeneration in PvP, multiply this value by the
-     * resolved ActiveRegenScalar for the activity. Stat values 0-100: index = stat value.
+     * Effectiveness of external Super energy sources in PvP, including Orbs of Power, perks, and
+     * mods. Energy from damage dealt and taken is multiplied by this value twice, so use its square
+     * there. See ActiveRegenScalar. Prismatic Supers get 0.9x of every gain in PvP.
+     * ActiveRegenScalar.pvp already includes that. Stat values 0-100: index = stat value.
      */
     PVPEnergyGainScalar: number[];
     /**
@@ -762,7 +768,8 @@ export interface Class {
      * Multiplier on every passive cooldown of this stat in standard Crucible modes, applied after
      * BaseCooldown and all Overrides. BaseCooldown.pvp does not include it. It does not apply in
      * PvE or Gambit. Some Crucible modes replace it: divide by 0.7 in Checkmate and by 4 in Mayhem.
-     * Momentum Control has no passive recharge.
+     * Momentum Control has no passive recharge. The Prismatic overrides still apply in Checkmate
+     * and Mayhem.
      */
     PVPCooldownScalar: number;
     /**
@@ -772,14 +779,18 @@ export interface Class {
     EnergyGainScalar: number[];
     /**
      * Values represent how much Overshield HP casting your Class Ability grants in PvE when the
-     * Class stat is enhanced. This is raw HP, not effective HP after damage resistance. Stat values
-     * 100-200: index = stat value - 100.
+     * Class stat is enhanced. This is raw HP, not effective HP after damage resistance. The hit
+     * that breaks the Overshield is reduced by up to twice the HP that was left: one hit loses at
+     * most 2 * HP / (1 - PVEOvershieldDamageResistance / 100) to it. Stat values 100-200: index =
+     * stat value - 100.
      */
     PVEOvershieldHP: number[];
     /**
      * Values represent how much raw Overshield HP casting your Class Ability grants in PvP when the
-     * Class stat is enhanced. This value is raw HP, separate from damage resistance. Stat values
-     * 100-200: index = stat value - 100.
+     * Class stat is enhanced. This value is raw HP, separate from damage resistance. The hit that
+     * breaks the Overshield is reduced by up to twice the HP that was left, so 10 HP stop up to 20
+     * from one hit. Smaller hits cost it their full damage. Stat values 100-200: index = stat value
+     * - 100.
      */
     PVPOvershieldHP: number[];
     /** PvE Class Overshield damage resistance against combatants as a percentage. */
@@ -860,8 +871,8 @@ export interface Weapons {
      */
     PVPDamageIncrease: number[];
     /**
-     * Chance that an ammo brick contains more ammo when the Weapons stat is enhanced. Stat values
-     * 100-200: index = stat value - 100.
+     * Chance that an ammo brick contains more ammo when the Weapons stat is enhanced. It has no
+     * effect in PvP and Gambit. Stat values 100-200: index = stat value - 100.
      */
     LargeAmmoBrickChance: number[];
 }

@@ -60,9 +60,9 @@ describe('movement preview calculations', () => {
             unit: 'm',
         });
         expect(row(stats, 'holdJump')).toMatchObject({
-            value: 1.87,
+            value: 1.899,
             valueMax: 2.066,
-            baseline: 1.87,
+            baseline: 1.899,
             baselineMax: 2.066,
             delta: 0,
             deltaMax: 0,
@@ -89,7 +89,7 @@ describe('movement preview calculations', () => {
         expect(row(stats, 'walk')).toMatchObject({ baseline: 5.6, value: 5.6, delta: 0 });
         expect(row(stats, 'sideways').value).toBeCloseTo(5.6 * 0.85 * 0.8333333, 12);
         expect(row(stats, 'tapJump').value).toBeCloseTo(1.385 * 0.78, 12);
-        expect(row(stats, 'holdJump').value).toBeCloseTo(1.87 * 0.78, 12);
+        expect(row(stats, 'holdJump').value).toBeCloseTo(1.899 * 0.78, 12);
         expect(row(stats, 'holdJump').valueMax).toBeCloseTo(2.066 * 0.78, 12);
     });
 

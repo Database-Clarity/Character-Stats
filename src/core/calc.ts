@@ -244,6 +244,10 @@ export function chargeScaling(
     return rates;
 }
 
+/**
+ * Super energy from damage dealt, relative to a Super without the roaming bonus at a gain of 1.
+ * Hits use the stat twice, so the curve is squared.
+ */
 export function calculateActiveRegen(
     ability: SuperAbility,
     curve: Curve,
@@ -267,7 +271,7 @@ export function calculateActiveRegen(
             }
         }
     }
-    return scalar * evaluateCurve(curve, baseStat(statValue), [0, 100]);
+    return scalar * evaluateCurve(curve, baseStat(statValue), [0, 100]) ** 2;
 }
 
 export function effectiveActiveRegen(
@@ -289,7 +293,7 @@ export function effectiveActiveRegen(
     return calculateActiveRegen(ability, curve, statValue, overrides, activity, context);
 }
 
-/** Calculates active Super regeneration using only the loadout's active hashes, in source order. */
+/** Calculates Super energy from damage dealt using only the loadout's active hashes, in source order. */
 export function loadoutActiveRegen(
     source: StatSource,
     ability: SuperAbility,

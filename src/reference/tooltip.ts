@@ -1017,7 +1017,7 @@ function superLines(
                     phrases,
                 ),
             }),
-            { hint: 'damage dealt/taken' },
+            { hint: 'damage dealt' },
         ),
         // An override that changes nothing sits under the value it would have changed.
         ...overrideMods(
@@ -1170,7 +1170,7 @@ function weaponsLines(
         row('Damage vs Players', bonus('Damage vs Players', 'PVPDamageIncrease', enhancedTone()), {
             tag: 'PvP',
         }),
-        // The data does not scope ammo bricks to an activity, so neither does the tooltip.
+        // Ammo bricks have one size in PvP and Gambit, so the chance does nothing there.
         row(
             'Large Ammo Brick Chance',
             statCells(
@@ -1184,6 +1184,7 @@ function weaponsLines(
                 ),
                 enhancedTone(),
             ),
+            { tag: 'PvE', hint: 'not in Gambit' },
         ),
     ];
 }

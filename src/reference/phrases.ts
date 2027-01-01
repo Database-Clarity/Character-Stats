@@ -118,7 +118,7 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
         key: 'hint.activeRegenDetail',
         group: 'Hints',
         label: 'Active Super Regen detail',
-        defaultText: '×{regen} ability',
+        defaultText: '×{regen} ability × stat²',
         tokens: ['{regen}'],
     },
     {

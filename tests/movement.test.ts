@@ -318,20 +318,20 @@ describe('movement calculator', () => {
         expect(movementJumpHeight({ classHash: titan, activity: 'PVE', sources: [] })).toEqual({
             mobility: 0,
             tap: 1.385,
-            holdMin: 1.87,
+            holdMin: 1.899,
             holdMax: 2.066,
         });
         // Hunter PvP (40 Mobility) and PvE (70 Mobility)
         expect(movementJumpHeight({ classHash: hunter, activity: 'PVP', sources: [] })).toEqual({
             mobility: 40,
             tap: 1.705,
-            holdMin: 2.254,
+            holdMin: 2.286,
             holdMax: 2.47,
         });
         expect(movementJumpHeight({ classHash: hunter, activity: 'PVE', sources: [] })).toEqual({
             mobility: 70,
             tap: 2.002,
-            holdMin: 2.606,
+            holdMin: 2.64,
             holdMax: 2.838,
         });
         // Max Mobility (100)
@@ -344,7 +344,7 @@ describe('movement calculator', () => {
         ).toEqual({
             mobility: 100,
             tap: 2.323,
-            holdMin: 2.981,
+            holdMin: 3.018,
             holdMax: 3.23,
         });
         // Lightweight (+20 Mobility) increases Titan ground jump height
@@ -355,7 +355,7 @@ describe('movement calculator', () => {
         });
         expect(lightweightJump.mobility).toBe(20);
         expect(lightweightJump.tap).toBeGreaterThan(1.385);
-        expect(lightweightJump.holdMin).toBeGreaterThan(1.87);
+        expect(lightweightJump.holdMin).toBeGreaterThan(1.899);
         expect(lightweightJump.holdMax).toBeGreaterThan(2.066);
         // A JumpHeightMultiplier scales every ground jump apex height
         for (const jump of [0.78, 0.79]) {
@@ -364,7 +364,7 @@ describe('movement calculator', () => {
                 withSource(heavyPenalty(jump)),
             );
             expect(penalized.tap).toBeCloseTo(1.385 * jump, 12);
-            expect(penalized.holdMin).toBeCloseTo(1.87 * jump, 12);
+            expect(penalized.holdMin).toBeCloseTo(1.899 * jump, 12);
             expect(penalized.holdMax).toBeCloseTo(2.066 * jump, 12);
         }
         // JumpHeightMultiplier does not change walk or sprint speed

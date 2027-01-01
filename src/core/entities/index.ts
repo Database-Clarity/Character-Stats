@@ -211,8 +211,12 @@ export const superAbilitySpec: EntitySpec = {
 
         activityNumberField('ActiveRegenScalar', {
             label: 'Active regeneration scalar',
-            help: 'Active regeneration multiplier before the Super stat’s activity-specific energy gain curve.',
-            description: 'Nonnegative active Super regeneration multiplier before stat scaling.',
+            help: 'How much Super energy you get from dealing damage, compared with a Super without the roaming bonus (1). The Super stat’s energy gain scalar multiplies it twice. Damage you take is not included.',
+            description:
+                'Super energy from damage dealt, relative to a Super without the roaming bonus ' +
+                '(1). Multiply it by the square of EnergyGainScalar in PvE or PVPEnergyGainScalar ' +
+                'in PvP. It does not cover damage taken, for which roaming Supers get 1.12 in ' +
+                'both activities, or energy from Orbs of Power, perks, and mods.',
             min: 0,
         }),
 
@@ -461,11 +465,11 @@ export const movementRulesSpec: EntitySpec = {
             description: 'Forward walk speed in m/s by hidden Mobility stat (0–100).',
         }),
         curve('TapJumpHeight', {
-            help: 'Estimated initial ground jump apex height in meters from a quick tap at each hidden Mobility stat value (0–100). Update timing can shift the result by about 2–3 cm at 30 FPS.',
+            help: 'Initial ground jump apex height in meters from a quick tap at each hidden Mobility stat value (0–100). It does not depend on frame rate.',
             label: 'Tap jump height (m)',
             domain: [0, 100],
             description:
-                'Estimated initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).',
+                'Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).',
         }),
         curve('HoldJumpHeightMin', {
             help: 'Lower bound of the full-hold ground jump apex height range in meters (30 FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',

@@ -12,7 +12,8 @@ Compact technical reference for formulas, stat curves, override precedence, Exot
 - **`EnergyGainScalar` (`0–100`, clamped above `100`, `Round: 4`):**
   - **Grenade, Melee, Class (PvE & PvP):** `0.4000` at 0 → `0.6492` at 50 → `0.7967` at 70 → `0.9000` at 100 (`2.25×` span).
 - **Enhanced stat (`100–200`, export index `0` = stat `100`):**
-  - Grants increased damage at the same cooldown. Grenade gives `0–65%` PvE / `0–20%` PvP. Grapple melee gets the Grenade bonus on top of the Melee bonus, but only up to `32.5%` against bosses (`PVEGrappleMeleeBossDamageIncrease`, linear). Melee gives `0–30%` PvE / `0–20%` PvP across powered, unpowered, and glaive melees. Class gives `0–65%` PvE / `0–10%` PvP for eligible damage and `0–40` PvE / `0–10` PvP raw overshield HP. The Class overshield takes `25%` less damage from combatants. How much it absorbs from Players is [OQ-5](OPEN_QUESTIONS.md#oq-5-class-overshield-in-pvp).
+  - Grants increased damage at the same cooldown. Grenade gives `0–65%` PvE / `0–20%` PvP. Grapple melee gets the Grenade bonus on top of the Melee bonus, but only up to `32.5%` against bosses (`PVEGrappleMeleeBossDamageIncrease`, linear). Melee gives `0–30%` PvE / `0–20%` PvP across powered, unpowered, and glaive melees. Class gives `0–65%` PvE / `0–10%` PvP for eligible damage and `0–40` PvE / `0–10` PvP raw overshield HP. The Class overshield takes `25%` less damage from combatants. It has no resistance against Players.
+  - The hit that breaks the Class overshield is reduced by up to twice the HP that was left, because its absorb rule is listed twice in live game data. A full one stops up to `20` from one hit in PvP (`10` HP) and up to `106.7` from a combatant in PvE (`2 × 40 / 0.75`). Smaller hits cost it their full damage, so a resistance percentage does not describe it.
 
 ### Cooldown composition order (`src/core/calc.ts`)
 
@@ -55,9 +56,11 @@ Confirmed in live game data. It slows passive recharge only, for every ability:
 ## 2. Super Stat
 
 - **Passive cooldown:** Fixed independent of Super stat (`m = 1` across `0–200`), still subject to `CooldownOverride` and `Scalar`.
-- **Active Super regeneration:** the activity value from `ActiveRegenScalar` or the last matching `ActiveRegenOverride` multiplied by `EnergyGainScalar` (`0.4 → 0.9` PvE) or `PVPEnergyGainScalar` (`0.4 → 1.15` PvP).
-  - All Supers share the same active regen values regardless of cooldown tier ([Update 8.0.0.1](https://destiny.bungie.org/patchnotes/273)). Roaming Supers gain `2.5×` as much in PvE only. Celestial Nighthawk and Pyrogale Gauntlets remove that bonus.
-  - Prismatic Supers carry a `0.9×` PvP active regen penalty, which Celestial Nighthawk preserves.
+- **Energy from Orbs of Power, perks, and mods:** multiplied once by `EnergyGainScalar` (`0.4 → 0.9` PvE) or `PVPEnergyGainScalar` (`0.4 → 1.15` PvP).
+- **Energy from damage dealt (`ActiveRegenScalar`):** the activity value or the last matching `ActiveRegenOverride`, multiplied by the **square** of the same curve: `0.16 / 0.4214 / 0.81` at 0 / 50 / 100 in PvE and `0.16 / 0.5987 / 1.3225` in PvP. Each Super's own hit formula holds the stat curve, and every gain is multiplied by it again. Damage taken works the same way.
+  - All Supers share the same values regardless of cooldown tier ([Update 8.0.0.1](https://destiny.bungie.org/patchnotes/273)). Roaming Supers have a `2.5×` higher factor against combatants, but a lower base (`1%` of the bar against `1.092%` for a hit of 200 or more): `2.5 / 1.092 = 2.289×` in PvE and `1 / 1.092 = 0.916×` in PvP. Barrow-Dyad, Hierarchy of Needs, and Outbreak Perfected have their own factors. Celestial Nighthawk and Pyrogale Gauntlets remove the `2.5×` but not the lower base, and damage from abilities then gives no Super energy.
+  - For damage taken, roaming Supers get `0.924 / 0.824 = 1.12×` in both activities. Orbs, perks, and mods have no roaming bonus. Damage to most Bosses gives `0.4×` (Update 9.7.0). None of this is in the data.
+  - Prismatic Supers get `0.9×` of every gain in PvP. `ActiveRegenScalar.pvp` includes it, and Celestial Nighthawk preserves it. For Orbs, perks, and mods only the description of `PVPEnergyGainScalar` mentions it.
 - **Enhanced Super damage** applies to all Super damage. Well of Radiance and Ward of Dawn have no exception, so their longer duration comes on top of it.
 - **Enhanced Super duration (`100–200`):** `roundValue(BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100), 2)` — currently `0 → 33.33%` (`30s → 40.0s`) for Well of Radiance and Ward of Dawn.
 
@@ -76,11 +79,11 @@ Every obtainable item whose recharge or charge bonus is always active, from live
 | **Warlock** | `2271682572` | grenade | `Scalar` | `0.9090909091` (`1 / 1.1`) | All grenades |
 
 - Starfire Protocol's bonus does not change with the stat: `+20%` recharge at 0 Grenade and about `+7%` at 100.
-- Eye of Another World's bonus is multiplied by `EnergyGainScalar`: `+20%` at stat 0, and at 100 about `+16%` for grenades and melees and `+19%` for class abilities. The raw `0.5` is in live game data. The scaling follows [Bungie's description](https://www.bungie.net/7/en/News/Article/destiny_update_9_0_0_1) and community testing: see [OQ-1](OPEN_QUESTIONS.md#oq-1-eye-of-another-world-scaling).
+- Eye of Another World's bonus is multiplied by `EnergyGainScalar`: `+20%` at stat 0, and at 100 about `+16%` for grenades and melees and `+19%` for class abilities. The bonus and its scaling are in live game data and match [Bungie's description](https://www.bungie.net/7/en/News/Article/destiny_update_9_0_0_1).
 
 ### Extra charges
 
-Each source adds its own charge, so several add up.
+Each source adds its own charge, so several add up. Live game data limits the total per ability (two extra for Lightning and Skip Grenade, one for other grenades), but no combination in the game reaches a limit.
 
 | Source | Stat file | Abilities |
 | --- | --- | --- |
@@ -145,8 +148,8 @@ Exotic entries use the current Exotic item hash (Armor 3.0 or the current weapon
   - Titan (`3655393761`) & Warlock (`2271682572`): `0` base Mobility, `8.0 m/s` base sprint speed.
 - **Rules (`0–100` hidden Mobility):**
   - `WalkSpeed`: `5.6 + 0.02*x` across `0–100` (`5.6 m/s` at 0 → `7.6 m/s` at 100).
-  - `TapJumpHeight` estimates `1.385 m` (0) → `2.323 m` (100), with a slope break at Mobility 10. Update order introduces about `2–3 cm` of uncertainty at 30 FPS.
-  - `HoldJumpHeightMin` (30 FPS): `1.870 m` (0) → `2.981 m` (100).
+  - `TapJumpHeight`: `1.385 m` (0) → `2.323 m` (100), with a slope break at Mobility 10. It does not depend on frame rate.
+  - `HoldJumpHeightMin` (30 FPS): `1.899 m` (0) → `3.018 m` (100). Simulated step by step from live game data. The same simulation gives `1.983 m` at 60 FPS and `2.044 m` at 144 FPS, and its limit is `HoldJumpHeightMax`.
   - `HoldJumpHeightMax` (high/uncapped FPS): `2.066 m` (0) → `3.230 m` (100).
   - Multipliers & caps: `StrafeMultiplier: 0.85`, `CrouchMultiplier: 0.55`, `ForwardSpeedCap: 9`, `StrafeSpeedCap: 6`, `CrouchSpeedCap: 4`, `MaxMobility: 100`.
 - **Order of operations**
@@ -174,8 +177,10 @@ The data follows live game data (see [DECISIONS.md](DECISIONS.md#13-live-game-da
 
 | Value | Live game data (used) | Destiny Data Compendium | Community cooldown sheet or reports |
 | --- | --- | --- | --- |
+| Super stat on energy from damage dealt and taken | applied twice | applied once | not listed |
+| Large ammo bricks above 100 Weapons | PvE only, not in Gambit | not limited to PvE | not listed |
 | Extra Crucible penalty on Prismatic (grenade, melee, class) | `0.8×` | `0.85×` | `0.85×` |
-| Class overshield damage resistance against Players ([OQ-5](OPEN_QUESTIONS.md#oq-5-class-overshield-in-pvp)) | none found, but it may absorb twice its HP | `50%`, up to 20 effective HP | not listed |
+| Class overshield damage resistance against Players | none, but the hit that breaks it is reduced by up to twice its HP (`20`) | `50%`, up to 20 effective HP | not listed |
 | Threaded Spike chunk scalar | `0.6×` | `0.8×` | `0.8×` |
 | Phantom Surge chunk scalar | `1.0×` PvE, `0.6×` PvP | `0.9×` | not listed |
 | Shatter Grenade cooldown with Bleak Watcher | `105.4 s` | `175.7 s` | not listed |

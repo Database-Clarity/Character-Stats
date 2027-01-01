@@ -186,7 +186,7 @@
             ]
         }
     },
-    "Notes": "CooldownScalars (1 -> 1/2.4, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEOvershieldHP (0 -> 40), PVPOvershieldHP (0 -> 10), PVEOvershieldDamageResistance (25% vs combatants), PVEClassAbilityDamageIncrease (0 -> 65%), and PVPClassAbilityDamageIncrease (0 -> 10%) verified from live game data. PVPOvershieldDamageResistance is 0 because live game data has no resistance against players, but this is unconfirmed: the Overshield's absorb rule is listed twice, so its 10 HP may absorb up to 20 damage in PvP. Destiny Data Compendium lists 50% (up to 20 effective HP). See OQ-5. Class Overshield lasts 5s on Dodge/Thruster/Phoenix Dive and 10s on Rift/Barricade. Prismatic abilities include the 0.8x PvP chunk energy scalar.",
+    "Notes": "CooldownScalars (1 -> 1/2.4, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEOvershieldHP (0 -> 40), PVPOvershieldHP (0 -> 10), PVEOvershieldDamageResistance (25% vs combatants), PVEClassAbilityDamageIncrease (0 -> 65%), and PVPClassAbilityDamageIncrease (0 -> 10%) verified from live game data. PVPOvershieldDamageResistance is 0: live game data has no resistance against players. The hit that breaks the Overshield is reduced by up to twice the HP that was left, so a full 10 HP Overshield stops up to 20 from one hit in PvP. Destiny Data Compendium describes that as 50% resistance (up to 20 effective HP), but smaller hits cost the Overshield their full damage. Class Overshield lasts 5s on Dodge/Thruster/Phoenix Dive and 10s on Rift/Barricade. Prismatic abilities include the 0.8x PvP chunk energy scalar.",
     "Abilities": [
         {
             "Hash": 3636300852,
@@ -861,7 +861,7 @@
                     }
                 }
             ],
-            "Notes": "+0.5 to the Class recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The 0.5 bonus is confirmed from live game data. The scaling follows Bungie's 9.0.0.1 notes, which scale passive regeneration bonuses from other sources with the stat, and the community cooldown sheet."
+            "Notes": "+0.5 to the Class recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The bonus and its scaling are confirmed from live game data, and match Bungie's 9.0.0.1 notes and the community cooldown sheet."
         },
         {
             "Hash": 4165710258,

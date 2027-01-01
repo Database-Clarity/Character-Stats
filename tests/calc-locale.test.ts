@@ -119,12 +119,13 @@ describe('context calculations', () => {
             Name: 'Celestial Nighthawk',
             Rules: [{ Match: { Ability: 1 }, ActiveRegenOverride: { pve: 0.9 } }],
         };
-        expect(calculateActiveRegen(superAbility, curve, 100)).toBeCloseTo(1.35, 12);
+        // The curve is 0.5 at 100, and hits use it twice.
+        expect(calculateActiveRegen(superAbility, curve, 100)).toBeCloseTo(0.675, 12);
         expect(calculateActiveRegen(superAbility, curve, 100, [nighthawk], 'PVE')).toBeCloseTo(
-            0.45,
+            0.225,
             12,
         );
-        expect(calculateActiveRegen(superAbility, curve, 100, [], 'PVP')).toBeCloseTo(0.45, 12);
+        expect(calculateActiveRegen(superAbility, curve, 100, [], 'PVP')).toBeCloseTo(0.225, 12);
         const superSource = fixture().stats.find((s) => s.Name === 'Super')!;
         expect(effectiveActiveRegen(superSource, superAbility, 100, [nighthawk], 'PVE')).toBe(0.9);
         expect(effectiveActiveRegen(superSource, superAbility, 100, [], 'PVP')).toBe(0.9);
@@ -133,6 +134,8 @@ describe('context calculations', () => {
     });
     it('applies the 0.9x PvP active regen penalty to Prismatic Supers and preserves it under Celestial Nighthawk', () => {
         const superSource = superData as unknown as StatSource;
+        // Roaming Supers start from a lower base: 1% of the bar against 1.092%.
+        const roaming = 0.9157509158;
         const solarMarksman = findSuper(superSource, 375052468);
         const prismMarksman = findSuper(superSource, 2370269390);
         const prismDeadfall = findSuper(superSource, 2370269389);
@@ -140,23 +143,34 @@ describe('context calculations', () => {
             (o) => o.Hash === 3960926756,
         )!;
         expect(effectiveActiveRegen(superSource, solarMarksman, 100, [], 'PVP')).toBeCloseTo(
-            1.15,
+            roaming * 1.15 ** 2,
             12,
         );
         expect(effectiveActiveRegen(superSource, prismMarksman, 100, [], 'PVP')).toBeCloseTo(
-            0.9 * 1.15,
-            12,
+            0.9 * roaming * 1.15 ** 2,
+            9,
         );
         expect(
             effectiveActiveRegen(superSource, solarMarksman, 100, [nighthawk], 'PVP'),
-        ).toBeCloseTo(1.15, 12);
+        ).toBeCloseTo(roaming * 1.15 ** 2, 12);
         expect(
             effectiveActiveRegen(superSource, prismMarksman, 100, [nighthawk], 'PVP'),
-        ).toBeCloseTo(0.9 * 1.15, 12);
+        ).toBeCloseTo(0.9 * roaming * 1.15 ** 2, 9);
         expect(effectiveActiveRegen(superSource, prismDeadfall, 100, [], 'PVP')).toBeCloseTo(
-            0.9 * 1.15,
+            0.9 * 1.15 ** 2,
             12,
         );
+    });
+    it.each([
+        [0, 0.16, 0.16],
+        [50, 0.4215, 0.5986],
+        [100, 0.81, 1.3225],
+        [200, 0.81, 1.3225],
+    ])('applies the Super stat twice to energy from damage dealt at %i', (stat, pve, pvp) => {
+        const superSource = superData as unknown as StatSource;
+        const novaBomb = findSuper(superSource, 1656118682);
+        expect(effectiveActiveRegen(superSource, novaBomb, stat, [], 'PVE')).toBeCloseTo(pve, 4);
+        expect(effectiveActiveRegen(superSource, novaBomb, stat, [], 'PVP')).toBeCloseTo(pvp, 4);
     });
     it('exempts Prismatic Acrobat’s Dodge from Threaded Specter', () => {
         const classSource = classData as unknown as StatSource;
@@ -240,8 +254,8 @@ describe('context calculations', () => {
         },
     );
     it.each([
-        [3960926756, [1321354573, 1667080810, 2663272110], 2370269390, 1, 0.9],
-        [864224653, [2066430310, 1630940558], 2747500760, 1, 1],
+        [3960926756, [1321354573, 1667080810, 2663272110], 2370269390, 0.9157509158, 0.8241758242],
+        [864224653, [2066430310, 1630940558], 2747500760, 0.9157509158, 0.9157509158],
     ] as const)(
         'activates Super Exotic %i once by its item, older items, or intrinsic plug',
         (item, aliases, superHash, pve, pvp) => {
@@ -259,12 +273,12 @@ describe('context calculations', () => {
                     loadoutCooldown(source, ability, 0, { activeOverrides }).appliedOverrides,
                 ).toEqual([item]);
                 expect(loadoutActiveRegen(source, ability, 100, { activeOverrides })).toBeCloseTo(
-                    pve * 0.9,
+                    pve * 0.9 ** 2,
                     12,
                 );
                 expect(
                     loadoutActiveRegen(source, ability, 100, { activeOverrides, activity: 'PVP' }),
-                ).toBeCloseTo(pvp * 1.15, 12);
+                ).toBeCloseTo(pvp * 1.15 ** 2, 12);
             }
         },
     );

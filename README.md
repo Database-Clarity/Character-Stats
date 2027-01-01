@@ -22,22 +22,14 @@ Earlier versions of this database powered stat tooltips in [Destiny Item Manager
 
 When sources disagree, I use the values in the live game files. The [mechanics notes](https://github.com/Database-Clarity/Character-Stats/blob/master/docs/context/MECHANICS_SPEC.md#6-where-other-sources-differ-from-live-game-data) list every value where the Destiny Data Compendium or community sheets say something else.
 
-- **Three values aren't confirmed by the game files:**
-  - Eye of Another World's recharge bonus. The +50% is confirmed, but the way it scales with your stat comes from Bungie's patch notes and community testing.
-  - The longer Well of Radiance and Ward of Dawn above 100 Super. The 33% at 200 comes from the Compendium.
-  - How much the Class overshield absorbs in PvP. The data has 10 HP and no resistance against players, but the game files hint that it can absorb up to 20 damage, which is also what the Compendium says.
+- **Some values come from the game files, but nobody has measured them in game.** These are the least certain:
+  - `ActiveRegenScalar`, the Super energy from damage you deal. It doesn't cover the damage you take, for which roaming Supers get 1.12 times as much as other Supers. Most Bosses give 0.4 times as much when you damage them, and that isn't in the data either.
+  - `HoldJumpHeightMin` and `HoldJumpHeightMax`, which are calculated from the game's jump physics.
+- **The Class overshield stops more than its HP.** The hit that breaks it is reduced by up to twice the HP that was left, so 10 HP stop up to 20 damage from one hit in PvP. It has no resistance against players, and smaller hits cost it their full damage.
 - **PvP cooldowns are for standard Crucible modes.** Checkmate, Mayhem and Momentum Control have their own recharge rates, and Gambit has no penalty. The descriptions of `PVPCooldownScalar` in `schema.json` have the numbers.
+- **Movement penalties of heavy weapons are left out**, such as those of One Thousand Voices and Sleeper Simulant.
 - **Temporary effects are left out on purpose.** Only effects that are always active, or active while you hold a certain weapon, are included. Anything that needs a kill, a hit or a buff isn't.
 - **Tooltip text is only available in English for now.** Use the English text when a string is blank or missing in another language.
-
-### Help me test
-
-This test would settle the first one. Equip Eye of Another World and Healing Rift with 0 Class, turn off anything else that affects class ability energy (mods, Fragments), use the Rift in PvE, and time how long it takes to come back.
-
-- About 99 seconds: the data is right.
-- About 79 seconds: the bonus doesn't scale with the stat.
-
-If your Class stat isn't 0, tell me what it was. Send me the result on Discord or [open an issue](https://github.com/Database-Clarity/Character-Stats/issues/new/choose), ideally with a clip.
 
 ## Report Issues/Inaccuracies
 
@@ -125,8 +117,11 @@ function cooldown(
 - An ability's maximum charges are the length of `ChargeBasedScaling` (1 without it) plus the
   `ExtraCharges` of every matching rule.
 - Super passive cooldown is the base after overrides, times `PVPCooldownScalar` in PvP. The Super
-  stat doesn't change it. Active regeneration and chunk energy use
-  the last matching replacement for the activity. Super duration is
+  stat doesn't change it. `ActiveRegenScalar` and `ChunkEnergyScalar` use
+  the last matching replacement for the activity.
+- Super energy from damage you deal is `ActiveRegenScalar * gain * gain`, where `gain` is
+  `EnergyGainScalar`, or `PVPEnergyGainScalar` in PvP. Orbs of Power, perks and mods use `gain` once.
+- Super duration is
   `BaseDuration * (1 + SuperDurationIncrease[clamp(stat, 100, 200) - 100] / 100)`, rounded to two decimals.
 - Movement supports forward, backward, and sideways speed while standing or crouched. For
   armor set sources, count equipped pieces for the set hash before applying the perk.

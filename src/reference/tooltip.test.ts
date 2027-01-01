@@ -344,6 +344,7 @@ describe('PvE and PvP together', () => {
             'Health Bonus Shields',
             'Weapons Damage vs Bosses & Champions',
             'Weapons Damage vs Minors & Elites',
+            'Weapons Large Ammo Brick Chance',
         ]);
         expect(only('PvP')).toEqual(['Weapons Damage vs Players']);
         const weaponsModel = buildTooltip(hunter, 'Weapons');
@@ -363,8 +364,11 @@ describe('PvE and PvP together', () => {
         ]);
         expect(findRow(weaponsModel, 'Primary & Special').indent).toBe(true);
         expect(findRow(weaponsModel, 'Power').indent).toBe(true);
-        // The data does not scope ammo bricks to an activity, so the tooltip does not either.
-        expect(findRow(weaponsModel, 'Large Ammo Brick Chance').tag).toBeUndefined();
+        // Ammo bricks have one size in PvP and Gambit, so the chance does nothing there.
+        expect(findRow(weaponsModel, 'Large Ammo Brick Chance')).toMatchObject({
+            tag: 'PvE',
+            hint: 'not in Gambit',
+        });
     });
 });
 
@@ -727,12 +731,12 @@ describe('ability tooltips', () => {
             });
         }
         expect(findRow(model, 'Passive Cooldown').hint).toBe('not affected by Super stat');
-        // In PvE, Celestial Nighthawk replaces Golden Gun's 2.5 with 1, and the hint uses it.
-        // In PvP the Prismatic Golden Gun already has the 0.9 that Celestial Nighthawk sets.
+        // In PvE, Celestial Nighthawk replaces Golden Gun's 2.289 with 0.916, and the hint uses it.
+        // In PvP the Prismatic Golden Gun already has the 0.824 that Celestial Nighthawk sets.
         expect(findRow(model, 'Active Super Regen', 'PVE').hint).toBe(
-            'damage dealt/taken · ×1 ability',
+            'damage dealt · ×0.916 ability × stat²',
         );
-        expect(findRow(model, 'Active Super Regen', 'PVP').hint).toBe('×0.9 ability');
+        expect(findRow(model, 'Active Super Regen', 'PVP').hint).toBe('×0.824 ability × stat²');
         const nighthawk = equippableOverrides('Hunter', 'Prismatic').find(
             ({ override }) => override.Name === 'Celestial Nighthawk',
         )!.override.Hash;
@@ -746,7 +750,7 @@ describe('ability tooltips', () => {
                 kind: 'mod',
                 label: 'Celestial Nighthawk',
                 items: [{ name: 'Celestial Nighthawk', icon: iconFor(nighthawk) }],
-                effects: [{ text: 'ability scalar ×2.5 → ×1', tag: 'PvE' }],
+                effects: [{ text: 'ability scalar ×2.289 → ×0.916', tag: 'PvE' }],
             },
         ]);
         // The override sits under the value it changes.

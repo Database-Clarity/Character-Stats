@@ -36,6 +36,7 @@ export function pvpCooldownScalarField(checkmate: number, mayhem: number): Field
             'applied after BaseCooldown and all Overrides. BaseCooldown.pvp does not include ' +
             'it. It does not apply in PvE or Gambit. Some Crucible modes replace it: ' +
             `divide by ${checkmate} in Checkmate and by ${mayhem} in Mayhem. Momentum ` +
-            'Control has no passive recharge.',
+            'Control has no passive recharge. The Prismatic overrides still apply in Checkmate ' +
+            'and Mayhem.',
     });
 }

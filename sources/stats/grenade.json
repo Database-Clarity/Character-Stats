@@ -762,7 +762,7 @@
                     }
                 }
             ],
-            "Notes": "+0.5 to the Grenade recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The 0.5 bonus is confirmed from live game data. The scaling follows Bungie's 9.0.0.1 notes, which scale passive regeneration bonuses from other sources with the stat, and the community cooldown sheet."
+            "Notes": "+0.5 to the Grenade recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The bonus and its scaling are confirmed from live game data, and match Bungie's 9.0.0.1 notes and the community cooldown sheet."
         },
         {
             "Hash": 3982932616,
