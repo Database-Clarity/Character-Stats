@@ -101,6 +101,14 @@ export function IntegrationNote() {
                         as it is: perks scale the penalty, not the speed.
                     </p>
                     <p>
+                        Credit Clarity next to the data, the way these tooltips do: the icon, the
+                        name and a link to <a href="https://d2clarity.com">d2clarity.com</a>. Link
+                        the <a href="https://d2clarity.com/discord">Discord server</a> in your
+                        credits for feedback. The{' '}
+                        <a href="https://www.d2clarity.com/partnerships">usage guidelines</a> have
+                        the details.
+                    </p>
+                    <p>
                         <a href={repo + 'README.md'}>README</a>
                         {' · '}
                         <a href={repo + 'schema.json'}>schema.json</a>

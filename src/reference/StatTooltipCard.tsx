@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { FORMATTING_TOKENS, type LocaleData } from '../core/locale';
+import clarityLogo from '../editor/assets/clarity-logo.svg';
 import { statIcons, type StatId } from './data';
 import {
     reconcileOrder,
@@ -474,7 +475,12 @@ function TipLine({
                     {...dividerAttr}
                 >
                     <span className="lbl" role="columnheader">
-                        {isPrimary && meta && editor ? (
+                        {line.credit ? (
+                            <a className="credit" href="https://d2clarity.com">
+                                <img src={clarityLogo} width={16} height={16} alt="" />
+                                <b>{line.label}</b>
+                            </a>
+                        ) : isPrimary && meta && editor ? (
                             <>
                                 <InlineEdit
                                     className="name"

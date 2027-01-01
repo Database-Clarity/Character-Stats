@@ -374,5 +374,5 @@ export const LEGEND_DEFAULT_ENTRIES: readonly LegendDefaultEntry[] = [
     { id: 'cap', defaultText: 'Held at a movement speed cap' },
     { id: 'combo', defaultText: 'A combo: active only with both items' },
     { id: 'hidden', defaultText: 'Not shown in game' },
-    { id: 'clarity', defaultText: 'Clarity community data, not in game' },
+    { id: 'clarity', defaultText: 'Data from Clarity, not shown in game' },
 ];

@@ -71,7 +71,16 @@ export interface Effect {
 }
 
 export type Line =
-    | { kind: 'head'; label: string; hint?: string; tone: Tone; layout: Layout; columns: string[] }
+    | {
+          kind: 'head';
+          label: string;
+          hint?: string;
+          tone: Tone;
+          layout: Layout;
+          columns: string[];
+          /** The heading credits Clarity: its icon, then the label, linked to the website. */
+          credit?: true;
+      }
     | {
           kind: 'row';
           label: string;
@@ -396,12 +405,16 @@ function byActivity(
     ];
 }
 
+const CREDIT = 'Provided by Clarity';
+
 const head = (
     label: string,
     options: Partial<Omit<Extract<Line, { kind: 'head' }>, 'kind' | 'label'>> = {},
 ): Line => ({ kind: 'head', label, tone: 'on', layout: 'stat', columns: [], ...options });
-const insightHead = (columns: Columns) =>
-    head('Community Insight', {
+/** Every tooltip opens with who the data is from, as Clarity's usage policy asks of partners. */
+const creditHead = (columns: Columns) =>
+    head(CREDIT, {
+        credit: true,
         columns: columns.map((column) => (column === null ? '' : String(column))),
     });
 
@@ -455,7 +468,7 @@ function healthLines(
     const bonusShield = health('PVEBonusShieldHP');
     const hp = (key: string): Format => ({ unit: 'hp', field: 'Health.' + key });
     return [
-        insightHead(columns),
+        creditHead(columns),
         row(
             'Health from Orbs of Power',
             statCells(
@@ -839,7 +852,7 @@ function abilityLines(
               : formatPhrase('hint.chargesEqual', { count: charges.length }, phrases);
     const [damageLabel, damageField] = damageRows[stat];
     const lines: Line[] = [
-        insightHead(columns),
+        creditHead(columns),
         ...byActivity(
             'Passive Cooldown',
             (activity) => ({
@@ -988,7 +1001,7 @@ function superLines(
     // The PvE fields carry no prefix; their PvP counterparts do.
     const prefix = (activity: ActivityMode) => (activity === 'PVP' ? 'PVP' : '');
     const lines: Line[] = [
-        insightHead(columns),
+        creditHead(columns),
         // The Super stat does not change passive cooldown, so there is nothing to compare.
         ...byActivity(
             'Passive Cooldown',
@@ -1155,7 +1168,7 @@ function weaponsLines(
     const bonus = (label: string, key: string, tone?: (statValue: number) => Tone) =>
         statCells(columns, weapons(key), fmtFor('Weapons', label, percent(key, '+'), config), tone);
     const lines: Line[] = [
-        insightHead(columns),
+        creditHead(columns),
         row(
             'Reload Duration',
             statCells(
@@ -1432,7 +1445,7 @@ function mobilityModel(loadout: Loadout, config?: RenderConfig): TooltipModel {
         resolveText('Movement.' + id, config?.localeOverrides, config?.baseLocale);
     const wielded = equippedWeapons(loadout);
     const lines: Line[] = [
-        head('Community Insight', { layout: 'wide' }),
+        head(CREDIT, { layout: 'wide', credit: true }),
         // Only the readied weapon counts, so with two equipped the tooltip offers the switch.
         ...(wielded.length > 1
             ? [

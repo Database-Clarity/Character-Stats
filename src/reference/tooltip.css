@@ -319,6 +319,21 @@ span.stat-icon {
     text-transform: none;
 }
 
+.credit {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #fff;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-decoration: none;
+    text-transform: none;
+}
+
+.credit:hover b {
+    text-decoration: underline;
+}
+
 .head .c-now {
     color: #fff;
     font-weight: 600;

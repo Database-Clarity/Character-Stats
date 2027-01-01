@@ -837,7 +837,8 @@ function applyOverrideToLine(line: Line, override: LineOverride): Line {
         case 'head': {
             const next: Extract<Line, { kind: 'head' }> = {
                 ...line,
-                label: override.label ?? line.label,
+                // The credit always names Clarity.
+                label: line.credit ? line.label : (override.label ?? line.label),
                 columns:
                     override.columns && override.columns.length === line.columns.length
                         ? override.columns

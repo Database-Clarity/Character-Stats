@@ -898,7 +898,7 @@ describe('Mobility tooltip', () => {
             formatMovementSpeed(jump.holdMin) + '–' + formatMovementSpeed(jump.holdMax),
         ]);
         expect(heads(model).map(({ label, hint, columns }) => [label, hint, columns])).toEqual([
-            ['Community Insight', undefined, []],
+            ['Provided by Clarity', undefined, []],
             ['Movement Speed', '(m/s)', ['Standing', 'Crouched']],
             ['Ground Jump Apex', '(m)', ['Tap', 'Hold']],
         ]);
@@ -1053,6 +1053,17 @@ describe('Mobility tooltip', () => {
         expect(mobilityMods(dilation)).toMatchObject([
             { label: 'Echo of Dilation', effects: [{ text: '×2 crouched' }] },
         ]);
+    });
+
+    it('credits Clarity at the top of every tooltip', () => {
+        for (const stat of [...Object.keys(stats), 'Mobility'] as Parameters<
+            typeof buildTooltip
+        >[1][])
+            expect(buildTooltip(voidTitan, stat).lines[0], stat).toMatchObject({
+                kind: 'head',
+                label: 'Provided by Clarity',
+                credit: true,
+            });
     });
 
     it('shows what the held weapon does, as a range where Handling decides', () => {
