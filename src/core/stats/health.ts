@@ -7,10 +7,10 @@ export const healthSpec: StatSpec = {
     collections: {},
     fields: [
         curve('FlinchResistance', {
-            help: 'Flinch resistance while aiming down sights, in %, at each Health stat value (0–100). Stat values above 100 use the value at 100.',
+            help: 'Flinch resistance down sights, in %, at each Health stat value (0–100). Stat values above 100 use the value at 100.',
             domain: [0, 100],
             items: { min: 0 },
-            label: 'ADS-only flinch resistance (%)',
+            label: 'Flinch resistance (%)',
             description:
                 'Percentage ADS-only flinch resistance at each Health stat value. ' +
                 'Stat values above 100 use the value at 100.',
@@ -18,7 +18,7 @@ export const healthSpec: StatSpec = {
 
         curve('OrbOfPowerHealthRestore', {
             help: 'HP restored when you pick up an Orb of Power, at each Health stat value (0–100). Stat values above 100 use the value at 100.',
-            label: 'Orb of Power health restore (HP)',
+            label: 'Healing per Orb of Power (HP)',
             domain: [0, 100],
             items: { min: 0 },
             description:
@@ -27,7 +27,7 @@ export const healthSpec: StatSpec = {
         }),
 
         numberField('PVPHealthHP', {
-            help: 'Total Health HP in most PvP activities. Health regeneration (%/s) is a percentage of this.',
+            help: 'Total Health HP in most PvP activities. Health regeneration speed (%/s) is a percentage of this.',
             label: 'PvP health (HP)',
             min: 0,
             description:
@@ -35,7 +35,7 @@ export const healthSpec: StatSpec = {
         }),
 
         numberField('PVEHealthHP', {
-            help: 'Total Health HP in PvE activities. Health regeneration (%/s) is a percentage of this.',
+            help: 'Total Health HP in PvE activities. Health regeneration speed (%/s) is a percentage of this.',
             label: 'PvE health (HP)',
             min: 0,
             description:
@@ -54,7 +54,7 @@ export const healthSpec: StatSpec = {
         numberField('HealthRegenSpeed', {
             help: 'How fast Health regenerates once it starts, as a percentage of total Health (PvP health or PvE health) per second.',
             min: 0,
-            label: 'Health regeneration (%/s)',
+            label: 'Health regeneration speed (%/s)',
             description:
                 'This number represents how fast your Health regens is % of total ' +
                 'Health per second. Total Health can be found in the <PVPHealthHP> ' +
@@ -122,13 +122,13 @@ export const healthSpec: StatSpec = {
         }),
 
         numberField('PVEDamageResistance', {
-            help: 'Damage resistance on Health (not Shields) in PvE, in %. It does not change with the Health stat.',
+            help: 'Damage resistance of Health (not Shields) against combatants, in %. Hits to the head ignore it. It does not change with the Health stat.',
             min: 0,
-            label: 'PvE health damage resistance (%)',
+            label: 'Health damage resistance (%)',
             description:
                 'This number represents the percentage damage resistance applied ' +
-                'to Health, not Shields, in PVE activities, independent of the ' +
-                'Health stat value.',
+                'to Health, not Shields, against combatants. Hits to the head ignore it. ' +
+                'It is independent of the Health stat value.',
         }),
     ],
 };

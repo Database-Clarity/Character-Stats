@@ -13,7 +13,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
   - `Movement.Weapons` has the slowdown from Machine Guns and Rocket Launchers in hand (by Handling) and the lower jumps of Sleeper Simulant and One Thousand Voices (by Mobility).
   - Handling itself is not tracked, because too many sources change it. Apps that know it pass it, and everyone else gets the range.
   - Aiming is published as a penalty and never calculated into a speed, because perks scale the penalty.
-  - The two Exotics scale take-off speed. Their height multipliers follow from the published jump formulas, as a straight line over Mobility that is within 0.5 mm. `JumpHeightMultiplier` stays in core without repository data.
+  - The two Exotics scale take-off speed. Their height multipliers follow from the published jump formulas, as a straight line over Mobility that is within 0.5 mm.
 - `WhileHeld` Exotic armor records the readied weapon it needs: `HeldWeaponCategories` (`DestinyItemCategoryDefinition` hashes, any one matches) and `HeldAmmoType` (`Primary`, `Special` or `Heavy`, because the Manifest has no item category for Primary weapons). A weapon's own perks and frames leave both unset. `movementSourceAppliesToHeldWeapon` evaluates them.
 
 ## 2. Exotic identity: the current Exotic item hash is primary
@@ -26,12 +26,12 @@ Record of deliberate decisions made during v2 development so future sessions sta
 
 ## 3. Mobility `0–100` scale & jump height over raw jump velocity
 
-- **Rescaled Mobility (`0–100`):** Hidden Mobility is rescaled with legacy `30` mapped to `0` (`domain: [0, 100]`, `MaxMobility: 100`). Titan and Warlock start at `BaseMobility: { pve: 0 }`. Hunter uses `BaseMobility: { pve: 70, pvp: 40 }`. Mobility bonuses (`+20`, `+30/+50/+60`, etc.) remain unchanged deltas.
+- **Rescaled Mobility (`0–100`):** Hidden Mobility is rescaled with legacy `30` mapped to `0` (`domain: [0, 100]`). Titan and Warlock start at `BaseMobility: { pve: 0 }`. Hunter uses `BaseMobility: { pve: 70, pvp: 40 }`. Mobility bonuses (`+20`, `+30/+50/+60`, etc.) remain unchanged deltas.
 - **Jump height over jump velocity:** Raw jump velocity is not consumer-friendly; the database publishes initial ground jump **apex heights** in meters across `0–100` hidden Mobility:
   - `TapJumpHeight` — quick-tap jump apex (`1.385–2.323 m`), independent of frame rate.
   - `HoldJumpHeightMin` — 30 FPS lower bound of full-hold jump apex (`1.899–3.018 m`).
   - `HoldJumpHeightMax` — uncapped/high-FPS upper bound of full-hold jump apex (`2.066–3.230 m`).
-  - `JumpHeightMultiplier` — approximate apex-height multiplier for passive movement sources that alter jump velocity.
+  - `Movement.Weapons` holds the jump height multipliers of the two weapons that lower a jump. No other passive source changes jump height.
 - Tooltips and editor previews explicitly note that where a player lands inside the hold-jump range depends on frame rate. Class jump abilities (Lift, Glide, Double/Triple Jump, Blink) are out of scope.
 
 ## 4. Exact core calculations; round only where specified
@@ -49,7 +49,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
   them separately, including the `PVE...` and `PVP...` curves and the Super energy
   curves. Preserve Crowdin placeholder keys and keep raw HP separate from damage resistance.
 - Overrides and their `Rules` are ordered. An empty `Match` matches all loadouts.
-  Every supplied selector (`Ability`, `Subclass`, `Super`, `Equipped`, `NotEquipped`) must match.
+  Every supplied selector (`Ability`, `Super`, `Equipped`, `NotEquipped`) must match.
   The last replacement wins, matching cooldown scalars multiply, and regeneration bonuses and
   extra charges add up.
 - Every ability collection is exported as `Abilities`. The `superAbility` role supplies

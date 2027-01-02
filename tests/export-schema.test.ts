@@ -53,9 +53,7 @@ describe('exports and generated schema', () => {
             WalkSpeed: 'Movement.WalkSpeed',
             TapJumpHeight: 'Movement.TapJumpHeight',
             HoldJumpHeight: 'Movement.HoldJumpHeight',
-            Rules: {
-                MaxMobility: 100,
-            },
+            Rules: {},
         });
         const exportedRules = (
             result.Movement as {
@@ -82,10 +80,10 @@ describe('exports and generated schema', () => {
     it('labels percentage and scalar inputs with their units', () => {
         const fields = statRegistry.flatMap((spec) => spec.fields);
         expect(healthSpec.fields.find((field) => field.key === 'PVEDamageResistance')?.label).toBe(
-            'PvE health damage resistance (%)',
+            'Health damage resistance (%)',
         );
         expect(healthSpec.fields.find((field) => field.key === 'FlinchResistance')?.label).toBe(
-            'ADS-only flinch resistance (%)',
+            'Flinch resistance (%)',
         );
         for (const key of [
             'FlinchResistance',
@@ -126,15 +124,6 @@ describe('exports and generated schema', () => {
         expect(overrideRuleSpec.fields.find((field) => field.key === 'Scalar')?.label).toBe(
             'Cooldown scalar',
         );
-    });
-    it('supports the single top-level placement switch in both export and schema', () => {
-        const data = exportSources(fixture(), { placement: 'topLevel' });
-        expect((data['4244567218'] as Record<string, unknown>).Abilities).toBeUndefined();
-        expect(data.Abilities).toHaveProperty('4244567218');
-        expect(data.Abilities).toHaveProperty(
-            String(statRegistry.find(({ name }) => name === 'Super')!.hash),
-        );
-        expect(validateExport(data, generateSchema({ placement: 'topLevel' }))).toEqual([]);
     });
     it('documents explicit scalar-percent formatting in the consumer schema', () => {
         const definitions = generateSchema().definitions as Record<string, { description: string }>;
@@ -255,7 +244,7 @@ describe('exports and generated schema', () => {
             Name: 'Source',
             RefType: 'item',
             Activation: 'Always',
-            Effects: [{ Type: 'ForwardMultiplier', Values: [1.1] }],
+            Effects: [{ Type: 'LongitudinalMultiplier', Values: [1.1] }],
             AlsoMatches: [456],
         };
         expect(Object.keys(exportEntity(movementSourceSpec, entry))).toEqual(fields);

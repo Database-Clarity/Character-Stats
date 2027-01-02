@@ -10,7 +10,7 @@ export const weaponsSpec: StatSpec = {
             help: 'How much shorter weapon reload animations are, in %, at each Weapons stat value (0–100). From a duration multiplier, use (1 − multiplier) × 100: a 0.9× duration is a 10% decrease. Stat values above 100 use the value at 100.',
             domain: [0, 100],
             items: { min: 0, max: 100 },
-            label: 'Reload animation duration decrease (%)',
+            label: 'Reload time reduction (%)',
             description:
                 'Values are the percentage decrease in weapon Reload animation duration at ' +
                 'each stat point. Convert a duration multiplier to a decrease with ' +
@@ -21,7 +21,7 @@ export const weaponsSpec: StatSpec = {
             help: 'How much shorter weapon handling animations (ready, stow, aim) are, in %, at each Weapons stat value (0–100). From a duration multiplier, use (1 − multiplier) × 100. Stat values above 100 use the value at 100.',
             domain: [0, 100],
             items: { min: 0, max: 100 },
-            label: 'Handling animation duration decrease (%)',
+            label: 'Handling time reduction (%)',
             description:
                 'Values are the percentage decrease in weapon Handling animation duration ' +
                 'at each stat point. Convert a duration multiplier to a decrease with ' +
@@ -32,7 +32,7 @@ export const weaponsSpec: StatSpec = {
             help: 'Extra weapon damage against Minor and Elite combatants (below Miniboss, Champion, and Boss), in %, at each Weapons stat value (0–100). Stat values above 100 use the value at 100.',
             domain: [0, 100],
             items: { min: 0 },
-            label: 'Minor/Elite PvE damage increase (%)',
+            label: 'Damage vs. Minors and Elites (%)',
             description:
                 'Values represent how much increased damage your weapons deal against ' +
                 'Minor and Elite combatants (excluding Minibosses, Champions, and Bosses).',
@@ -42,7 +42,7 @@ export const weaponsSpec: StatSpec = {
             help: 'Extra damage Primary and Special weapons deal to Minibosses, Champions, and Bosses, in %, for an enhanced Weapons stat (100–200). Stat 100 means no enhancement.',
             domain: ENHANCED_STAT_DOMAIN,
             items: { min: 0 },
-            label: 'Primary/Special weapon vs. Miniboss/Champion/Boss damage increase (%)',
+            label: 'Primary and Special damage vs. Minibosses, Champions and Bosses (%)',
             description:
                 'Values represent how much increased damage Primary and Special weapons deal against ' +
                 'Minibosses, Champions, and Bosses when the Weapons stat is enhanced.',
@@ -52,7 +52,7 @@ export const weaponsSpec: StatSpec = {
             help: 'Extra damage Power weapons deal to Minibosses, Champions, and Bosses, in %, for an enhanced Weapons stat (100–200). Stat 100 means no enhancement.',
             domain: ENHANCED_STAT_DOMAIN,
             items: { min: 0 },
-            label: 'Power weapon vs. Miniboss/Champion/Boss damage increase (%)',
+            label: 'Power damage vs. Minibosses, Champions and Bosses (%)',
             description:
                 'Values represent how much increased damage Power weapons deal against ' +
                 'Minibosses, Champions, and Bosses when the Weapons stat is enhanced.',
@@ -62,7 +62,7 @@ export const weaponsSpec: StatSpec = {
             help: 'Extra weapon damage against players, in %, for an enhanced Weapons stat (100–200). Stat 100 means no enhancement.',
             domain: ENHANCED_STAT_DOMAIN,
             items: { min: 0 },
-            label: 'PvP damage increase vs. Players (%)',
+            label: 'Damage vs. Players (%)',
             description:
                 'Values represent how much increased damage your weapons deal against ' +
                 'Players when the Weapons stat is enhanced.',
@@ -72,7 +72,7 @@ export const weaponsSpec: StatSpec = {
             help: 'Chance, in %, that an ammo brick contains more ammo in PvE activities other than Gambit, for an enhanced Weapons stat (100–200). Stat 100 means no enhancement.',
             domain: ENHANCED_STAT_DOMAIN,
             items: { min: 0 },
-            label: 'Large ammo brick chance (%)',
+            label: 'Chance of larger ammo bricks (%)',
             description:
                 'Chance that an ammo brick contains more ammo when the Weapons stat is enhanced. ' +
                 'It has no effect in PvP and Gambit.',

@@ -186,7 +186,7 @@
             ]
         }
     },
-    "Notes": "CooldownScalars (1 -> 1/2.4, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEOvershieldHP (0 -> 40), PVPOvershieldHP (0 -> 10), PVEOvershieldDamageResistance (25% vs combatants), PVEClassAbilityDamageIncrease (0 -> 65%), and PVPClassAbilityDamageIncrease (0 -> 10%) verified from live game data. PVPOvershieldDamageResistance is 0: live game data has no resistance against players. The hit that breaks the Overshield is reduced by up to twice the HP that was left, so a full 10 HP Overshield stops up to 20 from one hit in PvP. Destiny Data Compendium describes that as 50% resistance (up to 20 effective HP), but smaller hits cost the Overshield their full damage. Class Overshield lasts 5s on Dodge/Thruster/Phoenix Dive and 10s on Rift/Barricade. Prismatic abilities include the 0.8x PvP chunk energy scalar.",
+    "Notes": "PVPOvershieldDamageResistance is 0 because the Overshield has no Damage Resistance against Players. The hit that breaks it is reduced by up to twice its remaining HP, so a full 10 HP Overshield stops up to 20 damage from one hit. Destiny Data Compendium lists this as 50% Damage Resistance (20 effective HP), but smaller hits cost the Overshield their full damage.\n\nThe Overshield lasts 5s after Dodge, Thruster, and Phoenix Dive and 10s after Rift and Barricade.\n\nPrismatic abilities have 0.8x their chunk energy scalar in PvP.\n\nAll values are from live game data.",
     "Abilities": [
         {
             "Hash": 3636300852,
@@ -639,7 +639,7 @@
                     }
                 }
             ],
-            "Notes": "Thruster recharges at 0.654x speed (52.1s to 79.7s) with a 0.8x chunk scalar while the Aspect is equipped. Barricades are unaffected. With Arbor Warden, its 70s Thruster cooldown and Thruster's own 1x chunk scalar apply instead. Confirmed from live game data."
+            "Notes": "Thruster only: 79.7s instead of 52.1s (0.654x recharge) and 0.8x chunk energy (0.64x in PvP). Barricades keep their own values.\n\nWith Arbor Warden, Thruster has Arbor Warden's 70s and its own 1x chunk energy instead."
         },
         {
             "Hash": 523456396,
@@ -762,7 +762,7 @@
                     }
                 }
             ],
-            "Notes": "Towering Barricade and Thruster 70s, Rally Barricade 38.1s, in PvE and PvP. Confirmed from live game data. The combination with Bastion has its own rules in the Bastion entry."
+            "Notes": "70s for Towering Barricade and Thruster and 38.1s for Rally Barricade, in PvE and PvP. The cooldowns together with Bastion are in the Bastion entry."
         },
         {
             "Hash": 1602994569,
@@ -814,7 +814,7 @@
                     }
                 }
             ],
-            "Notes": "Alone, Bastion only slows recharge in PvP: 142.7s Towering and 108.0s Rally Barricade before the Crucible multiplier, with a 0.5x chunk scalar for both. With Arbor Warden the game uses 100s Towering and 80.1s Rally in PvE and PvP, and Rally keeps its 1x chunk scalar. Confirmed from live game data. Community reports of 70s and 38s in PvE with both equipped do not match it. Keep this entry after Arbor Warden so that its combined cooldowns apply last."
+            "Notes": "On its own, Bastion gives both Barricades 0.5x chunk energy and slows their recharge in PvP only: 142.7s Towering and 108.0s Rally before PVPCooldownScalar.\n\nWith Arbor Warden, Towering has 100s and Rally 80.1s in PvE and PvP, and Rally keeps its 1x chunk energy. Community reports of 70s and 38s in PvE don't match live game data.\n\nKeep this entry below Arbor Warden, because the last matching cooldown applies."
         },
         {
             "Hash": 3066103997,
@@ -843,7 +843,7 @@
                     }
                 }
             ],
-            "Notes": "Added in Update 9.7.0 (Monument of Triumph). Overrides Solar Gambler's and Acrobat's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x)."
+            "Notes": "Added in Update 9.7.0. Gambler's Dodge and Acrobat's Dodge get Marksman's Dodge's 42s cooldown and 1x chunk energy."
         },
         {
             "Hash": 925466717,
@@ -861,7 +861,7 @@
                     }
                 }
             ],
-            "Notes": "+0.5 to the Class recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The bonus and its scaling are confirmed from live game data, and match Bungie's 9.0.0.1 notes and the community cooldown sheet."
+            "Notes": "Adds 0.5 to the recharge rate, scaled by EnergyGainScalar: +0.2 at 0 and +0.45 from 100. This matches Update 9.0.0.1 and the community cooldown sheet."
         },
         {
             "Hash": 4165710258,
@@ -914,7 +914,7 @@
                     }
                 }
             ],
-            "Notes": "Requires a Stasis Super (Stasis or Prismatic Titan). Rally Barricade uses Towering Barricade's 101.3s cooldown, and both Barricades use a 1.0x chunk energy scalar. Thruster is unaffected."
+            "Notes": "Requires a Stasis Super, also on Prismatic. Rally Barricade gets Towering Barricade's 101.3s cooldown, and both Barricades get 1x chunk energy. Thruster keeps its own values."
         },
         {
             "Hash": 1734674241,
@@ -973,7 +973,7 @@
                     }
                 }
             ],
-            "Notes": "Requires a Stasis Super (Stasis or Prismatic Titan). Replaces Barricades with Glacial Guard at a 70s base cooldown and 0.5x chunk energy scalar (class ability recharge tier 3)."
+            "Notes": "Requires a Stasis Super, also on Prismatic. Glacial Guard replaces both Barricades and has a 70s cooldown and 0.5x chunk energy."
         },
         {
             "Hash": 508515818,
@@ -1032,7 +1032,7 @@
                     }
                 }
             ],
-            "Notes": "Requires an Arc or Stasis Super. Overrides Gambler's Dodge cooldown and chunk scalar to Marksman's Dodge (42s, 1.0x); does not replace Acrobat's Dodge. Passive regen pauses during the 11s Light Shift buff."
+            "Notes": "Requires an Arc or Stasis Super, also on Prismatic. Gambler's Dodge gets Marksman's Dodge's 42s cooldown and 1x chunk energy. Acrobat's Dodge is not affected.\n\nPassive recharge pauses during the 11s Light Shift buff, which isn't in the data."
         },
         {
             "Hash": 4282591831,
@@ -1045,7 +1045,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Class ability recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Prismatic Subclasses recharge Class Abilities at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 1616346845,
@@ -1058,7 +1058,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Class ability recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Prismatic Subclasses recharge Class Abilities at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 3893112950,
@@ -1071,7 +1071,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Class ability recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Prismatic Subclasses recharge Class Abilities at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 3573490508,
@@ -1099,7 +1099,7 @@
                     }
                 }
             ],
-            "Notes": "Same barricade replacement as Hoarfrost-Z on Prismatic (101.3s cooldown, 1.0x chunk scalar), without the Stasis Super requirement."
+            "Notes": "Gives Barricades on Prismatic the same values as Hoarfrost-Z, with any Super."
         },
         {
             "Hash": 3751917990,
@@ -1110,7 +1110,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra charge for every Prismatic Hunter dodge. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra charge for every Hunter Dodge on Prismatic."
         },
         {
             "Hash": 1168370782,
@@ -1126,7 +1126,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra charge for every Hunter dodge. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra charge for every Hunter Dodge."
         },
         {
             "Hash": 4249729125,

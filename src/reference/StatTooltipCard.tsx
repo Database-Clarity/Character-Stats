@@ -1,36 +1,18 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { FORMATTING_TOKENS, type LocaleData } from '../core/locale';
+import { FORMATTING_TOKENS } from '../core/locale';
 import clarityLogo from '../editor/assets/clarity-logo.svg';
-import { statIcons, type StatId } from './data';
-import {
-    reconcileOrder,
-    type CardOverride,
-    type CustomLine,
-    type DisplayLineMeta,
-    type DisplayUnit,
-    type LegendEntryOverride,
-    type LineDefaults,
-    type LineOverride,
-    type ReferenceDraft,
-    type ReferenceLayout,
-    type SignMode,
-    type ValueFormatOverride,
-} from './draft';
-import { GameIcon } from './GameIcon';
-import { InlineEdit } from './InlineEdit';
-import type { Loadout, SourceItem } from './loadout';
-import {
-    getPhrase,
-    LEGEND_DEFAULT_ENTRIES,
-    LEGEND_DEFAULT_SUBTITLE,
-    LEGEND_DEFAULT_TITLE,
-} from './phrases';
-import { SummaryEditor } from './SummaryEditor';
 import { Breakdown, ValueCell } from './Breakdown';
+import { statIcons, type StatId } from './data';
+import { reconcileOrder, type DisplayLineMeta, type ReferenceLayout } from './draft';
 import { Explained } from './Explained';
-import type { Activity, Line } from './lines';
+import { GameIcon } from './GameIcon';
+import type { Activity, Cell, Line, Row } from './lines';
+import type { SourceItem } from './loadout';
+import { getPhrase, LEGEND_DEFAULT_ENTRIES, LEGEND_DEFAULT_TITLE } from './phrases';
 import { CREDIT, type TooltipModel } from './tooltip';
 import './tooltip.css';
+
+type Phrases = Readonly<Record<string, string>> | undefined;
 
 export function StatIcon({ stat, size }: { stat: StatId; size: number }) {
     const [failed, setFailed] = useState(false);
@@ -61,20 +43,14 @@ export function StatIcon({ stat, size }: { stat: StatId; size: number }) {
 }
 
 /** The badge on a value that holds in one activity. Both are lit: neither is "the other one". */
-const ActivityTag = ({
-    activity,
-    phrases,
-}: {
-    activity: Activity;
-    phrases?: Readonly<Record<string, string>> | undefined;
-}) => (
+const ActivityTag = ({ activity, phrases }: { activity: Activity; phrases?: Phrases }) => (
     <i className="tag" data-activity={activity}>
         {getPhrase(activity === 'PvE' ? 'tag.pve' : 'tag.pvp', phrases)}
     </i>
 );
 
 /** The PvE or PvP column heading, in the same words and color as everywhere else. */
-const columnLabel = (column: string, phrases?: Readonly<Record<string, string>>) =>
+const columnLabel = (column: string, phrases?: Phrases) =>
     column === 'PvE' || column === 'PvP' ? (
         <ActivityTag activity={column} phrases={phrases} />
     ) : (
@@ -83,420 +59,128 @@ const columnLabel = (column: string, phrases?: Readonly<Record<string, string>>)
 
 /** Small icons of the equipped items that change a value, beside its name. */
 function ChangedBy({ items }: { items: readonly SourceItem[] }) {
+    const names = items.map(({ name }) => name).join(', ');
     return (
-        <span
-            className="changed-by"
-            title={'Changed by ' + items.map(({ name }) => name).join(', ')}
-        >
+        <span className="changed-by" title={'Changed by ' + names}>
             {items.map(({ name, icon }) => (
                 <GameIcon key={name} icon={icon} name={name} size={16} />
             ))}
-            <span className="sr-only">
-                {'changed by ' + items.map(({ name }) => name).join(', ')}
-            </span>
+            <span className="sr-only">{'changed by ' + names}</span>
         </span>
     );
 }
 
-export interface TooltipEditorProps {
-    loadout: Loadout;
-    draft: ReferenceDraft;
-    liveLocale: LocaleData | null;
-    syncing: boolean;
-    lineMeta: (DisplayLineMeta | undefined)[];
-    editCount: number;
-    onUpdateLine: (lineId: string, patch: Partial<LineOverride>, defaults: LineDefaults) => void;
-    onResetLine: (lineId: string) => void;
-    onMoveLine: (lineId: string, delta: -1 | 1) => void;
-    onAddCustomLine: (kind: CustomLine['kind']) => void;
-    onUpdateCustomLine: (id: string, patch: Partial<Omit<CustomLine, 'id' | 'kind'>>) => void;
-    onRemoveCustomLine: (id: string) => void;
-    onUpdateCard: (patch: Partial<CardOverride>) => void;
-    onChangeLocale: (localeId: string, value: string) => void;
-    onResetLocale: (localeId: string) => void;
-    onResetCard: () => void;
-}
+const rowLabel = (line: Row, phrases: Phrases) => (
+    <>
+        {line.explain ? (
+            <Explained
+                explanation={line.explain}
+                steps={line.changedBy && line.steps}
+                columns={line.stepColumns}
+                phrases={phrases}
+            >
+                {line.label}
+            </Explained>
+        ) : (
+            line.label
+        )}
+        {line.changedBy && line.changedBy.length > 0 && <ChangedBy items={line.changedBy} />}
+    </>
+);
 
-const UNIT_OPTIONS: readonly { value: DisplayUnit; label: string }[] = [
-    { value: 'auto', label: 'Default' },
-    { value: 'time', label: 'Time (m:ss)' },
-    { value: 'seconds', label: 'Seconds (s)' },
-    { value: 'percent', label: 'Percent (%)' },
-    { value: 'rate', label: 'Rate (%/s)' },
-    { value: 'hp', label: 'HP' },
-    { value: 'scalar', label: 'Scalar (×)' },
-    { value: 'scalarPercent', label: 'Scalar as %' },
-    { value: 'percentDelta', label: 'Delta %' },
-];
+const sameText = (a: Cell | null, b: Cell | null) => a?.text === b?.text;
 
-const SIGN_OPTIONS: readonly { value: SignMode; label: string }[] = [
-    { value: 'auto', label: 'Default' },
-    { value: '+', label: '+ sign' },
-    { value: '−', label: '− sign' },
-    { value: 'none', label: 'No sign' },
-];
-
-function FormatEditor({
-    format,
-    onChange,
-}: {
-    format: ValueFormatOverride | undefined;
-    onChange: (next: ValueFormatOverride) => void;
-}) {
-    const current = format ?? {};
-    const update = (patch: Partial<ValueFormatOverride>) => {
-        const merged: ValueFormatOverride = { ...current, ...patch };
-        if (patch.decimals === undefined && Object.hasOwn(patch, 'decimals')) {
-            delete merged.decimals;
-        }
-        onChange(merged);
-    };
-    return (
-        <div className="ln-format-grid" role="group" aria-label="Numeric display format">
-            <label>
-                <span>Unit</span>
-                <select
-                    value={current.unit ?? 'auto'}
-                    onChange={(event) => update({ unit: event.target.value as DisplayUnit })}
-                >
-                    {UNIT_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <label>
-                <span>Decimals</span>
-                <select
-                    value={current.decimals === undefined ? 'auto' : String(current.decimals)}
-                    onChange={(event) =>
-                        update({
-                            decimals:
-                                event.target.value === 'auto'
-                                    ? undefined
-                                    : Number(event.target.value),
-                        } as Partial<ValueFormatOverride>)
-                    }
-                >
-                    <option value="auto">Auto</option>
-                    {[0, 1, 2, 3, 4].map((d) => (
-                        <option key={d} value={d}>
-                            {d}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <label>
-                <span>Sign</span>
-                <select
-                    value={current.sign ?? 'auto'}
-                    onChange={(event) => update({ sign: event.target.value as SignMode })}
-                >
-                    {SIGN_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <label>
-                <span>Prefix</span>
-                <input
-                    type="text"
-                    placeholder="none"
-                    value={current.prefix ?? ''}
-                    onChange={(event) => update({ prefix: event.target.value })}
-                />
-            </label>
-            <label>
-                <span>Suffix</span>
-                <input
-                    type="text"
-                    placeholder="auto"
-                    value={current.suffix ?? ''}
-                    onChange={(event) => update({ suffix: event.target.value })}
-                />
-            </label>
-        </div>
-    );
-}
-
-function RowToolsBar({
-    meta,
+/**
+ * A row in Compare: its value at each of the compared stat values, side by side. PvE and PvP
+ * share a line where they never differ and get one each where they do.
+ */
+function CompareRow({
     line,
-    editor,
+    value,
+    phrases,
 }: {
-    meta: DisplayLineMeta;
-    line: Line;
-    editor: TooltipEditorProps;
+    line: Row & Required<Pick<Row, 'compare'>>;
+    value: number;
+    phrases?: Phrases;
 }) {
-    const [formatOpen, setFormatOpen] = useState(Boolean(meta.formatOverride));
-    const canHaveHint = line.kind === 'row' || line.kind === 'head';
-    const hasHint = canHaveHint && Boolean(line.hint);
-    const isRow = line.kind === 'row';
-
-    const updateFlag = (patch: Partial<LineOverride>) => {
-        if (meta.isCustom) {
-            editor.onUpdateCustomLine(meta.id, patch);
-        } else {
-            editor.onUpdateLine(meta.id, patch, meta.defaults);
-        }
-    };
-
-    return (
-        <div className="ln-tools-wrap">
-            <div className="ln-tools" role="toolbar" aria-label="Row actions">
-                {(meta.canMoveUp || meta.canMoveDown) && (
-                    <>
-                        <button
-                            type="button"
-                            className="mini"
-                            disabled={!meta.canMoveUp}
-                            title="Move up"
-                            onClick={() => editor.onMoveLine(meta.id, -1)}
-                        >
-                            ↑
-                        </button>
-                        <button
-                            type="button"
-                            className="mini"
-                            disabled={!meta.canMoveDown}
-                            title="Move down"
-                            onClick={() => editor.onMoveLine(meta.id, 1)}
-                        >
-                            ↓
-                        </button>
-                    </>
-                )}
-                {meta.isCustom ? (
-                    <button
-                        type="button"
-                        className="mini danger"
-                        onClick={() => editor.onRemoveCustomLine(meta.id)}
-                    >
-                        Delete
-                    </button>
-                ) : (
-                    <button
-                        type="button"
-                        className="mini"
-                        aria-pressed={meta.hidden}
-                        onClick={() =>
-                            editor.onUpdateLine(meta.id, { hidden: !meta.hidden }, meta.defaults)
-                        }
-                    >
-                        {meta.hidden ? 'Show' : 'Hide'}
-                    </button>
-                )}
-                {canHaveHint && !hasHint && (
-                    <button
-                        type="button"
-                        className="mini"
-                        onClick={() => updateFlag({ hint: 'note' })}
-                    >
-                        + Hint
-                    </button>
-                )}
-                {isRow && (
-                    <>
-                        <button
-                            type="button"
-                            className="mini"
-                            aria-pressed={Boolean(line.strong)}
-                            onClick={() => updateFlag({ strong: !line.strong })}
-                        >
-                            Bold
-                        </button>
-                        <button
-                            type="button"
-                            className="mini"
-                            aria-pressed={Boolean(line.total)}
-                            onClick={() => updateFlag({ total: !line.total })}
-                        >
-                            Total
-                        </button>
-                        <button
-                            type="button"
-                            className="mini"
-                            aria-pressed={Boolean(line.indent)}
-                            onClick={() => updateFlag({ indent: !line.indent })}
-                        >
-                            Indent
-                        </button>
-                    </>
-                )}
-                <button
-                    type="button"
-                    className="mini"
-                    aria-pressed={Boolean(meta.divider)}
-                    onClick={() => updateFlag({ divider: !meta.divider })}
-                >
-                    Divider
-                </button>
-                {meta.canFormat && (
-                    <button
-                        type="button"
-                        className="mini"
-                        aria-expanded={formatOpen}
-                        aria-pressed={formatOpen || Boolean(meta.formatOverride)}
-                        onClick={() => setFormatOpen(!formatOpen)}
-                    >
-                        Format{meta.formatOverride ? ' •' : ''}
-                    </button>
-                )}
-                {!meta.isCustom && meta.modified && (
-                    <button
-                        type="button"
-                        className="mini"
-                        onClick={() => editor.onResetLine(meta.id)}
-                    >
-                        Reset
-                    </button>
-                )}
-            </div>
-            {meta.canFormat && formatOpen && (
-                <FormatEditor
-                    format={meta.formatOverride}
-                    onChange={(format) => editor.onUpdateLine(meta.id, { format }, meta.defaults)}
-                />
-            )}
-        </div>
+    const shared = line.compare.every(({ cells }) => sameText(...cells));
+    const lanes = ([0, 1] as const).filter((lane) =>
+        shared ? lane === 0 : line.compare.some(({ cells }) => cells[lane]),
     );
+    return lanes.map((lane, index) => (
+        <div className="ln compare" role="row" key={lane} data-strong={Boolean(line.strong)}>
+            <span className="lbl" role="rowheader">
+                {index === 0 && rowLabel(line, phrases)}
+            </span>
+            <span className="lane" role="cell">
+                {!shared && <ActivityTag activity={lane ? 'PvP' : 'PvE'} phrases={phrases} />}
+            </span>
+            {line.compare.map((near) => (
+                <span className="near" key={near.value} data-current={near.value === value}>
+                    <ValueCell cell={near.cells[lane]} phrases={phrases} />
+                </span>
+            ))}
+        </div>
+    ));
 }
 
 function TipLine({
     line,
+    value,
+    comparing,
     onHold,
     phrases,
-    meta,
-    editor,
-    divider,
-    toolsOpen,
-    onToggleTools,
 }: {
     line: Line;
+    value: number;
+    /** The compared stat values, when Compare is on. */
+    comparing: readonly number[] | undefined;
     onHold: ((hash: number) => void) | undefined;
-    phrases?: Readonly<Record<string, string>> | undefined;
-    meta?: DisplayLineMeta | undefined;
-    editor?: TooltipEditorProps | undefined;
-    divider?: boolean | undefined;
-    toolsOpen?: boolean | undefined;
-    onToggleTools?: (() => void) | undefined;
+    phrases?: Phrases;
 }) {
-    const editing = Boolean(editor && meta);
-    const hidden = Boolean(meta?.hidden);
-    const modified = Boolean(meta?.modified);
-
-    const commitLineField = (patch: Partial<LineOverride>) => {
-        if (!meta || !editor) return;
-        if (meta.isCustom) {
-            editor.onUpdateCustomLine(meta.id, patch);
-        } else {
-            editor.onUpdateLine(meta.id, patch, meta.defaults);
-        }
-    };
-
-    const wrapEditable = (content: ReactNode) => {
-        if (!editing || !meta || !editor) return content;
-        return (
-            <div
-                className="ln-edit-item"
-                data-hidden={hidden}
-                data-modified={modified}
-                data-divider={Boolean(divider)}
-            >
-                <div className="ln-edit-main">
-                    <button
-                        type="button"
-                        className="ln-handle"
-                        aria-label={`Row actions for ${'label' in line ? line.label : 'note'}`}
-                        aria-expanded={Boolean(toolsOpen)}
-                        aria-pressed={Boolean(toolsOpen)}
-                        data-modified={modified}
-                        data-hidden={hidden}
-                        title="Style, format, move, hide, or reset row"
-                        onClick={onToggleTools}
-                    >
-                        ≡
-                    </button>
-                    <div className="ln-edit-content">{content}</div>
-                </div>
-                {toolsOpen && <RowToolsBar meta={meta} line={line} editor={editor} />}
-            </div>
-        );
-    };
-
-    const dividerAttr =
-        !editing && divider !== undefined ? { 'data-divider': String(divider) } : {};
-
-    /** The line's name and hint: editable for the owner, explained on hover for everyone else. */
-    const label = (named: Extract<Line, { kind: 'head' | 'row' }>) =>
-        editing && meta && editor ? (
-            <>
-                <InlineEdit
-                    className="name"
-                    value={named.label}
-                    ariaLabel={`Edit label ${meta.defaults.label ?? named.label}`}
-                    modified={
-                        meta.isCustom ||
-                        (meta.defaults.label !== undefined && named.label !== meta.defaults.label)
-                    }
-                    onCommit={(next) => commitLineField({ label: next })}
-                />
-                {named.hint !== undefined && (
-                    <InlineEdit
-                        className="hint-edit"
-                        value={named.hint}
-                        allowEmpty
-                        placeholder="+ hint"
-                        ariaLabel={`Edit hint for ${named.label}`}
-                        modified={named.hint !== (meta.defaults.hint ?? '')}
-                        onCommit={(next) => commitLineField({ hint: next })}
-                    />
-                )}
-                {hidden && <i className="tag">Hidden</i>}
-            </>
-        ) : (
-            <>
-                {named.kind === 'row' && named.explain ? (
-                    <Explained
-                        explanation={named.explain}
-                        steps={named.changedBy && named.steps}
-                        phrases={phrases}
-                    >
-                        {named.label}
-                    </Explained>
-                ) : (
-                    <span className="name">{named.label}</span>
-                )}
-                {named.hint && <span className="hint">{named.hint}</span>}
-            </>
-        );
-
     switch (line.kind) {
         case 'head':
-            return wrapEditable(
-                <div
-                    className={'ln head' + (line.tone === 'on' ? '' : ' ' + line.tone)}
-                    role="row"
-                    {...dividerAttr}
-                >
+            return comparing ? (
+                <div className={'ln compare head ' + line.tone} role="row">
                     <span className="lbl" role="columnheader">
-                        {label(line)}
+                        {line.label}
+                    </span>
+                    <span className="lane" />
+                    {comparing.map((near) => (
+                        <span
+                            className="near"
+                            role="columnheader"
+                            key={near}
+                            data-current={near === value}
+                        >
+                            {near}
+                        </span>
+                    ))}
+                </div>
+            ) : (
+                <div className={'ln head ' + line.tone} role="row">
+                    <span className="lbl" role="columnheader">
+                        {line.label}
                     </span>
                     {line.columns.map((column) => (
                         <span key={column} className="cell" role="columnheader">
                             {columnLabel(column, phrases)}
                         </span>
                     ))}
-                </div>,
+                </div>
             );
         case 'row': {
-            const single = line.cells.length < 2;
+            if (comparing && line.compare)
+                return (
+                    <CompareRow
+                        line={{ ...line, compare: line.compare }}
+                        value={value}
+                        phrases={phrases}
+                    />
+                );
             // With `changedBy` set, the steps are in the explanation instead of under the value.
-            const steps = line.changedBy ? undefined : line.steps;
-            return wrapEditable(
+            const steps = line.changedBy || comparing ? undefined : line.steps;
+            return (
                 <div
                     className={
                         'block' +
@@ -506,142 +190,45 @@ function TipLine({
                         (steps?.length ? ' worked' : '')
                     }
                     role="rowgroup"
-                    {...dividerAttr}
                 >
-                    <div className={'ln row' + (single ? ' single' : '')} role="row">
+                    <div className={'ln row' + (line.cells.length < 2 ? ' single' : '')} role="row">
                         <span className="lbl" role="rowheader">
-                            {label(line)}
-                            {line.changedBy && <ChangedBy items={line.changedBy} />}
+                            {rowLabel(line, phrases)}
                         </span>
-                        {meta?.isCustom && editor ? (
-                            <span className="cell" role="cell">
-                                <InlineEdit
-                                    className="col-edit"
-                                    value={line.cells[0]?.text ?? ''}
-                                    allowEmpty
-                                    placeholder="+ value"
-                                    ariaLabel={`Edit value for ${line.label}`}
-                                    modified
-                                    onCommit={(next) =>
-                                        editor.onUpdateCustomLine(meta.id, { value: next })
-                                    }
-                                />
-                            </span>
-                        ) : (
-                            line.cells.map((cell, index) => (
-                                <ValueCell key={index} cell={cell} phrases={phrases} />
-                            ))
-                        )}
+                        {line.cells.map((cell, index) => (
+                            <ValueCell key={index} cell={cell} phrases={phrases} />
+                        ))}
                     </div>
                     {steps && <Breakdown steps={steps} phrases={phrases} />}
-                    {line.compare?.map((near) => (
-                        <div className="ln near" role="row" key={near.label}>
-                            <span className="lbl" role="rowheader">
-                                {near.label}
-                            </span>
-                            {near.cells.map((cell, index) => (
-                                <ValueCell key={index} cell={cell} phrases={phrases} />
-                            ))}
-                        </div>
-                    ))}
-                </div>,
+                </div>
             );
         }
-        case 'mod':
-            return wrapEditable(
-                <div className="mod" role="rowgroup" {...dividerAttr}>
-                    <div className="mod-name" role="row">
-                        <span role="rowheader">
-                            {line.items.map((item, index) => (
-                                <Fragment key={item.name}>
-                                    {index > 0 && <span className="plus">+</span>}
-                                    <span className="mod-item">
-                                        <GameIcon icon={item.icon} name={item.name} size={18} />
-                                        {index === 0 && line.explain ? (
-                                            <Explained explanation={line.explain}>
-                                                {item.name}
-                                            </Explained>
-                                        ) : (
-                                            <b>{item.name}</b>
-                                        )}
-                                    </span>
-                                </Fragment>
-                            ))}
-                            {line.note && <span className="hint">{line.note}</span>}
-                            {hidden && <i className="tag">Hidden</i>}
-                        </span>
-                    </div>
-                    {line.effects.map(({ name, scope, value }) => (
-                        <div className="ln single" role="row" key={name + scope}>
-                            <span className="lbl" role="rowheader">
-                                {name}
-                                {scope && <span className="hint">{scope}</span>}
-                            </span>
-                            <span className="cell" role="cell">
-                                {value}
-                            </span>
-                        </div>
-                    ))}
-                </div>,
-            );
         case 'held':
-            return wrapEditable(
-                <div className="ln held" role="row" {...dividerAttr}>
+            return (
+                <div className="ln held" role="row">
                     <span className="lbl" role="rowheader">
-                        {editing && meta && editor ? (
-                            <InlineEdit
-                                className="name"
-                                value={line.label}
-                                ariaLabel={`Edit label ${meta.defaults.label ?? line.label}`}
-                                modified={
-                                    meta.defaults.label !== undefined &&
-                                    line.label !== meta.defaults.label
-                                }
-                                onCommit={(next) => commitLineField({ label: next })}
-                            />
-                        ) : (
-                            line.label
-                        )}
+                        {line.label}
                     </span>
-                    <span className="held-options" role="cell">
-                        <span className="seg mini" role="group" aria-label={line.label}>
-                            {line.options.map((option) => (
-                                <button
-                                    key={option.hash}
-                                    type="button"
-                                    aria-pressed={option.held}
-                                    onClick={() => onHold?.(option.hash)}
-                                >
-                                    <GameIcon icon={option.icon} name={option.name} size={14} />
-                                    {option.name}
-                                </button>
-                            ))}
-                        </span>
+                    <span className="seg mini" role="group" aria-label={line.label}>
+                        {line.options.map((option) => (
+                            <button
+                                key={option.hash}
+                                type="button"
+                                aria-pressed={option.held}
+                                onClick={() => onHold?.(option.hash)}
+                            >
+                                <GameIcon icon={option.icon} name={option.name} size={16} />
+                                {option.name}
+                            </button>
+                        ))}
                     </span>
-                </div>,
+                </div>
             );
         case 'note':
-            return wrapEditable(
-                <small className="ln note" role="row" {...dividerAttr}>
-                    <span role="cell">
-                        {editing && meta && editor ? (
-                            <InlineEdit
-                                className="note-edit"
-                                multiline
-                                value={line.text}
-                                ariaLabel="Edit tooltip note"
-                                modified={
-                                    meta.isCustom ||
-                                    (meta.defaults.text !== undefined &&
-                                        line.text !== meta.defaults.text)
-                                }
-                                onCommit={(next) => commitLineField({ text: next })}
-                            />
-                        ) : (
-                            line.text
-                        )}
-                    </span>
-                </small>,
+            return (
+                <p className="ln note" role="row">
+                    <span role="cell">{line.text}</span>
+                </p>
             );
     }
 }
@@ -666,40 +253,49 @@ const paragraph = (text: string): ReactNode =>
         text
     );
 
-interface CardProps {
+export interface CardProps {
     model: TooltipModel;
-    /** Active committed/draft layout for card header overrides, dividers, and badge phrases. */
+    /** Active committed/draft layout for card header overrides and badge phrases. */
     layout?: ReferenceLayout | undefined;
-    /** Line metadata for view-mode explicit dividers. */
-    lineMeta?: (DisplayLineMeta | undefined)[] | undefined;
+    /** One entry per line: where the owner added dividers, and what a line is called. */
+    lineMeta?: readonly (DisplayLineMeta | undefined)[] | undefined;
     /** Readies a weapon from the Mobility tooltip's switch. */
     onHold?: (hash: number) => void;
     /** Shows a close button in the header. The touch sheet passes it. */
     onClose?: () => void;
-    /** Enables WYSIWYG-lite inline editing on this card. */
-    editor?: TooltipEditorProps | undefined;
+    /** Edit mode: clicking a line opens it in the panel beside the tooltip. */
+    onSelect?: (lineId: string) => void;
+    selected?: string | null;
 }
 
 /** One stat's tooltip. The strip popover, the touch sheet, and the grid all render this. */
-export function StatTooltipCard({ model, layout, lineMeta, onHold, onClose, editor }: CardProps) {
-    const [activeToolsId, setActiveToolsId] = useState<string | null>(null);
+export function StatTooltipCard(props: CardProps) {
+    const { model, layout, lineMeta, onHold, onClose, onSelect, selected } = props;
     const split = model.pvpValue !== undefined;
     const phrases = layout?.phrases;
-    const cardOverride = layout?.cards?.[model.stat];
-    const displayTitle = cardOverride?.title ?? model.stat;
-    const hiddenBadgeText = cardOverride?.hiddenTag ?? getPhrase('tag.hidden', phrases);
-    const resolvedMeta = editor?.lineMeta ?? lineMeta;
+    const card = layout?.cards?.[model.stat];
+    const title = card?.title ?? model.stat;
+    const comparing = model.lines
+        .flatMap((line) => (line.kind === 'row' && line.compare ? [line.compare] : []))[0]
+        ?.map(({ value }) => value);
+
+    // A section is a heading with everything under it. It never breaks across two columns, so its
+    // values always stand under their PvE and PvP.
+    const sections: { line: Line; meta: DisplayLineMeta | undefined }[][] = [];
+    model.lines.forEach((line, index) => {
+        if (line.kind === 'head' || !sections.length) sections.push([]);
+        sections.at(-1)!.push({ line, meta: lineMeta?.[index] });
+    });
 
     return (
         <article
             className="tip"
             data-stat={model.stat}
             data-enhanced={model.enhanced}
-            data-editing={Boolean(editor)}
             aria-label={
                 split
-                    ? `${displayTitle} ${model.value} in PvE, ${model.pvpValue} in PvP, of ${model.max}`
-                    : `${displayTitle} ${model.value} of ${model.max}`
+                    ? `${title} ${model.value} in PvE, ${model.pvpValue} in PvP, of ${model.max}`
+                    : `${title} ${model.value} of ${model.max}`
             }
         >
             <header className="tip-head">
@@ -707,50 +303,23 @@ export function StatTooltipCard({ model, layout, lineMeta, onHold, onClose, edit
                 <span className="tip-title">
                     <span className="tip-name">
                         <h3>
-                            {editor ? (
-                                <InlineEdit
-                                    value={displayTitle}
-                                    ariaLabel={`Edit card title for ${model.stat}`}
-                                    modified={displayTitle !== model.stat}
-                                    onCommit={(next) => editor.onUpdateCard({ title: next })}
-                                />
-                            ) : model.about ? (
-                                <Explained explanation={model.about}>{displayTitle}</Explained>
+                            {model.about ? (
+                                <Explained explanation={model.about}>{title}</Explained>
                             ) : (
-                                displayTitle
+                                title
                             )}
                         </h3>
-                        {model.hidden &&
-                            (editor ? (
-                                <i className="tag">
-                                    <InlineEdit
-                                        value={hiddenBadgeText}
-                                        ariaLabel="Edit Hidden badge text"
-                                        modified={Boolean(cardOverride?.hiddenTag)}
-                                        onCommit={(next) =>
-                                            editor.onUpdateCard({ hiddenTag: next })
-                                        }
-                                    />
-                                </i>
-                            ) : (
-                                <i className="tag">{hiddenBadgeText}</i>
-                            ))}
-                        {editor && editor.editCount > 0 && (
-                            <button
-                                type="button"
-                                className="mini tip-reset"
-                                title={`Reset all ${model.stat} edits`}
-                                onClick={editor.onResetCard}
-                            >
-                                Reset ({editor.editCount})
-                            </button>
+                        {model.hidden && (
+                            <i className="tag">
+                                {card?.hiddenTag ?? getPhrase('tag.hidden', phrases)}
+                            </i>
                         )}
                     </span>
                     {model.subtitle && (
-                        <small className="tip-sub">
+                        <span className="tip-sub">
                             <GameIcon icon={model.subtitleIcon} name={model.subtitle} size={16} />
                             <span>{model.subtitle}</span>
-                        </small>
+                        </span>
                     )}
                 </span>
                 <span className="tip-value" key={model.value + ' ' + model.pvpValue}>
@@ -781,271 +350,94 @@ export function StatTooltipCard({ model, layout, lineMeta, onHold, onClose, edit
                 <img src={clarityLogo} width={18} height={18} alt="" />
                 {CREDIT}
             </a>
-            {editor ? (
-                <SummaryEditor
-                    model={model}
-                    loadout={editor.loadout}
-                    draft={editor.draft}
-                    liveLocale={editor.liveLocale}
-                    syncing={editor.syncing}
-                    renderParagraph={paragraph}
-                    onChangeLocale={editor.onChangeLocale}
-                    onResetLocale={editor.onResetLocale}
-                />
-            ) : (
+            <div className="tip-flow">
                 <div className="tip-text">
                     {model.summary.map((text, index) => (
                         <p key={index}>{paragraph(text)}</p>
                     ))}
                 </div>
-            )}
-            <div className="tip-body" role="table" aria-label={displayTitle + ' values'}>
-                {model.lines.map((line, index) => {
-                    const meta = resolvedMeta?.[index];
-                    return (
-                        <TipLine
-                            key={meta?.id ?? index}
-                            line={line}
-                            onHold={onHold}
-                            phrases={phrases}
-                            meta={editor ? meta : undefined}
-                            editor={editor}
-                            divider={meta?.divider}
-                            toolsOpen={Boolean(editor && meta && activeToolsId === meta.id)}
-                            onToggleTools={
-                                editor && meta
-                                    ? () =>
-                                          setActiveToolsId((current) =>
-                                              current === meta.id ? null : meta.id,
-                                          )
-                                    : undefined
-                            }
-                        />
-                    );
-                })}
-                {editor && (
+                {sections.map((section, index) => (
                     <div
-                        className="tip-add-bar"
-                        role="group"
-                        aria-label={`Add custom item to ${model.stat}`}
+                        className="tip-section"
+                        role="table"
+                        aria-label={title + ' values'}
+                        key={section[0]?.meta?.id ?? index}
                     >
-                        <button
-                            type="button"
-                            className="mini"
-                            onClick={() => editor.onAddCustomLine('head')}
-                        >
-                            + Heading
-                        </button>
-                        <button
-                            type="button"
-                            className="mini"
-                            onClick={() => editor.onAddCustomLine('row')}
-                        >
-                            + Row
-                        </button>
-                        <button
-                            type="button"
-                            className="mini"
-                            onClick={() => editor.onAddCustomLine('note')}
-                        >
-                            + Note
-                        </button>
+                        {section.map(({ line, meta }, position) => {
+                            const content = (
+                                <TipLine
+                                    line={line}
+                                    value={model.value}
+                                    comparing={comparing}
+                                    onHold={onHold}
+                                    phrases={phrases}
+                                />
+                            );
+                            const key = meta?.id ?? position;
+                            const divider = line.kind !== 'head' && meta?.divider;
+                            if (!onSelect || !meta)
+                                return divider ? (
+                                    <div className="divided" key={key}>
+                                        {content}
+                                    </div>
+                                ) : (
+                                    <Fragment key={key}>{content}</Fragment>
+                                );
+                            return (
+                                <div
+                                    className={'pick' + (divider ? ' divided' : '')}
+                                    key={key}
+                                    data-selected={selected === meta.id}
+                                    onClick={() => onSelect(meta.id)}
+                                >
+                                    {content}
+                                </div>
+                            );
+                        })}
                     </div>
-                )}
+                ))}
             </div>
         </article>
     );
 }
 
-export interface LegendEditorProps {
-    onUpdateMeta: (patch: { title?: string; subtitle?: string }) => void;
-    onUpdateEntry: (id: string, patch: Partial<LegendEntryOverride>) => void;
-    onMoveEntry: (id: string, delta: -1 | 1) => void;
-    onReset: () => void;
-}
-
-/** How to read the tooltips: the visual grammar a partner app would copy. */
-export function LegendCard({
-    layout,
-    editor,
-}: {
-    layout?: ReferenceLayout | undefined;
-    editor?: LegendEditorProps | undefined;
-}) {
-    const [openEntry, setOpenEntry] = useState<string | null>(null);
+/** What each mark in the tooltips means, in one glance. */
+export function Legend({ layout }: { layout?: ReferenceLayout | undefined }) {
     const phrases = layout?.phrases;
     const legend = layout?.legend;
-    const title = legend?.title ?? LEGEND_DEFAULT_TITLE;
-    const subtitle = legend?.subtitle ?? LEGEND_DEFAULT_SUBTITLE;
-
     const samples: Record<string, ReactNode> = {
         term: <span className="term">Name</span>,
         override: <span className="legend-override">×0.909</span>,
         replaced: <s>105.4s</s>,
-        enhanced: <span className="gold">+32.5%</span>,
-        none: <span>{getPhrase('cell.none', phrases)}</span>,
+        enhanced: <b className="gold">+32.5%</b>,
+        none: getPhrase('cell.none', phrases),
         cap: (
             <>
-                <i className="tag">{getPhrase('tag.cap', phrases)}</i>9.00
-            </>
-        ),
-        combo: (
-            <>
-                <span className="game-icon letter legend-icon" aria-hidden>
-                    A
-                </span>
-                <span className="plus">+</span>
-                <span className="game-icon letter legend-icon" aria-hidden>
-                    B
-                </span>
+                <i className="tag">{getPhrase('tag.cap', phrases)}</i> 9.00
             </>
         ),
     };
-
-    const naturalIds = LEGEND_DEFAULT_ENTRIES.map((item) => item.id);
-    const orderedIds = reconcileOrder(naturalIds, legend?.order);
-    const defaultMap = new Map(LEGEND_DEFAULT_ENTRIES.map((item) => [item.id, item.defaultText]));
-    const hasEdits = Boolean(legend);
-
+    const order = reconcileOrder(
+        LEGEND_DEFAULT_ENTRIES.map(({ id }) => id),
+        legend?.order,
+    );
     return (
-        <article className="tip legend" data-editing={Boolean(editor)} aria-label={title}>
-            <header className="tip-head">
-                <span className="tip-title">
-                    <span className="tip-name">
-                        <h3>
-                            {editor ? (
-                                <InlineEdit
-                                    value={title}
-                                    ariaLabel="Edit Legend title"
-                                    modified={title !== LEGEND_DEFAULT_TITLE}
-                                    onCommit={(next) => editor.onUpdateMeta({ title: next })}
-                                />
-                            ) : (
-                                title
-                            )}
-                        </h3>
-                        {editor && hasEdits && (
-                            <button
-                                type="button"
-                                className="mini tip-reset"
-                                onClick={editor.onReset}
-                            >
-                                Reset
-                            </button>
-                        )}
-                    </span>
-                    <small className="tip-sub">
-                        {editor ? (
-                            <InlineEdit
-                                value={subtitle}
-                                allowEmpty
-                                placeholder="+ subtitle"
-                                ariaLabel="Edit Legend subtitle"
-                                modified={subtitle !== LEGEND_DEFAULT_SUBTITLE}
-                                onCommit={(next) => editor.onUpdateMeta({ subtitle: next })}
-                            />
-                        ) : (
-                            subtitle
-                        )}
-                    </small>
-                </span>
-            </header>
-            <div className="tip-body" role="table" aria-label="Legend entries">
-                {orderedIds.map((id, index) => {
-                    const entryOverride = legend?.entries?.[id];
-                    const hidden = Boolean(entryOverride?.hidden);
-                    if (hidden && !editor) return null;
-                    const defaultText = defaultMap.get(id) ?? '';
-                    const text = entryOverride?.text ?? defaultText;
-                    const modified = Boolean(entryOverride);
-                    const toolsOpen = Boolean(editor && openEntry === id);
-                    const row = (
-                        <div className="ln legend-row" role="row">
-                            <span className="cell" role="cell">
-                                {samples[id]}
-                            </span>
-                            <span className="legend-text" role="cell">
-                                {editor ? (
-                                    <InlineEdit
-                                        value={text}
-                                        ariaLabel={`Edit legend text for ${id}`}
-                                        modified={text !== defaultText}
-                                        onCommit={(next) =>
-                                            editor.onUpdateEntry(id, { text: next })
-                                        }
-                                    />
-                                ) : (
-                                    text
-                                )}
-                                {editor && hidden && <i className="tag">Hidden</i>}
-                            </span>
+        <section className="legend" aria-label={legend?.title ?? LEGEND_DEFAULT_TITLE}>
+            <h2 className="label">{legend?.title ?? LEGEND_DEFAULT_TITLE}</h2>
+            <dl>
+                {order
+                    .filter((id) => !legend?.entries?.[id]?.hidden)
+                    .map((id) => (
+                        <div key={id}>
+                            <dt>{samples[id]}</dt>
+                            <dd>
+                                {legend?.entries?.[id]?.text ??
+                                    LEGEND_DEFAULT_ENTRIES.find((entry) => entry.id === id)
+                                        ?.defaultText}
+                            </dd>
                         </div>
-                    );
-                    if (!editor) return <Fragment key={id}>{row}</Fragment>;
-                    return (
-                        <div
-                            className="ln-edit-item"
-                            key={id}
-                            data-hidden={hidden}
-                            data-modified={modified}
-                        >
-                            <div className="ln-edit-main">
-                                <button
-                                    type="button"
-                                    className="ln-handle"
-                                    aria-label={`Legend actions for ${id}`}
-                                    aria-expanded={toolsOpen}
-                                    aria-pressed={toolsOpen}
-                                    data-modified={modified}
-                                    data-hidden={hidden}
-                                    onClick={() =>
-                                        setOpenEntry((current) => (current === id ? null : id))
-                                    }
-                                >
-                                    ≡
-                                </button>
-                                <div className="ln-edit-content">{row}</div>
-                            </div>
-                            {toolsOpen && (
-                                <div className="ln-tools-wrap">
-                                    <div
-                                        className="ln-tools"
-                                        role="toolbar"
-                                        aria-label="Legend entry actions"
-                                    >
-                                        <button
-                                            type="button"
-                                            className="mini"
-                                            disabled={index === 0}
-                                            onClick={() => editor.onMoveEntry(id, -1)}
-                                        >
-                                            ↑
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="mini"
-                                            disabled={index === orderedIds.length - 1}
-                                            onClick={() => editor.onMoveEntry(id, 1)}
-                                        >
-                                            ↓
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="mini"
-                                            aria-pressed={hidden}
-                                            onClick={() =>
-                                                editor.onUpdateEntry(id, { hidden: !hidden })
-                                            }
-                                        >
-                                            {hidden ? 'Show' : 'Hide'}
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-        </article>
+                    ))}
+            </dl>
+        </section>
     );
 }

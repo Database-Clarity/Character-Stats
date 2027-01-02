@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { movementSpec, resolveLocale, type LocaleData } from '../../core';
+import { movementSpec, resolveLocale, statRegistry, type LocaleData } from '../../core';
 import type { DataSource } from '../data';
 import { createEditorState, deriveEditorState, editorReducer } from './store';
 import { entryLocaleTextIds, localeEntryLabel, updateLocaleText } from './localeText';
@@ -39,6 +39,17 @@ describe('entry-associated locale text', () => {
         expect(deriveEditorState(changed).serialized['locale/en.json']).toContain(
             'Edited from the entry tab',
         );
+    });
+
+    it('lists a shared text on every entry that names it', () => {
+        const locale = { Super: { EnhancedDurationTooltip: 'Lasts longer' } };
+        const spec = statRegistry.find(({ name }) => name === 'Super')!.collections.Abilities!;
+        const ids = (entry: Record<string, unknown>) =>
+            entryLocaleTextIds(locale, 'Super', 'Abilities', spec, entry);
+        const EnhancedDurationTooltip = 'Super.EnhancedDurationTooltip';
+        expect(ids({ Hash: 1, EnhancedDurationTooltip })).toEqual([EnhancedDurationTooltip]);
+        expect(ids({ Hash: 2 })).toEqual([]);
+        expect(ids({ Hash: 3, EnhancedDurationTooltip: 'Super.Missing' })).toEqual([]);
     });
 
     it('lists only hash-associated entry text and leaves unrelated text labels unchanged', () => {

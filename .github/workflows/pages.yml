@@ -35,8 +35,6 @@ jobs:
         run: npm ci
       - name: Build editor and partner reference
         env:
-          # Origin-restricted Bungie key; ends up in the public bundle by design.
-          VITE_BUNGIE_API_KEY: ${{ secrets.BUNGIE_API_KEY }}
           VITE_GITHUB_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID }}
           VITE_OAUTH_WORKER_URL: ${{ vars.OAUTH_WORKER_URL }}
           VITE_ALLOWED_GITHUB_USER_IDS: ${{ vars.ALLOWED_GITHUB_USER_IDS }}

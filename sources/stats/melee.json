@@ -142,7 +142,7 @@
             ]
         }
     },
-    "Notes": "CooldownScalars (1 -> 1/2.75, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEMeleeDamageIncrease (0 -> 30%, applies to unpowered, powered, and glaive melees), and PVPMeleeDamageIncrease (0 -> 20%) verified from live game data. Frenzied Blade (143.1s, 0.7x) and Shoulder Charge chunk scalars (Hammer Strike 0.8x, Seismic Strike 0.8x, Shield Bash 0.7x) confirmed against community testing sheets. Prismatic melees include the 0.8x PvP chunk energy scalar.",
+    "Notes": "PVEMeleeDamageIncrease and PVPMeleeDamageIncrease apply to powered, unpowered, and Glaive melees.\n\nPrismatic melees have 0.8x their chunk energy scalar in PvP.\n\nAll values are from live game data.",
     "Abilities": [
         {
             "Hash": 2307689415,
@@ -218,7 +218,7 @@
                 1,
                 1
             ],
-            "Notes": "Arc Warlock exclusive: has 2 innate melee charges (Prismatic Chain Lightning has 1 charge)."
+            "Notes": "Has two charges on Arc but only one on Prismatic."
         },
         {
             "Hash": 3644045868,
@@ -401,7 +401,7 @@
                 "pve": 1,
                 "pvp": 0.6
             },
-            "Notes": "Chunk scalar from live game data, which gives this melee no recharge tier in PvE (1x) and its own 0.6x in PvP. Destiny Data Compendium lists Snare Bomb's 0.9x."
+            "Notes": "Has its own chunk energy: 1x in PvE and 0.6x in PvP. Destiny Data Compendium lists Snare Bomb's 0.9x."
         },
         {
             "Hash": 2299867342,
@@ -534,7 +534,7 @@
             "ChunkEnergyScalar": {
                 "pve": 0.6
             },
-            "Notes": "Chunk scalar confirmed from live game data (melee recharge tier 5). Destiny Data Compendium and the community cooldown sheet list 0.8x."
+            "Notes": "0.6x chunk energy in live game data. Destiny Data Compendium and the community cooldown sheet list 0.8x."
         },
         {
             "Hash": 2657901002,
@@ -546,7 +546,7 @@
                 "pve": 0.6,
                 "pvp": 0.48
             },
-            "Notes": "Chunk scalar confirmed from live game data (melee recharge tier 5, and 0.8x of it in PvP on Prismatic). Destiny Data Compendium and the community cooldown sheet list 0.8x."
+            "Notes": "0.6x chunk energy (0.48x in PvP) in live game data. Destiny Data Compendium and the community cooldown sheet list 0.8x."
         },
         {
             "Hash": 852252789,
@@ -634,7 +634,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra charge for every Warlock melee. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra charge for every Warlock melee."
         },
         {
             "Hash": 925466717,
@@ -652,7 +652,7 @@
                     }
                 }
             ],
-            "Notes": "+0.5 to the Melee recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The bonus and its scaling are confirmed from live game data, and match Bungie's 9.0.0.1 notes and the community cooldown sheet."
+            "Notes": "Adds 0.5 to the recharge rate, scaled by EnergyGainScalar: +0.2 at 0 and +0.45 from 100. This matches Update 9.0.0.1 and the community cooldown sheet."
         },
         {
             "Hash": 1563930741,
@@ -665,7 +665,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Shiver Strike charge. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra Shiver Strike charge."
         },
         {
             "Hash": 4255001288,
@@ -688,7 +688,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Snare Bomb charge. Phantom Surge does not get one. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra Snare Bomb charge. Phantom Surge doesn't get one."
         },
         {
             "Hash": 3642110725,
@@ -724,7 +724,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra throwing knife charge. Lightweight Knife is left out: it has two charges of its own that do not stack with this Exotic (Update 8.0.0.1). Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra charge for every throwing knife except Lightweight Knife, which has two charges of its own."
         },
         {
             "Hash": 4282591831,
@@ -737,7 +737,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Melee recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Prismatic Subclasses recharge Melees at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 1616346845,
@@ -758,7 +758,7 @@
                     }
                 }
             ],
-            "Notes": "Frenzied Blade receives a 0.7x passive regeneration speed penalty on Prismatic (1 / 0.7 = 1.4285714286). Standard Crucible modes slow Melee recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Frenzied Blade recharges at 0.7x on Prismatic (1 / 0.7 = 1.4285714286).\n\nPrismatic Subclasses recharge Melees at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 3893112950,
@@ -779,7 +779,7 @@
                     }
                 }
             ],
-            "Notes": "Arcane Needle receives a 0.7x passive regeneration speed penalty on Prismatic (1 / 0.7 = 1.4285714286). Standard Crucible modes slow Melee recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Arcane Needle recharges at 0.7x on Prismatic (1 / 0.7 = 1.4285714286).\n\nPrismatic Subclasses recharge Melees at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 4268030601,
@@ -802,7 +802,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Shield Throw charge. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra Shield Throw charge."
         },
         {
             "Hash": 183430247,
@@ -813,7 +813,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra charge for every Prismatic Warlock melee. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra charge for every Warlock melee on Prismatic."
         },
         {
             "Hash": 4157369212,
@@ -836,7 +836,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Frenzied Blade charge. The recharge rate with three charges stored stays at 1.7x. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra Frenzied Blade charge. With three charges stored, it still recharges at 1.7x."
         }
     ]
 }

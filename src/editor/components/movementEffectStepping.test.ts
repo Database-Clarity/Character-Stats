@@ -39,7 +39,7 @@ describe('movement effect numeric stepping', () => {
             expect(mobility.changes).toEqual([]);
             expect(boundedStepNumericValue(2.5, 1, 1)).toBe('3.5');
 
-            const multiplier = renderEffectValues(key, 'ForwardMultiplier', [0.875]);
+            const multiplier = renderEffectValues(key, 'LongitudinalMultiplier', [0.875]);
             expect(multiplier.html).toContain(`aria-label="Increase ${label} stacks 1 by 0.01"`);
             expect(multiplier.html).toContain('value="0.875"');
             expect(multiplier.changes).toEqual([]);

@@ -15,7 +15,6 @@ export interface ManifestContextValue {
     lookup(hash: number, table?: ManifestTable): ManifestEntry | undefined;
     search(query: string, options?: ManifestSearchOptions): ManifestEntry[];
     searchGroups(query: string, options: ManifestGroupOptions): ManifestEntry[][];
-    subclasses(): ManifestEntry[];
     refresh(): void;
 }
 
@@ -25,27 +24,20 @@ const disabledValue: ManifestContextValue = {
     lookup: () => undefined,
     search: () => [],
     searchGroups: (_, { groups }) => Array.from({ length: groups }, () => []),
-    subclasses: () => [],
     refresh: () => undefined,
 };
 
 const ManifestContext = createContext<ManifestContextValue>(disabledValue);
-const disabledStatus = {
-    state: 'disabled',
-    reason: 'No API key (VITE_BUNGIE_API_KEY is not configured).',
-} satisfies ManifestStatus;
 const starting = { state: 'loading', step: 'Starting manifest worker' } satisfies ManifestStatus;
 
 export function ManifestProvider(props: { children: ReactNode }): React.JSX.Element {
-    const apiKey = import.meta.env.VITE_BUNGIE_API_KEY?.trim() ?? '';
     const [reloadCount, setReloadCount] = useState(0);
     const [{ index, status }, setManifest] = useState<{
         index: ManifestSearchIndex;
         status: ManifestStatus;
-    }>({ index: emptyIndex, status: apiKey ? starting : disabledStatus });
+    }>({ index: emptyIndex, status: starting });
 
     useEffect(() => {
-        if (!apiKey) return;
         const controller = new AbortController();
         const progress = (status: Extract<ManifestStatus, { state: 'loading' }>) => {
             setManifest((current) => {
@@ -59,7 +51,6 @@ export function ManifestProvider(props: { children: ReactNode }): React.JSX.Elem
         };
         progress(starting);
         void loadManifestInWorker(
-            apiKey,
             reloadCount > 0,
             controller.signal,
             progress,
@@ -91,7 +82,7 @@ export function ManifestProvider(props: { children: ReactNode }): React.JSX.Elem
                 }));
             });
         return () => controller.abort();
-    }, [apiKey, reloadCount]);
+    }, [reloadCount]);
 
     const lookup = useCallback(
         (hash: number, table?: ManifestTable) => lookupManifestEntry(index, hash, table),
@@ -107,12 +98,11 @@ export function ManifestProvider(props: { children: ReactNode }): React.JSX.Elem
             searchManifestGroups(index, query, options),
         [index],
     );
-    const subclasses = useCallback(() => index.subclassEntries, [index]);
     const refresh = useCallback(() => setReloadCount((count) => count + 1), []);
 
     const value = useMemo<ManifestContextValue>(
-        () => ({ status, lookup, search, searchGroups, subclasses, refresh }),
-        [status, lookup, search, searchGroups, subclasses, refresh],
+        () => ({ status, lookup, search, searchGroups, refresh }),
+        [status, lookup, search, searchGroups, refresh],
     );
     return <ManifestContext.Provider value={value}>{props.children}</ManifestContext.Provider>;
 }

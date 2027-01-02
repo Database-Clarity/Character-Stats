@@ -7,6 +7,7 @@ import {
     type ActivityMode,
     type MovementValueRange,
 } from '../core/calc';
+import { MOBILITY_DOMAIN } from '../core/entities';
 import { evaluateCurve } from '../core/curves';
 import type {
     MovementDirection,
@@ -25,14 +26,14 @@ import {
     row,
     times,
     type Cell,
-    type Effect,
+    type ActivityCells,
     type Line,
     type RenderConfig,
     type Row,
     type Step,
 } from './lines';
 import {
-    displayName,
+    activities,
     equippedWeapons,
     heldWeapon,
     heldWeaponInput,
@@ -41,10 +42,9 @@ import {
     type ResolvedSource,
     type SourceItem,
 } from './loadout';
-import { formatPhrase, scopePhraseKey } from './phrases';
+import { formatPhrase } from './phrases';
 import { entityFieldName, explain, explainLocale, splitName } from './terms';
 
-type Mod = Extract<Line, { kind: 'mod' }>;
 type Phrases = Readonly<Record<string, string>> | undefined;
 
 const { Rules } = movement;
@@ -72,109 +72,26 @@ function effectValues({ entry, input }: ResolvedSource) {
 const range = (min: string, max: string, phrases: Phrases) =>
     min === max ? min : formatPhrase('value.range', { min, max }, phrases);
 
-const additive = new Set<MovementEffectType>(['Mobility', 'StrafeAdditive', 'CrouchAdditive']);
+const additive = new Set<MovementEffectType>(['Mobility', 'CrouchAdditive']);
 
 /** An effect's amount with its unit, or nothing when it changes nothing. */
 function amountText(type: MovementEffectType, value: number): string | undefined {
-    if (type === 'SprintBoost') return value ? meters(value) + ' m/s' : undefined;
+    if (type === 'SprintBoost') return value ? meters(value) : undefined;
     if (!additive.has(type)) return value === 1 ? undefined : '×' + trim(value, 4);
-    if (!value) return undefined;
-    const signed = (value < 0 ? '−' : '+') + trim(Math.abs(value), 2);
-    return type === 'Mobility' ? signed : signed + ' m/s';
+    return value ? (value < 0 ? '−' : '+') + trim(Math.abs(value), 2) : undefined;
 }
 
-/** One movement effect: the data's name for it, which movement it reaches, and the amount. */
-function effectOf(
-    { Type, Posture }: MovementEffect,
-    value: number,
-    baseSprint: number,
-    phrases: Phrases,
-): Effect | undefined {
-    const amount = amountText(Type, value);
-    if (!amount) return undefined;
-    if (Type === 'Mobility') return { name: Type, value: amount };
-    let scope = formatPhrase(scopePhraseKey(Type), {}, phrases);
-    // A floor at or below the class's own sprint speed is real, but it gains nothing.
-    if (Type === 'SprintBoost' && value <= baseSprint)
-        scope = formatPhrase('scope.noGain', { scope, base: meters(baseSprint) }, phrases);
-    if (Posture)
-        scope = formatPhrase('scope.posture', { scope, posture: Posture.toLowerCase() }, phrases);
-    return { name: splitName(Type), scope, value: amount };
-}
-
-/** What the held weapon does to walking and jumping besides the movement source of its perk. */
-function weaponEffects(loadout: Loadout, phrases: Phrases): Effect[] {
+/** What the held weapon takes off the walking speed by itself: a range while Handling is unknown. */
+function walkPenalty(loadout: Loadout, phrases: Phrases): string | undefined {
     const input = heldWeaponInput(loadout);
-    const effects = (input && movementWeapon(movement, input)?.Effects) ?? [];
-    return effects.flatMap(({ Type, Values }): Effect[] => {
-        if (Type === 'AimingWalkSpeedPenalty') return [];
-        const sorted = [...Values].sort((a, b) => a - b);
-        const [min, max] = [sorted[0]!, sorted.at(-1)!];
-        return [
-            Type === 'WalkSpeedPenalty'
-                ? {
-                      name: splitName(Type),
-                      scope: formatPhrase('scope.byHandling', {}, phrases),
-                      value: '−' + range(trim(min * 100, 1), trim(max * 100, 1), phrases) + '%',
-                  }
-                : {
-                      name: splitName(Type),
-                      scope: formatPhrase('scope.byMobility', {}, phrases),
-                      value: '×' + range(trim(min, 3), trim(max, 3), phrases),
-                  },
-        ];
-    });
-}
-
-/** One line per active movement source, and what the held weapon does by itself. */
-export function mobilityMods(loadout: Loadout, config: RenderConfig = {}): Mod[] {
-    const { phrases, localeOverrides, baseLocale } = config;
-    const { BaseSprintSpeed } = characterOf(loadout);
-    const mods = resolveMovement(loadout)
-        .filter(({ active }) => active)
-        .map((source): Mod => {
-            const { stacks, values } = effectValues(source);
-            const label = source.items.map(({ name }) => name).join(' + ');
-            const note = [source.perk, stacks > 1 ? '×' + stacks : ''].filter(Boolean).join(' ');
-            return {
-                kind: 'mod',
-                label,
-                items: source.items,
-                ...(note ? { note } : {}),
-                explain: explainLocale(
-                    displayName(source.entry.Name),
-                    'Movement.Sources.' + source.entry.Hash + '.Description',
-                    ['Movement.Sources[]'],
-                    localeOverrides,
-                    baseLocale,
-                ),
-                effects: values.flatMap(({ effect, value }) => {
-                    const text = effectOf(effect, value, BaseSprintSpeed, phrases);
-                    return text ? [text] : [];
-                }),
-            };
-        });
-    const effects = weaponEffects(loadout, phrases);
-    const held = heldWeapon(loadout);
-    if (!held || !effects.length) return mods;
-    // The held weapon's own perk is one entry with what the weapon does, not a second one.
-    const own = mods.find(({ label }) => label === held.name);
-    if (own) own.effects = [...own.effects, ...effects];
-    else
-        mods.push({
-            kind: 'mod',
-            label: held.name,
-            items: [{ name: held.name, icon: held.icon }],
-            explain: explainLocale(
-                held.name,
-                'Movement.WalkSpeedPenalty',
-                ['Movement.Weapons[]'],
-                localeOverrides,
-                baseLocale,
-            ),
-            effects,
-        });
-    return mods;
+    const effect =
+        input &&
+        movementWeapon(movement, input)?.Effects.find(({ Type }) => Type === 'WalkSpeedPenalty');
+    if (!effect) return undefined;
+    return penaltyText(
+        { min: Math.min(...effect.Values), max: Math.max(...effect.Values) },
+        phrases,
+    );
 }
 
 const speedInput = (loadout: Loadout, activity: ActivityMode) => {
@@ -199,26 +116,18 @@ interface Lane {
     sprint?: boolean;
 }
 
+const postures = ['Standing', 'Crouched'] as const satisfies readonly MovementPosture[];
+
 /** The effect types that reach a lane, in the order `movementSpeed` applies them. */
 function laneEffects({ direction, posture, sprint }: Lane): MovementEffectType[] {
     const strafe = direction !== 'Forward';
     const crouched = posture === 'Crouched';
-    if (sprint)
-        return [
-            'SprintBoost',
-            'SprintMultiplier',
-            'ForwardMultiplier',
-            'LongitudinalMultiplier',
-            'GroundedMultiplier',
-        ];
+    if (sprint) return ['SprintBoost', 'LongitudinalMultiplier'];
     return [
-        ...(strafe ? (['StrafeAdditive'] as const) : []),
         ...(crouched ? (['CrouchAdditive'] as const) : []),
-        ...(strafe ? [] : (['ForwardMultiplier'] as const)),
         direction === 'Sideways' ? 'SidewaysMultiplier' : 'LongitudinalMultiplier',
         ...(strafe ? (['StrafeMultiplier'] as const) : []),
         ...(crouched ? (['CrouchMultiplier'] as const) : []),
-        'GroundedMultiplier',
     ];
 }
 
@@ -231,55 +140,65 @@ function unique(items: SourceItem[]): SourceItem[] {
     );
 }
 
-function speedRow(loadout: Loadout, label: string, lane: Lane, config: RenderConfig): Row {
+/** One direction's speed, standing and crouched. Its steps are in the explanation. */
+function speedRow(
+    loadout: Loadout,
+    label: string,
+    activity: ActivityMode,
+    lane: Omit<Lane, 'posture'>,
+    config: RenderConfig,
+): Row {
     const { phrases, localeOverrides, baseLocale } = config;
-    const { direction, posture, sprint = false } = lane;
+    const { direction, sprint = false } = lane;
     const character = characterOf(loadout);
     const active = resolveMovement(loadout).filter((source) => source.active);
-    const results = { PVE: run('PVE'), PVP: run('PVP') };
-    function run(activity: ActivityMode) {
-        return movementSpeed({ ...speedInput(loadout, activity), ...lane, sprint }, movement);
-    }
     const strafe = direction !== 'Forward';
-    const crouched = posture === 'Crouched';
-    const reaching = (types: MovementEffectType[]) =>
-        types.flatMap((type) =>
-            active.flatMap((source) =>
-                effectValues(source)
-                    .values.filter(
-                        ({ effect, value }) =>
-                            effect.Type === type &&
-                            (!effect.Posture || effect.Posture === posture) &&
-                            amountText(type, value) !== undefined &&
-                            (type !== 'SprintBoost' || value > character.BaseSprintSpeed),
-                    )
-                    .map(({ value }) => ({ type, source, value })),
-            ),
-        );
-    const effects = reaching(laneEffects(lane));
+    // Nobody sprints crouched, so that column stays empty.
+    const perPosture = (build: (posture: MovementPosture) => Cell | null): ActivityCells =>
+        postures.map((posture) =>
+            sprint && posture === 'Crouched' ? null : build(posture),
+        ) as unknown as ActivityCells;
+    const run = (posture: MovementPosture) =>
+        movementSpeed({ ...speedInput(loadout, activity), direction, posture, sprint }, movement);
+    const standing = run('Standing');
+    const results = { Standing: standing, Crouched: sprint ? standing : run('Crouched') };
+    const reaches = (
+        posture: MovementPosture,
+        { Type, Posture }: MovementEffect,
+        value: number,
+    ): boolean =>
+        laneEffects({ direction, posture, sprint }).includes(Type) &&
+        (!Posture || Posture === posture) &&
+        amountText(Type, value) !== undefined &&
+        (Type !== 'SprintBoost' || value > character.BaseSprintSpeed);
+    // In the order the core applies them. The crouched lane has every type the standing one has.
+    const order = laneEffects({ direction, posture: sprint ? 'Standing' : 'Crouched', sprint });
+    const effects = order.flatMap((type) =>
+        active.flatMap((source) =>
+            effectValues(source)
+                .values.filter(
+                    ({ effect, value }) =>
+                        effect.Type === type &&
+                        postures.some((posture) => reaches(posture, effect, value)),
+                )
+                .map(({ effect, value }) => ({ effect, source, value })),
+        ),
+    );
     const held = heldWeapon(loadout);
-    const penalty = sprint
-        ? undefined
-        : weaponEffects(loadout, phrases).find(({ name }) => name === 'Walk Speed Penalty');
+    const penalty = sprint ? undefined : walkPenalty(loadout, phrases);
+    const { mobility } = results.Standing;
     const steps: Step[] = [
         sprint
             ? {
                   source: character.Name,
                   field: entityFieldName('Class', 'BaseSprintSpeed'),
-                  cells: both(plain(meters(character.BaseSprintSpeed))),
+                  cells: perPosture(() => plain(meters(character.BaseSprintSpeed))),
               }
             : {
-                  source:
-                      results.PVE.mobility === results.PVP.mobility
-                          ? results.PVE.mobility + ' Mobility'
-                          : 'Mobility',
+                  source: mobility + ' Mobility',
                   field: entityFieldName('Rules', 'WalkSpeed'),
-                  cells: perActivity((activity) =>
-                      plain(
-                          meters(
-                              evaluateCurve(Rules.WalkSpeed, results[activity].mobility, [0, 100]),
-                          ),
-                      ),
+                  cells: perPosture(() =>
+                      plain(meters(evaluateCurve(Rules.WalkSpeed, mobility, [0, 100]))),
                   ),
               },
         ...(strafe
@@ -291,62 +210,64 @@ function speedRow(loadout: Loadout, label: string, lane: Lane, config: RenderCon
                   },
               ]
             : []),
-        ...(crouched
-            ? [
+        ...(sprint
+            ? []
+            : [
                   {
-                      source: posture,
+                      source: 'Crouched',
                       field: entityFieldName('Rules', 'CrouchMultiplier'),
-                      cells: both(times(Rules.CrouchMultiplier)),
+                      cells: [null, times(Rules.CrouchMultiplier)] as const,
                   },
-              ]
-            : []),
-        ...effects.map(({ type, source, value }) => ({
+              ]),
+        ...effects.map(({ effect, source, value }) => ({
             source: joined(source.items),
             icon: source.items[0]!.icon,
-            field: splitName(type),
+            field: splitName(effect.Type),
             override: true,
-            cells: both(plain(amountText(type, value)!.replace(' m/s', ''))),
+            cells: perPosture((posture) =>
+                reaches(posture, effect, value) ? plain(amountText(effect.Type, value)!) : null,
+            ),
         })),
         ...(penalty && held
             ? [
                   {
                       source: held.name,
                       icon: held.icon,
-                      field: penalty.name,
+                      field: 'Walk Speed Penalty',
                       override: true,
-                      cells: both(plain(penalty.value)),
+                      cells: both(plain(penalty)),
                   },
               ]
             : []),
-        ...(results.PVE.cappedBy || results.PVP.cappedBy
+        ...((sprint ? [postures[0]] : postures).some((posture) => results[posture].cappedBy)
             ? [
                   {
                       source: formatPhrase('step.speedCap', {}, phrases),
                       field: '',
-                      cells: perActivity((activity) => {
-                          const cap = results[activity].cappedBy;
+                      cells: perPosture((posture) => {
+                          const cap = results[posture].cappedBy;
                           return cap ? plain('max ' + meters(Rules[cap])) : null;
                       }),
                   },
               ]
             : []),
     ];
-    const localeKey = sprint
-        ? 'SprintSpeed'
-        : crouched
-          ? 'CrouchSpeed'
-          : strafe
-            ? 'StrafeSpeed'
-            : 'WalkSpeed';
-    const mobility = sprint ? [] : reaching(['Mobility']);
+    const mobilityItems = sprint
+        ? []
+        : active.filter((source) =>
+              effectValues(source).values.some(
+                  ({ effect, value }) => effect.Type === 'Mobility' && value,
+              ),
+          );
     const changedBy = unique([
-        ...[...mobility, ...effects].flatMap(({ source }) => source.items),
+        ...[...mobilityItems, ...effects.map(({ source }) => source)].flatMap(({ items }) => items),
         ...(penalty && held ? [{ name: held.name, icon: held.icon }] : []),
     ]);
+    const walking = strafe ? 'StrafeSpeed' : 'WalkSpeed';
     return row(
         label,
-        perActivity((activity): Cell => {
-            const { speed, speedMax, cappedBy } = results[activity];
+        perPosture((posture): Cell => {
+            const { speed, speedMax, cappedBy } = results[posture];
             return {
                 text: range(meters(speed), meters(speedMax ?? speed), phrases),
                 tone: 'on',
@@ -356,20 +277,112 @@ function speedRow(loadout: Loadout, label: string, lane: Lane, config: RenderCon
         {
             explain: explainLocale(
                 label,
-                'Movement.' + localeKey,
+                sprint
+                    ? ['Movement.SprintSpeed']
+                    : [
+                          'Movement.' + walking,
+                          'Movement.CrouchSpeed',
+                          ...(penalty ? ['Movement.WalkSpeedPenalty'] : []),
+                      ],
                 sprint ? ['Movement.Classes[].BaseSprintSpeed'] : ['Movement.Rules.WalkSpeed'],
                 localeOverrides,
                 baseLocale,
             ),
             steps,
-            ...(changedBy.length ? { changedBy } : {}),
+            stepColumns: postures,
+            changedBy,
         },
     );
 }
 
-const penaltyText = ({ min, max }: MovementValueRange, phrases: Phrases) =>
-    '−' + range(trim(min * 100, 1), trim(max * 100, 1), phrases) + '%';
+function penaltyText({ min, max }: MovementValueRange, phrases: Phrases) {
+    return '−' + range(trim(min * 100, 1), trim(max * 100, 1), phrases) + '%';
+}
 
+/** The jump from the ground, tapped and held, with what the loadout does to it. */
+function jumpRow(
+    loadout: Loadout,
+    label: string,
+    activity: ActivityMode,
+    config: RenderConfig,
+): Row {
+    const { phrases, localeOverrides, baseLocale } = config;
+    const { tap, holdMin, holdMax, mobility } = movementJumpHeight(
+        speedInput(loadout, activity),
+        movement,
+    );
+    const height = (key: 'TapJumpHeight' | 'HoldJumpHeightMin' | 'HoldJumpHeightMax') =>
+        evaluateCurve(Rules[key], mobility, [0, 100]);
+    const own = {
+        tap: height('TapJumpHeight'),
+        min: height('HoldJumpHeightMin'),
+        max: height('HoldJumpHeightMax'),
+    };
+    const mobilityItems = resolveMovement(loadout)
+        .filter(
+            (source) =>
+                source.active &&
+                effectValues(source).values.some(
+                    ({ effect, value }) => effect.Type === 'Mobility' && value,
+                ),
+        )
+        .flatMap(({ items }) => items);
+    const factors = [tap / own.tap, holdMin / own.min, holdMax / own.max] as const;
+    const held = heldWeapon(loadout);
+    const input = heldWeaponInput(loadout);
+    const weaponJump =
+        input &&
+        movementWeapon(movement, input)?.Effects.some(({ Type }) => Type.includes('JumpHeight'));
+    const jumpItem = held && weaponJump ? { name: held.name, icon: held.icon } : undefined;
+    const factor = (value: number) => trim(value, 3);
+    const steps: Step[] = [
+        {
+            source: mobility + ' Mobility',
+            field: 'Jump Height',
+            cells: [
+                plain(meters(own.tap)),
+                plain(range(meters(own.min), meters(own.max), phrases)),
+            ],
+        },
+        ...(jumpItem
+            ? [
+                  {
+                      source: jumpItem.name,
+                      icon: jumpItem.icon,
+                      field: 'Jump Height Multiplier',
+                      override: true,
+                      cells: [
+                          plain('×' + factor(factors[0])),
+                          plain('×' + range(factor(factors[1]), factor(factors[2]), phrases)),
+                      ] as const,
+                  },
+              ]
+            : []),
+    ];
+    return row(
+        label,
+        [plain(meters(tap)), plain(range(meters(holdMin), meters(holdMax), phrases))],
+        {
+            explain: explainLocale(
+                label,
+                ['Movement.TapJumpHeight', 'Movement.HoldJumpHeight'],
+                ['TapJumpHeight', 'HoldJumpHeightMin', 'HoldJumpHeightMax'].map(
+                    (key) => 'Movement.Rules.' + key,
+                ),
+                localeOverrides,
+                baseLocale,
+            ),
+            steps,
+            stepColumns: ['Tap', 'Hold'],
+            changedBy: unique([...mobilityItems, ...(jumpItem ? [jumpItem] : [])]),
+        },
+    );
+}
+
+/**
+ * Hidden Mobility, then every speed in one table and the jump under it. PvE and PvP are listed
+ * apart only where the class's baseline makes them differ.
+ */
 export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
     const { phrases, localeOverrides, baseLocale } = config;
     const character = characterOf(loadout);
@@ -377,10 +390,8 @@ export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
     const weapon = heldWeaponInput(loadout);
     const held = heldWeapon(loadout);
     const aiming = weapon && aimingWalkSpeedPenalty(movement, weapon);
-    const jump = {
-        PVE: movementJumpHeight(speedInput(loadout, 'PVE'), movement),
-        PVP: movementJumpHeight(speedInput(loadout, 'PVP'), movement),
-    };
+    const totals = mobilityTotals(loadout);
+    const split = Boolean(config.splitMobility) || totals.PVE !== totals.PVP;
     const wielded = equippedWeapons(loadout);
     const mobilitySources = active.flatMap((source) =>
         effectValues(source)
@@ -389,51 +400,19 @@ export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
     );
     const base = (activity: ActivityMode) => activityValue(character.BaseMobility, activity);
     const bonus = mobilitySources.reduce((total, { value }) => total + value, 0);
-    const over = (activity: ActivityMode) => base(activity) + bonus > Rules.MaxMobility;
+    const over = (activity: ActivityMode) => base(activity) + bonus > MOBILITY_DOMAIN[1];
     const baseName = entityFieldName('Class', 'BaseMobility');
-    const jumpItems = unique([
-        ...mobilitySources.flatMap(({ source }) => source.items),
-        ...active
-            .filter((source) =>
-                effectValues(source).values.some(
-                    ({ effect, value }) => effect.Type === 'JumpHeightMultiplier' && value !== 1,
-                ),
-            )
-            .flatMap(({ items }) => items),
-        ...(held && weaponEffects(loadout, phrases).some(({ name }) => name.includes('Jump'))
-            ? [{ name: held.name, icon: held.icon }]
-            : []),
-    ]);
-    const jumpRow = (
-        label: string,
-        localeId: string,
-        keys: string[],
-        text: (a: ActivityMode) => string,
-    ) =>
-        row(
-            label,
-            perActivity((activity) => plain(text(activity))),
-            {
-                explain: explainLocale(
-                    label,
-                    'Movement.' + localeId,
-                    keys.map((key) => 'Movement.Rules.' + key),
-                    localeOverrides,
-                    baseLocale,
-                ),
-                ...(jumpItems.length ? { changedBy: jumpItems } : {}),
-            },
-        );
-    const mods = mobilityMods(loadout, config);
-    const directions = ['Forward', 'Backward', 'Sideways'] as const;
+    const groups = split ? activities : (['PVE'] as const);
+    const named = (label: string, activity: ActivityMode) =>
+        split ? label + ' in ' + (activity === 'PVE' ? 'PvE' : 'PvP') : label;
     return [
-        head('Hidden Mobility'),
+        head('Mobility'),
         // Only the readied weapon counts, so with two equipped the tooltip offers the switch.
         ...(wielded.length > 1
             ? [
                   {
                       kind: 'held' as const,
-                      label: 'Held weapon',
+                      label: 'Held Weapon',
                       options: wielded.map(({ hash, name, icon }) => ({
                           hash,
                           name,
@@ -446,15 +425,15 @@ export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
         row(
             'Effective Mobility',
             perActivity((activity) => ({
-                ...plain(String(jump[activity].mobility)),
+                ...plain(String(totals[activity])),
                 ...(over(activity) ? { capped: true } : {}),
             })),
             {
                 strong: true,
-                explain: explain('Effective Mobility', 'Mobility', 'Movement.Rules.MaxMobility'),
+                explain: explain('Effective Mobility', 'Mobility'),
                 steps: [
                     {
-                        source: character.Name + ' class',
+                        source: character.Name,
                         icon: guardianIcon(character.Name),
                         field: baseName,
                         explain: explain(
@@ -479,23 +458,20 @@ export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
                 ],
             },
         ),
-        ...(mods.length ? [head('Active Movement Sources', { columns: [] }), ...mods] : []),
-        head('Standing', { hint: 'm/s' }),
-        ...directions.map((direction) =>
-            speedRow(loadout, direction, { direction, posture: 'Standing' }, config),
-        ),
-        speedRow(
-            loadout,
-            'Sprint',
-            { direction: 'Forward', posture: 'Standing', sprint: true },
-            config,
-        ),
+        ...groups.flatMap((activity) => [
+            head(named('Speed', activity) + ' (m/s)', { columns: [...postures] }),
+            ...(['Forward', 'Backward', 'Sideways'] as const).map((direction) =>
+                speedRow(loadout, direction, activity, { direction }, config),
+            ),
+            speedRow(loadout, 'Sprint', activity, { direction: 'Forward', sprint: true }, config),
+        ]),
         ...(aiming
             ? [
-                  row('ADS Walk Speed Penalty', both(plain(penaltyText(aiming, phrases))), {
+                  head('While Aiming', { columns: [] }),
+                  row('Walking Speed', [plain(penaltyText(aiming, phrases))], {
                       explain: explainLocale(
-                          'ADS Walk Speed Penalty',
-                          'Movement.AimingWalkSpeedPenalty',
+                          'Walking Speed While Aiming',
+                          ['Movement.AimingWalkSpeedPenalty'],
                           ['Movement.Weapons[].Effects[]'],
                           localeOverrides,
                           baseLocale,
@@ -504,20 +480,9 @@ export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
                   }),
               ]
             : []),
-        head('Crouched', { hint: 'm/s' }),
-        ...directions.map((direction) =>
-            speedRow(loadout, 'Crouched ' + direction, { direction, posture: 'Crouched' }, config),
-        ),
-        head('Ground Jump Height', { hint: 'm' }),
-        jumpRow('Tap', 'TapJumpHeight', ['TapJumpHeight'], (activity) =>
-            meters(jump[activity].tap),
-        ),
-        jumpRow(
-            'Hold, 30 FPS to Uncapped',
-            'HoldJumpHeight',
-            ['HoldJumpHeightMin', 'HoldJumpHeightMax'],
-            (activity) =>
-                range(meters(jump[activity].holdMin), meters(jump[activity].holdMax), phrases),
+        head('Ground Jump (m)', { columns: ['Tap', 'Hold'] }),
+        ...groups.map((activity) =>
+            jumpRow(loadout, named('Jump Height', activity), activity, config),
         ),
     ];
 }

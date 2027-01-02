@@ -9,7 +9,7 @@ import {
     type Ref,
 } from 'react';
 import type { FieldSpec } from '../../core';
-import { ManifestIcon, useManifest } from '../manifest';
+import { ManifestIcon } from '../manifest';
 import { useAnchoredPopup } from './useAnchoredPopup';
 import { Modal } from './Modal';
 import { useMediaMatch } from './useMediaMatch';
@@ -20,7 +20,7 @@ import { selectorBlurAction, selectorKeyAction, type SelectorKeyAction } from '.
 const SEARCHABLE_OPTIONS = 8;
 
 /**
- * A selector over a closed set (abilities of this stat, registered Supers, playable subclasses).
+ * A selector over a closed set (abilities of this stat, registered Supers, overrides).
  * At rest the box shows the chosen name; on focus the same box filters, and the listbox opens as
  * an overlay of fixed height, so nothing around it moves. Empty means "any". A pasted hash that is
  * not in the set stays an invalid draft and is never written. Backspace and Delete only edit the
@@ -59,7 +59,6 @@ export function SelectorCombobox({
     const generated = useId();
     const inputId = id ?? generated;
     const listId = `${inputId}-list`;
-    const { lookup } = useManifest();
     const [query, setQuery] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
@@ -71,24 +70,14 @@ export function SelectorCombobox({
     const setDraftText = (text: string | undefined) =>
         setTyped(text === undefined ? undefined : { text, over: value });
     const input = useRef<HTMLInputElement | null>(null);
-    const table = itemRef === 'subclass' ? 'item' : undefined;
-    const nameOf = (option: SelectorOption) =>
-        itemRef === 'subclass'
-            ? (lookup(option.hash)?.name ?? `${option.note ?? ''} ${option.name}`.trim())
-            : option.name;
-    const noteOf = (option: SelectorOption) =>
-        itemRef === 'subclass' ? `${option.note ?? ''} ${option.name}`.trim() : undefined;
     const selected =
         typeof value === 'number' ? options.find((option) => option.hash === value) : undefined;
     const display = selected
-        ? nameOf(selected)
+        ? selected.name
         : typeof value === 'number'
           ? `#${value} (not registered)`
           : '';
-    const filtered = useMemo(
-        () => filterSelectorOptions(options, query ?? '', nameOf),
-        [options, query, lookup],
-    );
+    const filtered = useMemo(() => filterSelectorOptions(options, query ?? ''), [options, query]);
     // What the options are: "ability" for Ability, but "override" for Together with.
     const noun = itemRef === 'override' ? 'override' : label.toLowerCase();
     const unset = unsetLabel ?? `Any ${noun}`;
@@ -115,8 +104,8 @@ export function SelectorCombobox({
         if (next !== value) onCommit(next);
     }
     function resolveTyped(text: string) {
-        const exact = filterSelectorOptions(options, text, nameOf).find(
-            (option) => nameOf(option).toLowerCase() === text.trim().toLowerCase(),
+        const exact = filterSelectorOptions(options, text).find(
+            (option) => option.name.toLowerCase() === text.trim().toLowerCase(),
         );
         if (exact) return commit(exact.hash);
         const resolved = resolveSelectorText(options, text);
@@ -168,17 +157,9 @@ export function SelectorCombobox({
                         setSheet(false);
                     }}
                 >
-                    <ManifestIcon
-                        hash={option.hash}
-                        {...(table ? { table } : {})}
-                        size={inSheet ? 28 : 20}
-                        decorative
-                    />
+                    <ManifestIcon hash={option.hash} size={inSheet ? 28 : 20} decorative />
                     <span className="selector-option-text">
-                        <span className="selector-option-name">{nameOf(option)}</span>
-                        {noteOf(option) && (
-                            <span className="muted selector-option-note">{noteOf(option)}</span>
-                        )}
+                        <span className="selector-option-name">{option.name}</span>
                         <span className="mono muted selector-option-hash">{option.hash}</span>
                     </span>
                 </li>
@@ -236,14 +217,7 @@ export function SelectorCombobox({
     return (
         <div className={`selector-combobox${open ? ' is-open' : ''}${touch ? ' is-touch' : ''}`}>
             <span className="selector-icon" aria-hidden="true">
-                {selected && (
-                    <ManifestIcon
-                        hash={selected.hash}
-                        {...(table ? { table } : {})}
-                        size={20}
-                        decorative
-                    />
-                )}
+                {selected && <ManifestIcon hash={selected.hash} size={20} decorative />}
             </span>
             <input
                 ref={setRefs}

@@ -8,7 +8,6 @@
     --text: #dadaea;
     /* Secondary text. It stays above 6:1 on every surface: nothing worth reading is faint. */
     --dim: #b6b8c9;
-    --dim2: #b6b8c9;
     --blue: #6297ef;
     --gold: #e5b34b;
     /* The two activities, shown side by side: one color each, both at full contrast. */
@@ -24,7 +23,7 @@
     --tip-w: 428px;
     --page-w: 1748px;
     /* The most a phone's tooltip sheet takes of the screen. */
-    --sheet-max: 62dvh;
+    --sheet-max: 76dvh;
     color-scheme: dark;
     scrollbar-gutter: stable;
     background: var(--canvas);
@@ -196,12 +195,26 @@ main > * {
     margin-top: 12px;
 }
 
-:is(.deck, .strip, .integration, .edit-bar) {
+:is(.deck, .strip, .integration, .all, .edit-bar, .workspace-card, .edit-panel) {
     border: 1px solid var(--line);
     background: var(--chrome);
 }
 
-/* Owner-only live-sync edit toolbar. */
+/* Edit mode's toolbar. It stays in view, so saving is always one click away. */
+main[data-editing='true'] {
+    --edit-bar: 46px;
+}
+
+main[data-unsaved='true'] {
+    --edit-bar: 92px;
+}
+
+.edit-bar[data-open='false'] {
+    position: sticky;
+    top: var(--bar);
+    z-index: 3;
+}
+
 .edit-bar {
     border-left: 3px solid var(--blue);
     padding: 8px 10px;
@@ -227,7 +240,7 @@ main > * {
     display: inline-block;
     padding: 0 5px;
     border: 1px solid var(--line);
-    color: var(--dim2);
+    color: var(--dim);
     font-size: 12px;
     letter-spacing: 0.06em;
     line-height: 16px;
@@ -259,11 +272,11 @@ main > * {
 }
 
 .edit-user {
-    color: var(--dim2);
+    color: var(--dim);
 }
 
 .edit-bar-hint {
-    color: var(--dim2);
+    color: var(--dim);
     font-size: 12px;
 }
 
@@ -353,7 +366,7 @@ main > * {
 }
 
 .edit-files {
-    color: var(--dim2);
+    color: var(--dim);
     font-size: 12px;
 }
 
@@ -386,89 +399,8 @@ main > * {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: var(--dim2);
-    white-space: nowrap;
-}
-
-.phrase-drawer {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
-}
-
-.phrase-drawer-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 10px;
-}
-
-.phrase-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-    gap: 6px 12px;
-}
-
-.phrase-row {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-}
-
-.phrase-label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 8px;
-    color: var(--dim2);
-    font-size: 12px;
-    line-height: 15px;
-}
-
-.phrase-row[data-modified='true'] .phrase-label > span {
-    color: #9ec0fa;
-}
-
-.phrase-tokens {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
     color: var(--dim);
-}
-
-.phrase-input-wrap {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.phrase-input {
-    flex: 1;
-    min-width: 0;
-    height: var(--ctl);
-    padding: 0 7px;
-    border: 1px solid var(--line);
-    border-radius: 0;
-    background: #101218;
-    color: var(--text);
-    font: inherit;
-}
-
-.phrase-input:focus {
-    border-color: var(--blue);
-    outline: none;
-}
-
-.phrase-input-wrap button.mini {
-    flex: none;
-    height: var(--ctl);
-    min-width: 0;
-    padding: 0 7px;
+    white-space: nowrap;
 }
 
 /*
@@ -638,49 +570,115 @@ select {
 }
 
 /*
- * One modifier or weapon: a checkbox, the item's icon, its name and a note, then any small
- * buttons. The name stays whole and the note wraps under it when the row is short of room.
+ * One thing to equip: a checkbox, its icon, its name and the stats it changes. Hovering it opens
+ * a note with what it does, and the row lights up to show which one that is.
  */
+.opt {
+    margin-inline: -6px;
+    padding-inline: 6px;
+}
+
+.opt[data-open='true'] {
+    background: var(--hover);
+}
+
 .opt > label {
     display: flex;
     flex: 1;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
-    min-height: var(--ctl);
+    min-height: calc(var(--ctl) + 4px);
     cursor: pointer;
 }
 
 .opt-text {
+    display: flex;
     flex: 1;
+    flex-wrap: wrap;
+    gap: 0 8px;
     min-width: 0;
-    padding: 2px 0;
-    line-height: 18px;
+    line-height: 20px;
 }
 
 .opt-name {
-    margin-right: 6px;
-    white-space: nowrap;
+    min-width: 0;
 }
 
-/* Each note wraps whole, and a weapon's notes start under its name. */
-.opt-text small {
-    display: inline-block;
-    margin-right: 4px;
+/* Why an equipped item does nothing at the moment. */
+.need {
+    color: #f3c56a;
 }
 
-.weapons .opt-name {
-    display: block;
+.opt-stats {
+    display: flex;
+    flex: none;
+    gap: 3px;
 }
 
-/* What an equipped item is still waiting for. Quiet: it is a hint, not an error. */
-.opt-text .need {
-    color: var(--dim2);
+/* A touch screen cannot hover, so there each row has its own button for the note. */
+.opt-info {
+    display: none;
+    flex: none;
+    width: var(--ctl);
+    padding: 0;
+    border-color: transparent;
+    background: none;
+    font-family: Georgia, serif;
+    font-size: 18px;
     font-style: italic;
 }
 
-.opt-text .met {
-    color: var(--text);
+@media (hover: none) {
+    .opt-info {
+        display: block;
+    }
+}
+
+.item-note-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #fff;
+    font-size: 15px;
+}
+
+.item-note p {
+    margin-top: 8px;
+}
+
+.item-note-table {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+}
+
+.item-note-table :is(th, td) {
+    padding: 3px 0 3px 18px;
+    font-weight: 400;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.item-note-table :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+    white-space: normal;
+}
+
+.item-note-table thead th {
+    border-bottom: 1px solid var(--line);
+    color: #fff;
+    font-weight: 600;
+}
+
+.item-note-table td i {
+    margin: 0 6px;
+    font-style: normal;
+}
+
+.item-note-table td b {
+    color: #fff;
 }
 
 /* Square checkboxes in the deck's flat style: a blue fill and a check mark when checked. */
@@ -702,55 +700,69 @@ select {
         no-repeat center;
 }
 
-/* Stat strip. Its tooltip is an overlay, so opening or switching it never moves the page. */
+/* The seven stats, the part of the page that wants to be hovered: big, equal and lively. */
+.stats-section {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.stats-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+}
+
+.stats-head h2 {
+    color: #fff;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 26px;
+}
+
+.compare-toggle {
+    padding-inline: 12px;
+}
+
 .strip {
     position: relative;
     z-index: 2;
     display: flex;
-    align-items: center;
-    height: 52px;
+    border: 0;
+    gap: 6px;
+    background: none;
+}
+
+/* Above the sticky bar while a tooltip is open. */
+.strip[data-open='true'] {
+    z-index: 4;
 }
 
 .strip-slot {
     position: relative;
-    flex: none;
-    width: 100px;
-    height: 100%;
+    flex: 1;
+    min-width: 0;
 }
 
-/* Mobility can hold two values, one per activity. */
-.strip-slot:nth-child(7) {
-    width: 118px;
-    border-left: 1px solid var(--line);
-}
-
-.strip > small {
-    padding: 0 12px;
-    white-space: nowrap;
-}
-
-/* A blue underline marks the pinned stat. */
 .strip-stat {
+    position: relative;
     display: grid;
-    grid-template: 20px 16px / 20px 1fr;
+    grid-template: 28px 20px / 30px minmax(0, 1fr);
     align-content: center;
-    column-gap: 7px;
+    column-gap: 12px;
     width: 100%;
-    height: 100%;
-    padding: 0 0 0 10px;
-    border-width: 0 0 2px;
-    border-color: transparent;
-    background: none;
+    height: 76px;
+    padding: 0 0 0 16px;
+    border-bottom-width: 3px;
+    background: #20222c;
     color: #fff;
     text-align: left;
-}
-
-.strip-stat:is([aria-pressed='true'], [data-open='true']) {
-    background: var(--hover);
-}
-
-.strip-stat[aria-pressed='true'] {
-    border-color: var(--blue);
+    transition:
+        transform 120ms,
+        background-color 120ms,
+        border-color 120ms;
 }
 
 .strip-stat .stat-icon {
@@ -759,11 +771,28 @@ select {
 }
 
 .strip-stat b {
-    font-size: 16px;
+    font-size: 24px;
+    line-height: 28px;
 }
 
 .strip-stat b.split {
-    font-size: 14px;
+    font-size: 20px;
+}
+
+.strip-name {
+    font-size: 15px;
+    line-height: 20px;
+}
+
+.strip .strip-stat:is(:hover, [data-open='true'], [aria-pressed='true']) {
+    border-color: var(--blue);
+    background: #323747;
+}
+
+@media (hover: hover) {
+    .strip-stat:hover {
+        transform: translateY(-3px);
+    }
 }
 
 .split [data-activity='PvE'] {
@@ -775,85 +804,127 @@ select {
 }
 
 .split i {
-    margin: 0 3px;
-    color: var(--dim2);
+    margin: 0 4px;
     font-style: normal;
     font-weight: 400;
 }
 
-.strip-stat .label {
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 400;
-    line-height: 16px;
+/* A tooltip that has not been opened yet. It is gone for good once it has been. */
+.unseen {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--blue);
 }
 
-/*
- * The popover floats: a caret points at its stat and a lighter border sets it apart. It takes
- * the pointer, so the held-weapon switch inside it can be clicked.
- */
-.popover {
+.unseen::after {
     position: absolute;
-    top: calc(100% + 8px);
+    inset: 0;
+    border-radius: 50%;
+    background: var(--blue);
+    content: '';
+    animation: ping 2.4s ease-out infinite;
+}
+
+@keyframes ping {
+    0% {
+        opacity: 0.8;
+        transform: none;
+    }
+
+    60%,
+    100% {
+        opacity: 0;
+        transform: scale(2.8);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .unseen::after {
+        animation: none;
+    }
+
+    .strip-stat {
+        transition: none;
+    }
+}
+
+/* The loadout, and beside it the tooltip that was clicked, where the page has the room. */
+.build-loadout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.build[data-docked='true'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    align-items: start;
+    gap: 12px;
+}
+
+.build[data-docked='true'] .deck-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.build-tip {
+    position: sticky;
+    top: calc(var(--bar) + 8px);
+}
+
+/* The tooltip of a stat. StatStrip.tsx places it on the screen. */
+.popover {
+    position: fixed;
+    top: 0;
     left: 0;
-    width: var(--tip-w);
-    box-shadow: 0 10px 28px rgb(0 0 0 / 0.7);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid rgb(255 255 255 / 0.4);
+    background: #1f212b;
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.8);
 }
 
 .popover .tip {
-    border-color: rgb(255 255 255 / 0.35);
+    border-width: 2px 0 0;
 }
 
-.popover .tip[data-enhanced='true'] {
-    border-top-color: var(--gold);
-}
-
-.popover::before {
-    position: absolute;
-    top: -5px;
-    left: 41px;
+/* The caret between a stat and its tooltip. Its box also carries the pointer across the gap. */
+.caret {
+    position: fixed;
     z-index: 1;
-    width: 10px;
-    height: 10px;
-    border: solid rgb(255 255 255 / 0.35);
-    border-width: 1px 0 0 1px;
-    background: #15171e;
-    content: '';
-    transform: rotate(45deg);
+    width: 120px;
+    height: 11px;
+    margin-left: -60px;
 }
 
-/* Covers the gap under the strip, so the pointer reaches the popover without leaving it. */
-.popover::after {
+.caret::after {
     position: absolute;
-    inset: -8px 0 auto;
-    height: 8px;
+    bottom: 0;
+    left: 50px;
+    border: 10px solid transparent;
+    border-top-width: 0;
+    border-bottom-color: #d5d6de;
     content: '';
 }
 
-.popover[data-enhanced='true']::before {
-    border-color: var(--gold);
+.caret[data-side='above']::after {
+    top: 0;
+    bottom: auto;
+    border-width: 10px 10px 0;
+    border-color: #d5d6de transparent transparent;
 }
 
-.strip-slot:nth-child(n + 5) .popover {
-    right: 0;
-    left: auto;
-}
-
-.strip-slot:nth-child(n + 5) .popover::before {
-    right: 41px;
-    left: auto;
-}
-
-/*
- * All seven tooltips and the legend, dealt into columns. Each card is as tall as its lines and
- * sits right under the one above it, so no column waits for a taller neighbor.
- */
+/* All seven tooltips, dealt into columns. Each card is as tall as its lines. */
 .grid {
     display: grid;
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     align-items: start;
     gap: 12px;
-    margin-top: 6px;
+    padding: 12px;
+    border-top: 1px solid var(--line);
 }
 
 .grid-col {
@@ -862,34 +933,330 @@ select {
     gap: 12px;
 }
 
-.slot {
-    transition: opacity 120ms;
+/* Edit mode: the tooltip on the left, everything that can be changed about it on the right. */
+.workspace {
+    display: grid;
+    grid-template-columns: 430px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
 }
 
-/* While a popover is open, its card stands out here. Opacity and outline never move anything. */
-.grid[data-dim='true'] .slot:not([data-linked='true']) {
-    opacity: 0.35;
+.workspace-card {
+    position: sticky;
+    top: calc(var(--bar) + var(--edit-bar) + 8px);
+    max-height: calc(100dvh - var(--bar) - var(--edit-bar) - 16px);
+    overflow-y: auto;
 }
 
-.slot[data-linked='true'] .tip {
-    outline: 1px solid var(--blue);
-    outline-offset: 2px;
+.workspace-card .tip {
+    border-width: 2px 0 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .slot {
-        transition: none;
-    }
+.edit-panel {
+    min-width: 0;
+    padding: 12px;
+}
+
+.edit-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.edit-panel-head .edit-field {
+    flex: 0 1 320px;
+}
+
+.edit-panel-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+    align-items: start;
+    gap: 12px 24px;
+    margin-top: 12px;
+}
+
+.edit-section {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+:is(.edit-section, .wording) h3 {
+    font-size: 16px;
+}
+
+.edit-tabs {
+    flex-wrap: wrap;
+}
+
+.edit-field {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.edit-field-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    min-height: var(--mini);
+}
+
+.edit-field code {
+    margin-left: 8px;
+    font-size: 13px;
+}
+
+:is(.edit-panel, .wording) :is([type='text'], textarea) {
+    width: 100%;
+    min-width: 0;
+    height: var(--ctl);
+    padding: 0 8px;
+    border: 1px solid rgb(255 255 255 / 0.28);
+    border-radius: 0;
+    background: #0d0e13;
+    color: #f1f2f8;
+    font: inherit;
+}
+
+.edit-panel .edit-field textarea {
+    height: auto;
+    min-height: 54px;
+    padding-block: 6px;
+    line-height: 20px;
+    field-sizing: content;
+    resize: vertical;
+}
+
+.edit-error {
+    color: var(--pvp);
+}
+
+.edit-waiting {
+    padding: 24px;
+    border: 1px solid var(--line);
+}
+
+.edit-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.edit-columns select {
+    width: 100%;
+}
+
+.edit-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+}
+
+.edit-checks label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: var(--ctl);
+    cursor: pointer;
+}
+
+.edit-steps {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    margin: 0;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--line);
+}
+
+.edit-steps legend {
+    padding: 0 6px;
+    color: #fff;
+    font-weight: 600;
+}
+
+.edit-steps > div {
+    display: grid;
+    gap: 8px;
+}
+
+.edit-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+/* Lists put in order by dragging. */
+.sortable {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sortable > li {
+    position: relative;
+    min-width: 0;
+}
+
+.sortable[data-sorting='true'] {
+    user-select: none;
+}
+
+.sortable[data-sorting='true'] > li {
+    transition: transform 140ms;
+}
+
+.sortable > li[data-dragged='true'] {
+    z-index: 1;
+    box-shadow: 0 8px 22px rgb(0 0 0 / 0.7);
+    transition: none;
+}
+
+.line-item {
+    border: 1px solid var(--line);
+    background: var(--control);
+}
+
+.line-item[data-selected='true'] {
+    border-color: var(--blue);
+}
+
+.line-item-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 4px;
+}
+
+.grip {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: calc(var(--ctl) + 4px);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #c8cadb;
+    cursor: grab;
+    touch-action: none;
+}
+
+span.grip {
+    cursor: auto;
+}
+
+[data-dragged='true'] .grip {
+    cursor: grabbing;
+}
+
+.line-item-name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: auto;
+    min-height: calc(var(--ctl) + 4px);
+    padding: 4px 6px;
+    border: 0;
+    background: none;
+    line-height: 20px;
+    text-align: left;
+    white-space: normal;
+}
+
+.line-item-name > span:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+[data-kind='head'] .line-item-name {
+    color: #fff;
+    font-weight: 600;
+}
+
+[data-kind='row'] .line-item-name {
+    padding-left: 16px;
+}
+
+.chevron {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin: 0 6px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+
+[aria-expanded='true'] > .chevron {
+    transform: translateY(2px) rotate(-135deg);
+}
+
+.line-settings {
+    display: grid;
+    gap: 12px;
+    padding: 12px;
+    border-top: 1px solid var(--line);
+    background: #191b23;
+}
+
+.line-settings > button {
+    justify-self: start;
+}
+
+.edit-panel button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.edit-panel button.danger {
+    border-color: rgb(240 160 140 / 0.55);
+    color: var(--pvp);
+}
+
+.wording {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    align-items: start;
+    gap: 16px 24px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+}
+
+.wording > section {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
 }
 
 .integration {
     margin-bottom: 28px;
 }
 
-.integration summary {
-    padding: 3px 10px;
-    color: var(--dim);
+:is(.integration, .all) summary {
+    padding: 8px 12px;
+    color: #fff;
+    font-weight: 600;
     cursor: pointer;
+}
+
+@media (hover: hover) {
+    :is(.integration, .all) summary:hover {
+        background: var(--hover);
+    }
 }
 
 .integration-body {
@@ -965,13 +1332,24 @@ select {
         --page-w: 868px;
     }
 
-    .strip > small,
-    .bar-word {
-        display: none;
+    .integration-body,
+    .workspace {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    .integration-body {
-        grid-template-columns: minmax(0, 1fr);
+    .workspace-card {
+        position: static;
+        max-height: none;
+    }
+
+    .strip-stat {
+        grid-template-columns: 24px minmax(0, 1fr);
+        column-gap: 8px;
+        padding-left: 10px;
+    }
+
+    .strip-stat b.split {
+        font-size: 16px;
     }
 }
 
@@ -987,7 +1365,7 @@ select {
         min-width: 44px;
     }
 
-    :is(select, [type='number']) {
+    :is(select, [type='number'], [type='text'], textarea) {
         font-size: 16px;
     }
 
@@ -1094,26 +1472,31 @@ select {
         z-index: 5;
         height: calc(var(--dock) + env(safe-area-inset-bottom));
         margin: 0;
+        gap: 0;
         padding-bottom: env(safe-area-inset-bottom);
-        border-width: 1px 0 0;
-    }
-
-    .strip-slot,
-    .strip-slot:nth-child(7) {
-        flex: 1;
-        width: auto;
-        min-width: 0;
+        border-top: 1px solid var(--line);
+        background: var(--chrome);
     }
 
     .strip-stat {
-        grid-template: 22px 16px / 1fr;
+        grid-template: 24px 18px / 1fr;
         justify-items: center;
+        height: 100%;
         padding: 0;
-        border-width: 2px 0 0;
+        border-width: 3px 0 0;
+        border-color: transparent;
+        background: none;
     }
 
     .strip-stat .stat-icon {
         grid-row: auto;
+        width: 22px;
+        height: 22px;
+    }
+
+    .strip-stat b {
+        font-size: 15px;
+        line-height: 18px;
     }
 
     .strip-stat b.split {
@@ -1124,8 +1507,27 @@ select {
         margin: 0 1px;
     }
 
-    .strip-stat .label {
+    .strip-stat:hover {
+        transform: none;
+    }
+
+    .strip-name {
         display: none;
+    }
+
+    .unseen {
+        top: 5px;
+        right: 5px;
+        width: 7px;
+        height: 7px;
+    }
+
+    .stats-section {
+        margin-top: 14px;
+    }
+
+    .edit-bar[data-open='false'] {
+        position: static;
     }
 }
 

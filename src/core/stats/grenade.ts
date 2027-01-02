@@ -47,7 +47,7 @@ export const grenadeSpec: StatSpec = {
             help: 'Extra Grapple melee damage against bosses, in %, for an enhanced Grenade stat (100–200). It replaces the PvE Grenade damage increase for those hits.',
             domain: ENHANCED_STAT_DOMAIN,
             items: { min: 0 },
-            label: 'Grapple melee boss damage increase (%)',
+            label: 'Grapple melee damage vs. Bosses (%)',
             description:
                 'Percentage increase to Grapple melee damage against bosses in PvE at each ' +
                 'enhanced Grenade stat value. It replaces PVEGrenadeDamageIncrease for those ' +

@@ -1,17 +1,9 @@
 import { isRecord, type ValidationIssue } from '../core/fields';
-import {
-    FORMATTING_TOKENS,
-    resolveLocale,
-    validatePlaceholders,
-    type LocaleData,
-} from '../core/locale';
+import { resolveLocale, validatePlaceholders, type LocaleData } from '../core/locale';
+import { placeholderOptions, type PlaceholderOption } from '../core/placeholders';
 import { locale as bundledLocale, statNames, stats, type StatId } from './data';
-import {
-    DEFAULT_PHRASES,
-    LEGEND_DEFAULT_ENTRIES,
-    LEGEND_DEFAULT_SUBTITLE,
-    LEGEND_DEFAULT_TITLE,
-} from './phrases';
+import { DEFAULT_PHRASES, LEGEND_DEFAULT_ENTRIES, LEGEND_DEFAULT_TITLE } from './phrases';
+import { applyTerms, defaultTerm, type TermOverride } from './terms';
 import type { Line, TooltipModel } from './tooltip';
 
 export const LAYOUT_FILE = 'src/reference/layout.json';
@@ -40,10 +32,7 @@ export interface ValueFormatOverride {
 
 export interface LineOverride {
     label?: string;
-    /** Empty string explicitly clears a default hint. */
-    hint?: string;
     text?: string;
-    columns?: string[];
     hidden?: boolean;
     strong?: boolean;
     total?: boolean;
@@ -56,7 +45,6 @@ export interface CustomLine {
     id: string;
     kind: 'head' | 'row' | 'note';
     label?: string;
-    hint?: string;
     value?: string;
     text?: string;
     strong?: boolean;
@@ -77,7 +65,6 @@ export interface LegendEntryOverride {
 
 export interface LegendOverride {
     title?: string;
-    subtitle?: string;
     entries?: Record<string, LegendEntryOverride>;
     order?: string[];
 }
@@ -89,6 +76,8 @@ export interface ReferenceLayout {
     customLines?: Partial<Record<StatId, CustomLine[]>>;
     cards?: Partial<Record<StatId, CardOverride>>;
     phrases?: Record<string, string>;
+    /** The owner's names and wording for the explanations in `terms.ts`, by their key. */
+    terms?: Record<string, TermOverride>;
     legend?: LegendOverride;
 }
 
@@ -99,9 +88,7 @@ export interface ReferenceDraft extends ReferenceLayout {
 
 export interface LineDefaults {
     label?: string;
-    hint?: string;
     text?: string;
-    columns?: string[];
     strong?: boolean;
     total?: boolean;
     indent?: boolean;
@@ -119,8 +106,8 @@ export interface DisplayLineMeta {
     formatOverride?: ValueFormatOverride;
     divider?: boolean;
     defaults: LineDefaults;
-    canMoveUp: boolean;
-    canMoveDown: boolean;
+    /** The first heading stays first; every other line can move. */
+    canMove: boolean;
 }
 
 export interface AppliedTooltipModel {
@@ -163,6 +150,7 @@ export function draftFromLayout(layout: ReferenceLayout): ReferenceDraft {
         ...(layout.customLines ? { customLines: structuredClone(layout.customLines) } : {}),
         ...(layout.cards ? { cards: structuredClone(layout.cards) } : {}),
         ...(layout.phrases ? { phrases: structuredClone(layout.phrases) } : {}),
+        ...(layout.terms ? { terms: structuredClone(layout.terms) } : {}),
         ...(layout.legend ? { legend: structuredClone(layout.legend) } : {}),
     };
 }
@@ -200,9 +188,7 @@ function cleanFormatOverride(format?: ValueFormatOverride): ValueFormatOverride 
 function cleanLineOverride(override: LineOverride): LineOverride | undefined {
     const cleaned: LineOverride = {};
     if (override.label !== undefined) cleaned.label = override.label;
-    if (override.hint !== undefined) cleaned.hint = override.hint;
     if (override.text !== undefined) cleaned.text = override.text;
-    if (override.columns !== undefined) cleaned.columns = [...override.columns];
     if (override.hidden) cleaned.hidden = true;
     if (override.strong !== undefined) cleaned.strong = override.strong;
     if (override.total !== undefined) cleaned.total = override.total;
@@ -218,7 +204,6 @@ function cleanCustomLine(raw: unknown): CustomLine | undefined {
     if (raw.kind !== 'head' && raw.kind !== 'row' && raw.kind !== 'note') return undefined;
     const entry: CustomLine = { id: raw.id, kind: raw.kind };
     if (typeof raw.label === 'string') entry.label = raw.label;
-    if (typeof raw.hint === 'string') entry.hint = raw.hint;
     if (typeof raw.value === 'string') entry.value = raw.value;
     if (typeof raw.text === 'string') entry.text = raw.text;
     if (typeof raw.strong === 'boolean') entry.strong = raw.strong;
@@ -242,9 +227,6 @@ function cleanLegendOverride(raw: LegendOverride | undefined): LegendOverride | 
     const cleaned: LegendOverride = {};
     if (typeof raw.title === 'string' && raw.title !== LEGEND_DEFAULT_TITLE) {
         cleaned.title = raw.title;
-    }
-    if (typeof raw.subtitle === 'string' && raw.subtitle !== LEGEND_DEFAULT_SUBTITLE) {
-        cleaned.subtitle = raw.subtitle;
     }
     if (raw.entries) {
         const entries: Record<string, LegendEntryOverride> = {};
@@ -271,6 +253,21 @@ function cleanLegendOverride(raw: LegendOverride | undefined): LegendOverride | 
     return Object.keys(cleaned).length > 0 ? cleaned : undefined;
 }
 
+function cleanTerms(raw: unknown): Record<string, TermOverride> | undefined {
+    if (!isRecord(raw)) return undefined;
+    const terms: Record<string, TermOverride> = {};
+    for (const key of Object.keys(raw).sort()) {
+        const value = raw[key];
+        if (!isRecord(value) || defaultTerm(key) === undefined) continue;
+        const entry: TermOverride = {};
+        if (typeof value.title === 'string' && value.title.trim()) entry.title = value.title;
+        if (typeof value.text === 'string' && value.text !== defaultTerm(key))
+            entry.text = value.text;
+        if (Object.keys(entry).length > 0) terms[key] = entry;
+    }
+    return Object.keys(terms).length > 0 ? terms : undefined;
+}
+
 export function parseLayoutJson(raw: string): ReferenceLayout {
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return emptyLayout();
@@ -281,14 +278,7 @@ export function parseLayoutJson(raw: string): ReferenceLayout {
             if (!isRecord(value)) continue;
             const entry: LineOverride = {};
             if (typeof value.label === 'string') entry.label = value.label;
-            if (typeof value.hint === 'string') entry.hint = value.hint;
             if (typeof value.text === 'string') entry.text = value.text;
-            if (
-                Array.isArray(value.columns) &&
-                value.columns.every((col) => typeof col === 'string')
-            ) {
-                entry.columns = [...value.columns];
-            }
             if (value.hidden === true) entry.hidden = true;
             if (typeof value.strong === 'boolean') entry.strong = value.strong;
             if (typeof value.total === 'boolean') entry.total = value.total;
@@ -344,9 +334,12 @@ export function parseLayoutJson(raw: string): ReferenceLayout {
         ? cleanLegendOverride(parsed.legend as LegendOverride)
         : undefined;
 
+    const terms = cleanTerms(parsed.terms);
+
     return {
         lines,
         order,
+        ...(terms ? { terms } : {}),
         ...(Object.keys(customLines).length > 0 ? { customLines } : {}),
         ...(Object.keys(cards).length > 0 ? { cards } : {}),
         ...(Object.keys(phrases).length > 0 ? { phrases } : {}),
@@ -394,6 +387,8 @@ export function serializeLayout(layout: ReferenceLayout): string {
         }
         if (Object.keys(sortedPhrases).length > 0) out.phrases = sortedPhrases;
     }
+    const terms = cleanTerms(layout.terms);
+    if (terms) out.terms = terms;
     const cleanedLegend = cleanLegendOverride(layout.legend);
     if (cleanedLegend) out.legend = cleanedLegend;
     return JSON.stringify(out, null, 4) + '\n';
@@ -446,19 +441,8 @@ export function setLineOverride(
     ) {
         delete merged.label;
     }
-    if (merged.hint !== undefined && merged.hint === (defaults.hint ?? '')) {
-        delete merged.hint;
-    }
     if (merged.text !== undefined && defaults.text !== undefined && merged.text === defaults.text) {
         delete merged.text;
-    }
-    if (
-        merged.columns !== undefined &&
-        defaults.columns !== undefined &&
-        merged.columns.length === defaults.columns.length &&
-        merged.columns.every((col, index) => col === defaults.columns![index])
-    ) {
-        delete merged.columns;
     }
     if (!merged.hidden) delete merged.hidden;
     if (merged.strong !== undefined && merged.strong === Boolean(defaults.strong)) {
@@ -520,9 +504,7 @@ export function updateCustomLine(
     if (!existing) return draft;
     const nextList = existing.map((item) => {
         if (item.id !== id) return item;
-        const next: CustomLine = { ...item, ...patch };
-        if (patch.hint === '') delete next.hint;
-        return next;
+        return { ...item, ...patch };
     });
     return { ...draft, customLines: { ...(draft.customLines ?? {}), [stat]: nextList } };
 }
@@ -593,9 +575,22 @@ export function resetPhraseOverride(draft: ReferenceDraft, key: string): Referen
     return next;
 }
 
+/** Renames or rewords an explanation. `undefined` restores what the page ships with. */
+export function setTermOverride(
+    draft: ReferenceDraft,
+    key: string,
+    patch: { title?: string | undefined; text?: string | undefined },
+): ReferenceDraft {
+    const terms = cleanTerms({ ...draft.terms, [key]: { ...draft.terms?.[key], ...patch } });
+    const next: ReferenceDraft = { ...draft };
+    if (terms) next.terms = terms;
+    else delete next.terms;
+    return next;
+}
+
 export function setLegendMetaOverride(
     draft: ReferenceDraft,
-    patch: { title?: string; subtitle?: string },
+    patch: { title?: string },
 ): ReferenceDraft {
     const merged: LegendOverride = { ...(draft.legend ?? {}), ...patch };
     const cleaned = cleanLegendOverride(merged);
@@ -625,20 +620,21 @@ export function setLegendEntryOverride(
     return next;
 }
 
+/** Moves one ID to another position in its list. */
+function moved(ids: readonly string[], id: string, to: number): string[] {
+    const rest = ids.filter((other) => other !== id);
+    rest.splice(Math.max(0, Math.min(to, rest.length)), 0, id);
+    return rest;
+}
+
 export function moveLegendEntry(
     draft: ReferenceDraft,
     entryId: string,
-    delta: -1 | 1,
+    to: number,
 ): ReferenceDraft {
     const natural = LEGEND_DEFAULT_ENTRIES.map((entry) => entry.id);
-    const current = reconcileOrder(natural, draft.legend?.order);
-    const from = current.indexOf(entryId);
-    const to = from + delta;
-    if (from < 0 || to < 0 || to >= current.length) return draft;
-    const nextOrder = [...current];
-    const [moved] = nextOrder.splice(from, 1);
-    nextOrder.splice(to, 0, moved!);
-    const cleaned = cleanLegendOverride({ ...(draft.legend ?? {}), order: nextOrder });
+    const order = moved(reconcileOrder(natural, draft.legend?.order), entryId, to);
+    const cleaned = cleanLegendOverride({ ...(draft.legend ?? {}), order });
     const next: ReferenceDraft = { ...draft };
     if (cleaned) next.legend = cleaned;
     else delete next.legend;
@@ -679,7 +675,6 @@ function customLineToLine(entry: CustomLine): Line {
             return {
                 kind: 'head',
                 label: entry.label ?? 'Section Heading',
-                ...(entry.hint ? { hint: entry.hint } : {}),
                 tone: 'on',
                 columns: [],
             };
@@ -689,7 +684,6 @@ function customLineToLine(entry: CustomLine): Line {
             return {
                 kind: 'row',
                 label: entry.label ?? 'Custom row',
-                ...(entry.hint ? { hint: entry.hint } : {}),
                 ...(entry.strong ? { strong: true } : {}),
                 ...(entry.total ? { total: true } : {}),
                 ...(entry.indent ? { indent: true } : {}),
@@ -749,28 +743,20 @@ export function reconcileOrder(
 const sameOrder = (a: readonly string[], b: readonly string[]) =>
     a.length === b.length && a.every((item, index) => item === b[index]);
 
-export function moveLineOrder(
+/** Moves a line of a tooltip to another position. The first heading always stays first. */
+export function moveLine(
     draft: ReferenceDraft,
-    stat: StatId,
-    naturalIds: readonly string[],
-    currentIds: readonly string[],
-    targetId: string,
-    delta: -1 | 1,
-    minIndex = 0,
+    { model, naturalOrder, logicalOrder }: AppliedTooltipModel,
+    lineId: string,
+    to: number,
 ): ReferenceDraft {
-    const from = currentIds.indexOf(targetId);
-    const to = from + delta;
-    if (from < minIndex || to < minIndex || to >= currentIds.length) return draft;
-    const nextIds = [...currentIds];
-    const [moved] = nextIds.splice(from, 1);
-    nextIds.splice(to, 0, moved!);
-    const nextOrder = { ...draft.order };
-    if (sameOrder(nextIds, naturalIds)) {
-        delete nextOrder[stat];
-    } else {
-        nextOrder[stat] = nextIds;
-    }
-    return { ...draft, order: nextOrder };
+    const first = naturalOrder[0];
+    if (lineId === first) return draft;
+    const ids = moved(logicalOrder, lineId, logicalOrder[0] === first ? Math.max(1, to) : to);
+    const order = { ...draft.order };
+    if (sameOrder(ids, naturalOrder)) delete order[model.stat];
+    else order[model.stat] = ids;
+    return { ...draft, order };
 }
 
 export function resetStatOrder(draft: ReferenceDraft, stat: StatId): ReferenceDraft {
@@ -780,19 +766,36 @@ export function resetStatOrder(draft: ReferenceDraft, stat: StatId): ReferenceDr
     return { ...draft, order: nextOrder };
 }
 
+/** Puts one tooltip back to how it ships: its lines, its texts and its own explanations. */
+export function resetCard(draft: ReferenceDraft, stat: StatId): ReferenceDraft {
+    const without = <T>(record: Record<string, T>, prefix: string) =>
+        Object.fromEntries(Object.entries(record).filter(([key]) => !key.startsWith(prefix)));
+    const next: ReferenceDraft = {
+        ...resetStatOrder(draft, stat),
+        lines: without(draft.lines, stat + '.'),
+        locale: without(draft.locale, stat === 'Mobility' ? 'Movement.' : stat + '.'),
+    };
+    for (const [key, value] of [
+        ['customLines', without(draft.customLines ?? {}, stat)],
+        ['cards', without(draft.cards ?? {}, stat)],
+        ['terms', without(draft.terms ?? {}, stat + '.')],
+    ] as const) {
+        if (Object.keys(value).length > 0) Object.assign(next, { [key]: value });
+        else delete next[key];
+    }
+    return next;
+}
+
 function defaultsOf(line: Line, defaultDivider = false): LineDefaults {
     switch (line.kind) {
         case 'head':
             return {
                 label: line.label,
-                ...(line.hint !== undefined ? { hint: line.hint } : {}),
-                columns: [...line.columns],
                 divider: defaultDivider,
             };
         case 'row':
             return {
                 label: line.label,
-                ...(line.hint !== undefined ? { hint: line.hint } : {}),
                 strong: Boolean(line.strong),
                 total: Boolean(line.total),
                 indent: Boolean(line.indent),
@@ -802,37 +805,22 @@ function defaultsOf(line: Line, defaultDivider = false): LineDefaults {
             return { label: line.label, divider: defaultDivider };
         case 'note':
             return { text: line.text, divider: defaultDivider };
-        case 'mod':
-            return { label: line.label, divider: defaultDivider };
     }
 }
 
 function applyOverrideToLine(line: Line, override: LineOverride): Line {
     switch (line.kind) {
-        case 'head': {
-            const next: Extract<Line, { kind: 'head' }> = {
-                ...line,
-                label: override.label ?? line.label,
-                columns:
-                    override.columns && override.columns.length === line.columns.length
-                        ? override.columns
-                        : line.columns,
-            };
-            if (override.hint !== undefined) {
-                if (override.hint) next.hint = override.hint;
-                else delete next.hint;
-            }
-            return next;
-        }
+        case 'head':
+            return { ...line, label: override.label ?? line.label };
         case 'row': {
             const next: Extract<Line, { kind: 'row' }> = {
                 ...line,
                 label: override.label ?? line.label,
+                // The explanation opens under the name it explains.
+                ...(override.label && line.explain
+                    ? { explain: { ...line.explain, title: override.label } }
+                    : {}),
             };
-            if (override.hint !== undefined) {
-                if (override.hint) next.hint = override.hint;
-                else delete next.hint;
-            }
             if (override.strong !== undefined) {
                 if (override.strong) next.strong = true;
                 else delete next.strong;
@@ -851,8 +839,6 @@ function applyOverrideToLine(line: Line, override: LineOverride): Line {
             return override.label !== undefined ? { ...line, label: override.label } : line;
         case 'note':
             return override.text !== undefined ? { ...line, text: override.text } : line;
-        case 'mod':
-            return line;
     }
 }
 
@@ -866,12 +852,10 @@ export function applyDraftToModel(
     editMode: boolean,
 ): AppliedTooltipModel {
     const customList = draft.customLines?.[model.stat] ?? [];
-    const blocks = logicalBlocks(model.stat, model.lines, customList);
+    const blocks = logicalBlocks(model.stat, applyTerms(model.lines, draft.terms), customList);
     const naturalOrder = blocks.map((block) => block.id);
     const logicalOrder = reconcileOrder(naturalOrder, draft.order[model.stat]);
     const blockById = new Map(blocks.map((block) => [block.id, block]));
-    const firstBlock = blocks[0];
-    const minMovableIndex = firstBlock?.line.kind === 'head' && !firstBlock.custom ? 1 : 0;
 
     const lines: Line[] = [];
     const lineMeta: (DisplayLineMeta | undefined)[] = [];
@@ -884,7 +868,6 @@ export function applyDraftToModel(
         const hidden = Boolean(override?.hidden);
         if (override || block.custom) affectedLineIds.add(id);
         if (hidden && !editMode) return;
-        const canMove = blockIndex >= minMovableIndex;
         const raw = block.line;
         const defaultDivider =
             blockIndex > 0 && (raw.kind === 'head' || (raw.kind === 'row' && Boolean(raw.total)));
@@ -898,8 +881,7 @@ export function applyDraftToModel(
             ...(override?.format ? { formatOverride: override.format } : {}),
             divider: block.custom?.divider ?? override?.divider ?? defaultDivider,
             defaults: defaultsOf(raw, defaultDivider),
-            canMoveUp: canMove && blockIndex > minMovableIndex,
-            canMoveDown: canMove && blockIndex < logicalOrder.length - 1,
+            canMove: id !== naturalOrder[0],
         });
     });
 
@@ -943,44 +925,10 @@ export function validateLocaleDraft(localeId: string, text: string): ValidationI
     return validatePlaceholders(text, [], localeId);
 }
 
-/** Returns clickable placeholder tokens valid for a given `locale/en.json` dot path. */
-export function availablePlaceholders(localeId: string): string[] {
-    if (localeId === 'ChargeBasedScaling') {
-        return [
-            '{{ChargeCount|ChargeList}}',
-            '{{AbilityName}}',
-            '{{ChargeBasedScaling|ChargeList}}',
-        ];
-    }
+/** What the string at this `locale/en.json` path can insert. */
+export function insertableValues(localeId: string): PlaceholderOption[] {
     const stat = statNames.find((name) => localeId.startsWith(name + '.'));
-    if (!stat) return [];
-    const tokens: string[] = [];
-    for (const field of stats[stat].spec.fields) {
-        if (field.exported === false || field.published === false) continue;
-        if (!['int', 'number', 'curve'].includes(field.kind)) continue;
-        tokens.push(
-            field.key.includes('Scalar') ? `{{${field.key}|ScalarPercent}}` : `{{${field.key}}}`,
-        );
-    }
-    const extras: (keyof typeof FORMATTING_TOKENS)[] =
-        stat === 'Health' || stat === 'Weapons'
-            ? ['Percent', 'HP', 'Time', 'PercentPerSecond', 'Enhancement']
-            : stat === 'Super'
-              ? [
-                    'Cooldown',
-                    'AbilityName',
-                    'BaseDuration',
-                    'SuperDuration',
-                    'Percent',
-                    'Time',
-                    'Enhancement',
-                ]
-              : ['Cooldown', 'AbilityName', 'Percent', 'HP', 'Time', 'Enhancement'];
-    for (const token of extras) {
-        const formatted = `{{${token}}}`;
-        if (!tokens.includes(formatted)) tokens.push(formatted);
-    }
-    return tokens;
+    return placeholderOptions(localeId, stat && stats[stat].spec);
 }
 
 function setNestedString(target: LocaleData, path: string, value: string): void {

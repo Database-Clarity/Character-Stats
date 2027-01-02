@@ -1,22 +1,10 @@
-import { subclassHashes, type EntitySpec, type FieldSpec } from '../../core';
+import { type EntitySpec, type FieldSpec } from '../../core';
 import { rowLayout } from './rowLayout';
 
 export interface SelectorOption {
     hash: number;
     name: string;
-    /** Muted text after the name, such as the class of a subclass. */
-    note?: string;
 }
-
-/** Playable subclasses from core, in class then element order. */
-export const subclassOptions: readonly SelectorOption[] = Object.entries(subclassHashes).flatMap(
-    ([className, elements]) =>
-        Object.entries(elements).map(([element, hash]) => ({
-            hash,
-            name: `${element}`,
-            note: className,
-        })),
-);
 
 const named = (items: readonly Record<string, unknown>[]): SelectorOption[] =>
     items.flatMap((item) =>
@@ -32,7 +20,7 @@ const named = (items: readonly Record<string, unknown>[]): SelectorOption[] =>
 
 /**
  * The closed set of values a selector may hold, from its `itemRef`: abilities or other
- * overrides registered in this stat, registered Supers, or the fixed playable subclasses.
+ * overrides registered in this stat, or registered Supers.
  * `undefined` means the selector is open-ended and searches the Manifest instead.
  */
 export function selectorOptions(
@@ -48,26 +36,19 @@ export function selectorOptions(
             return named(supers);
         case 'override':
             return named(overrides);
-        case 'subclass':
-            return subclassOptions;
         default:
             return undefined;
     }
 }
 
-/** Options matching typed text by name, note or hash (case-insensitive). */
+/** Options matching typed text by name or hash (case-insensitive). */
 export function filterSelectorOptions(
     options: readonly SelectorOption[],
     query: string,
-    nameOf: (option: SelectorOption) => string = (option) => option.name,
 ): SelectorOption[] {
     const text = query.trim().toLowerCase();
     if (!text) return [...options];
-    return options.filter((option) =>
-        `${nameOf(option)} ${option.name} ${option.note ?? ''} ${option.hash}`
-            .toLowerCase()
-            .includes(text),
-    );
+    return options.filter((option) => `${option.name} ${option.hash}`.toLowerCase().includes(text));
 }
 
 /**

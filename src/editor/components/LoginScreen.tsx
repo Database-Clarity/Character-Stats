@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { GitHubDataSource, LocalDevDataSource, type DataSource, type LoadedData } from '../data';
+import {
+    GitHubDataSource,
+    hasLocalData,
+    LocalDevDataSource,
+    type DataSource,
+    type LoadedData,
+} from '../data';
 import { GitHubClient } from '../github/client';
 import type { GitHubUser, OAuthSession } from '../github/oauth';
 import { LOCALE_FILE, MOVEMENT_FILE } from '../state/paths';
@@ -102,8 +108,7 @@ export function LoginScreen({
         }
     }
 
-    const screenError =
-        signOutError || error || (import.meta.env.DEV ? '' : session.configurationError);
+    const screenError = signOutError || error || (hasLocalData ? '' : session.configurationError);
     return (
         <main className="login">
             <div className="brand">
@@ -200,14 +205,18 @@ export function LoginScreen({
                     </form>
                 )}
             </div>
-            {import.meta.env.DEV && (
+            {hasLocalData && (
                 <button
                     className="local-button"
                     aria-busy={pending === 'local'}
                     disabled={busy || signingOut}
                     onClick={() => void connect(true)}
                 >
-                    {pending === 'local' ? 'Loading local data…' : 'Use local dev data'}
+                    {pending === 'local'
+                        ? 'Loading local data…'
+                        : import.meta.env.DEV
+                          ? 'Use local dev data'
+                          : 'Try this version without signing in'}
                 </button>
             )}
             {import.meta.env.DEV && session.configurationError && !screenError && (

@@ -229,11 +229,9 @@ export function ManifestPicker({
     table,
     chooseTable = false,
     existing,
-    onlyMatching = false,
 }: {
     title: string;
     filter?: ((entry: ManifestEntry) => boolean) | undefined;
-    onlyMatching?: boolean;
     onPick(entry: ManifestEntry): void;
     onClose(): void;
     onCreateBlank?(): void;
@@ -255,7 +253,7 @@ export function ManifestPicker({
     }, [query]);
     const groups = useMemo(() => {
         if (status.state !== 'ready') return [];
-        const titles = filter && !onlyMatching ? ['Suggested', 'Other matches'] : ['Matches'];
+        const titles = filter ? ['Suggested', 'Other matches'] : ['Matches'];
         const addedGroup = titles.length;
         if (existing?.size) titles.push('Already added');
         const matches = searchGroups(debouncedQuery, {
@@ -263,7 +261,6 @@ export function ManifestPicker({
             limit: 40,
             groupFor: (entry) => {
                 if (searchTable && searchTable !== entry.table) return undefined;
-                if (onlyMatching && filter && !filter(entry)) return undefined;
                 if (existing?.has(entry.hash)) return addedGroup;
                 return !filter || filter(entry) ? 0 : 1;
             },
@@ -276,7 +273,7 @@ export function ManifestPicker({
             notes,
         }));
         return debouncedQuery.trim() ? list.filter((group) => group.entries.length) : list;
-    }, [searchGroups, status.state, debouncedQuery, filter, searchTable, existing, onlyMatching]);
+    }, [searchGroups, status.state, debouncedQuery, filter, searchTable, existing]);
     const count = groups.reduce((total, group) => total + group.entries.length, 0);
     function focusResult() {
         results.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();

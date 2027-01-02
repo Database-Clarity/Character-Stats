@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { contextSelectorFields, subclassOptions } from './selectorOptions';
+import { contextSelectorFields } from './selectorOptions';
 import { Segmented } from './Segmented';
 import {
     effectiveCooldown,
@@ -52,7 +52,6 @@ export type CooldownContextState = ReturnType<typeof useCooldownContextState>;
 
 /** Rule-context key for each selector `itemRef` the preview can set. */
 const ruleContextKeys: Partial<Record<string, keyof RuleContext>> = {
-    subclass: 'subclassHash',
     super: 'superHash',
 };
 
@@ -388,14 +387,7 @@ export function ContextPanel({
                                 label: String(entry.Name),
                             }));
                     const other = field.itemRef === 'override';
-                    const options = other
-                        ? hashes(overrides)
-                        : field.itemRef === 'subclass'
-                          ? subclassOptions.map((option) => ({
-                                value: String(option.hash),
-                                label: `${option.note} ${option.name}`,
-                            }))
-                          : hashes(supers);
+                    const options = hashes(other ? overrides : supers);
                     const label = other ? 'Also equipped' : (field.label ?? field.key);
                     // Another stat's override stays chosen, but this stat does not have it.
                     const value = other

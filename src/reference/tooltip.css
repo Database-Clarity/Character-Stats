@@ -184,26 +184,34 @@ span.stat-icon {
     text-decoration: underline;
 }
 
-/* The stat's locale text, filled in: what a partner app shows as the tooltip's description. */
-.tip-text,
-.tip-summary {
-    padding: 10px 12px 12px;
-    border-bottom: 1px solid var(--line);
+.tip-flow {
+    padding-bottom: 8px;
 }
 
-.tip-text p,
-.tip-summary p {
+/* The stat's locale text, filled in: what a partner app shows as the tooltip's description. */
+.tip-text {
+    padding: 8px 12px 10px;
+}
+
+.tip-text p {
     line-height: 20px;
     overflow-wrap: anywhere;
 }
 
-.tip-text p + p,
-.tip-summary p + p {
+.tip-text p + p {
     margin-top: 8px;
 }
 
-.tip-body {
-    padding: 4px 0 8px;
+.tip-section {
+    padding-block: 6px 4px;
+    border-top: 1px solid var(--line);
+}
+
+/* A line between two values inside a section. */
+.divided {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid var(--line);
 }
 
 /*
@@ -212,7 +220,7 @@ span.stat-icon {
  */
 .ln {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(76px, auto));
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(64px, auto));
     align-items: baseline;
     column-gap: 4px;
     min-height: var(--row);
@@ -227,18 +235,13 @@ span.stat-icon {
 /* A narrow card, as on a small phone: slimmer value columns leave the names their room. */
 @container (max-width: 380px) {
     .ln {
-        grid-template-columns: minmax(0, 1fr) repeat(2, minmax(70px, auto));
+        grid-template-columns: minmax(0, 1fr) repeat(2, minmax(60px, auto));
     }
 }
 
 .lbl {
     min-width: 0;
     overflow-wrap: anywhere;
-}
-
-.hint {
-    margin-left: 8px;
-    color: var(--dim);
 }
 
 .cell {
@@ -286,10 +289,6 @@ span.stat-icon {
     font-weight: 600;
 }
 
-.head .hint {
-    font-weight: 400;
-}
-
 .head.gold .lbl {
     color: var(--gold);
 }
@@ -302,29 +301,11 @@ span.stat-icon {
     color: var(--dim);
 }
 
-/* Sections and worked-out values are separated by a line; plain values in a list are not. */
-.tip-body > :is(.head, .block.worked) {
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px solid var(--line);
-}
-
-.tip-body > :is(.head, .block.worked):first-child,
-.tip-body > .head + .block.worked {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-}
-
-.block.worked + .block:not(.worked) {
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px solid var(--line);
-}
-
-[data-divider='true']:not(.ln-edit-item) {
-    margin-top: 6px;
-    padding-top: 6px;
+/* Worked-out values are set apart from each other; plain values in a list are not. */
+.block.worked + .block,
+.block + .block.worked {
+    margin-top: 5px;
+    padding-top: 5px;
     border-top: 1px solid var(--line);
 }
 
@@ -365,8 +346,7 @@ span.stat-icon {
     min-width: 0;
 }
 
-.step b,
-.mod b {
+.step b {
     color: #fff;
     font-weight: 600;
 }
@@ -383,9 +363,29 @@ span.stat-icon {
     font-weight: 600;
 }
 
-/* The same value ten stat points away. */
-.near .lbl {
-    padding-left: 12px;
+/* Compare: the value ten points below, here and ten points above, side by side. */
+.ln.compare {
+    grid-template-columns: minmax(0, 1fr) auto repeat(3, minmax(58px, auto));
+    column-gap: 0;
+}
+
+.compare .lane {
+    padding-right: 6px;
+}
+
+.compare .near {
+    padding: 0 7px;
+    text-align: right;
+}
+
+.compare .near .cell {
+    padding: 0;
+}
+
+.compare .near[data-current='true'] {
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
+    font-weight: 600;
 }
 
 .changed-by {
@@ -393,53 +393,6 @@ span.stat-icon {
     gap: 3px;
     margin-left: 8px;
     vertical-align: -3px;
-}
-
-/* A movement source: its items, each with an icon, then one line per effect. */
-.mod {
-    padding: 3px 0;
-    border-left: 3px solid var(--blue);
-    background: rgb(98 151 239 / 0.16);
-}
-
-.mod + .mod {
-    margin-top: 4px;
-}
-
-.mod-name {
-    padding: 2px 12px 2px 9px;
-}
-
-.mod-name > span {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 7px;
-}
-
-.mod-name .hint {
-    margin-left: 0;
-}
-
-.mod-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    color: #fff;
-    font-weight: 600;
-}
-
-.mod .ln {
-    padding-left: 34px;
-}
-
-.mod .cell {
-    color: #fff;
-    font-weight: 600;
-}
-
-.plus {
-    color: var(--dim);
 }
 
 /* The readied weapon, switched from inside the tooltip. */
@@ -452,11 +405,6 @@ span.stat-icon {
 
 .held .lbl {
     flex: none;
-}
-
-.held-options {
-    flex: 1;
-    min-width: 0;
 }
 
 .held .seg {
@@ -528,451 +476,53 @@ span.stat-icon {
     overflow-wrap: anywhere;
 }
 
-/* Legend: one sample per line beside what it means. */
-.legend .tip-body {
-    padding-block: 8px;
+/* The marks used in the tooltips, each beside what it means. */
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    padding: 2px 2px 0;
 }
 
-.legend-row {
-    grid-template-columns: 76px minmax(0, 1fr);
-    column-gap: 12px;
-    align-items: center;
-    padding-block: 3px;
+.legend dl {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 4px 26px;
 }
 
-.legend-row .cell {
+.legend dl > div {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: 5px;
+    gap: 9px;
 }
 
 .legend-override {
-    padding: 0 6px;
+    padding: 1px 6px;
     border-left: 3px solid var(--blue);
     background: rgb(98 151 239 / 0.16);
     color: #fff;
     font-weight: 600;
 }
 
-.legend-icon {
-    width: 18px;
-    height: 18px;
-    line-height: 16px;
-}
-
-/* WYSIWYG-lite inline editing inside tooltip cards. */
-.tip[data-editing='true'] {
-    border-color: rgb(98 151 239 / 0.45);
-}
-
-.tip .tip-reset {
-    height: 18px;
-    min-width: 0;
-    padding: 0 5px;
-    border-color: rgb(98 151 239 / 0.55);
-    color: #9ec0fa;
-    font-size: 12px;
-    line-height: 16px;
-}
-
-.ln-edit-item {
-    position: relative;
-}
-
-.ln-edit-item[data-divider='true'] {
-    margin-top: 4px;
-    padding-top: 4px;
+/* Edit mode: every line of the tooltip opens its settings. */
+.pick:has(> .block.worked) + .pick:has(> .block),
+.pick:has(> .block) + .pick:has(> .block.worked) {
     border-top: 1px solid var(--line);
 }
 
-.ln-edit-item[data-hidden='true'] .ln-edit-content {
-    opacity: 0.42;
+.pick {
+    cursor: pointer;
 }
 
-.ln-edit-item[data-hidden='true'] .lbl .name {
-    text-decoration: line-through;
-}
-
-.ln-edit-main {
-    display: flex;
-    align-items: flex-start;
-    gap: 4px;
-}
-
-.ln-edit-content {
-    flex: 1;
-    min-width: 0;
-}
-
-.tip .ln-handle {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 18px;
-    min-width: 18px;
-    height: var(--row);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--dim);
-    font-size: 12px;
-    line-height: 1;
-}
-
-.tip .ln-handle[data-modified='true'] {
-    color: var(--blue);
-}
-
-.tip .ln-handle[data-hidden='true'] {
-    color: var(--pvp);
-}
-
-.tip .ln-handle[aria-pressed='true'] {
-    border: 1px solid rgb(98 151 239 / 0.55);
-    background: rgb(98 151 239 / 0.14);
-    color: #fff;
+.pick[data-selected='true'] {
+    background: rgb(98 151 239 / 0.22);
+    outline: 1px solid var(--blue);
+    outline-offset: -1px;
 }
 
 @media (hover: hover) {
-    .tip .ln-handle:hover {
-        background: rgb(255 255 255 / 0.08);
-        color: #fff;
-    }
-}
-
-.ln-tools-wrap {
-    margin: 2px 0 4px 22px;
-    border: 1px solid var(--line);
-    border-left: 2px solid var(--blue);
-    background: #15171e;
-}
-
-.ln-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 6px;
-}
-
-.tip .ln-tools button.mini {
-    height: 22px;
-    min-width: 0;
-    padding: 0 6px;
-    font-size: 12px;
-    line-height: 20px;
-}
-
-.tip .ln-tools button.mini.danger {
-    border-color: rgb(240 160 140 / 0.55);
-    background: rgb(240 160 140 / 0.14);
-    color: var(--pvp);
-}
-
-.tip .ln-tools button.mini:disabled {
-    opacity: 0.38;
-    cursor: default;
-}
-
-.ln-format-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    gap: 6px;
-    padding: 6px;
-    border-top: 1px solid var(--line);
-    background: #12141b;
-}
-
-.ln-format-grid label {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    color: var(--dim);
-    font-size: 12px;
-    line-height: 13px;
-}
-
-.ln-format-grid :is(select, input) {
-    width: 100%;
-    height: 22px;
-    min-width: 0;
-    padding: 0 5px;
-    border: 1px solid var(--line);
-    border-radius: 0;
-    background: #101218;
-    color: var(--text);
-    font: inherit;
-    font-size: 12px;
-}
-
-.ln-format-grid select {
-    padding-right: 18px;
-    background-position: right 5px center;
-}
-
-.tip-add-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px dashed var(--line);
-}
-
-.tip .tip-add-bar button.mini {
-    height: 22px;
-    min-width: 0;
-    padding: 0 7px;
-    font-size: 12px;
-    color: var(--dim2);
-}
-
-/* Click-to-edit inline text triggers preserve native tooltip typography without shifting layout. */
-.tip .inline-trigger {
-    display: inline;
-    height: auto;
-    min-width: 0;
-    padding: 0 1px;
-    border: 0;
-    border-bottom: 1px dashed rgb(98 151 239 / 0.42);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    letter-spacing: inherit;
-    line-height: inherit;
-    text-align: left;
-    text-transform: inherit;
-    white-space: normal;
-    vertical-align: baseline;
-}
-
-.tip .inline-trigger.modified {
-    border-bottom-color: var(--blue);
-    background: rgb(98 151 239 / 0.12);
-}
-
-.tip .inline-trigger.hint-edit {
-    color: var(--dim);
-    font-size: 12px;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-}
-
-.tip .inline-trigger.col-edit {
-    text-align: right;
-}
-
-.tip .inline-trigger.note-edit {
-    display: inline-block;
-    width: 100%;
-    color: var(--dim);
-}
-
-@media (hover: hover) {
-    .tip .inline-trigger:hover {
-        border-bottom-color: var(--blue);
-        background: rgb(98 151 239 / 0.16);
-        color: #fff;
-    }
-}
-
-.tip .inline-input {
-    display: inline-block;
-    max-width: 100%;
-    height: 20px;
-    min-width: 48px;
-    padding: 0 4px;
-    border: 1px solid var(--blue);
-    border-radius: 0;
-    background: #101218;
-    color: #fff;
-    font: inherit;
-    letter-spacing: normal;
-    line-height: 18px;
-    text-transform: none;
-    vertical-align: baseline;
-}
-
-.tip .inline-input.hint-edit {
-    font-size: 12px;
-}
-
-.tip .inline-input.col-edit {
-    width: 100%;
-    min-width: 0;
-    text-align: right;
-}
-
-.tip .inline-input.multiline {
-    display: block;
-    width: 100%;
-    height: auto;
-    padding: 4px 6px;
-    font-size: 12px;
-    line-height: 15px;
-    resize: vertical;
-}
-
-/* Tooltip locale text editor inside each card in edit mode. */
-.tip-summary.editing {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.summary-sync-note {
-    color: var(--dim2);
-}
-
-.summary-edit-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-}
-
-.summary-edit-head .label {
-    margin-bottom: 0;
-}
-
-.tip-summary.editing .mini button,
-.tip-summary.editing button.mini {
-    height: 20px;
-    min-width: 0;
-    padding: 0 6px;
-    font-size: 12px;
-    line-height: 18px;
-}
-
-.summary-edit-entry {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding-top: 6px;
-    border-top: 1px solid var(--line);
-}
-
-.summary-edit-entry:first-of-type {
-    padding-top: 0;
-    border-top: 0;
-}
-
-.summary-edit-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-}
-
-.summary-edit-label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 6px;
-    min-width: 0;
-    color: #fff;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.summary-edit-key {
-    color: var(--dim);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    font-weight: 400;
-    overflow-wrap: anywhere;
-}
-
-.summary-edit-entry[data-modified='true'] .summary-edit-key {
-    color: #9ec0fa;
-}
-
-.summary-edit-actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
-}
-
-.summary-live-preview {
-    padding: 6px 8px;
-    border-left: 2px solid rgb(98 151 239 / 0.55);
-    background: #15171e;
-}
-
-.summary-textarea {
-    width: 100%;
-    padding: 6px 7px;
-    border: 1px solid var(--line);
-    border-radius: 0;
-    background: #101218;
-    color: var(--text);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    line-height: 16px;
-    resize: vertical;
-}
-
-.summary-textarea:focus {
-    border-color: var(--blue);
-    outline: none;
-}
-
-.summary-errors {
-    margin: 0;
-    padding: 4px 8px 4px 20px;
-    border: 1px solid rgb(240 160 140 / 0.45);
-    background: rgb(240 160 140 / 0.08);
-    color: var(--pvp);
-    font-size: 12px;
-    line-height: 15px;
-}
-
-.token-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-}
-
-.tip-summary.editing button.token-chip {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-    font-size: 12px;
-    color: var(--dim2);
-}
-
-@media (pointer: coarse) {
-    .tip[data-editing='true'] .ln-handle {
-        width: 22px;
-        min-width: 22px;
-        height: 22px;
-    }
-
-    .ln-tools-wrap {
-        margin-left: 26px;
-    }
-
-    .tip[data-editing='true'] .ln-tools button.mini,
-    .tip[data-editing='true'] .tip-add-bar button.mini,
-    .tip[data-editing='true'] .tip-summary.editing .mini button,
-    .tip[data-editing='true'] .tip-summary.editing button.mini {
-        height: 28px;
-        min-width: 0;
-        padding: 0 8px;
-        font-size: 12px;
-        line-height: 26px;
-    }
-
-    .tip[data-editing='true'] .inline-input {
-        font-size: 14px;
-        line-height: 18px;
-    }
-
-    .tip[data-editing='true'] .summary-textarea {
-        font-size: 12px;
-        line-height: 17px;
+    .pick:hover:not([data-selected='true']) {
+        background: rgb(255 255 255 / 0.07);
     }
 }

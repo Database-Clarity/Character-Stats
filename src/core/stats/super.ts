@@ -12,10 +12,11 @@ export const superSpec: StatSpec = {
         pvpCooldownScalarField(0.8, 8),
 
         curve('EnergyGainScalar', {
-            help: 'How effective outside sources of Super energy (Orbs of Power, perks, mods) are in PvE at each stat value (0–100), as a multiplier: 1 is normal. Energy from damage you deal or take is multiplied by it twice. Stat values above 100 use the value at 100.',
+            help: 'How effective outside sources of Super energy (Orbs of Power, perks, mods) are in PvE at each stat value (0–100), as a multiplier: 1 is normal. Energy from damage you deal or take uses its square: at 0.9 you get 81%. Stat values above 100 use the value at 100.',
             domain: [0, 100],
             items: { min: 0 },
             label: 'PvE energy gain scalar',
+            squaredLabel: 'PvE energy gain from damage',
             description:
                 'Effectiveness of external Super energy sources in PvE, including Orbs of Power, ' +
                 'perks, and mods. Energy from damage dealt and taken is multiplied by this value ' +
@@ -23,10 +24,11 @@ export const superSpec: StatSpec = {
         }),
 
         curve('PVPEnergyGainScalar', {
-            help: 'How effective outside sources of Super energy (Orbs of Power, perks, mods) are in PvP at each stat value (0–100), as a multiplier: 1 is normal. Energy from damage you deal or take is multiplied by it twice. Prismatic Supers get another 0.9x, which is an Energy gain multiplier on the Prismatic subclass overrides. Stat values above 100 use the value at 100.',
+            help: 'How effective outside sources of Super energy (Orbs of Power, perks, mods) are in PvP at each stat value (0–100), as a multiplier: 1 is normal. Energy from damage you deal or take uses its square: at 0.9 you get 81%. Prismatic Supers get another 0.9x, which is an Energy gain multiplier on the Prismatic subclass overrides. Stat values above 100 use the value at 100.',
             domain: [0, 100],
             items: { min: 0 },
             label: 'PvP energy gain scalar',
+            squaredLabel: 'PvP energy gain from damage',
             description:
                 'Effectiveness of external Super energy sources in PvP, including Orbs of Power, ' +
                 'perks, and mods. Energy from damage dealt and taken is multiplied by this value ' +

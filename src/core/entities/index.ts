@@ -44,7 +44,6 @@ export interface SuperAbility {
 /** An empty selector matches all abilities. Every supplied selector must match. */
 export interface RuleMatch {
     Ability?: number;
-    Subclass?: number;
     Super?: number;
     /** `Hash` of another override in this stat that must be active. */
     Equipped?: number;
@@ -107,22 +106,16 @@ export interface MovementRules {
     ForwardSpeedCap: number;
     StrafeSpeedCap: number;
     CrouchSpeedCap: number;
-    MaxMobility: number;
 }
 
 export type MovementEffectType =
     | 'Mobility'
     | 'SprintBoost'
-    | 'ForwardMultiplier'
     | 'LongitudinalMultiplier'
     | 'SidewaysMultiplier'
-    | 'SprintMultiplier'
     | 'StrafeMultiplier'
     | 'CrouchMultiplier'
-    | 'StrafeAdditive'
-    | 'CrouchAdditive'
-    | 'GroundedMultiplier'
-    | 'JumpHeightMultiplier';
+    | 'CrouchAdditive';
 export interface MovementEffect {
     Type: MovementEffectType;
     Values: number[];
@@ -282,14 +275,6 @@ const ruleMatchSpec: EntitySpec = {
             help: 'Choose an ability in this stat. Leave blank to allow any ability.',
             description: 'Ability hash in this stat.',
             itemRef: 'ability',
-            min: 1,
-            required: false,
-        }),
-        hashField('Subclass', {
-            label: 'Subclass',
-            help: 'Choose a subclass. Leave blank to allow any subclass.',
-            description: 'Equipped subclass item hash.',
-            itemRef: 'subclass',
             min: 1,
             required: false,
         }),
@@ -496,26 +481,29 @@ export const movementClassSpec: EntitySpec = {
     ],
 };
 
+/** Hidden Mobility only has an effect in this range. */
+export const MOBILITY_DOMAIN = [0, 100] as const;
+
 export const movementRulesSpec: EntitySpec = {
     name: 'MovementRules',
     fields: [
         curve('WalkSpeed', {
             help: 'Forward walking speed in m/s for each hidden Mobility stat value (0–100). Strafe and crouch speeds are multiples of it.',
             label: 'Walk speed (m/s)',
-            domain: [0, 100],
+            domain: MOBILITY_DOMAIN,
             description: 'Forward walk speed in m/s by hidden Mobility stat (0–100).',
         }),
         curve('TapJumpHeight', {
             help: 'Initial ground jump apex height in meters from a quick tap at each hidden Mobility stat value (0–100). It does not depend on frame rate.',
             label: 'Tap jump height (m)',
-            domain: [0, 100],
+            domain: MOBILITY_DOMAIN,
             description:
                 'Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).',
         }),
         curve('HoldJumpHeightMin', {
             help: 'Lower bound of the full-hold ground jump apex height range in meters (30 FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
             label: 'Hold jump height min (m)',
-            domain: [0, 100],
+            domain: MOBILITY_DOMAIN,
             description:
                 'Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate.',
         }),
@@ -523,7 +511,7 @@ export const movementRulesSpec: EntitySpec = {
             minimumCurve: 'HoldJumpHeightMin',
             help: 'Upper bound of the full-hold ground jump apex height range in meters (uncapped/high FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
             label: 'Hold jump height max (m)',
-            domain: [0, 100],
+            domain: MOBILITY_DOMAIN,
             description:
                 'Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate.',
         }),
@@ -557,14 +545,6 @@ export const movementRulesSpec: EntitySpec = {
             exclusiveMin: 0,
             description: 'Maximum crouched movement speed in m/s.',
         }),
-        integerField('MaxMobility', {
-            help: "Highest hidden Mobility stat value that has an effect; higher totals count as this value. It can't exceed the Walk speed curve's range.",
-            label: 'Max Mobility',
-            min: 0,
-            max: 100,
-            description:
-                'Highest effective hidden Mobility stat; capped at the WalkSpeed curve domain.',
-        }),
     ],
 };
 
@@ -577,25 +557,18 @@ export const movementEffectSpec: EntitySpec = {
             [
                 {
                     value: 'Mobility',
-                    description:
-                        'Add hidden Mobility stat points before clamping to [0, MaxMobility].',
+                    description: 'Add hidden Mobility stat points before limiting it to 0–100.',
                 },
                 {
                     value: 'SprintBoost',
                     description:
-                        'Non-stacking sprint speed floor in m/s (for example 8.5 m/s from movement exotics): raises base sprint speed to max(BaseSprintSpeed, value) before forward/sprint multipliers.',
-                },
-                {
-                    value: 'ForwardMultiplier',
-                    description:
-                        'Multiply forward walking, standing or crouched, and sprint before the speed cap; never affects strafing.',
+                        'Non-stacking sprint speed floor in m/s (for example 8.5 m/s from movement exotics): raises base sprint speed to max(BaseSprintSpeed, value) before LongitudinalMultiplier.',
                 },
                 {
                     value: 'LongitudinalMultiplier',
                     description: 'Multiplies forward and backward speed, including forward sprint.',
                 },
                 { value: 'SidewaysMultiplier', description: 'Multiplies sideways speed.' },
-                { value: 'SprintMultiplier', description: 'Multiply sprint speed only.' },
                 {
                     value: 'StrafeMultiplier',
                     description: 'Multiply strafing speed before the speed cap.',
@@ -605,24 +578,9 @@ export const movementEffectSpec: EntitySpec = {
                     description: 'Multiply crouched movement speed before the speed cap.',
                 },
                 {
-                    value: 'StrafeAdditive',
-                    description:
-                        'Add flat m/s to strafe speed before multipliers and the speed cap.',
-                },
-                {
                     value: 'CrouchAdditive',
                     description:
                         'Add flat m/s to crouched movement speed before multipliers and the speed cap.',
-                },
-                {
-                    value: 'GroundedMultiplier',
-                    description:
-                        'Multiply all grounded movement, including sprint; does not affect jump height.',
-                },
-                {
-                    value: 'JumpHeightMultiplier',
-                    description:
-                        'Approximate multiplier on initial ground jump apex height (derived from jump velocity modifiers; does not affect class jumps).',
                 },
             ],
             {

@@ -75,7 +75,6 @@ export function fixture(): SourceSet {
                 ForwardSpeedCap: 9,
                 StrafeSpeedCap: 6,
                 CrouchSpeedCap: 4,
-                MaxMobility: 100,
             },
             Sources: [],
             Weapons: [],

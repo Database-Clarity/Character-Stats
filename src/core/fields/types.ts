@@ -59,17 +59,11 @@ export interface FieldSpec extends NumericConstraints {
     published?: boolean;
     warnIfZero?: boolean;
     label?: string;
+    /** What the square of this scalar stands for, if texts may insert it as `SquaredPercent`. */
+    squaredLabel?: string;
     multiline?: boolean;
     group?: string;
-    itemRef?:
-        | 'ability'
-        | 'subclass'
-        | 'super'
-        | 'override'
-        | 'sandboxPerk'
-        | 'item'
-        | 'itemCategory'
-        | 'any';
+    itemRef?: 'ability' | 'super' | 'override' | 'sandboxPerk' | 'item' | 'itemCategory' | 'any';
     /** Editor-only: seldom needed. Row tables show it once it has a value, or on request. */
     rare?: boolean;
     /**

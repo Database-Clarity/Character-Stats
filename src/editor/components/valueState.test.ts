@@ -23,7 +23,6 @@ import {
     filterSelectorOptions,
     resolveSelectorText,
     selectorOptions,
-    subclassOptions,
 } from './selectorOptions';
 
 const optional: FieldSpec = { key: 'pvp', kind: 'number', description: '', required: false };
@@ -126,8 +125,10 @@ describe('leafState', () => {
     });
     it('reads Any {label} for an empty optional selector', () => {
         const match = overrideRuleSpec.fields.find((field) => field.key === 'Match')!.entity!;
-        const subclass = match.fields.find((field) => field.key === 'Subclass')!;
-        expect(leafState(subclass, undefined, {}, match.fields).placeholder).toBe('Any subclass');
+        const equipped = match.fields.find((field) => field.key === 'Super')!;
+        expect(leafState(equipped, undefined, {}, match.fields).placeholder).toBe(
+            'Any equipped super',
+        );
         const without = match.fields.find((field) => field.key === 'NotEquipped')!;
         expect(leafState(without, undefined, {}, match.fields).placeholder).toBe('No exclusion');
     });
@@ -193,7 +194,6 @@ describe('rowLayout', () => {
             const layout = rowLayout(spec);
             expect(layout.selectors.map((cell) => cell.path)).toEqual([
                 'Match.Ability',
-                'Match.Subclass',
                 'Match.Super',
                 'Match.Equipped',
                 'Match.NotEquipped',
@@ -224,7 +224,6 @@ describe('rowLayout', () => {
         };
         const common = [
             'Match.Ability',
-            'Match.Subclass',
             'Match.Super',
             'CooldownOverride',
             'Scalar',
@@ -235,16 +234,16 @@ describe('rowLayout', () => {
         expect(paths({ Match: { Ability: 1 }, Scalar: { pve: 1 } })).toEqual(common);
         // A value always shows its field, and only its own.
         expect(paths({ Match: { NotEquipped: 5 }, FlatRegenBonus: { pve: 0.2 } })).toEqual([
-            ...common.slice(0, 3),
+            ...common.slice(0, 2),
             'Match.NotEquipped',
-            ...common.slice(3),
+            ...common.slice(2),
             'FlatRegenBonus',
         ]);
         expect(paths({ Match: {} }, (path) => path === 'ExtraCharges')).toEqual([
             ...common,
             'ExtraCharges',
         ]);
-        expect(paths({ Match: {} }, () => true)).toHaveLength(11);
+        expect(paths({ Match: {} }, () => true)).toHaveLength(10);
     });
     it('lays out movement effects as selectors with value lines and boosted values under them', () => {
         const layout = rowLayout(movementEffectSpec);
@@ -266,15 +265,13 @@ describe('selector sources', () => {
     const field = (key: string) => match.fields.find((item) => item.key === key)!;
     const abilities = [{ Hash: 1, Name: 'Towering Barricade' }, { Hash: 'bad' }];
     const supers = [{ Hash: 7, Name: 'Nova Bomb' }];
-    it('offers only this stat abilities, registered Supers, or the fixed subclasses', () => {
+    it('offers only this stat abilities, or registered Supers', () => {
         expect(selectorOptions(field('Ability'), abilities, supers)).toEqual([
             { hash: 1, name: 'Towering Barricade' },
         ]);
         expect(selectorOptions(field('Super'), abilities, supers)).toEqual([
             { hash: 7, name: 'Nova Bomb' },
         ]);
-        expect(selectorOptions(field('Subclass'), abilities, supers)).toBe(subclassOptions);
-        expect(subclassOptions).toHaveLength(18);
         const overrides = [{ Hash: 9, Name: 'Arbor Warden' }];
         for (const key of ['Equipped', 'NotEquipped']) {
             expect(selectorOptions(field(key), abilities, supers, overrides)).toEqual([
@@ -290,19 +287,22 @@ describe('selector sources', () => {
         expect(resolveSelectorText(options, '999')).toEqual({ kind: 'draft' });
         expect(resolveSelectorText(options, '  ')).toEqual({ kind: 'any' });
     });
-    it('filters by name, note or hash', () => {
-        expect(filterSelectorOptions(subclassOptions, 'warlock solar')).toEqual([]);
-        expect(filterSelectorOptions(subclassOptions, 'warlock').length).toBe(6);
-        expect(filterSelectorOptions(subclassOptions, '2328211300')[0]?.name).toBe('Arc');
+    it('filters by name or hash', () => {
+        const options = [
+            { hash: 11, name: 'Nova Bomb' },
+            { hash: 22, name: 'Nova Warp' },
+        ];
+        expect(filterSelectorOptions(options, 'solar')).toEqual([]);
+        expect(filterSelectorOptions(options, 'nova').length).toBe(2);
+        expect(filterSelectorOptions(options, '22')[0]?.name).toBe('Nova Warp');
     });
     it('derives context selectors from the override rule spec, not from the data', () => {
         const collections = statRegistry.find((spec) => spec.name === 'Class')!.collections;
         expect(contextSelectorFields(collections).map((item) => item.itemRef)).toEqual([
-            'subclass',
             'super',
             'override',
         ]);
-        expect(contextSelectorFields({ Overrides: overrideSpec }).length).toBe(3);
+        expect(contextSelectorFields({ Overrides: overrideSpec }).length).toBe(2);
         expect(contextSelectorFields({})).toEqual([]);
     });
 });

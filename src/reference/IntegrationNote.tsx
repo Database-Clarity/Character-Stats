@@ -14,7 +14,7 @@ const recipe = `import type { CharacterStatInfo } from './character-stats';
 declare const data: CharacterStatInfo; // the fetched versions/2 file
 declare const equipped: Set<number>; // class, subclass, abilities, aspects, Exotic perks
 declare const pvp: boolean, points: number;
-declare const grenadeHash: number, subclassHash: number, superHash: number;
+declare const grenadeHash: number, superHash: number;
 
 const grenade = data['${stats.Grenade.source.Hash}']; // keys are Manifest stat hashes
 const pick = (v?: { pve?: number; pvp?: number }) => (pvp ? (v?.pvp ?? v?.pve) : v?.pve);
@@ -29,7 +29,6 @@ const rules = active
     .flatMap((o) => o.Rules)
     .filter(({ Match }) =>
         (Match.Ability === undefined || Match.Ability === ability.Hash) &&
-        (Match.Subclass === undefined || Match.Subclass === subclassHash) &&
         (Match.Super === undefined || Match.Super === superHash) &&
         (Match.Equipped === undefined || isActive(Match.Equipped)) &&
         (Match.NotEquipped === undefined || !isActive(Match.NotEquipped)));
@@ -82,8 +81,8 @@ export function IntegrationNote() {
                         <code>EnergyGainScalar</code> (<code>PVPEnergyGainScalar</code> in PvP).
                         Orbs and perks use it once, times any <code>EnergyGainMultiplier</code>.
                         Movement lives under <code>data.Movement</code>: sum the class base and
-                        active <code>Mobility</code> effects, clamp to <code>MaxMobility</code>,
-                        then read <code>WalkSpeed</code> and the jump curves at that index.
+                        active <code>Mobility</code> effects, limit the total to 0–100, then read{' '}
+                        <code>WalkSpeed</code> and the jump curves at that index.
                     </p>
                     <p>
                         A <code>WhileHeld</code> source counts only for the readied weapon. Exotic

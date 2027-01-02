@@ -3,14 +3,14 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import type { Class, Grenade, Melee } from '../character-stats';
 import { validateProject } from '../src/cli/io';
-import { loadoutCooldown, statRegistry, subclassHashes } from '../src/core';
+import { loadoutCooldown, statRegistry } from '../src/core';
 
 type Cooldown = (
     stat: Class | Grenade | Melee,
     abilityHash: number,
     equipped: ReadonlySet<number>,
     statValue: number,
-    options?: { pvp?: boolean; subclassHash?: number; superHash?: number },
+    options?: { pvp?: boolean; superHash?: number },
 ) => number;
 
 /** The function partners copy from the README. */
@@ -42,7 +42,6 @@ describe('README cooldown example', () => {
             ...hashes.flatMap((hash, i) => hashes.slice(i + 1).map((other) => [hash, other])),
             hashes,
         ];
-        const subclassHash = subclassHashes.Titan.Prismatic;
         let compared = 0;
         for (const ability of source.Abilities ?? [])
             for (const equipped of loadouts)
@@ -51,14 +50,13 @@ describe('README cooldown example', () => {
                         const expected = loadoutCooldown(source, ability, statValue, {
                             activeOverrides: equipped,
                             activity: pvp ? 'PVP' : 'PVE',
-                            subclassHash,
                         }).cooldown;
                         const actual = cooldown(
                             exported,
                             ability.Hash,
                             new Set(equipped),
                             statValue,
-                            { pvp, subclassHash },
+                            { pvp },
                         );
                         compared += 1;
                         // Rounding exactly halfway can differ by one thousandth.

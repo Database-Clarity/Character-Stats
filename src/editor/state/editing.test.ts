@@ -233,7 +233,7 @@ describe('nested semantic changes and reverts', () => {
         const original = movementData.Sources[0]!.Effects;
         const next = updateNestedField(baseline(), 'Sources.0.Effects', [
             ...original,
-            { Type: 'SprintMultiplier', Values: [1.0625] },
+            { Type: 'LongitudinalMultiplier', Values: [1.0625] },
         ]);
         expect(changesFor(next)[0]).toMatchObject({ field: 'Effects' });
         expect(changesFor(updateNestedField(next, 'Sources.0.Effects', original))).toEqual([]);

@@ -29,11 +29,14 @@ export class GitHubDataSource implements BaseDataSource {
         return { files, head };
     }
 }
+/** The data this copy of the editor was built from: in development and on preview sites. */
+export const hasLocalData = import.meta.env.DEV || import.meta.env.MODE === 'preview';
+
 export class LocalDevDataSource implements BaseDataSource {
     readonly label = 'Local (read-only dev)';
     readonly readOnly = true;
     async load(): Promise<LoadedData> {
-        if (!import.meta.env.DEV) throw new Error('Local data is available only in development.');
+        if (!hasLocalData) throw new Error('Local data is available only in development.');
         const modules = {
             ...import.meta.glob<string>('../../../sources/**/*.json', {
                 query: '?raw',

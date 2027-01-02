@@ -99,7 +99,7 @@ ready it shows a green dot and **Manifest**; click it to refresh (hover for the 
 version). On error it reads **Manifest: retry**; hover for the full error. The initial load
 blocks editing with a modal showing
 the current step and indexing progress; it closes when the manifest is ready.
-If loading fails (including **No API key** configuration), the **Manifest unavailable** modal
+If loading fails, the **Manifest unavailable** modal
 explains the error and offers **Continue without manifest**. Later refreshes do not block editing.
 Names, icons, item types, stat icons, and class icons
 come from Bungie's manifest. Source names remain editable: if one differs from its
@@ -278,7 +278,7 @@ properties still use the spec defaults and validation.
 ### Override rules and activity values
 
 Each override contains ordered **Rules**, shown as a list of rule cards. A card has two bands:
-what the rule matches, a raised line led by **When** with its selectors (**Ability**, **Subclass**,
+what the rule matches, a raised line led by **When** with its selectors (**Ability** and
 **Equipped Super**), and what it sets, a **PvE** and a **PvP** line with one cell per effect
 (**Cooldown override**, **Cooldown scalar**, and the chunk-energy or active-regeneration override)
 under that rule's own column names. The table header with the **ⓘ** help, **+ Rule**,
@@ -308,10 +308,10 @@ effect adds to the rate the stat already gives. The Crucible recharge penalty is
 **PvP cooldown scalar** under **Fields**, so don't repeat it in an override.
 
 The selectors offer only valid choices: the abilities registered in this stat, the Supers
-registered in the Super stat, the stat's other overrides, and the playable subclasses (the full
+registered in the Super stat, and the stat's other overrides (the full
 list opens at once). Type to
 filter, or paste a hash; a hash that is not registered stays unsaved and the status line says so
-(Esc restores the previous choice). An empty selector reads *Any ability* (or subclass, Super) and
+(Esc restores the previous choice). An empty selector reads *Any ability* (or equipped Super) and
 matches everything. An empty **Together with** reads *Anything* and an empty **Without** reads
 *No exclusion*. Backspace and Delete only edit the search text: nothing is stored until you
 press Enter, choose an option or leave the box, and Esc restores the stored choice. To clear a
@@ -375,8 +375,8 @@ Scaled results are always labeled **Cooldown at &lt;value&gt; &lt;Stat name&gt;*
 default 100.
 Stats without cooldown scaling, including Super, show **Base cooldown** and
 their fixed cooldown without a cooldown-stat slider.
-**Subclass** and **Equipped Super** set the loadout used for rules with those selectors; they are
-always shown for stats whose overrides can match them. **Also equipped** adds a second override to
+**Equipped Super** sets the loadout used for rules with that selector; it is
+always shown for stats whose overrides can match it. **Also equipped** adds a second override to
 every comparison, so rules that use **Together with** or **Without** can be checked. *Nothing else*
 previews each override on its own. With a second override chosen, **Base** already includes it. Large tables scroll below their sticky
 header. Below 1024px the context opens as a sheet from the result in the item header.
@@ -440,21 +440,22 @@ Closing the sheet returns focus to the result line.
 
 **Text** edits English locale strings only. The stat slider (*Grenade value*), numeric
 input, and **Preview ability** selector stay at the top of the page while the entries scroll. Section titles and the outline use readable
-names (*Base stat tooltip*) with the locale ID beside them in dimmed monospace text. Each collapsible locale row has its textarea and
+names (*Base stat tooltip*) with the locale ID beside them in dimmed monospace text. Each collapsible locale row has its text box and
 live preview side by side at desktop widths. The preview uses the selected ability's
 base data only and does not apply overrides. Placeholder validation and rendering
 use core; unknown/unavailable placeholders remain visible and highlighted in the preview. The
 **Live preview** heading names what it is computed from (*· Towering Barricade · Class 100*; the
-stat value only where it changes the text). The line under each textarea shows how many
+stat value only where it changes the text). The line under each text box shows how many
 placeholders the text uses, the placeholder problems (select them to read them in full), or how
 many placeholders the preview ability has no data for; then **Preview with …** switches the page to
-an ability that fills them. Typing **{{** lists this stat's placeholders; ↑/↓ choose, Enter or Tab
-insert the complete **{{Name}}**, Esc closes the list. **{{ }} Insert** above the textarea opens the
-same list as a sheet. Text
+an ability that fills them. Placeholders appear in the text as blocks with a readable name and
+their current value. Type **{** or press **+ Insert value** to search the list by name, then press
+Enter or click to insert. Click a block to replace or remove it. **Code** switches to the raw
+**{{Name}}** text. Text
 values associated with a specific entry can also be edited from that entry's own
 tab. Where an associated entry's name can be resolved, the Text tab shows the name
 while keeping its identifier or fallback visible. Unassociated entries retain
-their current presentation. Textareas expand automatically to fit their content.
+their current presentation. Text boxes expand automatically to fit their content.
 
 ## Review and save
 
@@ -530,7 +531,7 @@ repository or branch returns 404. If a network failure occurs before the branch 
 the editor reports that nothing was saved.
 
 **Save** writes source edits (`sources/`, `locale/en.json`) to the branch or opens
-a PR. On `master`, this redeploys the site and sends English text to Crowdin,
+a PR. On `master`, this redeploys the site and sends English text and notes for translators to Crowdin,
 but **does not change the data apps download**. Hover Save for this distinction.
 
 ## Local recovery
@@ -611,9 +612,8 @@ published data.
 
 ## Development and limitations
 
-Run `npm run dev -- --port 5199 --strictPort`. Vite reads `.env.local` at the
-repository root; set `VITE_BUNGIE_API_KEY` there for live manifest access (never
-commit it). Manifest data is cached locally by its module; source edits and drafts
+Run `npm run dev -- --port 5199 --strictPort`. Manifest names and icons
+need no API key. Manifest data is cached locally by its module; source edits and drafts
 are held in memory and also recorded by local recovery as described above; this
 does not commit source files. There is no undo/redo stack or
 non-English editing. Subclass applicability is not inferred. If a concurrent
@@ -621,13 +621,3 @@ branch update changes tracked source files, use the offered **Reload and keep
 pending edits** path to merge it per path and resolve any conflicts in the Save
 dialog, or cancel and resolve the change separately. Save/Publish remain disabled for local dev data; browser verification
 does not make GitHub writes or dispatch workflows.
-
-Viewport captures from the redesign walkthrough are in [editor-screenshots](editor-screenshots/).
-
-Movement captures: [Rules, 1440px](editor-screenshots/16-wide-movement-rules.png),
-[Sources, 1440px](editor-screenshots/17-wide-movement-sources.png),
-[Sources, 1024px](editor-screenshots/18-narrow-movement-sources.png), and
-[Context overlay, 1024px](editor-screenshots/19-narrow-movement-context.png).
-
-Captures use 1440x900 and 1024x768 CSS viewports. The integrated browser may
-scale raster output to its display surface; the original captures are retained.

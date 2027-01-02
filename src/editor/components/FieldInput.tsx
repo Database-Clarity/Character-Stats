@@ -1,11 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import {
-    isRecord,
-    isSubclassHash,
-    validateField,
-    type FieldSpec,
-    type ValidationIssue,
-} from '../../core';
+import { isRecord, validateField, type FieldSpec, type ValidationIssue } from '../../core';
 import { CurveEditor } from './CurveEditor';
 import { useManifest, type ManifestEntry, type ManifestTable } from '../manifest';
 import { manifestTableFor } from '../manifest/types';
@@ -567,9 +561,7 @@ export function FieldInput({
                 ? 'category'
                 : table === 'class'
                   ? 'class'
-                  : spec.itemRef === 'subclass'
-                    ? 'subclass'
-                    : 'item';
+                  : 'item';
     const nested = spec.entity;
     const state = leafState(spec, value, siblings, siblingSpecs);
     const meta = firstMeta(issues, draft, extra, changed, saved, state.note);
@@ -837,12 +829,6 @@ export function FieldInput({
                 <ManifestPicker
                     title={`Choose ${label}`}
                     table={table}
-                    filter={
-                        spec.itemRef === 'subclass'
-                            ? (entry) => !!entry.isSubclass && isSubclassHash(entry.hash)
-                            : undefined
-                    }
-                    onlyMatching={spec.itemRef === 'subclass'}
                     onClose={() => setPicker(false)}
                     onPick={(entry) => {
                         if (onPickEntry) onPickEntry(entry);

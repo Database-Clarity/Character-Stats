@@ -35,7 +35,6 @@ import {
     weapons,
     type Loadout,
 } from './loadout';
-import { mobilityMods } from './mobility';
 import { StatTooltipCard } from './StatTooltipCard';
 import { explanationKeys } from './terms';
 import { buildTooltip, CREDIT, showsEnhanced, type Line, type TooltipModel } from './tooltip';
@@ -50,8 +49,6 @@ const cdn = 'https://www.bungie.net/common/destiny2_content/icons/';
 const armorStats = ['Health', 'Melee', 'Grenade', 'Super', 'Class', 'Weapons'] as const;
 
 type Row = Extract<Line, { kind: 'row' }>;
-type Mod = Extract<Line, { kind: 'mod' }>;
-type Head = Extract<Line, { kind: 'head' }>;
 const rows = (model: TooltipModel) =>
     model.lines.filter((line): line is Row => line.kind === 'row');
 const findRow = (model: TooltipModel, label: string) => {
@@ -61,22 +58,24 @@ const findRow = (model: TooltipModel, label: string) => {
 };
 const cellTexts = (line: Pick<Row, 'cells'>) => line.cells.map((cell) => cell?.text);
 const pve = (model: TooltipModel, label: string) => findRow(model, label).cells[0]!.text;
-const mods = (model: TooltipModel) =>
-    model.lines.filter((line): line is Mod => line.kind === 'mod');
-const heads = (model: TooltipModel) =>
-    model.lines.filter((line): line is Head => line.kind === 'head');
-const enhancedHead = (model: TooltipModel) =>
-    heads(model).find(({ label }) => label === 'Enhanced');
 const labels = (model: TooltipModel) => rows(model).map(({ label }) => label);
 /** A breakdown as text: who, which field, and the PvE and PvP amounts. */
 const receipt = (steps: readonly Step[] = []) =>
     steps.map(({ source, field, cells }) => [source, field, ...cellTexts({ cells })]);
-/** The active movement sources, with each effect as the page reads: its name, then its amount. */
-const movers = (loadout: Loadout) =>
-    mobilityMods(loadout).map(({ explain: _, effects, ...mod }) => ({
-        ...mod,
-        effects: effects.map(({ name, value }) => name + ' ' + value),
-    }));
+/** Every item that changes movement, with its effects as the page writes them. */
+const movers = (loadout: Loadout) => {
+    const found: Record<string, string[]> = {};
+    for (const { steps = [] } of rows(buildTooltip(loadout, 'Mobility')))
+        for (const { source, field, override, cells } of steps) {
+            if (!override) continue;
+            const effect = field + ' ' + cells.find(Boolean)!.text;
+            const effects = (found[source] ??= []);
+            if (!effects.includes(effect)) effects.push(effect);
+        }
+    return found;
+};
+const changers = (model: TooltipModel, label: string) =>
+    findRow(model, label).changedBy?.map(({ name }) => name) ?? [];
 const withPoints = (loadout: Loadout, points: Partial<Loadout['points']>): Loadout => ({
     ...loadout,
     points: { ...loadout.points, ...points },
@@ -120,7 +119,7 @@ function amount({ text, exact }: Cell) {
     const value = raw.includes(':')
         ? Number(raw.split(':')[0]) * 60 + Number(raw.split(':')[1])
         : Number(raw.replace(/[^0-9.-]/g, ''));
-    return text.endsWith('²') ? value ** 2 : value;
+    return value;
 }
 
 /** Works a breakdown out the way a reader would: from the first line down. */
@@ -179,7 +178,7 @@ describe('stat tooltip model', () => {
                     /NaN|Infinity|undefined|\{\{/,
                 );
                 for (const line of rows(model)) {
-                    expect(line.cells, line.label).toHaveLength(2);
+                    expect([1, 2], line.label).toContain(line.cells.length);
                     expect(line.cells.some(Boolean), line.label).toBe(true);
                 }
             }
@@ -198,10 +197,10 @@ describe('stat tooltip model', () => {
         for (const loadout of overrideSweep()) {
             for (const stat of statIds) {
                 for (const line of buildTooltip(loadout, stat).lines) {
-                    if (line.kind !== 'row' && line.kind !== 'mod') continue;
+                    if (line.kind !== 'row') continue;
                     expect(line.explain?.text, line.label).toBeTruthy();
                     used.add(line.explain!.text);
-                    if (line.kind !== 'row' || line.changedBy || stat === 'Mobility') continue;
+                    if (line.changedBy || stat === 'Mobility') continue;
                     for (const step of line.steps ?? []) {
                         expect(step.explain?.text, step.field).toBeTruthy();
                         expect(step.explain?.data?.length, step.field).toBeGreaterThan(0);
@@ -218,7 +217,7 @@ describe('stat tooltip model', () => {
         const model = buildTooltip(armed(hunter, 'Thunderlord'), 'Mobility');
         const ids = new Set(
             model.lines.flatMap((line) =>
-                line.kind === 'row' || line.kind === 'mod' ? [line.explain?.localeId] : [],
+                line.kind === 'row' ? (line.explain?.localeIds ?? []) : [],
             ),
         );
         for (const [key, text] of Object.entries(locale.Movement)) {
@@ -235,7 +234,7 @@ describe('stat tooltip model', () => {
             const text = html.indexOf('tip-text');
             expect(credit, stat).toBeGreaterThan(0);
             expect(text, stat).toBeGreaterThan(credit);
-            expect(html.indexOf('tip-body'), stat).toBeGreaterThan(text);
+            expect(html.indexOf('tip-section'), stat).toBeGreaterThan(text);
         }
     });
 });
@@ -267,10 +266,10 @@ describe('breakdowns', () => {
                 if (stat === 'Super') {
                     const { source } = stats.Super;
                     const own = ability as SuperAbility;
-                    check('Super Energy from Damage Dealt', (activity) =>
+                    check('Energy from Damage', (activity) =>
                         loadoutActiveRegen(source, own, points, options(activity)),
                     );
-                    check('Super Energy from Orbs, Perks and Mods', (activity) =>
+                    check('Energy from Orbs and Perks', (activity) =>
                         loadoutSuperEnergyGain(source, own, points, options(activity)),
                     );
                     if (points > 100 && own.BaseDuration)
@@ -302,15 +301,24 @@ describe('breakdowns', () => {
         for (const loadout of loadouts) {
             const model = buildTooltip(loadout, 'Mobility');
             const held = weapons.find(({ hash }) => hash === loadout.held);
+            const split = model.pvpValue !== undefined;
             for (const activity of activities) {
-                const column = activity === 'PVE' ? 0 : 1;
+                // PvE and PvP have a table each when the class's Mobility differs in them.
+                const title = split
+                    ? 'Speed in ' + (activity === 'PVE' ? 'PvE' : 'PvP') + ' (m/s)'
+                    : 'Speed (m/s)';
+                const start = model.lines.findIndex(
+                    (line) => line.kind === 'head' && line.label === title,
+                );
+                expect(start, title).toBeGreaterThan(0);
+                const table = { ...model, lines: model.lines.slice(start) };
                 const input = {
                     classHash: classHash(loadout.guardian),
                     activity,
                     sources: movementSources(loadout),
                 };
-                const check = (label: string, lane: object) => {
-                    const line = findRow(model, label);
+                const check = (label: string, column: number, lane: object) => {
+                    const line = findRow(table, label);
                     const result = movementSpeed(
                         { ...input, direction: 'Forward', posture: 'Standing', ...lane },
                         movement,
@@ -328,11 +336,13 @@ describe('breakdowns', () => {
                     ).toBeLessThan(0.02);
                 };
                 for (const direction of ['Forward', 'Backward', 'Sideways'] as const) {
-                    check(direction, { direction });
-                    check('Crouched ' + direction, { direction, posture: 'Crouched' });
+                    check(direction, 0, { direction });
+                    check(direction, 1, { direction, posture: 'Crouched' });
                 }
-                check('Sprint', { sprint: true });
+                check('Sprint', 0, { sprint: true });
+                expect(findRow(table, 'Sprint').cells[1]).toBeNull();
                 const mobility = findRow(model, 'Effective Mobility');
+                const column = activity === 'PVE' ? 0 : 1;
                 expect(Math.min(100, workOut(mobility.steps!, column))).toBe(
                     movementJumpHeight(input, movement).mobility,
                 );
@@ -349,7 +359,7 @@ describe('breakdowns', () => {
         const steps = findRow(model, 'Passive Cooldown').steps!;
         expect(steps.map(({ source, field, override }) => [source, field, override])).toEqual([
             ['Fusion Grenade', 'Base Cooldown', undefined],
-            ['Warlock class', 'Cooldown Scalar', true],
+            ['Warlock', 'Cooldown Scalar', true],
             ['150 Grenade', 'Cooldown Scalar', undefined],
             [name, 'Flat Regeneration Bonus +0.2', true],
             ['Crucible', 'PvP Cooldown Scalar', undefined],
@@ -401,7 +411,7 @@ describe('breakdowns', () => {
 
     it('leave a replacement out of the activity where it sets the same value', () => {
         // Celestial Nighthawk changes Golden Gun's energy from damage in PvE alone.
-        const line = findRow(buildTooltip(hunter, 'Super'), 'Super Energy from Damage Dealt');
+        const line = findRow(buildTooltip(hunter, 'Super'), 'Energy from Damage');
         const [own, nighthawk] = line.steps!;
         expect(own!.cells.map((cell) => cell?.replaced ?? false)).toEqual([true, false]);
         expect(nighthawk).toMatchObject({ source: 'Celestial Nighthawk', override: true });
@@ -432,49 +442,53 @@ describe('breakdowns', () => {
 });
 
 describe('compare', () => {
-    it('is off by default, and adds the values ten points either side when they differ', () => {
+    const at = (loadout: Loadout, stat: (typeof armorStats)[number], label: string) =>
+        findRow(buildTooltip(loadout, stat, { compare: true }), label).compare!;
+
+    it('is off by default, and puts ten points below and above beside the value', () => {
         for (const stat of statIds)
             for (const line of rows(buildTooltip(warlock, stat)))
                 expect(line.compare, line.label).toBeUndefined();
-        const line = findRow(buildTooltip(warlock, 'Melee', { compare: true }), 'Passive Cooldown');
-        expect(line.compare!.map(({ label }) => label)).toEqual(['At 45 Melee', 'At 65 Melee']);
-        const near = buildTooltip(withPoints(warlock, { Melee: 65 }), 'Melee');
-        expect(cellTexts(line.compare![1]!)).toEqual(cellTexts(findRow(near, 'Passive Cooldown')));
-        // A Super's cooldown does not depend on the stat, so there is nothing to compare.
-        expect(
-            findRow(buildTooltip(warlock, 'Super', { compare: true }), 'Passive Cooldown').compare,
-        ).toBeUndefined();
+        const compared = at(warlock, 'Melee', 'Passive Cooldown');
+        expect(compared.map(({ value }) => value)).toEqual([45, 55, 65]);
+        for (const { value, cells } of compared) {
+            const there = buildTooltip(withPoints(warlock, { Melee: value }), 'Melee');
+            expect(cellTexts({ cells })).toEqual(cellTexts(findRow(there, 'Passive Cooldown')));
+        }
     });
 
     it('stops at 0 and 200', () => {
-        for (const [points, label] of [
-            [0, 'At 10 Melee'],
-            [200, 'At 190 Melee'],
-        ] as const) {
-            const loadout = withPoints(warlock, { Melee: points });
-            const near = rows(buildTooltip(loadout, 'Melee', { compare: true })).flatMap(
-                ({ compare = [] }) => compare.map((entry) => entry.label),
+        const values = (Melee: number) =>
+            at(withPoints(warlock, { Melee }), 'Melee', 'Passive Cooldown').map(
+                ({ value }) => value,
             );
-            expect(new Set(near)).toEqual(new Set([label]));
-        }
+        expect(values(0)).toEqual([0, 10]);
+        expect(values(200)).toEqual([190, 200]);
     });
 });
 
-describe('enhanced section', () => {
-    it('shows above 100, or when Compare reaches 101', () => {
+describe('enhanced values', () => {
+    it('show above 100, or when Compare reaches 101', () => {
         expect(showsEnhanced(100)).toBe(false);
         expect(showsEnhanced(101)).toBe(true);
         expect(showsEnhanced(90, true)).toBe(false);
         expect(showsEnhanced(91, true)).toBe(true);
         for (const stat of armorStats) {
-            const at = (value: number, compare = false) =>
-                enhancedHead(
-                    buildTooltip(withPoints(warlock, { [stat]: value }), stat, { compare }),
-                );
-            expect(at(100), stat).toBeUndefined();
-            expect(at(101)?.tone, stat).toBe('gold');
-            expect(at(100, true)?.tone, stat).toBe('off');
+            const gold = (value: number) =>
+                JSON.stringify(
+                    buildTooltip(withPoints(warlock, { [stat]: value }), stat).lines,
+                ).includes('"gold"');
+            expect(gold(100), stat).toBe(false);
+            expect(gold(101), stat).toBe(true);
         }
+    });
+
+    it('sit under what they are about, never under a heading that only says "Enhanced"', () => {
+        for (const loadout of sweep())
+            for (const stat of statIds)
+                for (const line of buildTooltip(loadout, stat).lines)
+                    if (line.kind === 'head')
+                        expect(line.label).not.toMatch(/^(Base|Enhanced|Stat)$/);
     });
 
     it('marks enhanced values gold only above 100', () => {
@@ -537,158 +551,100 @@ describe('Mobility tooltip', () => {
             ['100', true],
         ]);
         expect(receipt(line.steps)).toEqual([
-            ['Hunter class', 'Base Mobility', '70', '40'],
+            ['Hunter', 'Base Mobility', '70', '40'],
             ['Enhanced Athletics', 'Mobility', '+50', '+50'],
             ['Rose', 'Mobility', '+20', '+20'],
         ]);
     });
 
-    it('never shows MIDA Macro-Tool as a modifier without MIDA Multi-Tool', () => {
+    it('never counts MIDA Macro-Tool without MIDA Multi-Tool', () => {
         const bare = { ...warlock, movement: [] };
         const alone = armed(bare, 'MIDA Macro-Tool');
-        expect(movers(alone)).toEqual([]);
+        expect(movers(alone)).toEqual({});
         const model = buildTooltip(alone, 'Mobility');
-        expect(mods(model)).toEqual([]);
         expect(model.value).toBe(0);
-        expect(findRow(model, 'Forward').changedBy).toBeUndefined();
+        expect(changers(model, 'Forward')).toEqual([]);
         // With the wrong partner in the other slot it is still nothing.
-        expect(movers(armed(bare, 'MIDA Macro-Tool', 'Rose'))).toEqual([]);
+        expect(movers(armed(bare, 'MIDA Macro-Tool', 'Rose'))).toEqual({});
     });
 
-    it('shows a paired MIDA Macro-Tool as one combo with both items and both icons', () => {
+    it('names both items of a pair, each with its icon', () => {
         const paired = armed({ ...warlock, movement: [] }, 'MIDA Macro-Tool', 'MIDA Multi-Tool');
-        expect(movers(paired)).toEqual([
-            {
-                kind: 'mod',
-                label: 'MIDA Macro-Tool + MIDA Multi-Tool',
-                items: [
-                    { name: 'MIDA Macro-Tool', icon: weapon('MIDA Macro-Tool').icon },
-                    { name: 'MIDA Multi-Tool', icon: weapon('MIDA Multi-Tool').icon },
-                ],
-                note: 'MIDA Synergy',
-                effects: ['Mobility +20', 'Longitudinal Multiplier ×1.1102'],
-            },
+        expect(movers(paired)).toEqual({
+            'MIDA Macro-Tool + MIDA Multi-Tool': [
+                'Mobility +20',
+                'Longitudinal Multiplier ×1.1102',
+            ],
+        });
+        const model = buildTooltip(paired, 'Mobility');
+        expect(model.value).toBe(20);
+        expect(findRow(model, 'Forward').changedBy).toEqual([
+            { name: 'MIDA Macro-Tool', icon: weapon('MIDA Macro-Tool').icon },
+            { name: 'MIDA Multi-Tool', icon: weapon('MIDA Multi-Tool').icon },
         ]);
-        for (const { icon } of movers(paired)[0]!.items) {
-            expect(icon?.src.startsWith(cdn)).toBe(true);
-        }
-        expect(buildTooltip(paired, 'Mobility').value).toBe(20);
         // MIDA Mini-Tool works alone and is stronger as a pair.
         const mini = armed({ ...warlock, movement: [] }, 'MIDA Mini-Tool');
-        expect(movers(mini).map(({ label, effects }) => [label, effects])).toEqual([
-            ['MIDA Mini-Tool', ['Mobility +20', 'Longitudinal Multiplier ×1.0625']],
-        ]);
-        expect(
-            movers(holdWeapon(mini, weapon('MIDA Multi-Tool').hash)).map(({ label }) => label),
-        ).toEqual(['MIDA Multi-Tool']);
-    });
-
-    it('shows Exotic armor with the held weapon it needs: both names, both icons', () => {
-        expect(movers(voidTitan)).toEqual([
-            {
-                kind: 'mod',
-                label: 'Peacekeepers + MIDA Mini-Tool',
-                items: [
-                    { name: 'Peacekeepers', icon: iconFor(sourceHash('Peacekeepers')) },
-                    { name: 'MIDA Mini-Tool', icon: weapon('MIDA Mini-Tool').icon },
-                ],
-                effects: ['Mobility +30', 'Sprint Boost 8.50 m/s'],
-            },
-            {
-                kind: 'mod',
-                label: 'MIDA Mini-Tool + MIDA Multi-Tool',
-                items: [
-                    { name: 'MIDA Mini-Tool', icon: weapon('MIDA Mini-Tool').icon },
-                    { name: 'MIDA Multi-Tool', icon: weapon('MIDA Multi-Tool').icon },
-                ],
-                note: 'MIDA Synergy',
-                effects: ['Mobility +20', 'Longitudinal Multiplier ×1.1102'],
-            },
-        ]);
-        for (const { items } of movers(voidTitan)) {
-            expect(items).toHaveLength(2);
-            for (const { icon } of items) expect(icon?.src.startsWith(cdn)).toBe(true);
-        }
-        expect(movers(armed(voidTitan, 'Multimach CCX'))[0]).toMatchObject({
-            label: 'Peacekeepers + Multimach CCX',
+        expect(movers(mini)).toEqual({
+            'MIDA Mini-Tool': ['Mobility +20', 'Longitudinal Multiplier ×1.0625'],
         });
-        expect(movers(solarHunter)).toMatchObject([
-            {
-                label: 'Radiant Dance Machines + Ace of Spades',
-                items: [{ name: 'Radiant Dance Machines' }, { name: 'Ace of Spades' }],
-                effects: [
-                    'Mobility +30',
-                    'Longitudinal Multiplier ×1.045',
-                    'Sideways Multiplier ×1.1',
-                ],
-            },
-        ]);
-        const lucky = armed(wearing(solarHunter, 'Lucky Pants'), 'Rose');
-        expect(movers(lucky).map(({ label, effects }) => [label, effects])).toEqual([
-            // Hunters already sprint at 8.6 m/s, so an 8.5 m/s floor gains them nothing.
-            ['Lucky Pants + Rose', ['Sprint Boost 8.50 m/s']],
-            ['Rose', ['Mobility +20', 'Longitudinal Multiplier ×1.0625']],
-        ]);
-        // The wrong weapon in hand: the armor is not a modifier at all.
-        const wrong = armed(voidTitan, 'MIDA Multi-Tool', 'MIDA Mini-Tool');
-        expect(movers(wrong).map(({ label }) => label)).toEqual(['MIDA Multi-Tool']);
     });
 
-    it('gives every movement effect its unit, and shows a set perk with its own icon', () => {
-        expect(movers(armed(prismaticTitan))).toEqual([
-            {
-                kind: 'mod',
-                label: 'Sublime Transit',
-                items: [{ name: 'Sublime Transit', icon: iconFor(3091068917) }],
-                note: 'Per Audacia 4-Piece',
-                effects: ['Mobility +15', 'Sprint Boost 8.50 m/s'],
-            },
-        ]);
-        expect(iconFor(3091068917)).toBeDefined();
+    it('counts Exotic armor only with the held weapon it needs', () => {
+        expect(movers(voidTitan)).toEqual({
+            'Peacekeepers + MIDA Mini-Tool': ['Mobility +30', 'Sprint Boost 8.50'],
+            'MIDA Mini-Tool + MIDA Multi-Tool': ['Mobility +20', 'Longitudinal Multiplier ×1.1102'],
+        });
+        expect(movers(solarHunter)).toMatchObject({
+            'Radiant Dance Machines + Ace of Spades': [
+                'Mobility +30',
+                'Longitudinal Multiplier ×1.045',
+                'Sideways Multiplier ×1.1',
+            ],
+        });
+        // Hunters already sprint at 8.6 m/s, so an 8.5 m/s floor gains them nothing.
+        const lucky = armed(wearing(solarHunter, 'Lucky Pants'), 'Rose');
+        expect(Object.keys(movers(lucky))).toEqual(['Rose']);
+        // The wrong weapon in hand.
+        const wrong = armed(voidTitan, 'MIDA Multi-Tool', 'MIDA Mini-Tool');
+        expect(Object.keys(movers(wrong))).toEqual(['MIDA Multi-Tool']);
+    });
+
+    it('gives every movement effect its unit', () => {
+        expect(movers(armed(prismaticTitan))).toEqual({
+            'Sublime Transit': ['Mobility +15', 'Sprint Boost 8.50'],
+        });
+        expect(iconFor(3091068917)?.src.startsWith(cdn)).toBe(true);
         const transit = sourceHash('Sublime Transit (Per Audacia 4-Piece)');
         expect(
             movers({
                 ...armed(prismaticTitan),
                 movement: [{ hash: transit, equippedPieces: 3 }],
             }),
-        ).toEqual([]);
-        expect(movers(armed(warlock))).toMatchObject([
-            {
-                label: 'Transversive Steps',
-                effects: ['Sprint Boost 8.50 m/s', 'Crouch Additive +5 m/s'],
-            },
-        ]);
+        ).toEqual({});
+        expect(movers(armed(warlock))).toEqual({
+            'Transversive Steps': ['Crouch Additive +5', 'Sprint Boost 8.50'],
+        });
         const dilation = wearing(
             configureLoadout(armed(warlock), 'Warlock', 'Void'),
             'Echo of Dilation',
         );
-        expect(movers(dilation)).toMatchObject([
-            { label: 'Echo of Dilation', effects: ['Crouch Multiplier ×2'] },
-        ]);
+        expect(movers(dilation)).toEqual({ 'Echo of Dilation': ['Crouch Multiplier ×2'] });
     });
 
     it('shows what the held weapon does, as a range where Handling decides', () => {
-        const held = (...names: string[]) => armed(voidTitan, ...names);
-        const effects = (name: string) =>
-            mobilityMods({ ...held(name), movement: [] }).flatMap((mod) =>
-                mod.effects.map(({ name: type, value }) => [mod.label, type, value]),
-            );
-        expect(effects('Thunderlord')).toEqual([['Thunderlord', 'Walk Speed Penalty', '−10–20%']]);
-        expect(effects('Gjallarhorn')).toEqual([['Gjallarhorn', 'Walk Speed Penalty', '−10–20%']]);
-        expect(effects('Sleeper Simulant').map(([label]) => label)).toEqual(
-            effects('Sleeper Simulant').map(() => 'Sleeper Simulant'),
-        );
-        expect(effects('Ace of Spades')).toEqual([]);
+        const held = (...names: string[]) => ({ ...armed(voidTitan, ...names), movement: [] });
+        const effects = (name: string) => movers(held(name));
+        for (const name of ['Thunderlord', 'Gjallarhorn'])
+            expect(effects(name)).toEqual({ [name]: ['Walk Speed Penalty −10–20%'] });
+        expect(effects('Ace of Spades')).toEqual({});
 
-        const bare = buildTooltip({ ...held('Thunderlord'), movement: [] }, 'Mobility');
+        const bare = buildTooltip(held('Thunderlord'), 'Mobility');
         expect(pve(bare, 'Forward')).toBe('4.48–5.04');
-        expect(findRow(bare, 'Forward').changedBy?.map(({ name }) => name)).toEqual([
-            'Thunderlord',
-        ]);
+        expect(changers(bare, 'Forward')).toEqual(['Thunderlord']);
 
         const penalty = (...names: string[]) =>
             rows(buildTooltip(held(...names), 'Mobility')).find(
-                ({ label }) => label === 'ADS Walk Speed Penalty',
+                ({ label }) => label === 'Walking Speed',
             )?.cells[0]?.text;
         expect(penalty()).toBeUndefined();
         expect(penalty('Ace of Spades')).toBe('−22.5–27.5%');
@@ -704,7 +660,7 @@ describe('Mobility tooltip', () => {
         const before = buildTooltip(voidTitan, 'Mobility');
         expect(held(before)).toEqual({
             kind: 'held',
-            label: 'Held weapon',
+            label: 'Held Weapon',
             options: [
                 {
                     hash: weapon('MIDA Multi-Tool').hash,
@@ -727,7 +683,7 @@ describe('Mobility tooltip', () => {
             'Mobility',
         );
         expect(held(after)!.options.map((option) => option.held)).toEqual([true, false]);
-        expect(mods(after).map(({ label }) => label)).toEqual(['MIDA Multi-Tool']);
+        expect(changers(after, 'Forward')).toEqual(['MIDA Multi-Tool']);
         expect(after.value).toBe(20);
         expect(pve(after, 'Forward')).not.toEqual(pve(before, 'Forward'));
         // One weapon, or none, leaves nothing to switch.
@@ -777,13 +733,13 @@ describe('tooltip text', () => {
         expect(enhanced.filter((paragraph) => paragraph.startsWith('Enhanced:'))).toHaveLength(1);
         expect(enhanced.join(' ')).toContain('increased damage against Players');
         expect(base[0]).toBe(
-            "Your weapons' Reload and Handling animation durations are reduced by 10% and 10%, " +
-                'respectively.',
+            "Passively decreases your weapons' Reload Animation Duration by 10% and Handling " +
+                'Animation Duration by 10%.',
         );
         // The same numbers as the lines above the text.
         const model = buildTooltip(warlock, 'Health');
         expect(model.summary[0]).toContain(
-            'restore ' + pve(model, 'Orb of Power Health Restore') + ' over 1.5 seconds',
+            'restore ' + pve(model, 'Healing per Orb of Power') + ' over 1.5 seconds',
         );
         expect(model.summary.join(' ')).toContain('Your Shields have 130 HP');
     });
@@ -833,8 +789,8 @@ describe('tooltip text', () => {
             )!;
             const { summary } = buildTooltip(loadout, 'Super');
             const text = summary.find((paragraph) => paragraph.includes("'s duration by"))!;
-            expect(text).toContain('Enhanced Super stat increases ' + displayName(ability.Name));
-            expect(text).toContain('from 30s to ' + trimDecimal(duration, 2) + 's.');
+            expect(text).toContain('the Super stat increases ' + displayName(ability.Name));
+            expect(text).toContain('from 30s to ' + trimDecimal(duration, 2) + 's)');
             // At 100 or below there is no duration bonus to describe.
             const base = buildTooltip(withPoints(loadout, { Super: 100 }), 'Super').summary;
             expect(base.join(' ')).not.toContain('duration by');
@@ -844,16 +800,12 @@ describe('tooltip text', () => {
         ).not.toContain('duration by');
     });
 
-    it('describes Mobility with the overview and the class, and each source on its own line', () => {
+    it('describes Mobility with the overview and the class', () => {
         const text = (id: string) => resolveLocale(locale, 'Movement.' + id)!;
         const model = buildTooltip(voidTitan, 'Mobility');
         expect(model.summary).toEqual([
             text('Overview'),
             text('Classes.' + classHash('Titan') + '.Description'),
-        ]);
-        expect(mods(model).map(({ explain }) => explain?.text)).toEqual([
-            text('Sources.' + sourceHash('Peacekeepers') + '.Description'),
-            text('Sources.' + sourceHash('MIDA Synergy') + '.Description'),
         ]);
     });
 

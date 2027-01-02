@@ -1,4 +1,4 @@
-import { isRecord, type EntitySpec, type LocaleData } from '../../core';
+import { isRecord, resolveLocale, type EntitySpec, type LocaleData } from '../../core';
 import { identityKey } from './editing';
 import { sentenceCase } from '../components/textFormat';
 
@@ -79,6 +79,7 @@ export function localeTextIds(locale: LocaleData, prefix: string): string[] {
     return localeTextLeaves(localeValueAt(locale, prefix), prefix);
 }
 
+/** The texts stored under an entry's own hash, plus shared ones its fields name. */
 export function entryLocaleTextIds(
     locale: LocaleData,
     stat: string,
@@ -87,8 +88,15 @@ export function entryLocaleTextIds(
     entry: Record<string, unknown>,
 ): string[] {
     const identity = entry[identityKey(spec)];
-    if (typeof identity !== 'number' || !Number.isFinite(identity)) return [];
-    return localeTextIds(locale, `${stat}.${collection}.${identity}`);
+    const own =
+        typeof identity === 'number' && Number.isFinite(identity)
+            ? localeTextIds(locale, `${stat}.${collection}.${identity}`)
+            : [];
+    const named = spec.fields.flatMap(({ key, kind }) => {
+        const id = kind === 'localeRef' ? entry[key] : undefined;
+        return typeof id === 'string' && resolveLocale(locale, id) !== undefined ? [id] : [];
+    });
+    return [...new Set([...own, ...named])];
 }
 
 /** Readable title for a locale ID; the raw ID stays available as the dimmed key. */

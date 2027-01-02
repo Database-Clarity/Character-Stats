@@ -5,7 +5,6 @@ import { MAX_STAT, fieldValue, type Stat, type StatId } from './data';
 import type { ValueFormatOverride } from './draft';
 import type { Icon } from './icons';
 import { activities, type SourceItem } from './loadout';
-import { formatPhrase } from './phrases';
 import type { Explanation } from './terms';
 
 /** `gold` marks an active enhanced value; `off` marks one that has not started yet. */
@@ -38,51 +37,32 @@ export interface Step {
     cells: ActivityCells;
 }
 
-/** One thing a movement source changes: the data's effect type, what it reaches, and the amount. */
-export interface Effect {
-    name: string;
-    scope?: string;
-    value: string;
-}
-
 export type Line =
     | {
           kind: 'head';
           label: string;
-          hint?: string;
           tone: Tone;
           columns: string[];
       }
     | {
           kind: 'row';
           label: string;
-          hint?: string;
           explain?: Explanation;
           strong?: boolean;
           total?: boolean;
           indent?: boolean;
-          /** PvE and PvP, or the single value of a line the owner added. */
+          /** PvE and PvP, Standing and Crouched, or one value that fits no column. */
           cells: readonly (Cell | null)[];
           /** How the value is worked out, from the base value down. */
           steps?: Step[];
-          /** The same value ten stat points below and above, when it differs. */
-          compare?: { label: string; cells: ActivityCells }[];
+          /** The heading's two columns, repeated over the steps in the explanation. */
+          stepColumns?: readonly [string, string];
+          /** With Compare on: the value ten stat points below, here, and ten points above. */
+          compare?: { value: number; cells: ActivityCells }[];
           /** Equipped items that change this value, when the steps are in the explanation. */
           changedBy?: SourceItem[];
           /** The owner can change the number format of this row. */
           formattable?: boolean;
-      }
-    | {
-          /** An active movement source and each of its effects. */
-          kind: 'mod';
-          /** Every item's name, joined with a plus sign. */
-          label: string;
-          /** The items behind the source, each with its icon. A combo has two. */
-          items: SourceItem[];
-          /** The perk or set the item carries, and how many copies are stacked. */
-          note?: string;
-          explain?: Explanation;
-          effects: Effect[];
       }
     | {
           /** The equipped weapons, for switching the readied one from inside the tooltip. */
@@ -99,6 +79,8 @@ export interface RenderConfig {
     baseLocale?: LocaleData;
     localeOverrides?: Readonly<Record<string, string>>;
     phrases?: Readonly<Record<string, string>>;
+    /** Lists PvE and PvP movement apart even where they are the same, to compare two loadouts. */
+    splitMobility?: boolean;
     lineFormats?: Readonly<Record<string, ValueFormatOverride>>;
 }
 
@@ -119,7 +101,7 @@ export interface Format {
 const maxDecimals: Record<Unit, number> = {
     time: 0,
     seconds: 2,
-    percent: 1,
+    percent: 2,
     rate: 1,
     hp: 0,
     scalar: 3,
@@ -167,6 +149,10 @@ function mergeFormat(base: Format, override?: ValueFormatOverride): Format {
     }
     return next;
 }
+
+/** The number format of a row, with the owner's changes: its breakdown uses the same one. */
+export const rowFormat = (stat: StatId, label: string, base: Format, config: RenderConfig) =>
+    mergeFormat(base, config.lineFormats?.[rowKey(stat, label)]);
 
 function transformNumericValue(value: number, unit: Unit): number {
     if (unit === 'scalarPercent') return value * 100;
@@ -253,16 +239,14 @@ export const row = (
     options: RowOptions = {},
 ): Row => ({ kind: 'row', label, cells, ...options });
 
-/** The stat values to compare with: ten points below and above, inside the stat's range. */
-export function neighborValues(value: number, max: number): number[] {
-    return [value - 10, value + 10]
-        .map((next) => Math.min(max, Math.max(0, next)))
-        .filter((next) => next !== value);
-}
+/** The stat values Compare shows: ten points below, here and ten above, inside the stat's range. */
+export const comparedValues = (value: number, max: number): number[] => [
+    ...new Set([value - 10, value, value + 10].map((next) => Math.min(max, Math.max(0, next)))),
+];
 
 /**
  * A value that the stat decides, in PvE and in PvP. `at` returns null for an activity where it
- * does not apply. With Compare on, it also lists the values ten points below and above.
+ * does not apply. With Compare on, it also has the values ten points below and above.
  */
 export function statRow(
     stat: Stat,
@@ -273,34 +257,30 @@ export function statRow(
     config: RenderConfig,
     { tone = () => 'on', ...options }: RowOptions & { tone?: (statValue: number) => Tone } = {},
 ): Row {
-    const format = mergeFormat(baseFormat, config.lineFormats?.[rowKey(stat, label)]);
+    const format = rowFormat(stat, label, baseFormat, config);
     const digits =
         format.decimals ??
-        Math.max(
-            ...activities.map((activity) =>
-                fieldDigits((statValue) => at(activity, statValue) ?? 0, format),
-            ),
-        );
+        // Percentages read as they do in the text above them: 10%, 32.5%, 12.75%.
+        (format.unit === 'percent'
+            ? undefined
+            : Math.max(
+                  ...activities.map((activity) =>
+                      fieldDigits((statValue) => at(activity, statValue) ?? 0, format),
+                  ),
+              ));
     const cells = (statValue: number) =>
         perActivity((activity) => {
             const value = at(activity, statValue);
             return value === null ? null : formatValue(value, format, tone(statValue), digits);
         });
     const current = cells(points);
-    const compare = config.compare
-        ? neighborValues(points, MAX_STAT)
-              .map((value) => ({
-                  label: formatPhrase('compare.at', { value, stat }, config.phrases),
-                  cells: cells(value),
-              }))
-              .filter(({ cells: near }) =>
-                  near.some((cell, index) => cell?.text !== current[index]?.text),
-              )
+    const near = config.compare
+        ? comparedValues(points, MAX_STAT).map((value) => ({ value, cells: cells(value) }))
         : [];
     return row(label, current, {
         ...options,
         formattable: true,
-        ...(compare.length ? { compare } : {}),
+        ...(near.length ? { compare: near } : {}),
     });
 }
 

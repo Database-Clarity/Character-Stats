@@ -43,6 +43,22 @@ export function ValueCell({
     );
 }
 
+/** Whether a breakdown line is called by its data field instead of by who contributes it. */
+export const stepShowsField = ({ field, icon, override }: Step) =>
+    Boolean(field && icon && !override);
+
+/**
+ * One name per line, short enough not to wrap on a phone: an item by its own name, and the equipped
+ * ability, which the tooltip's header already names, by its data field. The note has both.
+ */
+function StepName({ step }: { step: Step }) {
+    const { source, field, explain } = step;
+    const name = stepShowsField(step) ? field : source;
+    if (!explain) return <b>{name}</b>;
+    const title = field && source !== field ? `${source}: ${field}` : explain.title;
+    return <Explained explanation={{ ...explain, title }}>{name}</Explained>;
+}
+
 /** How a value is worked out: one line per contribution, highlighted when an override makes it. */
 export function Breakdown({ steps, phrases }: { steps: readonly Step[]; phrases?: Phrases }) {
     return steps.map((step, index) => (
@@ -50,18 +66,7 @@ export function Breakdown({ steps, phrases }: { steps: readonly Step[]; phrases?
             <span className="lbl" role="rowheader">
                 {step.icon && <GameIcon icon={step.icon} name={step.source} size={18} />}
                 <span className="step-text">
-                    {step.field && step.explain ? (
-                        <>
-                            <b>{step.source}</b>{' '}
-                            <Explained explanation={step.explain}>{step.field}</Explained>
-                        </>
-                    ) : step.explain ? (
-                        <Explained explanation={step.explain}>{step.source}</Explained>
-                    ) : (
-                        <>
-                            <b>{step.source}</b> {step.field}
-                        </>
-                    )}
+                    <StepName step={step} />
                 </span>
             </span>
             {step.cells.map((cell, column) => (

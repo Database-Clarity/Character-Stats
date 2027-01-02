@@ -170,7 +170,7 @@ describe('entity validation', () => {
             [],
             [{ Match: {} }],
             [{ Match: {}, Scalar: {} }],
-            [{ Match: { Subclass: -1 }, Scalar: { pve: 2 } }],
+            [{ Match: { Super: -1 }, Scalar: { pve: 2 } }],
         ])
             expect(validateEntity(overrideSpec, { ...override, Rules })).not.toEqual([]);
         expect(
@@ -196,24 +196,20 @@ describe('entity validation', () => {
         ).toBe(true);
         expect(validateCollection(abilitySpec, null)).not.toEqual([]);
     });
-    it('validates full source sets and rejects unknown ability, subclass, and Super selector hashes', () => {
+    it('validates full source sets and rejects unknown ability and Super selector hashes', () => {
         const data = fixture();
         expect(validateSources(data, fixtureLocale())).toEqual([]);
         data.stats.find((s) => s.Name === 'Melee')!.Overrides = [
             {
                 Hash: 3,
                 Name: 'O',
-                Rules: [{ Match: { Ability: 999, Subclass: 997, Super: 998 }, Scalar: { pve: 1 } }],
+                Rules: [{ Match: { Ability: 999, Super: 998 }, Scalar: { pve: 1 } }],
             },
         ];
         expect(validateSources(data)).toEqual([
             expect.objectContaining({
                 severity: 'error',
                 message: expect.stringContaining('999'),
-            }),
-            expect.objectContaining({
-                severity: 'error',
-                message: expect.stringContaining('997'),
             }),
             expect.objectContaining({
                 severity: 'error',

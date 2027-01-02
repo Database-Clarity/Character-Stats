@@ -13,30 +13,31 @@
         "dev": "vite --config config/vite.config.ts",
         "dev:reference": "vite --config config/vite.reference.config.ts --port 5174",
         "build": "vite build --config config/vite.config.ts && vite build --config config/vite.reference.config.ts",
+        "build:preview": "vite build --mode preview --config config/vite.config.ts && vite build --mode preview --config config/vite.reference.config.ts && node scripts/assemble-preview.mjs",
         "test": "vitest run --config config/vitest.config.ts",
         "typecheck": "tsc --noEmit && tsc --noEmit -p config/tsconfig.core.json",
         "validate": "tsx src/cli/validate.ts",
         "build:data": "tsx src/cli/build-data.ts",
         "schema": "tsx src/cli/schema.ts",
         "format:data": "tsx src/cli/format-data.ts",
+        "crowdin:context": "tsx src/cli/crowdin-context.ts",
         "format": "prettier --write src/core src/cli src/editor src/reference tests workers/oauth/src config/*.ts config/tsconfig.core.json tsconfig.json package.json",
         "format:check": "prettier --check src/core src/cli src/editor src/reference tests workers/oauth/src config/*.ts config/tsconfig.core.json tsconfig.json package.json"
     },
     "dependencies": {
         "react": "^19.2.0",
-        "react-dom": "^19.2.0",
-        "recharts": "^3.3.0"
+        "react-dom": "^19.2.0"
     },
     "devDependencies": {
-        "typescript": "^5.9.3",
-        "vite": "^7.1.12",
-        "@vitejs/plugin-react": "^5.0.4",
-        "vitest": "^3.2.4",
-        "tsx": "^4.20.6",
-        "ajv": "^8.17.1",
         "@types/node": "^24.0.0",
         "@types/react": "^19.2.0",
         "@types/react-dom": "^19.2.0",
-        "prettier": "^3.6.2"
+        "@vitejs/plugin-react": "^5.0.4",
+        "ajv": "^8.17.1",
+        "prettier": "^3.6.2",
+        "tsx": "^4.20.6",
+        "typescript": "^5.9.3",
+        "vite": "^7.1.12",
+        "vitest": "^3.2.4"
     }
 }

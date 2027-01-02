@@ -8,7 +8,6 @@ import {
     type FieldSpec,
 } from './fields';
 import { statRegistry, localeFields } from './stats';
-import { isSubclassHash } from './subclasses';
 import { movementSpec } from './movement';
 import { localeId, resolveLocale, validatePlaceholders, type LocaleData } from './locale';
 
@@ -69,13 +68,6 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                     ? 'Unknown Super hash '
                     : 'Ability hash is not present in this stat: ') + value,
             );
-        if (
-            field.itemRef === 'subclass' &&
-            typeof value === 'number' &&
-            value > 0 &&
-            !isSubclassHash(value)
-        )
-            error(path, 'Unknown playable subclass hash ' + value);
         if (!field.entity) return;
         const check = (entry: unknown, at: string) => {
             if (!isRecord(entry)) return;
@@ -216,9 +208,7 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                         if (!isRecord(effect)) return;
                         if (
                             effect.Posture !== undefined &&
-                            ['Mobility', 'JumpHeightMultiplier', 'SprintBoost'].includes(
-                                String(effect.Type),
-                            )
+                            ['Mobility', 'SprintBoost'].includes(String(effect.Type))
                         ) {
                             error(
                                 path + '.Effects[' + effectIndex + '].Posture',
@@ -251,10 +241,7 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                                     if (!Number.isInteger(value)) {
                                         error(fieldPath, 'Mobility values must be whole numbers');
                                     }
-                                } else if (
-                                    effect.Type === 'StrafeAdditive' ||
-                                    effect.Type === 'CrouchAdditive'
-                                ) {
+                                } else if (effect.Type === 'CrouchAdditive') {
                                     if (!Number.isFinite(value)) {
                                         error(fieldPath, 'Movement effect values must be finite');
                                     }

@@ -81,7 +81,6 @@ const movementRulesKeys = {
     ForwardSpeedCap: true,
     StrafeSpeedCap: true,
     CrouchSpeedCap: true,
-    MaxMobility: true,
 } satisfies Record<keyof MovementRules, true>;
 const movementEffectKeys = {
     Type: true,
@@ -121,7 +120,6 @@ const movementWeaponEffectKeys = {
 
 const matchKeys = {
     Ability: true,
-    Subclass: true,
     Super: true,
     Equipped: true,
     NotEquipped: true,

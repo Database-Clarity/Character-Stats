@@ -4,22 +4,23 @@ import { defaultLayout, locale } from './data';
 import {
     addCustomLine,
     applyDraftToModel,
-    availablePlaceholders,
     buildMergedLocale,
     defaultCommitMessage,
     draftFromLayout,
     emptyDraft,
     emptyLayout,
+    insertableValues,
     LAYOUT_FILE,
     layoutEquals,
     lineIdsFor,
     LOCALE_FILE,
     moveLegendEntry,
-    moveLineOrder,
+    moveLine,
     parseLayoutJson,
     prepareSavePayload,
     reconcileOrder,
     removeCustomLine,
+    resetCard,
     resetLegendOverride,
     resetLineOverride,
     resetLocaleOverride,
@@ -31,6 +32,7 @@ import {
     setLineOverride,
     setLocaleOverride,
     setPhraseOverride,
+    setTermOverride,
     updateCustomLine,
     validateLocaleDraft,
 } from './draft';
@@ -53,34 +55,51 @@ describe('reference default layout & live-synced editing', () => {
         expect(new Set(ids).size).toBe(ids.length);
     });
 
-    it('renames labels and clears or sets hints, reverting cleanly when restored to default', () => {
+    it('renames a line and the note it opens, reverting cleanly when restored to default', () => {
         const model = buildTooltip(warlock, 'Health');
-        const ids = lineIdsFor('Health', model.lines);
-        const orbIndex = model.lines.findIndex(
-            (line) => line.kind === 'row' && line.label === 'Orb of Power Health Restore',
-        );
-        const id = ids[orbIndex]!;
-
-        let draft = setLineOverride(
-            emptyDraft(),
-            id,
-            { label: 'Orb Heal', hint: '' },
-            { label: 'Orb of Power Health Restore', hint: 'over 1.5s' },
-        );
+        const label = 'Healing per Orb of Power';
+        const index = model.lines.findIndex((line) => line.kind === 'row' && line.label === label);
+        const id = lineIdsFor('Health', model.lines)[index]!;
+        let draft = setLineOverride(emptyDraft(), id, { label: 'Orb Heal' }, { label });
         expect(layoutEquals(draft, emptyLayout())).toBe(false);
-
-        const applied = applyDraftToModel(model, draft, false);
-        const updated = applied.model.lines[orbIndex];
-        expect(updated?.kind === 'row' && updated.label).toBe('Orb Heal');
-        expect(updated?.kind === 'row' && updated.hint).toBeUndefined();
-
-        draft = setLineOverride(
-            draft,
-            id,
-            { label: 'Orb of Power Health Restore', hint: 'over 1.5s' },
-            { label: 'Orb of Power Health Restore', hint: 'over 1.5s' },
-        );
+        expect(applyDraftToModel(model, draft, false).model.lines[index]).toMatchObject({
+            label: 'Orb Heal',
+            explain: { title: 'Orb Heal' },
+        });
+        draft = setLineOverride(draft, id, { label }, { label });
         expect(layoutEquals(draft, emptyLayout())).toBe(true);
+    });
+
+    it('renames and rewords the parts a value is worked out from', () => {
+        const model = buildTooltip(warlock, 'Grenade');
+        const steps = (draft = emptyDraft()) =>
+            applyDraftToModel(model, draft, false).model.lines.flatMap((line) =>
+                line.kind === 'row' ? (line.steps ?? []) : [],
+            );
+        const { key, title } = steps()[0]!.explain!;
+        const draft = setTermOverride(emptyDraft(), key, { title: 'At 0', text: 'My words' });
+        expect(steps(draft)[0]).toMatchObject({
+            field: 'At 0',
+            explain: { title: 'At 0', text: 'My words' },
+        });
+        expect(parseLayoutJson(serializeLayout(draft)).terms).toEqual({
+            [key]: { title: 'At 0', text: 'My words' },
+        });
+        const undone = setTermOverride(draft, key, { title: undefined, text: undefined });
+        expect(undone.terms).toBeUndefined();
+        expect(steps(undone)[0]!.field).toBe(title);
+    });
+
+    it('resets one tooltip without touching the others', () => {
+        let draft = setCardOverride(emptyDraft(), 'Health', { title: 'Survivability' });
+        draft = setCardOverride(draft, 'Melee', { title: 'Punch' });
+        draft = addCustomLine(draft, 'Health', 'note');
+        draft = setLineOverride(draft, 'Health.row.total-hp', { hidden: true });
+        draft = setLocaleOverride(draft, 'Health.Overview', 'New');
+        draft = setTermOverride(draft, 'Health.Total', { text: 'New' });
+        expect(resetCard(draft, 'Health')).toEqual(
+            setCardOverride(emptyDraft(), 'Melee', { title: 'Punch' }),
+        );
     });
 
     it('hides a row with its breakdown in view mode while keeping it restorable in edit mode', () => {
@@ -108,34 +127,17 @@ describe('reference default layout & live-synced editing', () => {
         expect(layoutEquals(cleared, emptyLayout())).toBe(true);
     });
 
-    it('reorders logical blocks together and clears custom order when moved back', () => {
+    it('moves a line to where it is dropped and clears the order when it is moved back', () => {
         const model = buildTooltip(warlock, 'Health');
-        const initial = applyDraftToModel(model, emptyDraft(), true);
-        const targetId = initial.naturalOrder[2]!;
-        const movedUp = moveLineOrder(
-            emptyDraft(),
-            'Health',
-            initial.naturalOrder,
-            initial.logicalOrder,
-            targetId,
-            -1,
-            1,
-        );
-        expect(movedUp.order.Health?.[1]).toBe(targetId);
-
-        const applied = applyDraftToModel(model, movedUp, false);
-        expect(applied.logicalOrder[1]).toBe(targetId);
-
-        const movedBack = moveLineOrder(
-            movedUp,
-            'Health',
-            applied.naturalOrder,
-            applied.logicalOrder,
-            targetId,
-            1,
-            1,
-        );
-        expect(movedBack.order.Health).toBeUndefined();
+        const apply = (draft = emptyDraft()) => applyDraftToModel(model, draft, true);
+        const { naturalOrder } = apply();
+        const id = naturalOrder[1]!;
+        const moved = moveLine(emptyDraft(), apply(), id, 4);
+        expect(apply(moved).logicalOrder.indexOf(id)).toBe(4);
+        expect(moveLine(moved, apply(moved), id, 1).order.Health).toBeUndefined();
+        // The first heading stays first, whatever is dropped above it.
+        expect(apply(moveLine(moved, apply(moved), id, 0)).logicalOrder[0]).toBe(naturalOrder[0]);
+        expect(moveLine(moved, apply(moved), naturalOrder[0]!, 3)).toBe(moved);
     });
 
     it('reconciles custom order cleanly when newly active lines appear', () => {
@@ -215,9 +217,10 @@ describe('reference default layout & live-synced editing', () => {
             ),
         ).toHaveLength(0);
         expect(validateLocaleDraft('Health.BaseStatTooltip', 'Bad {{NopeField}}')).toHaveLength(1);
-        expect(availablePlaceholders('Health.BaseStatTooltip')).toContain('{{FlinchResistance}}');
-        expect(availablePlaceholders('ChargeBasedScaling')).toContain('{{ChargeCount|ChargeList}}');
-        expect(availablePlaceholders('Movement.Overview')).toEqual([]);
+        const tokens = (id: string) => insertableValues(id).map(({ token }) => token);
+        expect(tokens('Health.BaseStatTooltip')).toContain('{{FlinchResistance}}{{Percent}}');
+        expect(tokens('ChargeBasedScaling')).toContain('{{ChargeCount|ChargeList}}');
+        expect(tokens('Movement.Overview')).toEqual([]);
     });
 
     it('restricts editing to authenticated owner in production (never anonymous visitors)', async () => {
@@ -279,11 +282,11 @@ describe('reference default layout & live-synced editing', () => {
             divider: true,
         });
         draft = setCardOverride(draft, 'Health', { title: 'Survivability' });
-        draft = setPhraseOverride(draft, 'hint.base', 'up to 100');
+        draft = setPhraseOverride(draft, 'tag.cap', 'cap');
         draft = setPhraseOverride(draft, 'step.stat', '{stat} at {value}');
-        draft = setLegendMetaOverride(draft, { title: 'Key', subtitle: 'How to read cards' });
+        draft = setLegendMetaOverride(draft, { title: 'Key' });
         draft = setLegendEntryOverride(draft, 'none', { text: 'No change', hidden: true });
-        draft = moveLegendEntry(draft, 'override', -1);
+        draft = moveLegendEntry(draft, 'override', 0);
 
         // Round-trip through layout.json serialization
         const serialized = serializeLayout(draft);
@@ -299,8 +302,6 @@ describe('reference default layout & live-synced editing', () => {
 
         // Phrases apply live in buildTooltip
         const healthModel = buildTooltip(warlock, 'Health', { phrases: draft.phrases! });
-        const heading = healthModel.lines[0];
-        expect(heading?.kind === 'head' && heading.hint).toBe('up to 100');
         const grenadeModel = buildTooltip(warlock, 'Grenade', { phrases: draft.phrases! });
         const cooldown = grenadeModel.lines.find((line) => line.kind === 'row');
         expect(cooldown?.steps?.map(({ source }) => source)).toContain('Grenade at 150');
@@ -316,7 +317,7 @@ describe('reference default layout & live-synced editing', () => {
         draft = removeCustomLine(draft, 'Health', customRow.id);
         expect(draft.customLines!.Health!.some((item) => item.id === customRow.id)).toBe(false);
 
-        draft = resetPhraseOverride(draft, 'hint.base');
+        draft = resetPhraseOverride(draft, 'tag.cap');
         draft = resetLegendOverride(draft);
         expect(draft.legend).toBeUndefined();
     });

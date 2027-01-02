@@ -163,9 +163,6 @@ describe('declarative nested field controls', () => {
         );
         expect(html).toContain('value="Selected ability"');
         expect(html).toContain('value="Selected Super"');
-        // Subclass is a closed selector over the playable subclasses, not a manifest search.
-        expect(html).toContain('placeholder="Any subclass"');
-        expect(html).not.toContain('Pick subclass');
         expect(html).toContain('aria-label="Rule 1 actions"');
         expect(html).toContain('data-field="Rules.0.ChunkEnergyOverride.pvp"');
         // Zero is stored and shown; the PvE cell of a PvP-only value reads as unset, not "= PvE".

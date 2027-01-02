@@ -156,5 +156,5 @@
             ]
         }
     },
-    "Notes": "All Weapons stat curves verified across live game data, Compendium, and Monument of Triumph community testing: ReloadSpeed/Handling scale linearly to 10% shorter animations (0.9x multiplier at 100); 0-100 NonBossDamageIncrease applies to Minor/Elite combatants (excluding Minibosses, Champions, and Bosses); 100-200 SpecialDamageIncrease covers Primary and Special vs Minibosses, Champions, and Bosses (+15%), PowerDamageIncrease covers Heavy (+10%), PVPDamageIncrease covers Players (+5%), and LargeAmmoBrickChance scales linearly to 100%. In PvP and Gambit the larger brick is the same as the normal one, so the chance has no effect there (live game data)."
+    "Notes": "At 100, reload and handling animations take 0.9x as long.\n\nNonBossDamageIncrease applies to Minor and Elite combatants. Against Minibosses, Champions, and Bosses, Primary and Special weapons use SpecialDamageIncrease and Power weapons use PowerDamageIncrease.\n\nLargeAmmoBrickChance has no effect in PvP and Gambit, where the larger brick is the same as the normal one.\n\nAll values are from live game data."
 }

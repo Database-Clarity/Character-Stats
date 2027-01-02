@@ -122,7 +122,7 @@
             ]
         }
     },
-    "Notes": "EnergyGainScalar (PvE 0.4 to 0.9, Round 4) and PVPEnergyGainScalar (PvP 0.4 to 1.15, Round 4) scale energy from Orbs of Power, perks and mods once, and energy from damage dealt and taken twice (squared: 0.16 to 0.81 in PvE, 0.16 to 1.3225 in PvP). Confirmed from live game data. ActiveRegenScalar is the energy from damage dealt, relative to a Super without the roaming bonus. Roaming Supers have a 2.5x higher factor against combatants but a lower base (1% against 1.092%), so 2.5 / 1.092 = 2.2894 in PvE and 1 / 1.092 = 0.9158 in PvP. A few Exotic weapons have their own factors (Barrow-Dyad, Hierarchy of Needs, Outbreak Perfected). For damage taken, roaming Supers get 0.924 / 0.824 = 1.12x in both activities, which is not in the data. Prismatic Supers get 0.9x of every energy gain in PvP. Most Bosses give only 0.4x energy when damaged (Update 9.7.0), for every Super. Celestial Nighthawk and Pyrogale Gauntlets remove the 2.5x but not the lower base. Storm's Edge and Silkstrike updated to 500s; SuperDurationIncrease is linear from 30s to 40s (33.33%) at 200 Super in live game data, in PvE and PvP.",
+    "Notes": "ActiveRegenScalar compares energy from damage dealt with a Super that has no roaming bonus. Roaming Supers get 2.5x from damage to combatants but start from a lower base (1% instead of 1.092% per hit): 2.5 / 1.092 = 2.2894 in PvE and 1 / 1.092 = 0.9158 in PvP.\n\nEnergy from damage dealt and taken scales with the square of the energy gain scalar: 16% to 81% in PvE and 16% to 132.25% in PvP. From live game data, not measured in game.\n\nPrismatic Supers get 0.9x of all energy in PvP, which ActiveRegenScalar.pvp already includes.\n\nNot in the data:\n• Barrow-Dyad, Hierarchy of Needs, and Outbreak Perfected have their own energy values.\n• Roaming Supers get 1.12x from damage taken (0.924 / 0.824).\n• Most Bosses grant 0.4x when damaged (Update 9.7.0).\n\nAt 200, SuperDurationIncrease extends 30s to 40s in PvE and PvP.",
     "Abilities": [
         {
             "Hash": 3769507633,
@@ -572,7 +572,7 @@
                 "pve": 1
             },
             "BaseDuration": 30,
-            "EnhancedDurationTooltip": "Super.SuperAbilities.4260353953.EnhancedDurationTooltip"
+            "EnhancedDurationTooltip": "Super.EnhancedDurationTooltip"
         },
         {
             "Hash": 2274196887,
@@ -584,7 +584,7 @@
                 "pve": 1
             },
             "BaseDuration": 30,
-            "EnhancedDurationTooltip": "Super.SuperAbilities.2274196887.EnhancedDurationTooltip"
+            "EnhancedDurationTooltip": "Super.EnhancedDurationTooltip"
         },
         {
             "Hash": 3683904166,
@@ -645,7 +645,7 @@
                     }
                 }
             ],
-            "Notes": "Removes the 2.5x PvE roaming bonus from Golden Gun. Its lower base stays, so it gets 1 / 1.092 = 0.9158x for weapon damage in PvE, as in PvP. Damage from grenades, melees, class abilities and Supers gives no Super energy. Golden Gun: Marksman - Prismatic keeps the 0.9x Prismatic PvP penalty (0.8242)."
+            "Notes": "Golden Gun loses its 2.5x from damage to combatants but keeps its lower base: 1 / 1.092 = 0.9158 in PvE, the same as in PvP. Damage from abilities grants no Super Energy.\n\nGolden Gun: Marksman - Prismatic keeps its 0.9x in PvP (0.8242)."
         },
         {
             "Hash": 4282591831,
@@ -661,7 +661,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data. Prismatic Supers also get 0.9x energy from Orbs of Power, perks and mods in PvP (EnergyGainMultiplier). For damage dealt the 0.9x is already in ActiveRegenScalar.pvp."
+            "Notes": "Prismatic Supers recharge at another 0.95x in PvP (1 / 0.95 = 1.0526315789), on top of PVPCooldownScalar: 0.7125x in most Crucible modes. This also applies in Checkmate and Mayhem.\n\nEnergyGainMultiplier is their 0.9x from Orbs of Power, perks, and mods in PvP. For energy from damage, ActiveRegenScalar.pvp already includes it."
         },
         {
             "Hash": 1616346845,
@@ -677,7 +677,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data. Prismatic Supers also get 0.9x energy from Orbs of Power, perks and mods in PvP (EnergyGainMultiplier). For damage dealt the 0.9x is already in ActiveRegenScalar.pvp."
+            "Notes": "Prismatic Supers recharge at another 0.95x in PvP (1 / 0.95 = 1.0526315789), on top of PVPCooldownScalar: 0.7125x in most Crucible modes. This also applies in Checkmate and Mayhem.\n\nEnergyGainMultiplier is their 0.9x from Orbs of Power, perks, and mods in PvP. For energy from damage, ActiveRegenScalar.pvp already includes it."
         },
         {
             "Hash": 3893112950,
@@ -693,7 +693,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Super recharge to 0.75x (PVPCooldownScalar) and Prismatic subclasses by another 0.95x (1 / 0.95 = 1.0526315789), 0.7125x in total. Confirmed from live game data. Prismatic Supers also get 0.9x energy from Orbs of Power, perks and mods in PvP (EnergyGainMultiplier). For damage dealt the 0.9x is already in ActiveRegenScalar.pvp."
+            "Notes": "Prismatic Supers recharge at another 0.95x in PvP (1 / 0.95 = 1.0526315789), on top of PVPCooldownScalar: 0.7125x in most Crucible modes. This also applies in Checkmate and Mayhem.\n\nEnergyGainMultiplier is their 0.9x from Orbs of Power, perks, and mods in PvP. For energy from damage, ActiveRegenScalar.pvp already includes it."
         },
         {
             "Hash": 864224653,
@@ -712,7 +712,7 @@
                     }
                 }
             ],
-            "Notes": "Removes the 2.5x PvE roaming bonus from Burning Maul. Its lower base stays, so it gets 1 / 1.092 = 0.9158x for weapon damage in PvE, as in PvP. Damage from grenades, melees, class abilities and Supers gives no Super energy."
+            "Notes": "Burning Maul loses its 2.5x from damage to combatants but keeps its lower base: 1 / 1.092 = 0.9158 in PvE, the same as in PvP. Damage from abilities grants no Super Energy."
         }
     ]
 }

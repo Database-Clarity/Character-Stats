@@ -114,7 +114,7 @@ middleware or configuration changes are needed.
   (**1 ▾**) is the row's single menu. Selector flex bases grow with the stored name (`--sel-ch`) and
   the line wraps, so long names are never cut off. Selectors over closed sets use `SelectorCombobox` with choices
   from `selectorOptions` (`itemRef`: this stat's abilities, registered Supers, the stat's other
-  overrides, `subclassOptions`);
+  overrides);
   its keys go through the pure `selectorKeyAction` (`selectorKeys.ts`): Backspace/Delete only edit
   the filter, Enter/option/blur commit, Escape restores, typed text without a match never commits
   "Any", and the touch sheet search reuses the same handler. With a coarse pointer the box is
@@ -169,9 +169,11 @@ middleware or configuration changes are needed.
   the 100-200 domain, so the editor can set the base/zero-enhancement value at
   stat 100 while retaining the existing 101-200 values. The **JSON** toggle shows the stored curve
   read-only.
-- `LocaleTextField` offers `{{` autocomplete (`placeholderComplete.ts`: `placeholderQuery`,
-  `placeholderMatches`, `insertPlaceholder`) over the stat's field keys, and a **{{ }} Insert**
-  picker on both desktop and touch. The live preview highlights placeholders left unresolved
+- `LocaleTextField` edits text through `TemplateEditor`, which the partner reference shares. It
+  shows each `{{Key}}` as a block with the field's label and live value. Typing `{` or **+ Insert
+  value** opens a searchable list; clicking a block replaces or removes it, and **Code** shows the
+  raw text. The pure parts are `templateText.ts` and `src/core/placeholders.ts`
+  (`placeholderOptions`, `parseTemplate`, `searchOptions`). The live preview highlights placeholders left unresolved
   (`splitUnresolvedPlaceholders`), and when the preview ability lacks their data the status line
   offers **Preview with …** the first ability that resolves them (`findMatchingPreviewAbility`).
   The preview heading carries a caption of what it is computed from (_· Towering Barricade · Class
@@ -185,7 +187,7 @@ middleware or configuration changes are needed.
   before/after results, shown as a **Base | With | Δ s** table. The selected ability's computed
   cooldown is a neutral 20px value marked by an accent left rule (computed data is never coloured
   as an edit). Each comparison passes the individual override to core, including
-  unadded drafts, and filters on `appliedOverrides`. Selector controls pass the subclass and equipped Super context to core. **Also equipped**
+  unadded drafts, and filters on `appliedOverrides`. Selector controls pass the equipped Super to core. **Also equipped**
   (`alsoEquipped`) adds a second override to both sides of each comparison, for rules that depend
   on another override.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
@@ -204,7 +206,7 @@ middleware or configuration changes are needed.
   order (a lone scalar keeps its card). The outline shows **Curves** / **Values** captions only when
   the fields form exactly two runs (`outlineCaptioned`), so an all-curve page has none.
 - `ManifestUI` uses only the public `manifest/` contract for status, identity
-  lookup, icons, subclasses, and search. One search shows role-matched Suggested
+  lookup, icons, and search. One search shows role-matched Suggested
   results followed by Other matches; disabled/unavailable manifest states explain
   why and allow creation of a blank draft. `ClassIcon` supplies accurate local
   class glyphs when a class definition has no icon URL. `QuickJump`
@@ -354,7 +356,7 @@ middleware or configuration changes are needed.
   and the y gutter is sized from the whole domain. `CurveEditor` reports coverage or the first issue in a reserved status
   line; `LocaleTextField` does the same for placeholders.
 - First manifest load blocks editing with a modal showing the current loading step
-  and indexing progress. Errors (including missing API-key configuration) offer an
+  and indexing progress. Errors offer an
   explicit **Continue without manifest** action. Later refreshes stay nonblocking.
   The top-bar manifest badge refreshes on click; Sign out and Recovery are in the ☰
   repository menu at the right of the top bar. Destructive confirmations reuse `Modal`,
@@ -425,9 +427,8 @@ There are no UI libraries, decorative shadows, or page-level card stacks. The
 logo in `assets/` is also the favicon. Focus rings, explicit labels, native
 collapsible summaries, dialogs, and keyboard menus are retained.
 
-Vite's `envDir` points to the repository root. Put `VITE_BUNGIE_API_KEY` in the
-ignored root `.env.local` for live manifest names/icons in development. No key is
-required to edit local source data. See [the guide](../../docs/EDITOR.md) for the
+Vite's `envDir` points to the repository root. Bungie serves the manifest
+without an API key, so names and icons need no setup. See [the guide](../../docs/EDITOR.md) for the
 complete interaction walkthrough.
 
 ## Authentication and limitations
@@ -479,4 +480,4 @@ or the console logs an error. `--screenshots <dir>` saves a PNG per viewport, st
 (Playwright is not a dependency; see the script header). Run `npm run schema` and check `git diff -- schema.json` when
 changing spec hints. Pure regression tests live in `state/editing.test.ts`,
 `state/store.test.ts`, `state/merge.test.ts`, `state/conflictLabels.test.ts`, `github/client.test.ts` and `github/refNames.test.ts`; manifest tests are colocated
-with its module. Redesign captures live in `docs/editor-screenshots/`.
+with its module.

@@ -72,9 +72,8 @@ function cooldown(
     /** Equipped Exotics, Aspects, class item perks, the class and the subclass. */
     equipped: ReadonlySet<number>,
     statValue: number,
-    { pvp = false, subclassHash, superHash }: {
+    { pvp = false, superHash }: {
         pvp?: boolean;
-        subclassHash?: number;
         superHash?: number;
     } = {},
 ): number {
@@ -88,7 +87,6 @@ function cooldown(
     const isActive = (hash: number) => active.some((entry) => entry.Hash === hash);
     const rules = active.flatMap((entry) => entry.Rules.filter(({ Match }) =>
         (Match.Ability === undefined || Match.Ability === abilityHash) &&
-        (Match.Subclass === undefined || Match.Subclass === subclassHash) &&
         (Match.Super === undefined || Match.Super === superHash) &&
         (Match.Equipped === undefined || isActive(Match.Equipped)) &&
         (Match.NotEquipped === undefined || !isActive(Match.NotEquipped)),

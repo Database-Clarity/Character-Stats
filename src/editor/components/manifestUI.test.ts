@@ -11,7 +11,7 @@ import {
 } from './ManifestUI';
 
 const manifest = vi.hoisted(() => ({
-    status: { state: 'disabled', reason: 'No API key' } as ManifestStatus,
+    status: { state: 'disabled', reason: 'Not available here' } as ManifestStatus,
     entries: [] as ManifestEntry[],
 }));
 vi.mock('../manifest', async (original) => ({
@@ -54,9 +54,9 @@ describe('manifest availability and picker states', () => {
         expect(full).toContain('123456');
     });
     it('shows the disabled reason without a retry button and offers a blank draft', () => {
-        manifest.status = { state: 'disabled', reason: 'No API key' };
+        manifest.status = { state: 'disabled', reason: 'Not available here' };
         const badge = renderToStaticMarkup(createElement(ManifestStatusBadge));
-        expect(badge).toContain('No API key');
+        expect(badge).toContain('Not available here');
         expect(badge).not.toContain('Retry');
         expect(badge).not.toContain('Refresh manifest</button>');
         expect(picker()).toContain('Create blank draft');
@@ -82,7 +82,7 @@ describe('manifest availability and picker states', () => {
     });
     it('keeps the top-bar manifest text short for every state, so the toolbar never resizes', () => {
         const states: ManifestStatus[] = [
-            { state: 'disabled', reason: 'No API key' },
+            { state: 'disabled', reason: 'Not available here' },
             { state: 'loading', step: 'Checking local cache' },
             { state: 'loading', step: 'Building compact index', progress: 45 },
             { state: 'ready', version: 'v', refreshing: true },

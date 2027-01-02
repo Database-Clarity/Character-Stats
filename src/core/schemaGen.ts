@@ -169,7 +169,8 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
             'value of the <FlinchResistance> property of the Character Stat. ' +
             'A numeric property can use an explicit formatter, such as ' +
             '{{EnergyGainScalar|ScalarPercent}}, to multiply a scalar by 100 ' +
-            'and append a percent sign. This does not change the value of the ' +
+            'and append a percent sign, or {{EnergyGainScalar|SquaredPercent}}, to square ' +
+            'the scalar first and round the percentage to two decimals. This does not change the value of the ' +
             'exported property or the behavior of the existing {{Field}}{{Percent}} ' +
             'form, where Percent is a literal percent sign. ' +
             'AbilityName, ChargeCount, ChargeBasedScaling, BaseDuration and SuperDuration ' +
@@ -196,7 +197,6 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
         }
         definitions[spec.name] = entitySchema(spec);
     }
-    const topLevelCollections: Record<string, Record<string, JsonSchema>> = {};
     for (const stat of statRegistry) {
         const collections = Object.fromEntries(
             Object.entries(stat.collections).map(([key, entity]) => [
@@ -204,11 +204,6 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
                 { type: 'array', items: { $ref: '#/definitions/' + entity.name } },
             ]),
         );
-        if (config.placement === 'topLevel') {
-            for (const [key, schema] of Object.entries(collections)) {
-                (topLevelCollections[key] ??= {})[String(stat.hash)] = schema;
-            }
-        }
         definitions[stat.name] = {
             title: stat.name + ' Stat',
             ...objectSchema(
@@ -218,7 +213,7 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
                     ),
                     ...stat.fields,
                 ],
-                config.placement === 'inStat' ? collections : {},
+                collections,
             ),
         };
     }
@@ -242,14 +237,6 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
         ),
         Movement: { $ref: '#/definitions/Movement' },
     };
-    for (const [key, collections] of Object.entries(topLevelCollections)) {
-        properties[key] = {
-            type: 'object',
-            additionalProperties: false,
-            properties: collections,
-            required: Object.keys(collections),
-        };
-    }
     definitions.CharacterStats = {
         title: 'CharacterStats',
         description:
