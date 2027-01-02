@@ -36,9 +36,8 @@ function record(value: unknown): Record<string, unknown> | undefined {
         : undefined;
 }
 
-async function fetchJson(url: string, headers?: HeadersInit): Promise<unknown> {
-    const init: RequestInit = headers ? { headers } : {};
-    const response = await fetch(url, init);
+async function fetchJson(url: string): Promise<unknown> {
+    const response = await fetch(url);
     if (!response.ok) throw new Error(`Bungie request failed (${response.status})`);
     return response.json() as Promise<unknown>;
 }
@@ -72,11 +71,8 @@ async function load(request: ManifestWorkerRequest): Promise<void> {
             index: createManifestSearchIndex(cached.entries),
         });
     sendStatus('Checking manifest');
-    const envelope = record(
-        await fetchJson(`${BUNGIE_ORIGIN}/Platform/Destiny2/Manifest/`, {
-            'X-API-Key': request.apiKey,
-        }),
-    );
+    // Bungie serves the manifest without an API key.
+    const envelope = record(await fetchJson(`${BUNGIE_ORIGIN}/Platform/Destiny2/Manifest/`));
     const response = record(envelope?.Response);
     const version = typeof response?.version === 'string' ? response.version : undefined;
     const worldPaths = record(record(response?.jsonWorldComponentContentPaths)?.en);

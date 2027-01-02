@@ -6,7 +6,6 @@
 } from './types';
 
 export function loadManifestInWorker(
-    apiKey: string,
     force: boolean,
     signal: AbortSignal,
     onStatus: (status: Extract<ManifestStatus, { state: 'loading' }>) => void,
@@ -61,7 +60,7 @@ export function loadManifestInWorker(
             finish(() => reject(new Error(event.message || 'Manifest worker failed')));
         });
 
-        const request: ManifestWorkerRequest = { type: 'load', apiKey, force };
+        const request: ManifestWorkerRequest = { type: 'load', force };
         worker.postMessage(request);
     });
 }

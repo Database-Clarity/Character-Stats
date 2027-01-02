@@ -41,8 +41,7 @@ npm run build          # editor -> dist/
   and stop only the servers you start.
 - In the dev editor, choose **Use local dev data** to edit an in-memory copy of the repository
   data without signing in. Save and Publish are disabled.
-- For live manifest names and icons, set `VITE_BUNGIE_API_KEY` in the root `.env.local`
-  (gitignored).
+- Manifest names and icons load from Bungie without an API key.
 
 After changing a registry, run `npm run schema`, `npm test`, `npm run validate`,
 `npm run typecheck` and `npm run format:check`.

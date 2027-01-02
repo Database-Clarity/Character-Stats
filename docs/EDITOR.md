@@ -99,7 +99,7 @@ ready it shows a green dot and **Manifest**; click it to refresh (hover for the 
 version). On error it reads **Manifest: retry**; hover for the full error. The initial load
 blocks editing with a modal showing
 the current step and indexing progress; it closes when the manifest is ready.
-If loading fails (including **No API key** configuration), the **Manifest unavailable** modal
+If loading fails, the **Manifest unavailable** modal
 explains the error and offers **Continue without manifest**. Later refreshes do not block editing.
 Names, icons, item types, stat icons, and class icons
 come from Bungie's manifest. Source names remain editable: if one differs from its
@@ -612,9 +612,8 @@ published data.
 
 ## Development and limitations
 
-Run `npm run dev -- --port 5199 --strictPort`. Vite reads `.env.local` at the
-repository root; set `VITE_BUNGIE_API_KEY` there for live manifest access (never
-commit it). Manifest data is cached locally by its module; source edits and drafts
+Run `npm run dev -- --port 5199 --strictPort`. Manifest names and icons
+need no API key. Manifest data is cached locally by its module; source edits and drafts
 are held in memory and also recorded by local recovery as described above; this
 does not commit source files. There is no undo/redo stack or
 non-English editing. Subclass applicability is not inferred. If a concurrent

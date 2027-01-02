@@ -24,7 +24,7 @@ it('exposes cached and fresh indexes before the worker completes its cache write
     vi.stubGlobal('Worker', TestWorker);
     const cached = vi.fn();
     const index = createManifestSearchIndex([]);
-    const ready = loadManifestInWorker('key', false, new AbortController().signal, vi.fn(), cached);
+    const ready = loadManifestInWorker(false, new AbortController().signal, vi.fn(), cached);
     const worker = TestWorker.current;
     worker.send({ type: 'cached', version: 'v1', index });
     expect(cached).toHaveBeenCalledWith({ version: 'v1', index });
@@ -39,7 +39,7 @@ it('delivers the warm cache before a background refresh error', async () => {
     vi.stubGlobal('Worker', TestWorker);
     const cached = vi.fn();
     const index = createManifestSearchIndex([]);
-    const ready = loadManifestInWorker('key', false, new AbortController().signal, vi.fn(), cached);
+    const ready = loadManifestInWorker(false, new AbortController().signal, vi.fn(), cached);
     const worker = TestWorker.current;
     worker.send({ type: 'cached', version: 'v1', index });
     worker.send({ type: 'error', error: 'Network error' });

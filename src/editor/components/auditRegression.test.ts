@@ -270,11 +270,11 @@ describe('audit editor regressions', () => {
         expect(collectionFilter('Grenade', 'Overrides')({ ...entry, table: 'stat' })).toBe(true);
     });
     it('shows the disabled reason rather than suggesting retry', () => {
-        expect(manifestStateMessage({ state: 'disabled', reason: 'No API key' })).toContain(
-            'No API key',
+        expect(manifestStateMessage({ state: 'disabled', reason: 'Not available here' })).toContain(
+            'Not available here',
         );
-        expect(manifestStateMessage({ state: 'disabled', reason: 'No API key' })).not.toContain(
-            'retry',
-        );
+        expect(
+            manifestStateMessage({ state: 'disabled', reason: 'Not available here' }),
+        ).not.toContain('retry');
     });
 });

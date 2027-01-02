@@ -356,7 +356,7 @@ middleware or configuration changes are needed.
   and the y gutter is sized from the whole domain. `CurveEditor` reports coverage or the first issue in a reserved status
   line; `LocaleTextField` does the same for placeholders.
 - First manifest load blocks editing with a modal showing the current loading step
-  and indexing progress. Errors (including missing API-key configuration) offer an
+  and indexing progress. Errors offer an
   explicit **Continue without manifest** action. Later refreshes stay nonblocking.
   The top-bar manifest badge refreshes on click; Sign out and Recovery are in the ☰
   repository menu at the right of the top bar. Destructive confirmations reuse `Modal`,
@@ -427,9 +427,8 @@ There are no UI libraries, decorative shadows, or page-level card stacks. The
 logo in `assets/` is also the favicon. Focus rings, explicit labels, native
 collapsible summaries, dialogs, and keyboard menus are retained.
 
-Vite's `envDir` points to the repository root. Put `VITE_BUNGIE_API_KEY` in the
-ignored root `.env.local` for live manifest names/icons in development. No key is
-required to edit local source data. See [the guide](../../docs/EDITOR.md) for the
+Vite's `envDir` points to the repository root. Bungie serves the manifest
+without an API key, so names and icons need no setup. See [the guide](../../docs/EDITOR.md) for the
 complete interaction walkthrough.
 
 ## Authentication and limitations

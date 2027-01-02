@@ -30,22 +30,16 @@ const disabledValue: ManifestContextValue = {
 };
 
 const ManifestContext = createContext<ManifestContextValue>(disabledValue);
-const disabledStatus = {
-    state: 'disabled',
-    reason: 'No API key (VITE_BUNGIE_API_KEY is not configured).',
-} satisfies ManifestStatus;
 const starting = { state: 'loading', step: 'Starting manifest worker' } satisfies ManifestStatus;
 
 export function ManifestProvider(props: { children: ReactNode }): React.JSX.Element {
-    const apiKey = import.meta.env.VITE_BUNGIE_API_KEY?.trim() ?? '';
     const [reloadCount, setReloadCount] = useState(0);
     const [{ index, status }, setManifest] = useState<{
         index: ManifestSearchIndex;
         status: ManifestStatus;
-    }>({ index: emptyIndex, status: apiKey ? starting : disabledStatus });
+    }>({ index: emptyIndex, status: starting });
 
     useEffect(() => {
-        if (!apiKey) return;
         const controller = new AbortController();
         const progress = (status: Extract<ManifestStatus, { state: 'loading' }>) => {
             setManifest((current) => {
@@ -59,7 +53,6 @@ export function ManifestProvider(props: { children: ReactNode }): React.JSX.Elem
         };
         progress(starting);
         void loadManifestInWorker(
-            apiKey,
             reloadCount > 0,
             controller.signal,
             progress,
@@ -91,7 +84,7 @@ export function ManifestProvider(props: { children: ReactNode }): React.JSX.Elem
                 }));
             });
         return () => controller.abort();
-    }, [apiKey, reloadCount]);
+    }, [reloadCount]);
 
     const lookup = useCallback(
         (hash: number, table?: ManifestTable) => lookupManifestEntry(index, hash, table),

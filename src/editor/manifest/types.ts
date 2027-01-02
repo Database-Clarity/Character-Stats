@@ -31,7 +31,6 @@ export type ManifestStatus =
 
 export interface ManifestWorkerRequest {
     type: 'load';
-    apiKey: string;
     force: boolean;
 }
 
