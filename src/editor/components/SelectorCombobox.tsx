@@ -157,11 +157,7 @@ export function SelectorCombobox({
                         setSheet(false);
                     }}
                 >
-                    <ManifestIcon
-                        hash={option.hash}
-                        size={inSheet ? 28 : 20}
-                        decorative
-                    />
+                    <ManifestIcon hash={option.hash} size={inSheet ? 28 : 20} decorative />
                     <span className="selector-option-text">
                         <span className="selector-option-name">{option.name}</span>
                         <span className="mono muted selector-option-hash">{option.hash}</span>
@@ -221,13 +217,7 @@ export function SelectorCombobox({
     return (
         <div className={`selector-combobox${open ? ' is-open' : ''}${touch ? ' is-touch' : ''}`}>
             <span className="selector-icon" aria-hidden="true">
-                {selected && (
-                    <ManifestIcon
-                        hash={selected.hash}
-                        size={20}
-                        decorative
-                    />
-                )}
+                {selected && <ManifestIcon hash={selected.hash} size={20} decorative />}
             </span>
             <input
                 ref={setRefs}
