@@ -147,6 +147,6 @@ _Last updated: 2027-01-02_
   resistance does not apply to hits to the head. No entry was retired. The wording then went back
   to the owner's own style: compact `30|50|60 … with 1|2|3` lists, no `+` on positive stats.
 - Pull requests can be tried before merging (`npm run build:preview`, `wrangler.jsonc`).
-  Connecting the repository to Workers Builds is a one-time step in the Cloudflare dashboard.
+  Workers Builds deploys each branch except `master`.
 - Crowdin strings get generated notes for translators (`npm run crowdin:context`), written by the
   upload workflow. It has not run against the live project yet.
