@@ -36,10 +36,10 @@ export const PHRASE_CATALOG: readonly PhraseMeta[] = [
     },
     { key: 'step.crucible', group: 'Breakdown', label: 'Crucible', defaultText: 'Crucible' },
     {
-        key: 'step.twice',
+        key: 'step.squared',
         group: 'Breakdown',
-        label: 'Super stat applied twice',
-        defaultText: '{field}, applied twice',
+        label: 'Super stat on energy from damage',
+        defaultText: '{field}, squared',
         tokens: ['{field}'],
     },
     {

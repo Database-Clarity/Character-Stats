@@ -593,19 +593,16 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
             points,
         );
     const gainName = statFieldName('Super', 'EnergyGainScalar');
-    const gainStep = (twice: boolean): Step => ({
+    const gainStep = (squared: boolean): Step => ({
         source: formatPhrase('step.stat', { value: points, stat: 'Super' }, phrases),
-        field: twice ? formatPhrase('step.twice', { field: gainName }, phrases) : gainName,
+        field: squared ? formatPhrase('step.squared', { field: gainName }, phrases) : gainName,
         explain: explain(
             gainName,
-            twice ? 'SuperEnergyGainTwice' : 'SuperEnergyGainScalar',
+            squared ? 'SuperEnergyGainSquared' : 'SuperEnergyGainScalar',
             'Super.EnergyGainScalar',
             'Super.PVPEnergyGainScalar',
         ),
-        cells: perActivity((activity) => {
-            const cell = times(gain(activity));
-            return twice ? { ...cell, text: cell.text + '²' } : cell;
-        }),
+        cells: perActivity((activity) => times(gain(activity) ** (squared ? 2 : 1))),
     });
     const computed = (
         label: string,
@@ -834,10 +831,12 @@ export function renderStatLocaleEntry(
                     sampleValue,
                     loadoutOptions(loadout, activity),
                 );
-                renderable = renderable.replaceAll(
-                    '{{' + (activity === 'PVP' ? 'PVP' : '') + 'EnergyGainScalar|ScalarPercent}}',
-                    trim(gain * 100, 2) + '%',
-                );
+                const key = (activity === 'PVP' ? 'PVP' : '') + 'EnergyGainScalar';
+                // Energy from damage uses the stat's value squared, and the loadout's factor once.
+                const fromDamage = gain * fieldValue('Super', key, sampleValue);
+                renderable = renderable
+                    .replaceAll('{{' + key + '|ScalarPercent}}', trim(gain * 100, 2) + '%')
+                    .replaceAll('{{' + key + '|SquaredPercent}}', trim(fromDamage * 100, 2) + '%');
             });
     }
     const labelMap: Record<typeof key, string> = {

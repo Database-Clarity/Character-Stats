@@ -19,21 +19,21 @@ The current stat registry contains Health, Melee, Grenade, Super, Class, and Wea
 
 Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 
-| Command                                      | Purpose                                                                                                                                                                                       |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                                | Start the Vite editor development server. Choose **Use local dev data** to edit an in-memory copy of repository data without signing in. Save and Publish are unavailable in this mode. |
-| `npm run dev:reference`                      | Start the partner reference at `http://localhost:5174/reference/`.                                                                                                                             |
-| `npm run build`                              | Build the editor into `dist/` for `/editor/` and the partner reference into `dist/reference/` for `/reference/`.                                                                               |
-| `npm test`                                   | Run the Vitest suite.                                                                                                                                                                         |
-| `npm run typecheck`                          | Type-check the app and the DOM/Node-independent core.                                                                                                                                         |
-| `npm run format`                             | Format core, CLI, editor, partner reference, tests, config files, and `package.json` with Prettier.                                                                                           |
-| `npm run format:check`                       | Check those files for Prettier formatting without writing changes.                                                                                                                            |
-| `npm run validate`                           | Validate sources, English placeholders, and exported JSON against `schema.json`.                                                                                                              |
-| `npm run schema`                             | Generate `schema.json` and `character-stats.d.ts` from the core registry.                                                                                                                     |
-| `npm run format:data [-- --check]`           | Rewrite `sources/**/*.json` and `locale/en.json` exactly as the editor saves them (canonical key order, 4-space JSON, trailing LF), or list drift with `--check` (CI). Run it after hand-editing data. |
-| `npm run build:preview` | Build both sites into `dist-preview/` for a pull request's preview. |
-| `npm run crowdin:context [-- --dry-run]` | Write the translator notes to Crowdin, or print them with `--dry-run`. Runs in CI after each English text upload. |
-| `npm run build:data [--release-notes "text"] [--out-dir dir]` | Validate and build data, automatically choosing the next published version. |
+| Command                                                       | Purpose                                                                                                                                                                                                |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`                                                 | Start the Vite editor development server. Choose **Use local dev data** to edit an in-memory copy of repository data without signing in. Save and Publish are unavailable in this mode.                |
+| `npm run dev:reference`                                       | Start the partner reference at `http://localhost:5174/reference/`.                                                                                                                                     |
+| `npm run build`                                               | Build the editor into `dist/` for `/editor/` and the partner reference into `dist/reference/` for `/reference/`.                                                                                       |
+| `npm test`                                                    | Run the Vitest suite.                                                                                                                                                                                  |
+| `npm run typecheck`                                           | Type-check the app and the DOM/Node-independent core.                                                                                                                                                  |
+| `npm run format`                                              | Format core, CLI, editor, partner reference, tests, config files, and `package.json` with Prettier.                                                                                                    |
+| `npm run format:check`                                        | Check those files for Prettier formatting without writing changes.                                                                                                                                     |
+| `npm run validate`                                            | Validate sources, English placeholders, and exported JSON against `schema.json`.                                                                                                                       |
+| `npm run schema`                                              | Generate `schema.json` and `character-stats.d.ts` from the core registry.                                                                                                                              |
+| `npm run format:data [-- --check]`                            | Rewrite `sources/**/*.json` and `locale/en.json` exactly as the editor saves them (canonical key order, 4-space JSON, trailing LF), or list drift with `--check` (CI). Run it after hand-editing data. |
+| `npm run build:preview`                                       | Build both sites into `dist-preview/` for a pull request's preview.                                                                                                                                    |
+| `npm run crowdin:context [-- --dry-run]`                      | Write the translator notes to Crowdin, or print them with `--dry-run`. Runs in CI after each English text upload.                                                                                      |
+| `npm run build:data [--release-notes "text"] [--out-dir dir]` | Validate and build data, automatically choosing the next published version.                                                                                                                            |
 
 Pull request previews run on Cloudflare (`wrangler.jsonc`, Worker `character-stats-preview`) at
 `https://<branch>.stats-preview.d2clarity.com`. Workers Builds runs `npm run build:preview` and then
@@ -64,36 +64,36 @@ you can edit in place: what a partner app would attach to each stat.
   charges recharge at different rates, the duration text for an enhanced timed Super, and for
   Mobility the overview and the class).
 - The model's conventions, which partner apps are meant to copy:
-  - A card reads from top to bottom: the stat and the equipped ability, the Clarity credit,
-    the filled-in text, then the values. The text is always shown. It is one
-    column of at most 420px everywhere, as in an app on a phone, so it has to be short: one
-    PvE and PvP heading for the whole tooltip and no section titles, except in Mobility.
-  - Every row has a PvE and a PvP column. A dash means the row does not apply in that activity
-    (Bonus Shield in PvP). PvP targets are called Players.
-  - A calculated value is a bold row with its breakdown under it: the base value, then
-    everything that changes it, in the order the core applies it. Each step is one
-    line with one name: the data field for the equipped ability (`Base Cooldown`), otherwise
-    who contributes (`150 Grenade`, `Starfire Protocol`). Its note has both. An override's step is highlighted, and a value it replaces is
-    crossed out. A step that changes nothing has no line. The tests work every breakdown out
-    and compare it with the core calculators, so a new rule field needs a step here.
-  - Movement speeds have the icons of the items that change them, and their breakdown is in the
-    note behind the name. `Active Movement Sources` lists each source's effects by their data
-    name. A source that needs a second item is a combo of two
-    (`Peacekeepers + MIDA Mini-Tool`, `MIDA Macro-Tool + MIDA Multi-Tool`).
-  - Names are the registry labels in title case without their units (`terms.ts`), so renaming a
-    label in `src/core` renames it here. Every name opens a note on hover, focus, or tap with a
-    plain explanation and the field's path in the data. Movement rules and sources use their
-    `locale/en.json` text and stats their `Overview`. The other explanations are in `terms.ts`:
-    they are written for this page and are not translated.
-  - Ability cooldowns are in seconds, so a breakdown can be checked by hand. Supers and their
-    base cooldowns are in minutes and seconds.
-  - The enhanced rows appear only when the stat is above 100, or when
-    **Compare ±10** is on and ten points more reach 101 (`showsEnhanced`). Gold means an enhanced value in effect now.
-  - **Compare ±10** is off by default. It puts the values at ten points less, now, and ten
-    points more side by side. Each row keeps one precision for its whole field, so values do
-    not change width while a stat is scrubbed.
-  - Hovering an override, ability, or piece of gear shows what it changes for this loadout,
-    before and after (`changes.ts`). On touch screens an info button opens the same note.
+    - A card reads from top to bottom: the stat and the equipped ability, the Clarity credit,
+      the filled-in text, then the values. The text is always shown. It is one
+      column of at most 420px everywhere, as in an app on a phone, so it has to be short: one
+      PvE and PvP heading for the whole tooltip and no section titles, except in Mobility.
+    - Every row has a PvE and a PvP column. A dash means the row does not apply in that activity
+      (Bonus Shield in PvP). PvP targets are called Players.
+    - A calculated value is a bold row with its breakdown under it: the base value, then
+      everything that changes it, in the order the core applies it. Each step is one
+      line with one name: the data field for the equipped ability (`Base Cooldown`), otherwise
+      who contributes (`150 Grenade`, `Starfire Protocol`). Its note has both. An override's step is highlighted, and a value it replaces is
+      crossed out. A step that changes nothing has no line. The tests work every breakdown out
+      and compare it with the core calculators, so a new rule field needs a step here.
+    - Movement speeds have the icons of the items that change them, and their breakdown is in the
+      note behind the name. `Active Movement Sources` lists each source's effects by their data
+      name. A source that needs a second item is a combo of two
+      (`Peacekeepers + MIDA Mini-Tool`, `MIDA Macro-Tool + MIDA Multi-Tool`).
+    - Names are the registry labels in title case without their units (`terms.ts`), so renaming a
+      label in `src/core` renames it here. Every name opens a note on hover, focus, or tap with a
+      plain explanation and the field's path in the data. Movement rules and sources use their
+      `locale/en.json` text and stats their `Overview`. The other explanations are in `terms.ts`:
+      they are written for this page and are not translated.
+    - Ability cooldowns are in seconds, so a breakdown can be checked by hand. Supers and their
+      base cooldowns are in minutes and seconds.
+    - The enhanced rows appear only when the stat is above 100, or when
+      **Compare ±10** is on and ten points more reach 101 (`showsEnhanced`). Gold means an enhanced value in effect now.
+    - **Compare ±10** is off by default. It puts the values at ten points less, now, and ten
+      points more side by side. Each row keeps one precision for its whole field, so values do
+      not change width while a stat is scrubbed.
+    - Hovering an override, ability, or piece of gear shows what it changes for this loadout,
+      before and after (`changes.ts`). On touch screens an info button opens the same note.
 - **Edit** (`EditPanel.tsx`) changes the locale text and the page's own wording: names,
   explanations, number formats, added headings, values and notes, and the order of the lines.
   A selected line opens its settings. Changes are saved to `locale/en.json` and
@@ -125,15 +125,15 @@ you can edit in place: what a partner app would attach to each stat.
   opened yet has a pulsing dot. **All seven tooltips** below the legend is collapsed by default.
 - The collapsed integration note at the bottom of the page describes the published JSON layout
   and its expanded curve arrays.
-There is no manual schema-version argument. The version baseline is
-`defaultConfig.schemaVersion` in [`src/core/config.ts`](../src/core/config.ts)
-(currently `2.0.0`); its patch component must remain `0`. Maintainers bump the
-major component for breaking schema or export changes, and the minor component
-for backward-compatible additions. The builder compares consumer output with
-the previous published JSON: changed output under the same major/minor gets the
-next patch version automatically. A higher configured major/minor always publishes
-`X.Y.0`, even when the JSON is identical, to alert consumers to newly supported
-schema/API features; a lower one is rejected.
+  There is no manual schema-version argument. The version baseline is
+  `defaultConfig.schemaVersion` in [`src/core/config.ts`](../src/core/config.ts)
+  (currently `2.0.0`); its patch component must remain `0`. Maintainers bump the
+  major component for breaking schema or export changes, and the minor component
+  for backward-compatible additions. The builder compares consumer output with
+  the previous published JSON: changed output under the same major/minor gets the
+  next patch version automatically. A higher configured major/minor always publishes
+  `X.Y.0`, even when the JSON is identical, to alert consumers to newly supported
+  schema/API features; a lower one is rejected.
 
 Each v2+ release writes two files to `versions/<major>/`: `CharacterStatInfo.json`, the
 minified export (`JSON.stringify` output with no indentation), and
@@ -196,6 +196,11 @@ adds `%` without changing the exported source value. Consumers that render dynam
 must support this formatter. It accepts numeric or curve fields. Validation rejects incomplete
 delimiters, incompatible formatters, and unknown fields.
 
+`{{EnergyGainScalar|SquaredPercent}}` squares the scalar before that and rounds the result to two
+decimals: `0.9` becomes `81%`. The Super tooltips use it for energy from damage, which scales with
+the square of the stat's curve. Consumers must support it too. A field that offers it in the
+text editors names the squared value in `squaredLabel`.
+
 `{{ChargeBasedScaling|ChargeList}}` and `{{ChargeCount|ChargeList}}` mark the per-charge list
 format from the [CBSD example](CBSD_example.md): the ability's `ChargeBasedScaling` scalars
 become their increase over the rate at zero stored charges, joined by `|` (`[1, 1.415, 2.25]` →
@@ -219,7 +224,7 @@ Weapon ReloadSpeed and Handling curves are percentages by which their animation
 durations decrease, not duration multipliers. Convert a measured duration
 multiplier with `(1 - multiplier) * 100` (for example, `0.9` becomes `10%`
 shorter). Both scale linearly from `0%` to `10%` across `0–100` Weapons
-(corroborated across live package data, Compendium, and community testing).
+(corroborated across live game data, Compendium, and community testing).
 
 ## Enum and nested-object fields
 
@@ -228,10 +233,14 @@ Enums store strings. Give each allowed value a description; validation and gener
 ```ts
 import { enumField, objectField, objectArrayField } from '../fields/builders';
 
-enumField('Activation', [
-    { value: 'Always', description: 'Active while equipped.' },
-    { value: 'Conditional', description: 'Active only while the condition is satisfied.' },
-], { description: 'When this source applies.' });
+enumField(
+    'Activation',
+    [
+        { value: 'Always', description: 'Active while equipped.' },
+        { value: 'Conditional', description: 'Active only while the condition is satisfied.' },
+    ],
+    { description: 'When this source applies.' },
+);
 
 objectField('Rules', rulesSpec, { description: 'Shared rules.' });
 objectArrayField('Effects', effectSpec, {

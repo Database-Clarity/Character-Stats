@@ -41,6 +41,13 @@ export function formatChargeList(scalars: readonly number[]): {
     };
 }
 
+/** Formatters that turn a scalar into a percentage: 0.9 becomes 90%, or 81% when squared. */
+const PERCENT_FORMATTERS: Readonly<Record<string, (scalar: number) => number>> = {
+    ScalarPercent: (scalar) => scalar * 100,
+    // Squaring adds decimals that no curve has, so this one rounds to two.
+    SquaredPercent: (scalar) => Number((scalar * scalar * 100).toFixed(2)),
+};
+
 const isChargeListToken = (key: string): boolean =>
     (CHARGE_LIST_TOKENS as readonly string[]).includes(key);
 
@@ -92,7 +99,7 @@ function placeholderError(
     }
     if (extra.length === 0) {
         if (formatter === 'ChargeList' && isChargeListToken(key)) return;
-        if (formatter === 'ScalarPercent') {
+        if (Object.hasOwn(PERCENT_FORMATTERS, formatter)) {
             if (!field) return unknown;
             // String-only callers can validate names but have no registry type information.
             if (typeof field === 'string') {
@@ -100,7 +107,7 @@ function placeholderError(
             } else if (['int', 'number', 'curve'].includes(field.kind)) {
                 return;
             }
-            return 'ScalarPercent requires a numeric field in {{' + expression + '}}';
+            return formatter + ' requires a numeric field in {{' + expression + '}}';
         }
     }
     return 'Unknown placeholder formatter in {{' + expression + '}}';
@@ -142,7 +149,7 @@ export function renderTooltip(
         const value = source.Fields[fieldKey];
         const renderNumber = (number: number): string => {
             if (formatter === undefined) return String(number);
-            const percent = number * 100;
+            const percent = PERCENT_FORMATTERS[formatter]?.(number) ?? NaN;
             return Number.isFinite(percent) ? String(Number(percent.toPrecision(15))) + '%' : match;
         };
         if (field && value !== undefined) {

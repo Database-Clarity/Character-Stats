@@ -169,7 +169,8 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
             'value of the <FlinchResistance> property of the Character Stat. ' +
             'A numeric property can use an explicit formatter, such as ' +
             '{{EnergyGainScalar|ScalarPercent}}, to multiply a scalar by 100 ' +
-            'and append a percent sign. This does not change the value of the ' +
+            'and append a percent sign, or {{EnergyGainScalar|SquaredPercent}}, to square ' +
+            'the scalar first and round the percentage to two decimals. This does not change the value of the ' +
             'exported property or the behavior of the existing {{Field}}{{Percent}} ' +
             'form, where Percent is a literal percent sign. ' +
             'AbilityName, ChargeCount, ChargeBasedScaling, BaseDuration and SuperDuration ' +

@@ -173,7 +173,7 @@ export function translatorNotes(english: LocaleData, sources: SourceSet): Transl
             for (const token of tokens) {
                 if (listed.has(token.text)) continue;
                 listed.add(token.text);
-                const label = optionFor(sample.options, token.key)?.label;
+                const label = optionFor(sample.options, token.key, token.text)?.label;
                 lines.push(
                     token.key === 'Enhancement'
                         ? `• ${token.text} = the label “${FORMATTING_TOKENS.Enhancement}”, which apps show in gold`

@@ -100,5 +100,5 @@
         },
         "PVEDamageResistance": 34.12
     },
-    "Notes": "All values verified from live game data: FlinchResistance (0-10%), OrbOfPowerHealthRestore (0-70 HP over 1.5s), PVPHealthHP (70 + 30 Crucible), PVEHealthHP (70), BaseShieldHP (130), PVEBonusShieldHP (cubic 0-20 HP), HealthRegenDelay (1.75s), HealthRegenSpeed (3.3s duration = 30.30%/s), BaseShieldRechargeDelay (5.3s), ShieldRechargeDelay (cubic x0.6 -> 3.18s at 200), BaseShieldRechargeSpeed (3.3s duration = 30.30%/s), ShieldRechargeSpeed (cubic x0.5 duration -> 1.65s = 60.61%/s at 200), and PVEDamageResistance (34.12% body section DR vs combatants; Guardians also have an innate 30% DR against combatants across shields and health)."
+    "Notes": "PVEDamageResistance applies to Health only, and not to hits to the head. Every Guardian also has 30% Damage Resistance against combatants on Health and Shields, which isn't in the data.\n\nHealth and Shields both refill in 3.3s (30.3%/s). At 200, the Shields' Recharge Delay is 0.6x (3.18s) and they refill in half the time (1.65s, 60.61%/s).\n\nPVPHealthHP is the 70 HP from PvE plus the 30 HP that most PvP activities add.\n\nAll values are from live game data."
 }

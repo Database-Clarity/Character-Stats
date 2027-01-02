@@ -78,6 +78,20 @@ function fieldOption(field: FieldSpec): PlaceholderOption {
     };
 }
 
+/** A field, and its square where texts need that too. */
+const fieldOptions = (field: FieldSpec): PlaceholderOption[] => [
+    fieldOption(field),
+    ...(field.squaredLabel
+        ? [
+              {
+                  key: field.key,
+                  label: field.squaredLabel,
+                  token: wrap(field.key + '|SquaredPercent'),
+              },
+          ]
+        : []),
+];
+
 /** Everything the string with this locale ID can insert. Strings of no stat can insert nothing. */
 export function placeholderOptions(
     localeId: string,
@@ -91,7 +105,7 @@ export function placeholderOptions(
     return [
         ...(hasAbility ? ['AbilityName', 'Cooldown'] : []).map(contextOption),
         ...(isDuration ? ['BaseDuration', 'SuperDuration'] : []).map(contextOption),
-        ...spec.fields.filter(isNumeric).map(fieldOption),
+        ...spec.fields.filter(isNumeric).flatMap(fieldOptions),
         contextOption('Enhancement'),
     ];
 }
@@ -120,8 +134,9 @@ export function parseTemplate(template: string): TemplateSegment[] {
     return segments;
 }
 
-/** The option behind an inserted value, whichever unit or format it is written with. */
-export const optionFor = (options: readonly PlaceholderOption[], key: string) =>
+/** The option behind an inserted value: the one written exactly so, or else any with its key. */
+export const optionFor = (options: readonly PlaceholderOption[], key: string, token?: string) =>
+    options.find((option) => option.token === token) ??
     options.find((option) => option.key === key);
 
 /** Options whose name, placeholder or hint contains every typed word. */

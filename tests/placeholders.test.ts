@@ -23,6 +23,13 @@ describe('placeholder options', () => {
         expect(labelParts('Health (HP)')).toEqual({ name: 'Health', unit: 'HP' });
     });
 
+    it('tells a scalar from its square', () => {
+        const options = placeholderOptions('Super.BaseStatTooltip', spec('Super'));
+        const label = (token: string) => optionFor(options, 'EnergyGainScalar', token)?.label;
+        expect(label('{{EnergyGainScalar|ScalarPercent}}')).toBe('PvE energy gain scalar');
+        expect(label('{{EnergyGainScalar|SquaredPercent}}')).toBe('PvE energy gain from damage');
+    });
+
     it('offers only what validates, for every string', () => {
         for (const stat of statRegistry)
             for (const key of Object.keys((english as LocaleData)[stat.name] as LocaleData)) {

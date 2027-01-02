@@ -119,7 +119,7 @@ function amount({ text, exact }: Cell) {
     const value = raw.includes(':')
         ? Number(raw.split(':')[0]) * 60 + Number(raw.split(':')[1])
         : Number(raw.replace(/[^0-9.-]/g, ''));
-    return text.endsWith('²') ? value ** 2 : value;
+    return value;
 }
 
 /** Works a breakdown out the way a reader would: from the first line down. */

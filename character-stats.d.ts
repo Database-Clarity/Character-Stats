@@ -22,10 +22,11 @@ export type LocaleString = string;
  * from a property of each Character Stat with the same name. For example, {{FlinchResistance}} will
  * be replaced with the value of the <FlinchResistance> property of the Character Stat. A numeric
  * property can use an explicit formatter, such as {{EnergyGainScalar|ScalarPercent}}, to multiply a
- * scalar by 100 and append a percent sign. This does not change the value of the exported property
- * or the behavior of the existing {{Field}}{{Percent}} form, where Percent is a literal percent
- * sign. AbilityName, ChargeCount, ChargeBasedScaling, BaseDuration and SuperDuration are contextual
- * tokens supplied by the consumer per ability, not stat properties.
+ * scalar by 100 and append a percent sign, or {{EnergyGainScalar|SquaredPercent}}, to square the
+ * scalar first and round the percentage to two decimals. This does not change the value of the
+ * exported property or the behavior of the existing {{Field}}{{Percent}} form, where Percent is a
+ * literal percent sign. AbilityName, ChargeCount, ChargeBasedScaling, BaseDuration and
+ * SuperDuration are contextual tokens supplied by the consumer per ability, not stat properties.
  * {{ChargeBasedScaling|ChargeList}} lists the increase per stored charge joined by | (for example
  * 0%|41.5%|125%) and {{ChargeCount|ChargeList}} lists the matching charge counts (0|1|2).
  * BaseDuration is the source ability duration; SuperDuration is the calculated duration after

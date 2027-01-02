@@ -119,8 +119,8 @@ const texts: Record<string, string> = {
         'Scales Ability Energy gained from perks and mods, ranging from 0.4 at 0 to 0.9 at 100.',
     SuperEnergyGainScalar:
         'Scales Super Energy gained from Orbs of Power, perks, mods, and damage, with separate values in PvE and PvP.',
-    SuperEnergyGainTwice:
-        'The Super stat applies twice to Super Energy from damage, multiplying the Energy Gain Scalar by itself.',
+    SuperEnergyGainSquared:
+        'Super Energy from damage uses the square of the Energy Gain Scalar, so it depends on your Super stat more than other sources do.',
     SuperDamageEnergy:
         'How much Super Energy you gain from dealing damage. Most Bosses grant 0.4 times as much in PvE.',
     SuperOrbEnergy:

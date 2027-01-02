@@ -163,7 +163,7 @@
             ]
         }
     },
-    "Notes": "CooldownScalars (1 -> 1/2.75, Round 4), EnergyGainScalar (0.4 -> 0.9, Round 4), PVEGrenadeDamageIncrease (0 -> 65%), and PVPGrenadeDamageIncrease (0 -> 20%) verified from live game data. All grenade BaseCooldown and CooldownOverride tiers standardized to 1-decimal exact 1/rate (219.6 / 175.7 / 151.5 / 131.8 / 118.6 / 105.4 / 92.2 s). Prismatic grenades include the 0.8x PvP chunk energy scalar.",
+    "Notes": "Each cooldown is one of seven recharge rates, rounded to one decimal: 219.6s, 175.7s, 151.5s, 131.8s, 118.6s, 105.4s, or 92.2s.\n\nPrismatic grenades have 0.8x their chunk energy scalar in PvP.\n\nAll values are from live game data.",
     "Abilities": [
         {
             "Hash": 1582574009,
@@ -412,7 +412,7 @@
             "ChunkEnergyScalar": {
                 "pve": 0.625
             },
-            "Notes": "Update 9.7.0 reduced the chunk scalar from 0.75x to 0.625x."
+            "Notes": "0.625x chunk energy since Update 9.7.0, 0.75x before."
         },
         {
             "Hash": 2809342386,
@@ -444,7 +444,7 @@
             "ChunkEnergyScalar": {
                 "pve": 0.875
             },
-            "Notes": "Added in Update 9.7.0. Cooldown and chunk scalar confirmed from live game data."
+            "Notes": "Added in Update 9.7.0."
         },
         {
             "Hash": 146194908,
@@ -465,7 +465,7 @@
             "ChunkEnergyScalar": {
                 "pve": 1
             },
-            "Notes": "Added in Update 9.7.0. Cooldown and chunk scalar from live game data. Destiny Data Compendium lists Shackle Grenade's values (219.5s, 0.5x)."
+            "Notes": "Added in Update 9.7.0. Destiny Data Compendium lists Shackle Grenade's 219.5s and 0.5x instead."
         },
         {
             "Hash": 2216698406,
@@ -649,7 +649,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra charge for every Titan grenade. Adds to other extra charges, such as Touch of Thunder. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra charge for every Titan grenade. Adds up with Touch of Thunder's."
         },
         {
             "Hash": 790664813,
@@ -664,7 +664,7 @@
                     }
                 }
             ],
-            "Notes": "Floor replacement cooldown (175.7s at stat 0) before the Warlock override (x0.909 -> 159.7s); Healing Grenade - Prismatic is the only Prismatic Warlock grenade shorter than 175.7s. Chunk scalar is inherited. Confirmed from live game data."
+            "Notes": "Healing Grenade gets 175.7s, which the Warlock bonus lowers to 159.7s. Its chunk energy stays the same. Every other Prismatic Warlock grenade already has 175.7s or more."
         },
         {
             "Hash": 2642597904,
@@ -701,7 +701,7 @@
                     }
                 }
             ],
-            "Notes": "Coldsnap and Duskfield use Glacier Grenade's base cooldown (175.7s), and all three use its chunk scalar (0.625x). Shatter Grenade only receives the chunk scalar and keeps its 105.4s cooldown. Confirmed from live game data. Destiny Data Compendium lists 175.7s for every Stasis grenade."
+            "Notes": "Duskfield Grenade gets Glacier Grenade's 175.7s and 0.625x chunk energy. Shatter Grenade gets only the 0.625x and keeps its 105.4s. Coldsnap Grenade already has both values. Destiny Data Compendium lists 175.7s for every Stasis grenade."
         },
         {
             "Hash": 2321824285,
@@ -744,7 +744,7 @@
                     }
                 }
             ],
-            "Notes": "One extra charge for every Void grenade since Update 9.1.5. The grenades that use Handheld Supernova also recharge 1.154x as fast (1 / 1.1538461538 = 0.8666666667). Confirmed from live game data and Destiny Data Compendium."
+            "Notes": "One extra charge for every Void grenade. Magnetic Grenade, Suppressor Grenade, Void Spike, and Void Wall also recharge at 1.154x (1 / 1.1538461538 = 0.8666666667)."
         },
         {
             "Hash": 925466717,
@@ -762,7 +762,7 @@
                     }
                 }
             ],
-            "Notes": "+0.5 to the Grenade recharge rate, scaled by EnergyGainScalar (+0.2 at stat 0, +0.45 at stat 100). The bonus and its scaling are confirmed from live game data, and match Bungie's 9.0.0.1 notes and the community cooldown sheet."
+            "Notes": "Adds 0.5 to the recharge rate, scaled by EnergyGainScalar: +0.2 at 0 and +0.45 from 100. This matches Update 9.0.0.1 and the community cooldown sheet."
         },
         {
             "Hash": 3982932616,
@@ -779,7 +779,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Scatter Grenade charge. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra Scatter Grenade charge."
         },
         {
             "Hash": 2555349547,
@@ -802,7 +802,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Coldsnap Grenade charge. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra Coldsnap Grenade charge."
         },
         {
             "Hash": 4282591831,
@@ -815,7 +815,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Grenade recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Prismatic Subclasses recharge Grenades at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 1616346845,
@@ -828,7 +828,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Grenade recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Prismatic Subclasses recharge Grenades at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 3893112950,
@@ -841,7 +841,7 @@
                     }
                 }
             ],
-            "Notes": "Standard Crucible modes slow Grenade recharge to 0.8x (PVPCooldownScalar) and Prismatic subclasses by another 0.8x (1 / 0.8 = 1.25), 0.64x in total. Confirmed from live game data. Destiny Data Compendium lists 0.85x for the Prismatic part."
+            "Notes": "Prismatic Subclasses recharge Grenades at another 0.8x in PvP (1 / 0.8 = 1.25), on top of PVPCooldownScalar: 0.64x in most Crucible modes. This also applies in Checkmate and Mayhem. Destiny Data Compendium lists 0.85x."
         },
         {
             "Hash": 1611241895,
@@ -859,7 +859,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Skip Grenade charge. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra Skip Grenade charge."
         },
         {
             "Hash": 3573490500,
@@ -870,7 +870,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra charge for every Prismatic Titan grenade. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra charge for every Titan grenade on Prismatic."
         },
         {
             "Hash": 599049453,
@@ -891,7 +891,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Fusion Grenade charge and a flat +0.2 to the Grenade recharge rate (20% faster at stat 0, about 7% at stat 100). The bonus is not scaled by EnergyGainScalar in live game data, which matches community timings. The community cooldown sheet lists it as scaled (8% to 18%)."
+            "Notes": "One extra Fusion Grenade charge and +0.2 to its recharge rate: 20% faster at 0 and about 7% faster at 100. EnergyGainScalar does not scale this bonus. The community cooldown sheet lists it as scaled (8% to 18%)."
         },
         {
             "Hash": 1656549672,
@@ -904,7 +904,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra Lightning Grenade charge. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra Lightning Grenade charge."
         },
         {
             "Hash": 1262901521,
@@ -933,7 +933,7 @@
                     }
                 }
             ],
-            "Notes": "219.6s grenade cooldown and 0.5x chunk scalar (0.4x in PvP), confirmed from live game data. Thermite Grenade has no Unbreakable values and keeps its own. Destiny Data Compendium lists 152s."
+            "Notes": "219.6s and 0.5x chunk energy (0.4x in PvP) for every grenade except Thermite Grenade, which keeps its own values. Destiny Data Compendium lists 152s."
         },
         {
             "Hash": 1602994571,
@@ -949,7 +949,7 @@
                     }
                 }
             ],
-            "Notes": "219.6s Void grenade cooldown and 0.5x chunk scalar, confirmed from live game data. Destiny Data Compendium lists 152s."
+            "Notes": "219.6s and 0.5x chunk energy for every Void grenade. Destiny Data Compendium lists 152s."
         },
         {
             "Hash": 2271682572,
@@ -972,7 +972,7 @@
                     "ExtraCharges": 1
                 }
             ],
-            "Notes": "One extra charge for every Strand grenade, Grapple included. Confirmed from live game data and the Bungie Manifest description."
+            "Notes": "One extra charge for every Strand grenade, including Grapple."
         }
     ]
 }

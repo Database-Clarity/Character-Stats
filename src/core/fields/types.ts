@@ -59,6 +59,8 @@ export interface FieldSpec extends NumericConstraints {
     published?: boolean;
     warnIfZero?: boolean;
     label?: string;
+    /** What the square of this scalar stands for, if texts may insert it as `SquaredPercent`. */
+    squaredLabel?: string;
     multiline?: boolean;
     group?: string;
     itemRef?:

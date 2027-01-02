@@ -83,7 +83,7 @@ export function TemplateEditor({
     );
 
     const describe = (text: string, key: string) => {
-        const option = optionFor(options, key);
+        const option = optionFor(options, key, text);
         const sample = sampleOf(text);
         const known = option !== undefined || Object.hasOwn(FORMATTING_TOKENS, key);
         return {

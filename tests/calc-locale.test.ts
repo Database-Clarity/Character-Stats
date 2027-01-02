@@ -612,6 +612,15 @@ describe('locale helpers', () => {
             '100%s {{Text|ScalarPercent}} {{Cooldown',
         );
     });
+    it('squares a scalar for energy from damage', () => {
+        const source = superData as unknown as StatSource;
+        const spec = statRegistry.find((s) => s.name === 'Super')!;
+        const text = '{{EnergyGainScalar|SquaredPercent}}|{{PVPEnergyGainScalar|SquaredPercent}}';
+        expect(validatePlaceholders(text, spec.fields)).toEqual([]);
+        expect(renderTooltip(text, source, spec, 0)).toBe('16%|16%');
+        expect(renderTooltip(text, source, spec, 50)).toBe('42.15%|59.86%');
+        expect(renderTooltip(text, source, spec, 150)).toBe('81%|132.25%');
+    });
     it('renders locale IDs and offset-domain curves', () => {
         expect(resolveLocale({ Melee: { Overview: 'Text' } }, 'Melee.Overview')).toBe('Text');
         expect(resolveLocale({}, 'Missing')).toBeUndefined();
