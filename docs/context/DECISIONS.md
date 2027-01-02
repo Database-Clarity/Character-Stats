@@ -13,7 +13,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
   - `Movement.Weapons` has the slowdown from Machine Guns and Rocket Launchers in hand (by Handling) and the lower jumps of Sleeper Simulant and One Thousand Voices (by Mobility).
   - Handling itself is not tracked, because too many sources change it. Apps that know it pass it, and everyone else gets the range.
   - Aiming is published as a penalty and never calculated into a speed, because perks scale the penalty.
-  - The two Exotics scale take-off speed. Their height multipliers follow from the published jump formulas, as a straight line over Mobility that is within 0.5 mm. `JumpHeightMultiplier` stays in core without repository data.
+  - The two Exotics scale take-off speed. Their height multipliers follow from the published jump formulas, as a straight line over Mobility that is within 0.5 mm.
 - `WhileHeld` Exotic armor records the readied weapon it needs: `HeldWeaponCategories` (`DestinyItemCategoryDefinition` hashes, any one matches) and `HeldAmmoType` (`Primary`, `Special` or `Heavy`, because the Manifest has no item category for Primary weapons). A weapon's own perks and frames leave both unset. `movementSourceAppliesToHeldWeapon` evaluates them.
 
 ## 2. Exotic identity: the current Exotic item hash is primary
@@ -31,7 +31,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
   - `TapJumpHeight` — quick-tap jump apex (`1.385–2.323 m`), independent of frame rate.
   - `HoldJumpHeightMin` — 30 FPS lower bound of full-hold jump apex (`1.899–3.018 m`).
   - `HoldJumpHeightMax` — uncapped/high-FPS upper bound of full-hold jump apex (`2.066–3.230 m`).
-  - `JumpHeightMultiplier` — approximate apex-height multiplier for passive movement sources that alter jump velocity.
+  - `Movement.Weapons` holds the jump height multipliers of the two weapons that lower a jump. No other passive source changes jump height.
 - Tooltips and editor previews explicitly note that where a player lands inside the hold-jump range depends on frame rate. Class jump abilities (Lift, Glide, Double/Triple Jump, Blink) are out of scope.
 
 ## 4. Exact core calculations; round only where specified

@@ -334,7 +334,7 @@ rows and accept the same selector context as a final argument.
 ## Movement data and calculations
 
 `sources/movement.json` contains one `Rules` object, `Classes`, `Sources`, and `Weapons`. Hidden Mobility is measured in stat points (`0–100`, rescaled so legacy `30` is `0`). Walk speed is linear (`5.6 + 0.02 * x`) from `5.6 m/s` at `0` Mobility to `7.6 m/s` at `100` Mobility; class bases differ by activity only when `BaseMobility.pvp` is present (Titan/Warlock `0`, Hunter `70` PvE / `40` PvP). Initial ground jump apex heights are published as three curves over `0–100` Mobility: `TapJumpHeight` (`1.385–2.323 m`, independent of frame rate), and the full-hold range `HoldJumpHeightMin` (`1.899–3.018 m`, 30 FPS lower bound) to `HoldJumpHeightMax` (`2.066–3.230 m`, uncapped/high FPS upper bound), where the exact in-game apex within the hold range depends on frame rate. Source `Effects` are generic object arrays with an enum `Type` and cumulative `Values`: index 0 is one stack, index 1 is two stacks, and so on. `BoostedValues` replaces that effect's values when every `BoostRequiresAll` item is equipped. Both arrays must have equal lengths. Unknown Mobility/additive values use 0 and unknown multipliers use 1, with `Notes: "Value unknown — needs testing"`.
-`GroundedMultiplier` affects all grounded movement, including sprint, without changing jump height. `JumpHeightMultiplier` scales initial ground jump apex height (derived from jump velocity modifiers; class jump abilities are unaffected). `SprintBoost` represents the non-stacking sprint speed floor (such as `8.5 m/s` from movement Exotics), applied as `max(BaseSprintSpeed, SprintBoost)` before sprint/forward multipliers. `StrafeAdditive` and `CrouchAdditive` add flat m/s to their respective lanes before multipliers and caps.
+`SprintBoost` represents the non-stacking sprint speed floor (such as `8.5 m/s` from movement Exotics), applied as `max(BaseSprintSpeed, SprintBoost)` before `LongitudinalMultiplier`. `CrouchAdditive` adds flat m/s to crouched speed before multipliers and the cap.
 
 `RefType` selects `DestinyInventoryItemDefinition` (`item`), `DestinyItemCategoryDefinition` (`itemCategory`), or
 `DestinyEquipableItemSetDefinition` (`equipableItemSet`). For a set, `Hash` identifies the set,
@@ -362,13 +362,13 @@ Apply at most one of Lightweight Frame, SMG MIDA Synergy, or Macro-Tool MIDA Syn
 
 For walking, sum and clamp Mobility first. Evaluate `WalkSpeed`, apply the base strafe
 multiplier to backward and sideways movement and the base crouch multiplier when crouched,
-then add the applicable lane bonuses and floor the result at zero. Apply speed effects that
+then add the flat crouch bonus and floor the result at zero. Apply speed effects that
 match the direction and optional `Posture`. `LongitudinalMultiplier` applies to forward and
 backward movement, `SidewaysMultiplier` applies to sideways movement, and
 `StrafeMultiplier` effects apply to both backward and sideways. A specified posture limits
 a speed effect to that posture (the slower sideways and backward walk of Sleeper Simulant and One Thousand Voices is `Standing` only).
-Sprint begins at `max(BaseSprintSpeed, SprintBoost)` and receives sprint, forward,
-longitudinal, and grounded multipliers. Apply the lowest applicable speed cap at the end.
+Sprint begins at `max(BaseSprintSpeed, SprintBoost)` and receives the
+longitudinal multipliers. Apply the lowest applicable speed cap at the end.
 The forward cap applies to every lane, the strafe cap also applies backward and sideways,
 and the crouch cap also applies in all crouched lanes.
 

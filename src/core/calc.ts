@@ -425,7 +425,6 @@ export interface MovementSourceOptions {
 const additiveMovementEffects: ReadonlySet<MovementEffectType> = new Set([
     'Mobility',
     'SprintBoost',
-    'StrafeAdditive',
     'CrouchAdditive',
 ]);
 
@@ -556,23 +555,15 @@ function resolveMovementContext(
     const rules = source.Rules;
     let mobility = activityValue(character.BaseMobility, input.activity);
     let sprintBoost = 0;
-    let strafeAdditive = 0;
     let crouchAdditive = 0;
     const multipliers: Record<
-        Exclude<
-            MovementEffectType,
-            'Mobility' | 'SprintBoost' | 'StrafeAdditive' | 'CrouchAdditive'
-        >,
+        Exclude<MovementEffectType, 'Mobility' | 'SprintBoost' | 'CrouchAdditive'>,
         number
     > = {
-        ForwardMultiplier: 1,
         LongitudinalMultiplier: 1,
         SidewaysMultiplier: 1,
-        SprintMultiplier: 1,
         StrafeMultiplier: 1,
         CrouchMultiplier: 1,
-        GroundedMultiplier: 1,
-        JumpHeightMultiplier: 1,
     };
     const seen = new Set<number>();
     const activeSourceHashes = new Set<number>();
@@ -600,7 +591,6 @@ function resolveMovementContext(
             const value = movementEffectValue(entry, effect, stacks, active.boosted);
             if (effect.Type === 'Mobility') mobility += value;
             else if (effect.Type === 'SprintBoost') sprintBoost = Math.max(sprintBoost, value);
-            else if (effect.Type === 'StrafeAdditive') strafeAdditive += value;
             else if (effect.Type === 'CrouchAdditive') crouchAdditive += value;
             else multipliers[effect.Type] *= value;
         }
@@ -611,7 +601,6 @@ function resolveMovementContext(
         rules,
         mobility,
         sprintBoost,
-        strafeAdditive,
         crouchAdditive,
         multipliers,
     };
@@ -628,33 +617,25 @@ export function movementSpeed(
         throw new Error('Unknown movement posture');
     if (input.sprint && (input.direction !== 'Forward' || input.posture !== 'Standing'))
         throw new Error('Sprint requires forward standing movement');
-    const { character, rules, mobility, sprintBoost, strafeAdditive, crouchAdditive, multipliers } =
+    const { character, rules, mobility, sprintBoost, crouchAdditive, multipliers } =
         resolveMovementContext(input, source, input.posture);
     const strafe = input.direction !== 'Forward';
     let speed: number;
     let penalty: MovementValueRange = { min: 0, max: 0 };
     if (input.sprint) {
         const baseSprint = Math.max(character.BaseSprintSpeed, sprintBoost);
-        speed =
-            baseSprint *
-            multipliers.SprintMultiplier *
-            multipliers.ForwardMultiplier *
-            multipliers.LongitudinalMultiplier *
-            multipliers.GroundedMultiplier;
+        speed = baseSprint * multipliers.LongitudinalMultiplier;
     } else {
         let baseWalk = evaluateCurve(rules.WalkSpeed, mobility, MOBILITY_DOMAIN);
         if (strafe) baseWalk *= rules.StrafeMultiplier;
         if (input.posture === 'Crouched') baseWalk *= rules.CrouchMultiplier;
-        // Additive bonuses apply to the base lane before multiplicative modifiers.
-        if (strafe) baseWalk += strafeAdditive;
+        // The flat bonus applies to the base speed before multipliers.
         if (input.posture === 'Crouched') baseWalk += crouchAdditive;
         speed = Math.max(0, baseWalk);
-        if (input.direction === 'Forward') speed *= multipliers.ForwardMultiplier;
         if (input.direction === 'Sideways') speed *= multipliers.SidewaysMultiplier;
         else speed *= multipliers.LongitudinalMultiplier;
         if (strafe) speed *= multipliers.StrafeMultiplier;
         if (input.posture === 'Crouched') speed *= multipliers.CrouchMultiplier;
-        speed *= multipliers.GroundedMultiplier;
         penalty = weaponEffectValue(source, input.weapon, 'WalkSpeedPenalty') ?? penalty;
     }
     let cappedBy: NonNullable<MovementSpeedResult['cappedBy']> = 'ForwardSpeedCap';
@@ -676,11 +657,10 @@ export function movementJumpHeight(
     input: MovementJumpHeightInput,
     source: MovementSource,
 ): MovementJumpHeightResult {
-    const { rules, mobility, multipliers } = resolveMovementContext(input, source);
+    const { rules, mobility } = resolveMovementContext(input, source);
     // Jump multipliers depend on Mobility at most, so they are never a range.
     const multiplier = (type: MovementWeaponEffectType) =>
-        multipliers.JumpHeightMultiplier *
-        (weaponEffectValue(source, input.weapon, type, mobility)?.min ?? 1);
+        weaponEffectValue(source, input.weapon, type, mobility)?.min ?? 1;
     return {
         mobility,
         tap:

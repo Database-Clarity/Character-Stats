@@ -216,9 +216,7 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                         if (!isRecord(effect)) return;
                         if (
                             effect.Posture !== undefined &&
-                            ['Mobility', 'JumpHeightMultiplier', 'SprintBoost'].includes(
-                                String(effect.Type),
-                            )
+                            ['Mobility', 'SprintBoost'].includes(String(effect.Type))
                         ) {
                             error(
                                 path + '.Effects[' + effectIndex + '].Posture',
@@ -251,10 +249,7 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                                     if (!Number.isInteger(value)) {
                                         error(fieldPath, 'Mobility values must be whole numbers');
                                     }
-                                } else if (
-                                    effect.Type === 'StrafeAdditive' ||
-                                    effect.Type === 'CrouchAdditive'
-                                ) {
+                                } else if (effect.Type === 'CrouchAdditive') {
                                     if (!Number.isFinite(value)) {
                                         error(fieldPath, 'Movement effect values must be finite');
                                     }

@@ -74,27 +74,6 @@ describe('movement preview calculations', () => {
         for (const stat of stats) expect(stat.delta).toBe(0);
     });
 
-    it('previews standing strafe and ground jump height penalties while keeping sprint unchanged', () => {
-        const data = source();
-        data.Sources.push({
-            Hash: 123,
-            Name: 'Heavy weapon penalty',
-            RefType: 'item',
-            Activation: 'WhileHeld',
-            Effects: [
-                { Type: 'StrafeMultiplier', Posture: 'Standing', Values: [0.8333333] },
-                { Type: 'JumpHeightMultiplier', Values: [0.78] },
-            ],
-        });
-        const stats = calculateMovementStats(data, titan, 'PVE', { 123: selection });
-        expect(row(stats, 'sprint')).toMatchObject({ baseline: 8, value: 8, delta: 0 });
-        expect(row(stats, 'walk')).toMatchObject({ baseline: 5.6, value: 5.6, delta: 0 });
-        expect(row(stats, 'sideways').value).toBeCloseTo(5.6 * 0.85 * 0.8333333, 12);
-        expect(row(stats, 'tapJump').value).toBeCloseTo(1.385 * 0.78, 12);
-        expect(row(stats, 'holdJump').value).toBeCloseTo(1.899 * 0.78, 12);
-        expect(row(stats, 'holdJump').valueMax).toBeCloseTo(2.066 * 0.78, 12);
-    });
-
     it('reports positive mobility, sprint, and jump height changes from a real Lightweight source', () => {
         const stats = calculateMovementStats(source(), titan, 'PVE', {
             1458010786: selection,
@@ -199,7 +178,7 @@ describe('movement stack selection', () => {
         const stackable = data.Sources.find((entry) => entry.Hash === 1458010786)!;
         stackable.Effects = [
             { Type: 'Mobility', Values: [10, 20, 30], BoostedValues: [20, 40] },
-            { Type: 'SprintMultiplier', Values: [1.01, 1.02] },
+            { Type: 'LongitudinalMultiplier', Values: [1.01, 1.02] },
         ];
         stackable.BoostRequiresAll = [123];
         expect(movementStackCount(stackable)).toBe(3);
@@ -211,7 +190,7 @@ describe('movement stack selection', () => {
         const stackable = data.Sources.find((entry) => entry.Hash === 1458010786)!;
         stackable.Effects = [
             { Type: 'Mobility', Values: [10, 20, 30], BoostedValues: [20, 40] },
-            { Type: 'SprintMultiplier', Values: [1.01, 1.02, 1.03] },
+            { Type: 'LongitudinalMultiplier', Values: [1.01, 1.02, 1.03] },
         ];
         stackable.BoostRequiresAll = [123];
 

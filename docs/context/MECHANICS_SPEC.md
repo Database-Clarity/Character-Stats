@@ -154,11 +154,11 @@ Exotic entries use the current Exotic item hash (Armor 3.0 or the current weapon
     - Multipliers & caps: `StrafeMultiplier: 0.85`, `CrouchMultiplier: 0.55`, `ForwardSpeedCap: 9`, `StrafeSpeedCap: 6`, `CrouchSpeedCap: 4`.
 - **Order of operations**
     - Sum Mobility and clamp it to `0–100`.
-    - Sprint uses the larger of base sprint speed and the active sprint floor. Apply sprint,
-      forward, longitudinal, and grounded multipliers, then cap at `ForwardSpeedCap`.
+    - Sprint uses the larger of base sprint speed and the active sprint floor. Apply
+      longitudinal multipliers, then cap at `ForwardSpeedCap`.
     - For walking, start at `WalkSpeed[mobility]`, apply base direction and posture multipliers,
-      add lane bonuses, and floor at zero. Apply matching effect multipliers and the lowest cap.
-    - Jump height multiplies the initial tap and hold-range curves by `JumpHeightMultiplier`.
+      add the flat crouch bonus, and floor at zero. Apply matching effect multipliers and the lowest cap.
+    - Jump height multiplies the initial tap and hold-range curves by the held weapon's multipliers.
 - Lightweight, MIDA movement traits, and Radiant Dance Machines apply longitudinal speed
   bonuses in both postures. Radiant Dance Machines applies a separate `1.1×` sideways bonus.
 - Held weapon requirements: Peacekeepers needs a Submachine Gun (`HeldWeaponCategories`

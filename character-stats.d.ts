@@ -376,7 +376,7 @@ export interface MovementRules {
 
 export interface MovementEffect {
     /** Movement effect to apply. */
-    Type: "Mobility" | "SprintBoost" | "ForwardMultiplier" | "LongitudinalMultiplier" | "SidewaysMultiplier" | "SprintMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "StrafeAdditive" | "CrouchAdditive" | "GroundedMultiplier" | "JumpHeightMultiplier";
+    Type: "Mobility" | "SprintBoost" | "LongitudinalMultiplier" | "SidewaysMultiplier" | "StrafeMultiplier" | "CrouchMultiplier" | "CrouchAdditive";
     /** Optional posture restriction for speed effects. */
     Posture?: "Standing" | "Crouched";
     /**

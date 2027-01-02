@@ -253,7 +253,7 @@ describe('exports and generated schema', () => {
             Name: 'Source',
             RefType: 'item',
             Activation: 'Always',
-            Effects: [{ Type: 'ForwardMultiplier', Values: [1.1] }],
+            Effects: [{ Type: 'LongitudinalMultiplier', Values: [1.1] }],
             AlsoMatches: [456],
         };
         expect(Object.keys(exportEntity(movementSourceSpec, entry))).toEqual(fields);

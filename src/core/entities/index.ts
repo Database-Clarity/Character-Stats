@@ -112,16 +112,11 @@ export interface MovementRules {
 export type MovementEffectType =
     | 'Mobility'
     | 'SprintBoost'
-    | 'ForwardMultiplier'
     | 'LongitudinalMultiplier'
     | 'SidewaysMultiplier'
-    | 'SprintMultiplier'
     | 'StrafeMultiplier'
     | 'CrouchMultiplier'
-    | 'StrafeAdditive'
-    | 'CrouchAdditive'
-    | 'GroundedMultiplier'
-    | 'JumpHeightMultiplier';
+    | 'CrouchAdditive';
 export interface MovementEffect {
     Type: MovementEffectType;
     Values: number[];
@@ -576,19 +571,13 @@ export const movementEffectSpec: EntitySpec = {
                 {
                     value: 'SprintBoost',
                     description:
-                        'Non-stacking sprint speed floor in m/s (for example 8.5 m/s from movement exotics): raises base sprint speed to max(BaseSprintSpeed, value) before forward/sprint multipliers.',
-                },
-                {
-                    value: 'ForwardMultiplier',
-                    description:
-                        'Multiply forward walking, standing or crouched, and sprint before the speed cap; never affects strafing.',
+                        'Non-stacking sprint speed floor in m/s (for example 8.5 m/s from movement exotics): raises base sprint speed to max(BaseSprintSpeed, value) before LongitudinalMultiplier.',
                 },
                 {
                     value: 'LongitudinalMultiplier',
                     description: 'Multiplies forward and backward speed, including forward sprint.',
                 },
                 { value: 'SidewaysMultiplier', description: 'Multiplies sideways speed.' },
-                { value: 'SprintMultiplier', description: 'Multiply sprint speed only.' },
                 {
                     value: 'StrafeMultiplier',
                     description: 'Multiply strafing speed before the speed cap.',
@@ -598,24 +587,9 @@ export const movementEffectSpec: EntitySpec = {
                     description: 'Multiply crouched movement speed before the speed cap.',
                 },
                 {
-                    value: 'StrafeAdditive',
-                    description:
-                        'Add flat m/s to strafe speed before multipliers and the speed cap.',
-                },
-                {
                     value: 'CrouchAdditive',
                     description:
                         'Add flat m/s to crouched movement speed before multipliers and the speed cap.',
-                },
-                {
-                    value: 'GroundedMultiplier',
-                    description:
-                        'Multiply all grounded movement, including sprint; does not affect jump height.',
-                },
-                {
-                    value: 'JumpHeightMultiplier',
-                    description:
-                        'Approximate multiplier on initial ground jump apex height (derived from jump velocity modifiers; does not affect class jumps).',
                 },
             ],
             {

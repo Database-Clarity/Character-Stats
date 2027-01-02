@@ -32,17 +32,14 @@ const titan = 3655393761,
     hunter = 671679327,
     warlock = 2271682572;
 const data = () => structuredClone(movementData) as unknown as MovementSource;
-/** A weapon-held penalty shaped like the Heavy Fusion Rifle intrinsics plus an approximate jump multiplier. */
-const heavyPenalty = (jump: number): MovementSourceEntry => ({
+/** Slows standing sideways and backward walking, as Sleeper Simulant does while held. */
+const standingStrafePenalty: MovementSourceEntry = {
     Hash: 123,
-    Name: 'Heavy weapon penalty',
+    Name: 'Standing strafe penalty',
     RefType: 'item',
     Activation: 'WhileHeld',
-    Effects: [
-        { Type: 'StrafeMultiplier', Posture: 'Standing', Values: [0.8333333] },
-        { Type: 'JumpHeightMultiplier', Values: [jump] },
-    ],
-});
+    Effects: [{ Type: 'StrafeMultiplier', Posture: 'Standing', Values: [0.8333333] }],
+};
 const withSource = (entry: MovementSourceEntry) => {
     const source = data();
     source.Sources.push(entry);
@@ -83,20 +80,16 @@ describe('movement calculator', () => {
         expect(midaSynergy.AlsoMatches).toContain(2470575005);
         expect(midaSynergy.AlsoMatches).not.toContain(2179934441);
     });
-    it('floors signed movement lanes at zero', () => {
+    it('floors a negative crouch bonus at zero speed', () => {
         const source = data();
         source.Sources.push({
             Hash: 1,
             Name: 'Lane penalty',
             RefType: 'item',
             Activation: 'WhileHeld',
-            Effects: [
-                { Type: 'StrafeAdditive', Values: [-10] },
-                { Type: 'CrouchAdditive', Values: [-10] },
-            ],
+            Effects: [{ Type: 'CrouchAdditive', Values: [-10] }],
         });
         const sources = [{ hash: 1 }];
-        expect(movementSpeed(input({ direction: 'Sideways', sources }), source).speed).toBe(0);
         expect(movementSpeed(input({ posture: 'Crouched', sources }), source).speed).toBe(0);
     });
     it('applies MIDA Multi-Tool and boosted MIDA Synergy', () => {
@@ -212,7 +205,7 @@ describe('movement calculator', () => {
             speed: 8.5,
         });
         // Non-stacking 8.5 m/s SprintBoost raises Titan/Warlock base sprint to 8.5, does not stack with itself,
-        // is redundant on Hunter (base 8.6), and stacks with ForwardMultiplier up to ForwardSpeedCap.
+        // is redundant on Hunter (base 8.6), and stacks with LongitudinalMultiplier up to ForwardSpeedCap.
         expect(movementSpeed(input({ sprint: true, sources: [{ hash: 1437375562 }] }))).toEqual({
             mobility: 0,
             speed: 8.5,
@@ -244,7 +237,7 @@ describe('movement calculator', () => {
             Name: 'Sprint bonus',
             RefType: 'item',
             Activation: 'Always',
-            Effects: [{ Type: 'SprintMultiplier', Values: [1.0625] }],
+            Effects: [{ Type: 'LongitudinalMultiplier', Values: [1.0625] }],
         });
         expect(
             movementSpeed(
@@ -258,7 +251,7 @@ describe('movement calculator', () => {
             ),
         ).toEqual({ mobility: 90, speed: 9, cappedBy: 'ForwardSpeedCap' });
     });
-    it('applies CrouchAdditive, CrouchMultiplier, Peacekeepers, and StrafeAdditive', () => {
+    it('applies CrouchAdditive, CrouchMultiplier and Peacekeepers', () => {
         // Peacekeepers: +30 Mobility (30 -> 6.2 m/s), SprintBoost 8.5
         const pk = movementSpeed(input({ sources: [{ hash: 53126580 }] }));
         expect(pk.mobility).toBe(30);
@@ -277,31 +270,15 @@ describe('movement calculator', () => {
         expect(data().Sources.find((entry) => entry.Hash === 2272984656)?.Activation).toBe(
             'Always',
         );
-        // Synthetic StrafeAdditive applies before StrafeSpeedCap
-        const source = data();
-        source.Sources.push({
-            Hash: 999,
-            Name: 'Strafe add',
-            RefType: 'item',
-            Activation: 'Always',
-            Effects: [{ Type: 'StrafeAdditive', Values: [2] }],
-        });
-        expect(
-            movementSpeed(input({ direction: 'Sideways', sources: [{ hash: 999 }] }), source),
-        ).toEqual({
-            mobility: 0,
-            speed: 6,
-            cappedBy: 'StrafeSpeedCap',
-        });
     });
-    it('stacks forward, sprint and grounded multipliers before capping sprint, independent of source order', () => {
+    it('stacks multipliers before capping sprint, independent of source order', () => {
         const source = data();
         source.Sources.push({
             Hash: 123,
-            Name: 'Grounded movement',
+            Name: 'Slowdown',
             RefType: 'item',
             Activation: 'Always',
-            Effects: [{ Type: 'GroundedMultiplier', Values: [0.85] }],
+            Effects: [{ Type: 'LongitudinalMultiplier', Values: [0.85] }],
         });
         const sources = [{ hash: 1888623310 }, { hash: 1458010786 }, { hash: 123 }];
         for (const order of [sources, [...sources].reverse()]) {
@@ -316,7 +293,7 @@ describe('movement calculator', () => {
             ),
         ).toEqual({ mobility: 20, speed: 8.5 });
     });
-    it('calculates tap and full-hold FPS-range ground jump heights and JumpHeightMultiplier penalties', () => {
+    it('calculates tap and full-hold FPS-range ground jump heights', () => {
         // Titan / Warlock base (0 Mobility)
         expect(movementJumpHeight({ classHash: titan, activity: 'PVE', sources: [] })).toEqual({
             mobility: 0,
@@ -360,35 +337,6 @@ describe('movement calculator', () => {
         expect(lightweightJump.tap).toBeGreaterThan(1.385);
         expect(lightweightJump.holdMin).toBeGreaterThan(1.899);
         expect(lightweightJump.holdMax).toBeGreaterThan(2.066);
-        // A JumpHeightMultiplier scales every ground jump apex height
-        for (const jump of [0.78, 0.79]) {
-            const penalized = movementJumpHeight(
-                { classHash: titan, activity: 'PVE', sources: [{ hash: 123 }] },
-                withSource(heavyPenalty(jump)),
-            );
-            expect(penalized.tap).toBeCloseTo(1.385 * jump, 12);
-            expect(penalized.holdMin).toBeCloseTo(1.899 * jump, 12);
-            expect(penalized.holdMax).toBeCloseTo(2.066 * jump, 12);
-        }
-        // JumpHeightMultiplier does not change walk or sprint speed
-        const penalty = withSource(heavyPenalty(0.78));
-        expect(movementSpeed(input({ sources: [{ hash: 123 }] }), penalty).speed).toBe(5.6);
-        expect(
-            movementSpeed(input({ sprint: true, sources: [{ hash: 123 }] }), penalty).speed,
-        ).toBe(8);
-    });
-    it('keeps GroundedMultiplier applicable to sprint', () => {
-        const source = data();
-        source.Sources.push({
-            Hash: 123,
-            Name: 'Grounded movement',
-            RefType: 'item',
-            Activation: 'Always',
-            Effects: [{ Type: 'GroundedMultiplier', Values: [0.85] }],
-        });
-        expect(movementSpeed(input({ sprint: true, sources: [{ hash: 123 }] }), source).speed).toBe(
-            8 * 0.85,
-        );
     });
     it.each([
         ['Forward', 'Standing', 9, 'ForwardSpeedCap'],
@@ -402,7 +350,10 @@ describe('movement calculator', () => {
             Name: 'Fast',
             RefType: 'item',
             Activation: 'Always',
-            Effects: [{ Type: 'GroundedMultiplier', Values: [100] }],
+            Effects: [
+                { Type: 'LongitudinalMultiplier', Values: [100] },
+                { Type: 'SidewaysMultiplier', Values: [100] },
+            ],
         });
         expect(
             movementSpeed(input({ direction, posture, sources: [{ hash: 123 }] }), source),
@@ -546,7 +497,7 @@ describe('movement source validation', () => {
                 Activation: 'Always',
                 Effects: [
                     { Type: 'Mobility', Values: [-20] },
-                    { Type: 'ForwardMultiplier', Values: [10] },
+                    { Type: 'LongitudinalMultiplier', Values: [10] },
                 ],
             },
         ];
@@ -636,7 +587,7 @@ describe('movement source validation', () => {
         ).toBeCloseTo(2.9803125, 12);
     });
     it('limits a standing strafe penalty to standing backward and sideways movement', () => {
-        const penalty = withSource(heavyPenalty(0.78));
+        const penalty = withSource(standingStrafePenalty);
         const sources = [{ hash: 123 }];
         for (const direction of ['Backward', 'Sideways'] as const) {
             expect(movementSpeed(input({ direction, sources }), penalty).speed).toBeCloseTo(
@@ -858,7 +809,7 @@ describe('movement source validation', () => {
         const titan = 3655393761;
         const hunter = 671679327;
         // A standing strafe penalty slows strafe while leaving forward/sprint unchanged
-        const penalty = withSource(heavyPenalty(0.78));
+        const penalty = withSource(standingStrafePenalty);
         const strafe = movementSpeed(
             input({ sources: [{ hash: 123 }], direction: 'Sideways' }),
             penalty,
@@ -1068,10 +1019,8 @@ describe('movement source effects', () => {
             Effects: [
                 { Type: 'Mobility', Values: [0, 10] },
                 { Type: 'SprintBoost', Values: [0] },
-                { Type: 'StrafeAdditive', Values: [0] },
                 { Type: 'CrouchAdditive', Values: [0] },
-                { Type: 'JumpHeightMultiplier', Values: [1] },
-                { Type: 'GroundedMultiplier', Values: [1, 1] },
+                { Type: 'LongitudinalMultiplier', Values: [1, 1] },
             ],
         };
         expect(movementSourceHasEffect(base)).toBe(false);
@@ -1082,7 +1031,7 @@ describe('movement source effects', () => {
         // BoostedValues apply only when the source has boost requirements.
         const boostedWithoutRequirement: MovementSourceEntry = {
             ...base,
-            Effects: [{ Type: 'ForwardMultiplier', Values: [1], BoostedValues: [1.1] }],
+            Effects: [{ Type: 'LongitudinalMultiplier', Values: [1], BoostedValues: [1.1] }],
         };
         expect(movementSourceHasEffect(boostedWithoutRequirement, { boosted: true })).toBe(false);
     });

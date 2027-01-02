@@ -72,7 +72,7 @@ function effectValues({ entry, input }: ResolvedSource) {
 const range = (min: string, max: string, phrases: Phrases) =>
     min === max ? min : formatPhrase('value.range', { min, max }, phrases);
 
-const additive = new Set<MovementEffectType>(['Mobility', 'StrafeAdditive', 'CrouchAdditive']);
+const additive = new Set<MovementEffectType>(['Mobility', 'CrouchAdditive']);
 
 /** An effect's amount with its unit, or nothing when it changes nothing. */
 function amountText(type: MovementEffectType, value: number): string | undefined {
@@ -122,22 +122,12 @@ const postures = ['Standing', 'Crouched'] as const satisfies readonly MovementPo
 function laneEffects({ direction, posture, sprint }: Lane): MovementEffectType[] {
     const strafe = direction !== 'Forward';
     const crouched = posture === 'Crouched';
-    if (sprint)
-        return [
-            'SprintBoost',
-            'SprintMultiplier',
-            'ForwardMultiplier',
-            'LongitudinalMultiplier',
-            'GroundedMultiplier',
-        ];
+    if (sprint) return ['SprintBoost', 'LongitudinalMultiplier'];
     return [
-        ...(strafe ? (['StrafeAdditive'] as const) : []),
         ...(crouched ? (['CrouchAdditive'] as const) : []),
-        ...(strafe ? [] : (['ForwardMultiplier'] as const)),
         direction === 'Sideways' ? 'SidewaysMultiplier' : 'LongitudinalMultiplier',
         ...(strafe ? (['StrafeMultiplier'] as const) : []),
         ...(crouched ? (['CrouchMultiplier'] as const) : []),
-        'GroundedMultiplier',
     ];
 }
 
@@ -328,26 +318,22 @@ function jumpRow(
         min: height('HoldJumpHeightMin'),
         max: height('HoldJumpHeightMax'),
     };
-    const active = resolveMovement(loadout).filter((source) => source.active);
-    const having = (type: MovementEffectType) =>
-        active
-            .filter((source) =>
+    const mobilityItems = resolveMovement(loadout)
+        .filter(
+            (source) =>
+                source.active &&
                 effectValues(source).values.some(
-                    ({ effect, value }) =>
-                        effect.Type === type && amountText(type, value) !== undefined,
+                    ({ effect, value }) => effect.Type === 'Mobility' && value,
                 ),
-            )
-            .flatMap(({ items }) => items);
+        )
+        .flatMap(({ items }) => items);
     const factors = [tap / own.tap, holdMin / own.min, holdMax / own.max] as const;
     const held = heldWeapon(loadout);
     const input = heldWeaponInput(loadout);
     const weaponJump =
         input &&
         movementWeapon(movement, input)?.Effects.some(({ Type }) => Type.includes('JumpHeight'));
-    const jumpItems = unique([
-        ...having('JumpHeightMultiplier'),
-        ...(held && weaponJump ? [{ name: held.name, icon: held.icon }] : []),
-    ]);
+    const jumpItem = held && weaponJump ? { name: held.name, icon: held.icon } : undefined;
     const factor = (value: number) => trim(value, 3);
     const steps: Step[] = [
         {
@@ -358,11 +344,11 @@ function jumpRow(
                 plain(range(meters(own.min), meters(own.max), phrases)),
             ],
         },
-        ...(jumpItems.length
+        ...(jumpItem
             ? [
                   {
-                      source: joined(jumpItems),
-                      icon: jumpItems[0]!.icon,
+                      source: jumpItem.name,
+                      icon: jumpItem.icon,
                       field: 'Jump Height Multiplier',
                       override: true,
                       cells: [
@@ -388,7 +374,7 @@ function jumpRow(
             ),
             steps,
             stepColumns: ['Tap', 'Hold'],
-            changedBy: unique([...having('Mobility'), ...jumpItems]),
+            changedBy: unique([...mobilityItems, ...(jumpItem ? [jumpItem] : [])]),
         },
     );
 }

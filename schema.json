@@ -819,16 +819,11 @@
                     "enum": [
                         "Mobility",
                         "SprintBoost",
-                        "ForwardMultiplier",
                         "LongitudinalMultiplier",
                         "SidewaysMultiplier",
-                        "SprintMultiplier",
                         "StrafeMultiplier",
                         "CrouchMultiplier",
-                        "StrafeAdditive",
-                        "CrouchAdditive",
-                        "GroundedMultiplier",
-                        "JumpHeightMultiplier"
+                        "CrouchAdditive"
                     ],
                     "oneOf": [
                         {
@@ -837,11 +832,7 @@
                         },
                         {
                             "const": "SprintBoost",
-                            "description": "Non-stacking sprint speed floor in m/s (for example 8.5 m/s from movement exotics): raises base sprint speed to max(BaseSprintSpeed, value) before forward/sprint multipliers."
-                        },
-                        {
-                            "const": "ForwardMultiplier",
-                            "description": "Multiply forward walking, standing or crouched, and sprint before the speed cap; never affects strafing."
+                            "description": "Non-stacking sprint speed floor in m/s (for example 8.5 m/s from movement exotics): raises base sprint speed to max(BaseSprintSpeed, value) before LongitudinalMultiplier."
                         },
                         {
                             "const": "LongitudinalMultiplier",
@@ -852,10 +843,6 @@
                             "description": "Multiplies sideways speed."
                         },
                         {
-                            "const": "SprintMultiplier",
-                            "description": "Multiply sprint speed only."
-                        },
-                        {
                             "const": "StrafeMultiplier",
                             "description": "Multiply strafing speed before the speed cap."
                         },
@@ -864,20 +851,8 @@
                             "description": "Multiply crouched movement speed before the speed cap."
                         },
                         {
-                            "const": "StrafeAdditive",
-                            "description": "Add flat m/s to strafe speed before multipliers and the speed cap."
-                        },
-                        {
                             "const": "CrouchAdditive",
                             "description": "Add flat m/s to crouched movement speed before multipliers and the speed cap."
-                        },
-                        {
-                            "const": "GroundedMultiplier",
-                            "description": "Multiply all grounded movement, including sprint; does not affect jump height."
-                        },
-                        {
-                            "const": "JumpHeightMultiplier",
-                            "description": "Approximate multiplier on initial ground jump apex height (derived from jump velocity modifiers; does not affect class jumps)."
                         }
                     ],
                     "description": "Movement effect to apply."
