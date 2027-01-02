@@ -107,7 +107,6 @@ export interface MovementRules {
     ForwardSpeedCap: number;
     StrafeSpeedCap: number;
     CrouchSpeedCap: number;
-    MaxMobility: number;
 }
 
 export type MovementEffectType =
@@ -496,26 +495,29 @@ export const movementClassSpec: EntitySpec = {
     ],
 };
 
+/** Hidden Mobility only has an effect in this range. */
+export const MOBILITY_DOMAIN = [0, 100] as const;
+
 export const movementRulesSpec: EntitySpec = {
     name: 'MovementRules',
     fields: [
         curve('WalkSpeed', {
             help: 'Forward walking speed in m/s for each hidden Mobility stat value (0–100). Strafe and crouch speeds are multiples of it.',
             label: 'Walk speed (m/s)',
-            domain: [0, 100],
+            domain: MOBILITY_DOMAIN,
             description: 'Forward walk speed in m/s by hidden Mobility stat (0–100).',
         }),
         curve('TapJumpHeight', {
             help: 'Initial ground jump apex height in meters from a quick tap at each hidden Mobility stat value (0–100). It does not depend on frame rate.',
             label: 'Tap jump height (m)',
-            domain: [0, 100],
+            domain: MOBILITY_DOMAIN,
             description:
                 'Initial ground jump apex height in meters from a quick tap by hidden Mobility stat (0–100).',
         }),
         curve('HoldJumpHeightMin', {
             help: 'Lower bound of the full-hold ground jump apex height range in meters (30 FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
             label: 'Hold jump height min (m)',
-            domain: [0, 100],
+            domain: MOBILITY_DOMAIN,
             description:
                 'Lower bound (30 FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate.',
         }),
@@ -523,7 +525,7 @@ export const movementRulesSpec: EntitySpec = {
             minimumCurve: 'HoldJumpHeightMin',
             help: 'Upper bound of the full-hold ground jump apex height range in meters (uncapped/high FPS) for each hidden Mobility stat value (0–100). Where you land in the hold-jump range depends on your frame rate.',
             label: 'Hold jump height max (m)',
-            domain: [0, 100],
+            domain: MOBILITY_DOMAIN,
             description:
                 'Upper bound (uncapped/high FPS) of full-hold initial ground jump apex height in meters by hidden Mobility stat (0–100). Where you land within the hold-jump range depends on your frame rate.',
         }),
@@ -557,14 +559,6 @@ export const movementRulesSpec: EntitySpec = {
             exclusiveMin: 0,
             description: 'Maximum crouched movement speed in m/s.',
         }),
-        integerField('MaxMobility', {
-            help: "Highest hidden Mobility stat value that has an effect; higher totals count as this value. It can't exceed the Walk speed curve's range.",
-            label: 'Max Mobility',
-            min: 0,
-            max: 100,
-            description:
-                'Highest effective hidden Mobility stat; capped at the WalkSpeed curve domain.',
-        }),
     ],
 };
 
@@ -577,8 +571,7 @@ export const movementEffectSpec: EntitySpec = {
             [
                 {
                     value: 'Mobility',
-                    description:
-                        'Add hidden Mobility stat points before clamping to [0, MaxMobility].',
+                    description: 'Add hidden Mobility stat points before limiting it to 0–100.',
                 },
                 {
                     value: 'SprintBoost',

@@ -26,7 +26,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
 
 ## 3. Mobility `0–100` scale & jump height over raw jump velocity
 
-- **Rescaled Mobility (`0–100`):** Hidden Mobility is rescaled with legacy `30` mapped to `0` (`domain: [0, 100]`, `MaxMobility: 100`). Titan and Warlock start at `BaseMobility: { pve: 0 }`. Hunter uses `BaseMobility: { pve: 70, pvp: 40 }`. Mobility bonuses (`+20`, `+30/+50/+60`, etc.) remain unchanged deltas.
+- **Rescaled Mobility (`0–100`):** Hidden Mobility is rescaled with legacy `30` mapped to `0` (`domain: [0, 100]`). Titan and Warlock start at `BaseMobility: { pve: 0 }`. Hunter uses `BaseMobility: { pve: 70, pvp: 40 }`. Mobility bonuses (`+20`, `+30/+50/+60`, etc.) remain unchanged deltas.
 - **Jump height over jump velocity:** Raw jump velocity is not consumer-friendly; the database publishes initial ground jump **apex heights** in meters across `0–100` hidden Mobility:
   - `TapJumpHeight` — quick-tap jump apex (`1.385–2.323 m`), independent of frame rate.
   - `HoldJumpHeightMin` — 30 FPS lower bound of full-hold jump apex (`1.899–3.018 m`).

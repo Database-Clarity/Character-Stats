@@ -151,9 +151,9 @@ Exotic entries use the current Exotic item hash (Armor 3.0 or the current weapon
     - `TapJumpHeight`: `1.385 m` (0) → `2.323 m` (100), with a slope break at Mobility 10. It does not depend on frame rate.
     - `HoldJumpHeightMin` (30 FPS): `1.899 m` (0) → `3.018 m` (100). Simulated step by step from live game data. The same simulation gives `1.983 m` at 60 FPS and `2.044 m` at 144 FPS, and its limit is `HoldJumpHeightMax`.
     - `HoldJumpHeightMax` (high/uncapped FPS): `2.066 m` (0) → `3.230 m` (100).
-    - Multipliers & caps: `StrafeMultiplier: 0.85`, `CrouchMultiplier: 0.55`, `ForwardSpeedCap: 9`, `StrafeSpeedCap: 6`, `CrouchSpeedCap: 4`, `MaxMobility: 100`.
+    - Multipliers & caps: `StrafeMultiplier: 0.85`, `CrouchMultiplier: 0.55`, `ForwardSpeedCap: 9`, `StrafeSpeedCap: 6`, `CrouchSpeedCap: 4`.
 - **Order of operations**
-    - Sum Mobility and clamp it to `[0, MaxMobility]`.
+    - Sum Mobility and clamp it to `0–100`.
     - Sprint uses the larger of base sprint speed and the active sprint floor. Apply sprint,
       forward, longitudinal, and grounded multipliers, then cap at `ForwardSpeedCap`.
     - For walking, start at `WalkSpeed[mobility]`, apply base direction and posture multipliers,

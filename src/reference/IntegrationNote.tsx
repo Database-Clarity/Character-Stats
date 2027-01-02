@@ -82,8 +82,8 @@ export function IntegrationNote() {
                         <code>EnergyGainScalar</code> (<code>PVPEnergyGainScalar</code> in PvP).
                         Orbs and perks use it once, times any <code>EnergyGainMultiplier</code>.
                         Movement lives under <code>data.Movement</code>: sum the class base and
-                        active <code>Mobility</code> effects, clamp to <code>MaxMobility</code>,
-                        then read <code>WalkSpeed</code> and the jump curves at that index.
+                        active <code>Mobility</code> effects, limit the total to 0–100, then read{' '}
+                        <code>WalkSpeed</code> and the jump curves at that index.
                     </p>
                     <p>
                         A <code>WhileHeld</code> source counts only for the readied weapon. Exotic

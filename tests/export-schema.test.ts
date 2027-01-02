@@ -53,9 +53,7 @@ describe('exports and generated schema', () => {
             WalkSpeed: 'Movement.WalkSpeed',
             TapJumpHeight: 'Movement.TapJumpHeight',
             HoldJumpHeight: 'Movement.HoldJumpHeight',
-            Rules: {
-                MaxMobility: 100,
-            },
+            Rules: {},
         });
         const exportedRules = (
             result.Movement as {

@@ -795,12 +795,6 @@
                     "type": "number",
                     "exclusiveMinimum": 0,
                     "description": "Maximum crouched movement speed in m/s."
-                },
-                "MaxMobility": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 100,
-                    "description": "Highest effective hidden Mobility stat; capped at the WalkSpeed curve domain."
                 }
             },
             "required": [
@@ -812,8 +806,7 @@
                 "CrouchMultiplier",
                 "ForwardSpeedCap",
                 "StrafeSpeedCap",
-                "CrouchSpeedCap",
-                "MaxMobility"
+                "CrouchSpeedCap"
             ]
         },
         "MovementEffect": {
@@ -840,7 +833,7 @@
                     "oneOf": [
                         {
                             "const": "Mobility",
-                            "description": "Add hidden Mobility stat points before clamping to [0, MaxMobility]."
+                            "description": "Add hidden Mobility stat points before limiting it to 0–100."
                         },
                         {
                             "const": "SprintBoost",

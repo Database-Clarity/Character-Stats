@@ -372,8 +372,6 @@ export interface MovementRules {
     StrafeSpeedCap: number;
     /** Maximum crouched movement speed in m/s. */
     CrouchSpeedCap: number;
-    /** Highest effective hidden Mobility stat; capped at the WalkSpeed curve domain. */
-    MaxMobility: number;
 }
 
 export interface MovementEffect {

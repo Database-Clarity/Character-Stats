@@ -19,6 +19,7 @@ import type {
     SuperOverride,
     SuperOverrideRule,
 } from '../core/entities';
+import { MOBILITY_DOMAIN } from '../core/entities';
 import { trimDecimal as trim } from '../core/format';
 import { formatChargeList, renderTooltip, resolveLocale, type LocaleData } from '../core/locale';
 import { MAX_STAT, fieldValue, locale, movement, stats, type Stat, type StatId } from './data';
@@ -944,7 +945,7 @@ function mobilityModel(loadout: Loadout, config: RenderConfig): TooltipModel {
         stat: 'Mobility',
         value: totals.PVE,
         ...(totals.PVP === totals.PVE ? {} : { pvpValue: totals.PVP }),
-        max: movement.Rules.MaxMobility,
+        max: MOBILITY_DOMAIN[1],
         enhanced: false,
         hidden: true,
         lines: mobilityLines(loadout, config),

@@ -81,8 +81,7 @@
         "CrouchMultiplier": 0.55,
         "ForwardSpeedCap": 9,
         "StrafeSpeedCap": 6,
-        "CrouchSpeedCap": 4,
-        "MaxMobility": 100
+        "CrouchSpeedCap": 4
     },
     "Classes": [
         {

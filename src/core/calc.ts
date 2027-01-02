@@ -17,6 +17,7 @@ import type {
     MovementWeapon,
     MovementWeaponEffectType,
 } from './entities';
+import { MOBILITY_DOMAIN } from './entities';
 import type { StatSource, MovementSource } from './sources';
 import { evaluateCurve, roundValue, type Curve } from './curves';
 
@@ -604,7 +605,7 @@ function resolveMovementContext(
             else multipliers[effect.Type] *= value;
         }
     }
-    mobility = Math.max(0, Math.min(rules.MaxMobility, mobility));
+    mobility = Math.max(MOBILITY_DOMAIN[0], Math.min(MOBILITY_DOMAIN[1], mobility));
     return {
         character,
         rules,
@@ -641,7 +642,7 @@ export function movementSpeed(
             multipliers.LongitudinalMultiplier *
             multipliers.GroundedMultiplier;
     } else {
-        let baseWalk = evaluateCurve(rules.WalkSpeed, mobility, [0, 100]);
+        let baseWalk = evaluateCurve(rules.WalkSpeed, mobility, MOBILITY_DOMAIN);
         if (strafe) baseWalk *= rules.StrafeMultiplier;
         if (input.posture === 'Crouched') baseWalk *= rules.CrouchMultiplier;
         // Additive bonuses apply to the base lane before multiplicative modifiers.
@@ -683,13 +684,13 @@ export function movementJumpHeight(
     return {
         mobility,
         tap:
-            evaluateCurve(rules.TapJumpHeight, mobility, [0, 100]) *
+            evaluateCurve(rules.TapJumpHeight, mobility, MOBILITY_DOMAIN) *
             multiplier('TapJumpHeightMultiplier'),
         holdMin:
-            evaluateCurve(rules.HoldJumpHeightMin, mobility, [0, 100]) *
+            evaluateCurve(rules.HoldJumpHeightMin, mobility, MOBILITY_DOMAIN) *
             multiplier('HoldJumpHeightMinMultiplier'),
         holdMax:
-            evaluateCurve(rules.HoldJumpHeightMax, mobility, [0, 100]) *
+            evaluateCurve(rules.HoldJumpHeightMax, mobility, MOBILITY_DOMAIN) *
             multiplier('HoldJumpHeightMaxMultiplier'),
     };
 }

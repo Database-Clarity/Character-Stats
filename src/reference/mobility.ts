@@ -7,6 +7,7 @@ import {
     type ActivityMode,
     type MovementValueRange,
 } from '../core/calc';
+import { MOBILITY_DOMAIN } from '../core/entities';
 import { evaluateCurve } from '../core/curves';
 import type {
     MovementDirection,
@@ -413,7 +414,7 @@ export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
     );
     const base = (activity: ActivityMode) => activityValue(character.BaseMobility, activity);
     const bonus = mobilitySources.reduce((total, { value }) => total + value, 0);
-    const over = (activity: ActivityMode) => base(activity) + bonus > Rules.MaxMobility;
+    const over = (activity: ActivityMode) => base(activity) + bonus > MOBILITY_DOMAIN[1];
     const baseName = entityFieldName('Class', 'BaseMobility');
     const groups = split ? activities : (['PVE'] as const);
     const named = (label: string, activity: ActivityMode) =>
@@ -443,7 +444,7 @@ export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
             })),
             {
                 strong: true,
-                explain: explain('Effective Mobility', 'Mobility', 'Movement.Rules.MaxMobility'),
+                explain: explain('Effective Mobility', 'Mobility'),
                 steps: [
                     {
                         source: character.Name,
