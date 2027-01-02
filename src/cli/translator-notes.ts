@@ -110,7 +110,7 @@ function example(id: string, sources: SourceSet) {
                       (entry.ChargeBasedScaling?.length ?? 0) > 1 &&
                       entry.ChargeBasedScaling!.some((scalar) => scalar !== 1),
               )
-            : abilities.find((entry) => !isTimed(entry)));
+            : abilities.find((entry) => isTimed(entry) === id.endsWith('DurationTooltip')));
     const value = /Enhanced/.test(id) ? 150 : 70;
     const abilityName = ability?.Name.replace(/ - .*$/, '');
     const context = tooltipAbilityContext(source, ability, value, abilityName);

@@ -262,7 +262,8 @@ Set `published: false` on a field whose source data must be retained and validat
 
 Class, Grenade, Melee, and Super all expose `Abilities`. Super entries use the
 `superAbility` role and carry `ActiveRegenScalar`, optional `BaseDuration`, and its optional
-`EnhancedDurationTooltip`.
+`EnhancedDurationTooltip`. Supers can share one text: both support Supers name
+`Super.EnhancedDurationTooltip`, where `{{AbilityName}}` fills in the Super.
 
 The loadout calculators accept `{ activeOverrides, activity, subclassHash, superHash }`.
 The override collection is filtered in source order using each row's `Hash` and

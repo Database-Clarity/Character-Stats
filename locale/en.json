@@ -18,14 +18,7 @@
         "Overview": "Super governs how much Super Energy you gain from Orbs of Power, perks, or other sources.\n\nWhen enhanced, it increases Super Damage in PvE and PvP and extends the duration of Well of Radiance and Ward of Dawn.",
         "BaseStatTooltip": "Your Super Ability's passive cooldown does not depend on the Super stat. External sources of Super Energy (Orbs of Power, perks, etc.) function at {{EnergyGainScalar|ScalarPercent}}|{{PVPEnergyGainScalar|ScalarPercent}} effectiveness in PvE|PvP. Super Energy from dealing and taking damage is scaled to {{EnergyGainScalar|SquaredPercent}}|{{PVPEnergyGainScalar|SquaredPercent}}.",
         "EnhancedStatTooltip": "Your Super Ability's passive cooldown does not depend on the Super stat. External sources of Super Energy (Orbs of Power, perks, etc.) function at {{EnergyGainScalar|ScalarPercent}}|{{PVPEnergyGainScalar|ScalarPercent}} effectiveness in PvE|PvP. Super Energy from dealing and taking damage is scaled to {{EnergyGainScalar|SquaredPercent}}|{{PVPEnergyGainScalar|SquaredPercent}}.\n\n{{Enhancement}} Your Super Ability deals {{SuperDamageIncrease}}{{Percent}}|{{PVPSuperDamageIncrease}}{{Percent}} increased damage in PvE|PvP. Well of Radiance and Ward of Dawn also last longer.",
-        "SuperAbilities": {
-            "2274196887": {
-                "EnhancedDurationTooltip": "When enhanced, the Super stat increases {{AbilityName}}'s duration by {{SuperDurationIncrease}}{{Percent}} (from {{BaseDuration}}{{Time}} to {{SuperDuration}}{{Time}}), in addition to the Super Damage increase."
-            },
-            "4260353953": {
-                "EnhancedDurationTooltip": "When enhanced, the Super stat increases {{AbilityName}}'s duration by {{SuperDurationIncrease}}{{Percent}} (from {{BaseDuration}}{{Time}} to {{SuperDuration}}{{Time}}), in addition to the Super Damage increase."
-            }
-        }
+        "EnhancedDurationTooltip": "When enhanced, the Super stat increases {{AbilityName}}'s duration by {{SuperDurationIncrease}}{{Percent}} (from {{BaseDuration}}{{Time}} to {{SuperDuration}}{{Time}}), in addition to the Super Damage increase."
     },
     "Class": {
         "Overview": "Class governs your Class Ability's passive cooldown and how much Class Ability Energy you gain from eligible external sources.\n\nWhen enhanced, it grants you an Overshield on Class Ability cast and increases eligible Class Ability Damage.",

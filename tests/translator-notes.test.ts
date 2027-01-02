@@ -34,7 +34,7 @@ describe('translator notes', () => {
         expect(notes['Health.BaseStatTooltip']).toContain(
             '• {{FlinchResistance}}{{Percent}} = 7% (Flinch resistance)',
         );
-        expect(notes['Super.SuperAbilities.2274196887.EnhancedDurationTooltip']).toMatch(
+        expect(notes['Super.EnhancedDurationTooltip']).toMatch(
             /Example at 150 with (Well of Radiance|Ward of Dawn):/,
         );
         expect(notes['Movement.Sources.53126580.Description']).toContain('What Peacekeepers does');

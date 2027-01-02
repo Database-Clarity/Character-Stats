@@ -572,7 +572,7 @@
                 "pve": 1
             },
             "BaseDuration": 30,
-            "EnhancedDurationTooltip": "Super.SuperAbilities.4260353953.EnhancedDurationTooltip"
+            "EnhancedDurationTooltip": "Super.EnhancedDurationTooltip"
         },
         {
             "Hash": 2274196887,
@@ -584,7 +584,7 @@
                 "pve": 1
             },
             "BaseDuration": 30,
-            "EnhancedDurationTooltip": "Super.SuperAbilities.2274196887.EnhancedDurationTooltip"
+            "EnhancedDurationTooltip": "Super.EnhancedDurationTooltip"
         },
         {
             "Hash": 3683904166,
