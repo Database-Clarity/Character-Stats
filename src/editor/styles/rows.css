@@ -293,7 +293,6 @@
     overflow-wrap: anywhere;
     white-space: normal;
 }
-.selector-option-note,
 .selector-option-hash {
     flex: none;
     font-size: var(--text-label-sm);

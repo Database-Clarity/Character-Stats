@@ -15,7 +15,6 @@ export interface ManifestContextValue {
     lookup(hash: number, table?: ManifestTable): ManifestEntry | undefined;
     search(query: string, options?: ManifestSearchOptions): ManifestEntry[];
     searchGroups(query: string, options: ManifestGroupOptions): ManifestEntry[][];
-    subclasses(): ManifestEntry[];
     refresh(): void;
 }
 
@@ -25,7 +24,6 @@ const disabledValue: ManifestContextValue = {
     lookup: () => undefined,
     search: () => [],
     searchGroups: (_, { groups }) => Array.from({ length: groups }, () => []),
-    subclasses: () => [],
     refresh: () => undefined,
 };
 
@@ -100,12 +98,11 @@ export function ManifestProvider(props: { children: ReactNode }): React.JSX.Elem
             searchManifestGroups(index, query, options),
         [index],
     );
-    const subclasses = useCallback(() => index.subclassEntries, [index]);
     const refresh = useCallback(() => setReloadCount((count) => count + 1), []);
 
     const value = useMemo<ManifestContextValue>(
-        () => ({ status, lookup, search, searchGroups, subclasses, refresh }),
-        [status, lookup, search, searchGroups, subclasses, refresh],
+        () => ({ status, lookup, search, searchGroups, refresh }),
+        [status, lookup, search, searchGroups, refresh],
     );
     return <ManifestContext.Provider value={value}>{props.children}</ManifestContext.Provider>;
 }

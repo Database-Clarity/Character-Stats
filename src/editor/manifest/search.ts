@@ -16,7 +16,6 @@ export function createManifestSearchIndex(entries: ManifestEntry[]): ManifestSea
     const byTableHash = new Map<ManifestEntry['table'], Map<number, ManifestEntry>>();
     const lowerNames = new Array<string>(entries.length);
     const words = new Array<string[]>(entries.length);
-    const subclassEntries: ManifestEntry[] = [];
 
     entries.forEach((entry, index) => {
         if (!byHash.has(entry.hash)) byHash.set(entry.hash, entry);
@@ -28,10 +27,9 @@ export function createManifestSearchIndex(entries: ManifestEntry[]): ManifestSea
         if (!tableEntries.has(entry.hash)) tableEntries.set(entry.hash, entry);
         lowerNames[index] = entry.name.toLowerCase();
         words[index] = lowerNames[index].split(/[\s_-]+/u).filter(Boolean);
-        if (entry.isSubclass) subclassEntries.push(entry);
     });
 
-    return { entries, byHash, byTableHash, lowerNames, words, subclassEntries };
+    return { entries, byHash, byTableHash, lowerNames, words };
 }
 
 export function lookupManifestEntry(

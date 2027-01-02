@@ -197,8 +197,6 @@ export interface SuperOverride {
 export interface RuleMatch {
     /** Ability hash in this stat. */
     Ability?: number;
-    /** Equipped subclass item hash. */
-    Subclass?: number;
     /** Equipped Super ability hash. */
     Super?: number;
     /**

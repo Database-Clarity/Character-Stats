@@ -44,7 +44,6 @@ export interface SuperAbility {
 /** An empty selector matches all abilities. Every supplied selector must match. */
 export interface RuleMatch {
     Ability?: number;
-    Subclass?: number;
     Super?: number;
     /** `Hash` of another override in this stat that must be active. */
     Equipped?: number;
@@ -276,14 +275,6 @@ const ruleMatchSpec: EntitySpec = {
             help: 'Choose an ability in this stat. Leave blank to allow any ability.',
             description: 'Ability hash in this stat.',
             itemRef: 'ability',
-            min: 1,
-            required: false,
-        }),
-        hashField('Subclass', {
-            label: 'Subclass',
-            help: 'Choose a subclass. Leave blank to allow any subclass.',
-            description: 'Equipped subclass item hash.',
-            itemRef: 'subclass',
             min: 1,
             required: false,
         }),

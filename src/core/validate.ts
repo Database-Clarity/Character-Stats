@@ -8,7 +8,6 @@ import {
     type FieldSpec,
 } from './fields';
 import { statRegistry, localeFields } from './stats';
-import { isSubclassHash } from './subclasses';
 import { movementSpec } from './movement';
 import { localeId, resolveLocale, validatePlaceholders, type LocaleData } from './locale';
 
@@ -69,13 +68,6 @@ export function validateSources(input: unknown, locale?: LocaleData): Validation
                     ? 'Unknown Super hash '
                     : 'Ability hash is not present in this stat: ') + value,
             );
-        if (
-            field.itemRef === 'subclass' &&
-            typeof value === 'number' &&
-            value > 0 &&
-            !isSubclassHash(value)
-        )
-            error(path, 'Unknown playable subclass hash ' + value);
         if (!field.entity) return;
         const check = (entry: unknown, at: string) => {
             if (!isRecord(entry)) return;

@@ -164,12 +164,12 @@ export function RowTable({
             (entry) => entry.hash === stored,
         );
         return option
-            ? option.name.length + (option.note ? option.note.length + 1 : 0)
+            ? option.name.length
             : cell.field.kind === 'enum'
               ? sentenceCase(String(stored)).length
               : String(stored).length;
     }
-    /** "Towering Barricade - Arc · Any subclass": the selectors of a saved row, for Revert labels. */
+    /** "Towering Barricade - Arc · Nova Bomb": the selectors of a saved row, for Revert labels. */
     function rowSummary(saved: Record<string, unknown>): string {
         const parts = layout.selectors.flatMap(({ field, path }) => {
             const stored = readPath(saved, path);
@@ -178,7 +178,7 @@ export function RowTable({
                 (entry) => entry.hash === stored,
             );
             const name = option
-                ? `${option.name}${option.note ? ` ${option.note}` : ''}`
+                ? option.name
                 : typeof stored === 'number'
                   ? `#${stored}`
                   : sentenceCase(String(stored));

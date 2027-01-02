@@ -49,7 +49,7 @@ Record of deliberate decisions made during v2 development so future sessions sta
   them separately, including the `PVE...` and `PVP...` curves and the Super energy
   curves. Preserve Crowdin placeholder keys and keep raw HP separate from damage resistance.
 - Overrides and their `Rules` are ordered. An empty `Match` matches all loadouts.
-  Every supplied selector (`Ability`, `Subclass`, `Super`, `Equipped`, `NotEquipped`) must match.
+  Every supplied selector (`Ability`, `Super`, `Equipped`, `NotEquipped`) must match.
   The last replacement wins, matching cooldown scalars multiply, and regeneration bonuses and
   extra charges add up.
 - Every ability collection is exported as `Abilities`. The `superAbility` role supplies

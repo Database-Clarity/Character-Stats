@@ -114,7 +114,7 @@ middleware or configuration changes are needed.
   (**1 ▾**) is the row's single menu. Selector flex bases grow with the stored name (`--sel-ch`) and
   the line wraps, so long names are never cut off. Selectors over closed sets use `SelectorCombobox` with choices
   from `selectorOptions` (`itemRef`: this stat's abilities, registered Supers, the stat's other
-  overrides, `subclassOptions`);
+  overrides);
   its keys go through the pure `selectorKeyAction` (`selectorKeys.ts`): Backspace/Delete only edit
   the filter, Enter/option/blur commit, Escape restores, typed text without a match never commits
   "Any", and the touch sheet search reuses the same handler. With a coarse pointer the box is
@@ -187,7 +187,7 @@ middleware or configuration changes are needed.
   before/after results, shown as a **Base | With | Δ s** table. The selected ability's computed
   cooldown is a neutral 20px value marked by an accent left rule (computed data is never coloured
   as an edit). Each comparison passes the individual override to core, including
-  unadded drafts, and filters on `appliedOverrides`. Selector controls pass the subclass and equipped Super context to core. **Also equipped**
+  unadded drafts, and filters on `appliedOverrides`. Selector controls pass the equipped Super to core. **Also equipped**
   (`alsoEquipped`) adds a second override to both sides of each comparison, for rules that depend
   on another override.
 - `EditorPrimitives` provides persisted collapsibles, changed-field framing,
@@ -206,7 +206,7 @@ middleware or configuration changes are needed.
   order (a lone scalar keeps its card). The outline shows **Curves** / **Values** captions only when
   the fields form exactly two runs (`outlineCaptioned`), so an all-curve page has none.
 - `ManifestUI` uses only the public `manifest/` contract for status, identity
-  lookup, icons, subclasses, and search. One search shows role-matched Suggested
+  lookup, icons, and search. One search shows role-matched Suggested
   results followed by Other matches; disabled/unavailable manifest states explain
   why and allow creation of a blank draft. `ClassIcon` supplies accurate local
   class glyphs when a class definition has no icon URL. `QuickJump`

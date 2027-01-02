@@ -20,7 +20,6 @@ export interface ManifestSearchIndex {
     byTableHash: Map<ManifestTable, Map<number, ManifestEntry>>;
     lowerNames: string[];
     words: string[][];
-    subclassEntries: ManifestEntry[];
 }
 
 export type ManifestStatus =
@@ -56,7 +55,6 @@ export function manifestTableFor(value: unknown): ManifestTable | undefined {
         case 'equipableItemSet':
         case 'sandboxPerk':
             return value;
-        case 'subclass':
         case 'ability':
         case 'super':
             return 'item';

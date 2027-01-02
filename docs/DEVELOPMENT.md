@@ -265,7 +265,7 @@ Class, Grenade, Melee, and Super all expose `Abilities`. Super entries use the
 `EnhancedDurationTooltip`. Supers can share one text: both support Supers name
 `Super.EnhancedDurationTooltip`, where `{{AbilityName}}` fills in the Super.
 
-The loadout calculators accept `{ activeOverrides, activity, subclassHash, superHash }`.
+The loadout calculators accept `{ activeOverrides, activity, superHash }`.
 The override collection is filtered in source order using each row's `Hash` and
 `AlsoMatches`. Passing several identities applies the row once. Exotic armor and
 weapons use the current Exotic item hash as `Hash` and the Exotic item name as `Name`;
@@ -273,15 +273,15 @@ weapons use the current Exotic item hash as `Hash` and the Exotic item name as `
 equipped items and apps that match socketed plugs both find the row. Each ordered rule
 matches all supplied positive Manifest selectors in `Match`:
 
-- `Ability`, `Subclass` and `Super` name what the loadout uses. A missing loadout hash cannot
-  satisfy a selector. For Super abilities, the ability's hash is the default equipped Super.
+- `Ability` and `Super` name what the loadout uses. Without an equipped Super, a `Super` selector
+  does not match. For Super abilities, the ability's hash is the default equipped Super.
 - `Equipped` and `NotEquipped` name another override of the same stat, by its primary `Hash`.
   They are for pairs whose combined result is not the product of their separate effects, such as
   Arbor Warden with Bastion. The other override counts through any of its `AlsoMatches` too.
 
 `Match: {}` applies to all. Validation checks ability, Super and override selectors against
-their collections and subclass selectors against the playable Manifest hashes in
-`src/core/subclasses.ts`.
+their collections. An effect of a whole class or subclass is an override with that class or subclass
+hash.
 
 ### Passive cooldown
 

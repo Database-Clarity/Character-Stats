@@ -72,7 +72,7 @@ describe('context calculations', () => {
         });
         expect(calculateCooldown(ability, [], curve, 0).cooldown).toBe(100);
     });
-    it('matches ordered wildcard, ability, subclass, and conjunctive rules', () => {
+    it('matches ordered wildcard, ability, Super, and conjunctive rules', () => {
         const overrides: Override[] = [
             {
                 Hash: 4,
@@ -80,7 +80,7 @@ describe('context calculations', () => {
                 Rules: [
                     { Match: {}, CooldownOverride: { pve: 80 }, Scalar: { pve: 2 } },
                     { Match: { Ability: 1 }, Scalar: { pve: 0.5 } },
-                    { Match: { Subclass: 123 }, CooldownOverride: { pve: 70 } },
+                    { Match: { Super: 456 }, CooldownOverride: { pve: 70 } },
                     {
                         Match: { Ability: 1, Super: 456 },
                         CooldownOverride: { pve: 35, pvp: 25 },
@@ -93,9 +93,9 @@ describe('context calculations', () => {
         const run = (activity: 'PVE' | 'PVP', context = {}) =>
             calculateCooldown(ability, overrides, curve, 0, activity, context).cooldown;
         expect(run('PVE')).toBe(80);
-        expect(run('PVE', { subclassHash: 123, superHash: 999 })).toBe(70);
-        expect(run('PVE', { subclassHash: 123, superHash: 456 })).toBe(35);
-        expect(run('PVP', { subclassHash: 123, superHash: 456 })).toBe(75);
+        expect(run('PVE', { superHash: 999 })).toBe(80);
+        expect(run('PVE', { superHash: 456 })).toBe(35);
+        expect(run('PVP', { superHash: 456 })).toBe(75);
         expect(
             calculateCooldown(
                 ability,
@@ -103,7 +103,7 @@ describe('context calculations', () => {
                 curve,
                 0,
                 'PVE',
-                { subclassHash: 123, superHash: 456 },
+                { superHash: 456 },
             ).cooldown,
         ).toBe(80);
     });

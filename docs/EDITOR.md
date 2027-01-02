@@ -278,7 +278,7 @@ properties still use the spec defaults and validation.
 ### Override rules and activity values
 
 Each override contains ordered **Rules**, shown as a list of rule cards. A card has two bands:
-what the rule matches, a raised line led by **When** with its selectors (**Ability**, **Subclass**,
+what the rule matches, a raised line led by **When** with its selectors (**Ability** and
 **Equipped Super**), and what it sets, a **PvE** and a **PvP** line with one cell per effect
 (**Cooldown override**, **Cooldown scalar**, and the chunk-energy or active-regeneration override)
 under that rule's own column names. The table header with the **ⓘ** help, **+ Rule**,
@@ -308,10 +308,10 @@ effect adds to the rate the stat already gives. The Crucible recharge penalty is
 **PvP cooldown scalar** under **Fields**, so don't repeat it in an override.
 
 The selectors offer only valid choices: the abilities registered in this stat, the Supers
-registered in the Super stat, the stat's other overrides, and the playable subclasses (the full
+registered in the Super stat, and the stat's other overrides (the full
 list opens at once). Type to
 filter, or paste a hash; a hash that is not registered stays unsaved and the status line says so
-(Esc restores the previous choice). An empty selector reads *Any ability* (or subclass, Super) and
+(Esc restores the previous choice). An empty selector reads *Any ability* (or equipped Super) and
 matches everything. An empty **Together with** reads *Anything* and an empty **Without** reads
 *No exclusion*. Backspace and Delete only edit the search text: nothing is stored until you
 press Enter, choose an option or leave the box, and Esc restores the stored choice. To clear a
@@ -375,8 +375,8 @@ Scaled results are always labeled **Cooldown at &lt;value&gt; &lt;Stat name&gt;*
 default 100.
 Stats without cooldown scaling, including Super, show **Base cooldown** and
 their fixed cooldown without a cooldown-stat slider.
-**Subclass** and **Equipped Super** set the loadout used for rules with those selectors; they are
-always shown for stats whose overrides can match them. **Also equipped** adds a second override to
+**Equipped Super** sets the loadout used for rules with that selector; it is
+always shown for stats whose overrides can match it. **Also equipped** adds a second override to
 every comparison, so rules that use **Together with** or **Without** can be checked. *Nothing else*
 previews each override on its own. With a second override chosen, **Base** already includes it. Large tables scroll below their sticky
 header. Below 1024px the context opens as a sheet from the result in the item header.

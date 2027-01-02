@@ -153,7 +153,6 @@ export const classHash = (guardian: Guardian) =>
 
 export function ruleContext(loadout: Loadout) {
     return {
-        subclassHash: subclassHashes[loadout.guardian][loadout.element],
         superHash: loadout.equipped.Super,
     };
 }
@@ -247,11 +246,9 @@ export interface EquippableOverride {
 
 /** Aspects and Exotics that can change an ability this class and subclass can equip. */
 export function equippableOverrides(guardian: Guardian, element: Element): EquippableOverride[] {
-    const subclassHash = subclassHashes[guardian][element];
     const supers = eligibleAbilities('Super', guardian, element);
     const reaches = (match: RuleMatch, ability: Ability | SuperAbility) =>
         (match.Ability === undefined || match.Ability === ability.Hash) &&
-        (match.Subclass === undefined || match.Subclass === subclassHash) &&
         (match.Super === undefined || supers.some(({ Hash }) => Hash === match.Super));
     const offered = new Map<number, EquippableOverride>();
     for (const stat of abilityStats) {

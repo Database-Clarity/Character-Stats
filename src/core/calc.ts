@@ -24,7 +24,6 @@ import { evaluateCurve, roundValue, type Curve } from './curves';
 export type ActivityMode = 'PVE' | 'PVP';
 
 export interface RuleContext {
-    subclassHash?: number;
     superHash?: number;
 }
 
@@ -75,7 +74,6 @@ export function matchesRule(
         context.superHash ?? ('ActiveRegenScalar' in ability ? ability.Hash : undefined);
     return (
         (match.Ability === undefined || match.Ability === ability.Hash) &&
-        (match.Subclass === undefined || match.Subclass === context.subclassHash) &&
         (match.Super === undefined || match.Super === superHash) &&
         (match.Equipped === undefined || active.has(match.Equipped)) &&
         (match.NotEquipped === undefined || !active.has(match.NotEquipped))

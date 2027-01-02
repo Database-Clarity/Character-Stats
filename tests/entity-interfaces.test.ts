@@ -120,7 +120,6 @@ const movementWeaponEffectKeys = {
 
 const matchKeys = {
     Ability: true,
-    Subclass: true,
     Super: true,
     Equipped: true,
     NotEquipped: true,

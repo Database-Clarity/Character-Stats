@@ -34,7 +34,7 @@ This release rebuilds the database for the Edge of Fate stats. Nothing from v1.9
 
 ### Overrides
 
-- `Requirements` is replaced by `Rules`. Each rule has a `Match` that can name an `Ability`, a `Subclass` and a `Super`. Everything it names has to be equipped, and an empty `Match` always applies.
+- `Requirements` is replaced by `Rules`. Each rule has a `Match` that can name an `Ability` and a `Super`. Everything it names has to be equipped, and an empty `Match` always applies.
 - `Match` can also name another override of the same stat: `Equipped` needs it, `NotEquipped` rules it out. Bastion uses this, because it works differently with Arbor Warden.
 - A rule can replace the base cooldown (`CooldownOverride`), multiply the cooldown (`Scalar`), or replace the chunk energy or Super's `ActiveRegenScalar` (`ChunkEnergyOverride`, `ActiveRegenOverride`).
 - A rule can also add to the recharge rate (`FlatRegenBonus`, or `ScaledRegenBonus` for a bonus that grows with the stat) or to the maximum charges (`ExtraCharges`). The README's cooldown example shows how to apply all of them.
