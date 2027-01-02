@@ -25,25 +25,25 @@ _Last updated: 2027-01-02_
 - Added: Chaos Accelerant and Drengr's Lash (Prismatic).
 - Second pass (branch `data/game-files-second-pass`), with live game data as the source of truth: settled every question that was waiting
   for an in-game test. What is left is in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
-    - Format: `PVPCooldownScalar`, rules that depend on another override, additive regeneration
-      bonuses, extra charges, and Grapple's boss bonus. The editor, the
-      calculators and the partner reference support them.
-    - Data: Crucible recharge penalties, Eye of Another World, Starfire Protocol, every passive extra
-      charge, Arbor Warden with Bastion, Threaded Spike, Phantom Surge, and the PvP Class overshield.
-    - Third comparison with live game data (2027-01-01): the Super stat counts twice on hits, `ActiveRegenScalar` of
-      roaming Supers is `2.289` / `0.916`, `HoldJumpHeightMin` is `1.899–3.018 m`, and large ammo bricks are PvE only.
-    - `Movement.Weapons` has what the readied weapon does by itself: walk penalties in hand and while aiming (by Handling) and
-      lower jumps (by Mobility). Unknown Handling gives a range, and aiming is only a penalty, never a speed. Sleeper Simulant and One Thousand
-      Voices are back as `WhileHeld` sources. Prismatic Supers' `0.9×` from Orbs and perks in PvP is `EnergyGainMultiplier`.
-    - This replaces the unmerged `data/passive-regen-overrides` branch.
+  - Format: `PVPCooldownScalar`, rules that depend on another override, additive regeneration
+    bonuses, extra charges, and Grapple's boss bonus. The editor, the
+    calculators and the partner reference support them.
+  - Data: Crucible recharge penalties, Eye of Another World, Starfire Protocol, every passive extra
+    charge, Arbor Warden with Bastion, Threaded Spike, Phantom Surge, and the PvP Class overshield.
+  - Third comparison with live game data (2027-01-01): the Super stat counts twice on hits, `ActiveRegenScalar` of
+    roaming Supers is `2.289` / `0.916`, `HoldJumpHeightMin` is `1.899–3.018 m`, and large ammo bricks are PvE only.
+  - `Movement.Weapons` has what the readied weapon does by itself: walk penalties in hand and while aiming (by Handling) and
+    lower jumps (by Mobility). Unknown Handling gives a range, and aiming is only a penalty, never a speed. Sleeper Simulant and One Thousand
+    Voices are back as `WhileHeld` sources. Prismatic Supers' `0.9×` from Orbs and perks in PvP is `EnergyGainMultiplier`.
+  - This replaces the unmerged `data/passive-regen-overrides` branch.
 
 ## Recent merged milestones on `master`
 
 - **PR #30** (`f10187a`) — Updated stat curves, Super PvP fields, and movement values from live game data.
 - **PR #31** (`98a8e86`, branch `data/overnight-verified-audit-fixes`) — Verified overnight audit fixes across abilities, overrides, stats, movement, and locale:
-    - Applied Q1–Q12 audit decisions (movement hidden Mobility stat points, Health cubic above 100, Super active regen scalars, PvE/PvP ability fields, Class overshield DR 25% PvE / 50% PvP).
-    - Removed movement ADS penalty data, rules, calculator logic, and preview controls (`0b8d714`).
-    - Removed `OverweightMultiplier` and weapon-stat-dependent hip-fire movement sources (`d3f85d6`).
+  - Applied Q1–Q12 audit decisions (movement hidden Mobility stat points, Health cubic above 100, Super active regen scalars, PvE/PvP ability fields, Class overshield DR 25% PvE / 50% PvP).
+  - Removed movement ADS penalty data, rules, calculator logic, and preview controls (`0b8d714`).
+  - Removed `OverweightMultiplier` and weapon-stat-dependent hip-fire movement sources (`d3f85d6`).
 - **PR #34** (`4c8e021`, branch `movement/jump-height-and-passive-scope`) — Published `TapJumpHeight`, `HoldJumpHeightMin`, `HoldJumpHeightMax`, `JumpHeightMultiplier`, and `movementJumpHeight` with frame-rate range notes in locale and editor preview; restricted Movement sources to passive `Always` / `WhileHeld` (14 verified sources; removed all conditional procs and Sword guarding).
 
 ## Editor UI/UX redesign, Round 1 (merged, PR #40)
