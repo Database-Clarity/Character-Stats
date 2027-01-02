@@ -1,7 +1,26 @@
 import { useEffect, useState } from 'react';
-import { defaultCommitMessage, LAYOUT_FILE, LOCALE_FILE, type SavePayload } from './draft';
+import {
+    defaultCommitMessage,
+    LAYOUT_FILE,
+    LOCALE_FILE,
+    moveLegendEntry,
+    reconcileOrder,
+    setLegendEntryOverride,
+    setLegendMetaOverride,
+    setPhraseOverride,
+    type ReferenceDraft,
+    type SavePayload,
+} from './draft';
+import type { Edit } from './EditPanel';
 import type { LiveSnapshot, ReferenceBackend, SaveResult } from './liveSync';
-import { DEFAULT_PHRASES, PHRASE_CATALOG, PHRASE_GROUPS } from './phrases';
+import {
+    getPhrase,
+    LEGEND_DEFAULT_ENTRIES,
+    LEGEND_DEFAULT_TITLE,
+    PHRASE_CATALOG,
+    PHRASE_GROUPS,
+} from './phrases';
+import { SortableList } from './SortableList';
 
 interface EditBarProps {
     backend: ReferenceBackend;
@@ -13,9 +32,8 @@ interface EditBarProps {
     staleHead: boolean;
     lastSave: SaveResult | null;
     payload: SavePayload | null;
-    phrases: Readonly<Record<string, string>> | undefined;
-    onChangePhrase: (key: string, value: string) => void;
-    onResetPhrase: (key: string) => void;
+    draft: ReferenceDraft;
+    edit: Edit;
     onSelectBranch: (branch: string) => void;
     onReload: () => void;
     onSave: (options: { message: string; newBranch?: string; createPr?: boolean }) => void;
@@ -23,10 +41,100 @@ interface EditBarProps {
     onDone: () => void;
 }
 
+/** What the tooltips share: the legend and the short words they are built from. */
+function SharedWording({ draft, edit }: { draft: ReferenceDraft; edit: Edit }) {
+    const { legend, phrases } = draft;
+    const order = reconcileOrder(
+        LEGEND_DEFAULT_ENTRIES.map(({ id }) => id),
+        legend?.order,
+    );
+    const textOf = (id: string) =>
+        legend?.entries?.[id]?.text ??
+        LEGEND_DEFAULT_ENTRIES.find((entry) => entry.id === id)!.defaultText;
+    return (
+        <div className="wording">
+            <section aria-label="Legend">
+                <h3 className="label">Legend</h3>
+                <input
+                    type="text"
+                    aria-label="Title of the legend"
+                    value={legend?.title ?? LEGEND_DEFAULT_TITLE}
+                    onChange={(event) =>
+                        edit((current) =>
+                            setLegendMetaOverride(current, { title: event.target.value }),
+                        )
+                    }
+                />
+                <SortableList
+                    label="Legend entries"
+                    items={order.map((id) => ({ id, name: textOf(id) }))}
+                    onMove={(id, to) => edit((current) => moveLegendEntry(current, id, to))}
+                >
+                    {(id, handle) => (
+                        <div className="line-item">
+                            <div className="line-item-bar">
+                                {handle}
+                                <input
+                                    type="checkbox"
+                                    aria-label={'Show ' + textOf(id)}
+                                    checked={!legend?.entries?.[id]?.hidden}
+                                    onChange={(event) =>
+                                        edit((current) =>
+                                            setLegendEntryOverride(current, id, {
+                                                hidden: !event.target.checked,
+                                            }),
+                                        )
+                                    }
+                                />
+                                <input
+                                    type="text"
+                                    aria-label="Text"
+                                    value={textOf(id)}
+                                    onChange={(event) =>
+                                        edit((current) =>
+                                            setLegendEntryOverride(current, id, {
+                                                text: event.target.value,
+                                            }),
+                                        )
+                                    }
+                                />
+                            </div>
+                        </div>
+                    )}
+                </SortableList>
+            </section>
+            {PHRASE_GROUPS.map((group) => (
+                <section key={group} aria-label={group}>
+                    <h3 className="label">{group}</h3>
+                    {PHRASE_CATALOG.filter((entry) => entry.group === group).map(
+                        ({ key, label, tokens }) => (
+                            <div className="edit-field" key={key}>
+                                <label htmlFor={'phrase-' + key}>
+                                    {label}
+                                    {tokens && <code>{tokens.join(' ')}</code>}
+                                </label>
+                                <input
+                                    id={'phrase-' + key}
+                                    type="text"
+                                    value={getPhrase(key, phrases)}
+                                    onChange={(event) =>
+                                        edit((current) =>
+                                            setPhraseOverride(current, key, event.target.value),
+                                        )
+                                    }
+                                />
+                            </div>
+                        ),
+                    )}
+                </section>
+            ))}
+        </div>
+    );
+}
+
 /**
- * Owner-only live-sync toolbar shown in edit mode. Syncs against live `src/reference/layout.json`
- * and `locale/en.json`, exposes shared phrase/badge template overrides, and commits changes
- * straight to GitHub (or local repo files in dev).
+ * Edit mode's toolbar: where the texts come from, the wording every tooltip shares, and saving to
+ * GitHub (or to the local files in development).
  */
 export function EditBar({
     backend,
@@ -38,9 +146,8 @@ export function EditBar({
     staleHead,
     lastSave,
     payload,
-    phrases,
-    onChangePhrase,
-    onResetPhrase,
+    draft,
+    edit,
     onSelectBranch,
     onReload,
     onSave,
@@ -48,8 +155,7 @@ export function EditBar({
     onDone,
 }: EditBarProps) {
     const [confirmDiscard, setConfirmDiscard] = useState(false);
-    const [phrasesOpen, setPhrasesOpen] = useState(false);
-    const [phraseGroup, setPhraseGroup] = useState<(typeof PHRASE_GROUPS)[number]>('Badges');
+    const [wordingOpen, setWordingOpen] = useState(false);
     const [customMessage, setCustomMessage] = useState('');
     const [useNewBranch, setUseNewBranch] = useState(false);
     const [newBranchName, setNewBranchName] = useState('');
@@ -60,7 +166,6 @@ export function EditBar({
     const hasChanges = layoutChanged || localeChanges > 0;
     const validationErrors = payload?.validationErrors ?? [];
     const suggestedMessage = defaultCommitMessage(layoutChanged, localeChanges);
-    const modifiedPhraseCount = Object.keys(phrases ?? {}).length;
 
     useEffect(() => {
         if (!hasChanges) {
@@ -96,10 +201,8 @@ export function EditBar({
         });
     };
 
-    const groupPhrases = PHRASE_CATALOG.filter((entry) => entry.group === phraseGroup);
-
     return (
-        <section className="edit-bar" aria-label="Live default layout and string editor">
+        <section className="edit-bar" aria-label="Save and shared words" data-open={wordingOpen}>
             <div className="edit-bar-row">
                 <div className="edit-bar-info">
                     <span
@@ -139,23 +242,19 @@ export function EditBar({
                         </span>
                     )}
                     {backend.user && <small className="edit-user">@{backend.user.login}</small>}
-                    <span className="edit-bar-hint">
-                        Click any title, label, hint, legend item, or live string to edit. Use ≡ on
-                        rows for styles, number format, order, or hiding.
-                    </span>
                 </div>
                 <div className="edit-bar-actions">
                     <button
                         type="button"
-                        aria-expanded={phrasesOpen}
-                        aria-pressed={phrasesOpen}
-                        onClick={() => setPhrasesOpen(!phrasesOpen)}
+                        aria-expanded={wordingOpen}
+                        aria-pressed={wordingOpen}
+                        disabled={!snapshot}
+                        onClick={() => setWordingOpen(!wordingOpen)}
                     >
-                        Phrases &amp; badges
-                        {modifiedPhraseCount > 0 ? ` (${modifiedPhraseCount})` : ''}
+                        Legend and shared words
                     </button>
                     <button type="button" disabled={syncing || saving} onClick={onReload}>
-                        Reload live
+                        Reload
                     </button>
                     {confirmDiscard ? (
                         <span className="edit-confirm" role="group" aria-label="Confirm discard">
@@ -188,74 +287,7 @@ export function EditBar({
                 </div>
             </div>
 
-            {phrasesOpen && (
-                <div className="phrase-drawer" aria-label="Shared wording and badge templates">
-                    <div className="phrase-drawer-head">
-                        <div className="seg" role="tablist" aria-label="Phrase category">
-                            {PHRASE_GROUPS.map((group) => (
-                                <button
-                                    key={group}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={phraseGroup === group}
-                                    aria-pressed={phraseGroup === group}
-                                    onClick={() => setPhraseGroup(group)}
-                                >
-                                    {group}
-                                </button>
-                            ))}
-                        </div>
-                        <small>
-                            Saved to src/reference/layout.json · updates all tooltips live
-                        </small>
-                    </div>
-                    <div className="phrase-grid">
-                        {groupPhrases.map((entry) => {
-                            const current =
-                                phrases && Object.hasOwn(phrases, entry.key)
-                                    ? phrases[entry.key]!
-                                    : entry.defaultText;
-                            const modified = current !== DEFAULT_PHRASES[entry.key];
-                            return (
-                                <div
-                                    className="phrase-row"
-                                    key={entry.key}
-                                    data-modified={modified}
-                                >
-                                    <label className="phrase-label" htmlFor={'phrase-' + entry.key}>
-                                        <span>{entry.label}</span>
-                                        {entry.tokens && (
-                                            <small className="phrase-tokens">
-                                                {entry.tokens.join(' ')}
-                                            </small>
-                                        )}
-                                    </label>
-                                    <div className="phrase-input-wrap">
-                                        <input
-                                            id={'phrase-' + entry.key}
-                                            type="text"
-                                            className="phrase-input"
-                                            value={current}
-                                            onChange={(event) =>
-                                                onChangePhrase(entry.key, event.target.value)
-                                            }
-                                        />
-                                        {modified && (
-                                            <button
-                                                type="button"
-                                                className="mini"
-                                                onClick={() => onResetPhrase(entry.key)}
-                                            >
-                                                Reset
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            )}
+            {wordingOpen && <SharedWording draft={draft} edit={edit} />}
 
             {(hasChanges || syncError || saveError || lastSave) && (
                 <div className="edit-save-row">
@@ -272,7 +304,7 @@ export function EditBar({
                             <span>{saveError}</span>
                             {staleHead && (
                                 <button type="button" onClick={onReload}>
-                                    Reload live
+                                    Reload
                                 </button>
                             )}
                         </div>

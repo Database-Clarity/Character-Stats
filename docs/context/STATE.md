@@ -1,6 +1,6 @@
 # Current Project State
 
-_Last updated: 2027-01-01_
+_Last updated: 2027-01-02_
 
 ## v2.0.0 launch status
 
@@ -137,3 +137,13 @@ _Last updated: 2027-01-01_
   place where they apply, and `ChunkEnergyScalar` is a named step of Chunk Energy Gain. Names
   come from the registry labels and open a note with an explanation and the data path. The ±10
   columns became optional rows. Text is larger and no longer faded.
+- Round 4 of the reference (branch `feat/reference-v4`): popovers spread over columns to fit the
+  screen, the full tooltip grid is collapsed by default, overrides and gear show what they change
+  on hover, and Compare ±10 is a side-by-side table. Edit mode was rebuilt: every line can be
+  renamed, explained, reformatted, hidden, and dragged into order. Both editors share one text
+  box that shows placeholders as named values.
+- All 48 English strings were checked against live game data. MIDA Multi-Tool, Lightweight, MIDA
+  Synergy, and Radiant Dance Machines now mention backward speed, and Health says its damage
+  resistance does not apply to hits to the head. No entry was retired.
+- Crowdin strings get generated notes for translators (`npm run crowdin:context`), written by the
+  upload workflow. It has not run against the live project yet.

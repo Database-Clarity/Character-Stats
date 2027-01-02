@@ -11,6 +11,7 @@ export * from './export';
 export * from './schemaGen';
 export * from './declarations';
 export * from './locale';
+export * from './placeholders';
 export * from './calc';
 export * from './format';
 

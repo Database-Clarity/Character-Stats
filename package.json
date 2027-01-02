@@ -19,6 +19,7 @@
         "build:data": "tsx src/cli/build-data.ts",
         "schema": "tsx src/cli/schema.ts",
         "format:data": "tsx src/cli/format-data.ts",
+        "crowdin:context": "tsx src/cli/crowdin-context.ts",
         "format": "prettier --write src/core src/cli src/editor src/reference tests workers/oauth/src config/*.ts config/tsconfig.core.json tsconfig.json package.json",
         "format:check": "prettier --check src/core src/cli src/editor src/reference tests workers/oauth/src config/*.ts config/tsconfig.core.json tsconfig.json package.json"
     },

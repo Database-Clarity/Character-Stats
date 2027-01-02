@@ -1680,14 +1680,6 @@ textarea.author-note {
     font-size: var(--text-label-sm);
     gap: 4px;
 }
-.text-source textarea {
-    min-height: 64px;
-    font-family: inherit;
-    font-weight: 400;
-    font-size: 14px;
-    line-height: 1.5;
-    padding: 8px 10px;
-}
 .preview-column {
     min-width: 0;
     align-self: start;
@@ -1860,66 +1852,8 @@ textarea.author-note {
     text-align: left;
     cursor: auto;
 }
-/* Locale text: `{{` suggestions overlay the preview (fixed height, nothing moves). */
 .text-source {
     display: grid;
-}
-.text-source-head {
-    display: flex;
-    min-height: var(--control-sm);
-    font-size: var(--text-label);
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-.text-source-head > label {
-    margin: 0;
-    font-weight: 500;
-}
-.placeholder-insert {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 5px;
-    height: 22px;
-    min-height: 22px;
-    padding: 0 7px;
-    border: 1px solid var(--line-strong);
-    background: transparent;
-    color: var(--text-2);
-    font-size: var(--text-caption);
-    line-height: 16px;
-    white-space: nowrap;
-}
-.placeholder-insert:hover:not(:disabled) {
-    color: var(--text);
-}
-.placeholder-anchor {
-    position: relative;
-    display: block;
-}
-.placeholder-list {
-    position: fixed;
-    inset: auto;
-    color: var(--text);
-    z-index: var(--layer-popup);
-    width: min(320px, calc(100vw - 24px));
-    height: min(200px, 40dvh);
-    margin: 0;
-    padding: 2px 0;
-    overflow: auto;
-    list-style: none;
-    border: 1px solid var(--line-strong);
-    border-radius: 3px;
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-overlay);
-}
-.placeholder-sheet-option {
-    width: 100%;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    text-align: left;
 }
 /* Status and meta lines: an issue is a quiet text button that opens its full message. */
 .status-text-root {

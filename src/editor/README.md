@@ -169,9 +169,11 @@ middleware or configuration changes are needed.
   the 100-200 domain, so the editor can set the base/zero-enhancement value at
   stat 100 while retaining the existing 101-200 values. The **JSON** toggle shows the stored curve
   read-only.
-- `LocaleTextField` offers `{{` autocomplete (`placeholderComplete.ts`: `placeholderQuery`,
-  `placeholderMatches`, `insertPlaceholder`) over the stat's field keys, and a **{{ }} Insert**
-  picker on both desktop and touch. The live preview highlights placeholders left unresolved
+- `LocaleTextField` edits text through `TemplateEditor`, which the partner reference shares. It
+  shows each `{{Key}}` as a block with the field's label and live value. Typing `{` or **+ Insert
+  value** opens a searchable list; clicking a block replaces or removes it, and **Code** shows the
+  raw text. The pure parts are `templateText.ts` and `src/core/placeholders.ts`
+  (`placeholderOptions`, `parseTemplate`, `searchOptions`). The live preview highlights placeholders left unresolved
   (`splitUnresolvedPlaceholders`), and when the preview ability lacks their data the status line
   offers **Preview with …** the first ability that resolves them (`findMatchingPreviewAbility`).
   The preview heading carries a caption of what it is computed from (_· Towering Barricade · Class

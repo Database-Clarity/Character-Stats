@@ -542,8 +542,8 @@ export interface Health {
      */
     ShieldRechargeSpeed: number[];
     /**
-     * This number represents the percentage damage resistance applied to Health, not Shields, in
-     * PVE activities, independent of the Health stat value.
+     * This number represents the percentage damage resistance applied to Health, not Shields,
+     * against combatants. Hits to the head ignore it. It is independent of the Health stat value.
      */
     PVEDamageResistance: number;
 }

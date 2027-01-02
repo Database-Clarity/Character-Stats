@@ -440,21 +440,22 @@ Closing the sheet returns focus to the result line.
 
 **Text** edits English locale strings only. The stat slider (*Grenade value*), numeric
 input, and **Preview ability** selector stay at the top of the page while the entries scroll. Section titles and the outline use readable
-names (*Base stat tooltip*) with the locale ID beside them in dimmed monospace text. Each collapsible locale row has its textarea and
+names (*Base stat tooltip*) with the locale ID beside them in dimmed monospace text. Each collapsible locale row has its text box and
 live preview side by side at desktop widths. The preview uses the selected ability's
 base data only and does not apply overrides. Placeholder validation and rendering
 use core; unknown/unavailable placeholders remain visible and highlighted in the preview. The
 **Live preview** heading names what it is computed from (*· Towering Barricade · Class 100*; the
-stat value only where it changes the text). The line under each textarea shows how many
+stat value only where it changes the text). The line under each text box shows how many
 placeholders the text uses, the placeholder problems (select them to read them in full), or how
 many placeholders the preview ability has no data for; then **Preview with …** switches the page to
-an ability that fills them. Typing **{{** lists this stat's placeholders; ↑/↓ choose, Enter or Tab
-insert the complete **{{Name}}**, Esc closes the list. **{{ }} Insert** above the textarea opens the
-same list as a sheet. Text
+an ability that fills them. Placeholders appear in the text as blocks with a readable name and
+their current value. Type **{** or press **+ Insert value** to search the list by name, then press
+Enter or click to insert. Click a block to replace or remove it. **Code** switches to the raw
+**{{Name}}** text. Text
 values associated with a specific entry can also be edited from that entry's own
 tab. Where an associated entry's name can be resolved, the Text tab shows the name
 while keeping its identifier or fallback visible. Unassociated entries retain
-their current presentation. Textareas expand automatically to fit their content.
+their current presentation. Text boxes expand automatically to fit their content.
 
 ## Review and save
 
@@ -530,7 +531,7 @@ repository or branch returns 404. If a network failure occurs before the branch 
 the editor reports that nothing was saved.
 
 **Save** writes source edits (`sources/`, `locale/en.json`) to the branch or opens
-a PR. On `master`, this redeploys the site and sends English text to Crowdin,
+a PR. On `master`, this redeploys the site and sends English text and notes for translators to Crowdin,
 but **does not change the data apps download**. Hover Save for this distinction.
 
 ## Local recovery

@@ -1,5 +1,6 @@
-import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from 'react';
-import { MAX_STAT, abilityStats, statNames, type Stat } from './data';
+import type { CSSProperties, Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
+import { movementNote, overrideNote, weaponNote, type ItemNote, type NoteOptions } from './changes';
+import { MAX_STAT, abilityStats, statNames, type Stat, type StatId } from './data';
 import { GameIcon } from './GameIcon';
 import { guardianIcons, iconFor } from './icons';
 import {
@@ -12,7 +13,6 @@ import {
     equipMovement,
     equipOverride,
     guardians,
-    heldRequirement,
     holdWeapon,
     overrideApplies,
     presets,
@@ -21,12 +21,12 @@ import {
     sourceName,
     toggleWeapon,
     weaponPairing,
-    weaponType,
     weapons,
     type ActiveSource,
     type Element,
     type Loadout,
 } from './loadout';
+import { useNote } from './Note';
 import { StatIcon } from './StatTooltipCard';
 
 /** Each subclass's color, as a 2px underline on the pressed subclass button. */
@@ -71,6 +71,8 @@ export function Segmented<T extends string>(props: SegmentedProps<T>) {
 interface Props {
     loadout: Loadout;
     setLoadout: Dispatch<SetStateAction<Loadout>>;
+    /** The texts the notes are written with, including the owner's unsaved ones. */
+    noteOptions: NoteOptions;
 }
 
 function StatInput({
@@ -85,7 +87,7 @@ function StatInput({
     const percent = (value / MAX_STAT) * 100;
     return (
         <div className="stat-row">
-            <StatIcon stat={stat} size={16} />
+            <StatIcon stat={stat} size={20} />
             <label htmlFor={'points-' + stat}>{stat}</label>
             {/* The track marks 100, fills white up to it and gold beyond it. */}
             <input
@@ -127,42 +129,123 @@ function StatInput({
     );
 }
 
-/** A note after an item's name. `need` is what it waits for; `met` is what completed it. */
-interface Status {
-    text: string;
-    kind?: 'need' | 'met';
+/** What an item does to this loadout: in words, then every value before and after it. */
+function ItemNoteView({ note }: { note: ItemNote }) {
+    return (
+        <>
+            <div className="item-note-head">
+                <GameIcon icon={note.icon} name={note.name} size={28} />
+                <b>{note.name}</b>
+            </div>
+            {note.text.map((text) => (
+                <p key={text}>{text}</p>
+            ))}
+            {note.idle && <p className="need">{note.idle}</p>}
+            {note.sections.map(({ title, columns, rows }) => (
+                <table className="item-note-table" key={title}>
+                    <thead>
+                        <tr>
+                            <th scope="col">{title}</th>
+                            {columns.length > 0
+                                ? columns.map((column) => (
+                                      <th scope="col" key={column}>
+                                          {column}
+                                      </th>
+                                  ))
+                                : rows[0]?.cells.map((_, index) => <th key={index} />)}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map(({ label, cells }) => (
+                            <tr key={label}>
+                                <th scope="row">{label}</th>
+                                {cells.map((cell, index) => (
+                                    <td key={index}>
+                                        {cell ? (
+                                            <>
+                                                {cell.before && (
+                                                    <>
+                                                        <span>{cell.before}</span>
+                                                        <i aria-label="becomes">→</i>
+                                                    </>
+                                                )}
+                                                <b>{cell.after}</b>
+                                            </>
+                                        ) : (
+                                            <span>–</span>
+                                        )}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ))}
+        </>
+    );
 }
 
-/** One row of a modifier group: a checkbox, the item's icon, its name, and what to know. */
+/**
+ * One thing to equip: a checkbox, its icon and its name. Hovering it, or its info button on a
+ * touch screen, shows what it does.
+ */
 function Option(props: {
     name: string;
     hash: number;
     checked: boolean;
     onChange: (enabled: boolean) => void;
-    notes: Status[];
+    note: () => ItemNote;
+    /** The stats it changes, as icons. */
+    stats?: readonly StatId[];
+    /** Why it does nothing at the moment. */
+    problem?: string | undefined;
     children?: ReactNode;
 }) {
-    const { name, hash, checked, onChange, notes, children } = props;
+    const { name, hash, checked, onChange, note, stats = [], problem, children } = props;
+    const { open, setOpen, trigger, id, hover, render } = useNote('beside', 120);
     return (
-        <div className="opt">
+        <div className="opt" ref={trigger as RefObject<HTMLDivElement>} data-open={open} {...hover}>
             <label>
                 <input
                     type="checkbox"
                     checked={checked}
+                    aria-describedby={open ? id : undefined}
                     onChange={(event) => onChange(event.target.checked)}
+                    onFocus={(event) =>
+                        event.currentTarget.matches(':focus-visible') && setOpen(true)
+                    }
+                    onBlur={() => setOpen(false)}
                 />
-                <GameIcon icon={iconFor(hash)} name={name} size={20} />
+                <GameIcon icon={iconFor(hash)} name={name} size={24} />
                 <span className="opt-text">
                     <span className="opt-name">{name}</span>
-                    {notes.map(({ text, kind }, index) => (
-                        <small key={text} className={kind}>
-                            {text}
-                            {index < notes.length - 1 && ' ·'}
-                        </small>
-                    ))}
+                    {problem && <span className="need">{problem}</span>}
                 </span>
+                {stats.length > 0 && (
+                    <span className="opt-stats">
+                        {stats.map((stat) => (
+                            <StatIcon key={stat} stat={stat} size={18} />
+                        ))}
+                        <span className="sr-only">{'changes ' + stats.join(', ')}</span>
+                    </span>
+                )}
             </label>
             {children}
+            <button
+                type="button"
+                className="opt-info"
+                aria-label={'What ' + name + ' does'}
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                i
+            </button>
+            {render(
+                () => (
+                    <ItemNoteView note={note()} />
+                ),
+                'item-note',
+            )}
         </div>
     );
 }
@@ -171,7 +254,7 @@ function Option(props: {
  * Every loadout control, inline. Each group is as tall as what it holds, so a subclass with few
  * modifiers leaves no blank rows behind.
  */
-export function LoadoutDeck({ loadout, setLoadout }: Props) {
+export function LoadoutDeck({ loadout, setLoadout, noteOptions }: Props) {
     const { guardian, element } = loadout;
     const overrides = equippableOverrides(guardian, element);
     const sources = equippableMovement(guardian, element);
@@ -281,9 +364,7 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                     </div>
                 </div>
                 <div className="group">
-                    <h2 className="label">
-                        Stats <small>0–100 base · 101–200 enhanced</small>
-                    </h2>
+                    <h2 className="label">Stats</h2>
                     <div className="group-rows">
                         {statNames.map((stat) => (
                             <StatInput
@@ -301,14 +382,12 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                     </div>
                 </div>
                 <div className="group mods">
-                    <h2 className="label">
-                        Aspects &amp; Exotics <small>change an ability</small>
-                    </h2>
+                    <h2 className="label">Aspects &amp; Exotics</h2>
                     <div className="group-rows">
                         {overrides.length === 0 && (
-                            <small className="mods-empty">
-                                No Clarity overrides for {guardian} {element} yet.
-                            </small>
+                            <p className="mods-empty">
+                                None for {guardian} {element}.
+                            </p>
                         )}
                         {overrides.map(({ stats, override }) => {
                             const equipped = loadout.overrides.includes(override.Hash);
@@ -329,46 +408,28 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                             equipOverride(current, override.Hash, enabled),
                                         )
                                     }
-                                    notes={[
-                                        { text: stats.join(', ') },
-                                        ...(idle
-                                            ? [
-                                                  {
-                                                      text: 'not on ' + abilities.join(', '),
-                                                      kind: 'need' as const,
-                                                  },
-                                              ]
-                                            : []),
-                                    ]}
+                                    stats={stats}
+                                    problem={
+                                        idle ? 'No effect on ' + abilities.join(', ') : undefined
+                                    }
+                                    note={() => overrideNote(loadout, override.Hash, noteOptions)}
                                 />
                             );
                         })}
                     </div>
                 </div>
                 <div className="group mods">
-                    <h2 className="label">
-                        Movement <small>feeds hidden Mobility</small>
-                    </h2>
+                    <h2 className="label">Movement</h2>
                     <div className="group-rows">
                         {sources.map((source) => {
                             const active = loadout.movement.find(
                                 ({ hash }) => hash === source.Hash,
                             );
                             const state = resolved.find(({ entry }) => entry === source);
-                            const { name, item } = sourceName(source.Name);
-                            const requirement = heldRequirement(source);
-                            const partner = state?.items[1];
+                            const { name } = sourceName(source.Name);
                             const stacks = Math.max(
                                 ...source.Effects.map(({ Values }) => Values.length),
                             );
-                            // Armor that needs a weapon readied says which, then whether it has it.
-                            const status: Status[] = state?.needs
-                                ? [{ text: state.needs, kind: 'need' }]
-                                : partner
-                                  ? [{ text: 'Active with ' + partner.name, kind: 'met' }]
-                                  : requirement
-                                    ? [{ text: 'while holding a ' + requirement }]
-                                    : [];
                             return (
                                 <Option
                                     key={source.Hash}
@@ -380,7 +441,8 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                             equipMovement(current, source.Hash, enabled),
                                         )
                                     }
-                                    notes={[...(item ? [{ text: item }] : []), ...status]}
+                                    problem={state?.needs}
+                                    note={() => movementNote(loadout, source, noteOptions)}
                                 >
                                     {stacks > 1 && (
                                         <div
@@ -413,28 +475,11 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                     </div>
                 </div>
                 <div className="group mods weapons">
-                    <h2 className="label">
-                        Weapons <small>one per slot · the held one counts</small>
-                    </h2>
+                    <h2 className="label">Weapons</h2>
                     <div className="group-rows">
                         {weapons.map((weapon) => {
                             const equipped = loadout.weapons.includes(weapon.hash);
                             const pairing = weaponPairing(loadout, weapon);
-                            // A paired perk finds its partner by itself: nothing to tick.
-                            const status: Status[] = !pairing
-                                ? []
-                                : pairing.paired
-                                  ? [
-                                        {
-                                            text:
-                                                (equipped ? 'Paired with ' : 'Pairs with ') +
-                                                pairing.partner,
-                                            ...(equipped ? { kind: 'met' as const } : {}),
-                                        },
-                                    ]
-                                  : pairing.inert
-                                    ? [{ text: 'Needs ' + pairing.partner, kind: 'need' }]
-                                    : [{ text: 'Stronger with ' + pairing.partner }];
                             return (
                                 <Option
                                     key={weapon.hash}
@@ -446,25 +491,28 @@ export function LoadoutDeck({ loadout, setLoadout }: Props) {
                                             toggleWeapon(current, weapon.hash, enabled),
                                         )
                                     }
-                                    notes={[
-                                        { text: weapon.slot + ' ' + weaponType(weapon) },
-                                        { text: weapon.ammoType },
-                                        ...status,
-                                    ]}
+                                    problem={
+                                        equipped && pairing?.inert
+                                            ? 'Needs ' + pairing.partner
+                                            : undefined
+                                    }
+                                    note={() => weaponNote(loadout, weapon, noteOptions)}
                                 >
-                                    <button
-                                        type="button"
-                                        className="mini"
-                                        aria-pressed={loadout.held === weapon.hash}
-                                        aria-label={'Hold ' + weapon.name}
-                                        onClick={() =>
-                                            setLoadout((current) =>
-                                                holdWeapon(current, weapon.hash),
-                                            )
-                                        }
-                                    >
-                                        Held
-                                    </button>
+                                    {equipped && (
+                                        <button
+                                            type="button"
+                                            className="mini"
+                                            aria-pressed={loadout.held === weapon.hash}
+                                            aria-label={'Hold ' + weapon.name}
+                                            onClick={() =>
+                                                setLoadout((current) =>
+                                                    holdWeapon(current, weapon.hash),
+                                                )
+                                            }
+                                        >
+                                            {loadout.held === weapon.hash ? 'Held' : 'Hold'}
+                                        </button>
+                                    )}
                                 </Option>
                             );
                         })}

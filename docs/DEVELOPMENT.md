@@ -31,7 +31,14 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 | `npm run validate`                           | Validate sources, English placeholders, and exported JSON against `schema.json`.                                                                                                              |
 | `npm run schema`                             | Generate `schema.json` and `character-stats.d.ts` from the core registry.                                                                                                                     |
 | `npm run format:data [-- --check]`           | Rewrite `sources/**/*.json` and `locale/en.json` exactly as the editor saves them (canonical key order, 4-space JSON, trailing LF), or list drift with `--check` (CI). Run it after hand-editing data. |
+| `npm run crowdin:context [-- --dry-run]` | Write the translator notes to Crowdin, or print them with `--dry-run`. Runs in CI after each English text upload. |
 | `npm run build:data [--release-notes "text"] [--out-dir dir]` | Validate and build data, automatically choosing the next published version. |
+
+Translator notes are generated from the registries and the source data
+(`src/cli/translator-notes.ts`): where a string appears in apps, a worked example with real
+numbers, what each placeholder means, and which game terms have an official translation.
+Crowdin shows them as the string's context. Text a manager writes in Crowdin above the
+generated part is kept. The command needs `CROWDIN_PROJECT_ID` and `CROWDIN_PERSONAL_TOKEN`.
 
 With npm, pass optional script arguments after `--`, for example
 `npm run build:data -- --release-notes "Adjusted grenade data" --out-dir build-output`.
@@ -50,7 +57,9 @@ you can edit in place: what a partner app would attach to each stat.
   Mobility the overview and the class).
 - The model's conventions, which partner apps are meant to copy:
   - A card reads from top to bottom: the stat and the equipped ability, the Clarity credit,
-    the filled-in text, then the values. The text is always shown.
+    the filled-in text, then the values. The text is always shown. A popover spreads its
+    sections over as many columns as it needs to fit on the screen (`placePopover` in
+    `geometry.ts`), so it never runs off the edge.
   - Every row has a PvE and a PvP column. A dash means the row does not apply in that activity
     (Bonus Shield in PvP). PvP targets are called Players.
   - A calculated value is a bold row with its breakdown under it: the base value, then
@@ -73,9 +82,16 @@ you can edit in place: what a partner app would attach to each stat.
   - The `Enhanced 101–200` section and its rows appear only when the stat is above 100, or when
     **Compare ±10** is on and ten points more reach 101 (`showsEnhanced`). In that preview the
     heading reads `not active yet`. Gold means an enhanced value in effect now.
-  - **Compare ±10** is off by default. It adds a row such as `At 160 Grenade` under each value
-    that differs there. Each row keeps one precision for its whole field, so values do not
-    change width while a stat is scrubbed.
+  - **Compare ±10** is off by default. It puts the values at ten points less, now, and ten
+    points more side by side. Each row keeps one precision for its whole field, so values do
+    not change width while a stat is scrubbed.
+  - Hovering an override, ability, or piece of gear shows what it changes for this loadout,
+    before and after (`changes.ts`). On touch screens an info button opens the same note.
+- **Edit** (`EditPanel.tsx`) changes the locale text and the page's own wording: names,
+  explanations, number formats, added headings, values and notes, and the order of the lines.
+  A selected line opens its settings. Changes are saved to `locale/en.json` and
+  `src/reference/layout.json`. `SortableList.tsx` reorders by mouse, touch, or arrow keys; a
+  heading moves alone, without the lines under it.
 - No text on the page is smaller than 12px, and secondary text keeps a contrast of at least 6:1
   (`--dim` in `styles.css`).
 - Lines are as tall as their text. Nothing reserves room for a taller tooltip, a label that
@@ -97,9 +113,8 @@ you can edit in place: what a partner app would attach to each stat.
   needs instead.
 - On phones the stat strip docks at the bottom of the screen and opens the pinned tooltip in a
   sheet above it, as tall as the tooltip up to a share of the screen. On wider screens
-  hovering a stat opens a popover and spotlights the same card in the grid; only opacity and
-  outlines change, so nothing moves. The popover takes the pointer, because the Mobility
-  tooltip holds the held-weapon switch when two weapons are equipped.
+  hovering a stat opens a popover and clicking keeps it open. Every stat that has not been
+  opened yet has a pulsing dot. **All seven tooltips** below the legend is collapsed by default.
 - The collapsed integration note at the bottom of the page describes the published JSON layout
   and its expanded curve arrays.
 There is no manual schema-version argument. The version baseline is

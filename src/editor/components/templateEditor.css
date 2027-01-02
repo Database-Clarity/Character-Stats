@@ -1,0 +1,189 @@
+/* Shared by the editor and the partner reference, so it brings its own colors and sizes. */
+.template-editor {
+    --pill: rgb(98 151 239 / 0.22);
+    --pill-line: rgb(122 168 245 / 0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.template-tools {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.template-tools button,
+.template-search button {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 13px;
+}
+
+.template-field {
+    min-height: 84px;
+    padding: 8px 10px;
+    border: 1px solid rgb(255 255 255 / 0.28);
+    background: #0d0e13;
+    color: #f1f2f8;
+    font-size: 14px;
+    line-height: 26px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: text;
+}
+
+.template-field:focus-visible {
+    border-color: #6297ef;
+    outline: 1px solid #6297ef;
+    outline-offset: 0;
+}
+
+.template-field[aria-invalid='true'] {
+    border-color: #f08c86;
+}
+
+textarea.template-raw {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 140px;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 13px;
+    line-height: 20px;
+    field-sizing: content;
+    resize: vertical;
+}
+
+.template-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 1px;
+    padding: 0 7px;
+    border: 1px solid var(--pill-line);
+    border-radius: 3px;
+    background: var(--pill);
+    color: #dfe9fd;
+    font-size: 13px;
+    line-height: 20px;
+    white-space: normal;
+    cursor: pointer;
+    user-select: all;
+}
+
+.template-pill:hover {
+    background: rgb(98 151 239 / 0.38);
+}
+
+.template-pill b {
+    color: #fff;
+    font-weight: 600;
+}
+
+.template-pill[data-state='enhanced'] {
+    border-color: rgb(229 179 75 / 0.6);
+    background: rgb(229 179 75 / 0.16);
+}
+
+.template-pill[data-state='enhanced'] b {
+    color: #e5b34b;
+}
+
+.template-pill[data-state='unknown'] {
+    border-color: #f08c86;
+    background: rgb(240 140 134 / 0.18);
+}
+
+.template-picker {
+    position: fixed;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(440px, calc(100vw - 20px));
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.4);
+    background: #14161d;
+    color: #f1f2f8;
+    box-shadow: 0 10px 28px rgb(0 0 0 / 0.7);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.template-search {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    padding: 6px;
+    border-bottom: 1px solid rgb(255 255 255 / 0.16);
+}
+
+.template-search input {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid rgb(255 255 255 / 0.28);
+    background: #0d0e13;
+    color: inherit;
+    font: inherit;
+}
+
+.template-picker ul {
+    flex: 1 1 auto;
+    max-height: 320px;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.template-picker li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 5px 8px;
+    cursor: pointer;
+}
+
+.template-picker li[aria-selected='true'] {
+    background: #2f3a55;
+}
+
+.template-picker li b {
+    flex: none;
+    color: #fff;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.template-picker li small {
+    display: block;
+    color: #b6b8c9;
+    font-size: 13px;
+}
+
+.template-picker .template-none {
+    cursor: default;
+}
+
+@media (pointer: coarse) {
+    .template-tools button,
+    .template-search :is(button, input) {
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .template-field {
+        font-size: 16px;
+        line-height: 30px;
+    }
+
+    .template-picker li {
+        padding-block: 11px;
+    }
+}

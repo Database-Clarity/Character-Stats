@@ -910,7 +910,6 @@
     .collapse > summary {
         padding: 6px 10px;
     }
-    .placeholder-insert,
     .rt-line .array-actions > button {
         height: auto;
         min-height: var(--hit);

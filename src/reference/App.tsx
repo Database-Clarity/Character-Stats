@@ -10,37 +10,17 @@ import logo from '../editor/assets/clarity-logo.svg';
 import { OAuthSession } from '../editor/github/oauth';
 import { defaultLayout, locale as bundledLocale, statIds, type StatId } from './data';
 import {
-    addCustomLine,
     applyDraftToModel,
     draftFromLayout,
     extractLayout,
-    moveLegendEntry,
-    moveLineOrder,
     prepareSavePayload,
-    removeCustomLine,
-    resetLegendOverride,
-    resetLineOverride,
-    resetLocaleOverride,
-    resetPhraseOverride,
-    resetStatOrder,
-    setCardOverride,
-    setLegendEntryOverride,
-    setLegendMetaOverride,
-    setLineOverride,
-    setLocaleOverride,
-    setPhraseOverride,
-    updateCustomLine,
     type AppliedTooltipModel,
-    type CardOverride,
-    type CustomLine,
     type DisplayLineMeta,
-    type LegendEntryOverride,
-    type LineDefaults,
-    type LineOverride,
     type ReferenceDraft,
     type ValueFormatOverride,
 } from './draft';
 import { EditBar } from './EditBar';
+import { EditPanel, type Edit } from './EditPanel';
 import { IntegrationNote } from './IntegrationNote';
 import {
     detectOwnerBackend,
@@ -52,12 +32,7 @@ import {
 import { LoadoutDeck } from './LoadoutDeck';
 import { holdWeapon, presets, type Loadout } from './loadout';
 import { StatStrip, TooltipSheet } from './StatStrip';
-import {
-    LegendCard,
-    StatTooltipCard,
-    type LegendEditorProps,
-    type TooltipEditorProps,
-} from './StatTooltipCard';
+import { Legend, StatTooltipCard } from './StatTooltipCard';
 import { buildTooltip, type TooltipModel } from './tooltip';
 
 // The widths at which the page fits four, three and two tooltips across. styles.css sets the
@@ -77,21 +52,21 @@ const columnCount = () => {
 };
 
 // Static column assignments keep every column balanced in height without moving cards while
-// stats change. Mobility is the tallest tooltip, so it never shares a column with Super.
+// stats change. Mobility is the tallest tooltip.
 const columnOrders: Readonly<Record<number, readonly (readonly number[])[]>> = {
     4: [
-        [0, 6], // Health, Mobility
-        [1, 5], // Melee, Weapons
+        [0, 5], // Health, Weapons
+        [1, 3], // Melee, Super
         [2, 4], // Grenade, Class
-        [3, 7], // Super, Legend
+        [6], // Mobility
     ],
     3: [
         [0, 4, 5], // Health, Class, Weapons
-        [1, 3, 7], // Melee, Super, Legend
+        [1, 3], // Melee, Super
         [2, 6], // Grenade, Mobility
     ],
     2: [
-        [0, 2, 6, 7], // Health, Grenade, Mobility, Legend
+        [0, 2, 6], // Health, Grenade, Mobility
         [1, 3, 4, 5], // Melee, Super, Class, Weapons
     ],
 };
@@ -125,6 +100,8 @@ export default function App() {
     const [pinned, setPinned] = useState<StatId | null>(null);
     const [hovered, setHovered] = useState<StatId | null>(null);
     const [focused, setFocused] = useState<StatId | null>(null);
+    const [seen, setSeen] = useState<ReadonlySet<StatId>>(new Set());
+    const [selectedLine, setSelectedLine] = useState<string | null>(null);
     const columns = useSyncExternalStore(watchColumns, columnCount);
     const sheet = columns === 1;
 
@@ -163,9 +140,10 @@ export default function App() {
 
     // Sync live layout.json and locale/en.json automatically the first time Edit mode opens.
     useEffect(() => {
-        if (!editMode || !backend || snapshot || syncing) return;
+        // A failed sync waits for the owner's retry instead of asking GitHub again and again.
+        if (!editMode || !backend || snapshot || syncing || syncError) return;
         void loadLive(backend);
-    }, [editMode, backend, snapshot, syncing, loadLive]);
+    }, [editMode, backend, snapshot, syncing, syncError, loadLive]);
 
     const activeLocale = snapshot?.locale ?? bundledLocale;
     const activeLayout = snapshot?.layout ?? defaultLayout;
@@ -175,6 +153,13 @@ export default function App() {
         [draft, snapshot],
     );
     const unsavedCount = (savePayload?.layoutChanged ? 1 : 0) + (savePayload?.localeChanges ?? 0);
+
+    useEffect(() => {
+        if (!unsavedCount) return;
+        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [unsavedCount]);
 
     const effectiveDraft = useMemo<ReferenceDraft>(
         () => (backend ? draft : draftFromLayout(activeLayout)),
@@ -265,68 +250,9 @@ export default function App() {
         [],
     );
 
-    const handleUpdateLine = useCallback(
-        (lineId: string, patch: Partial<LineOverride>, defaults: LineDefaults) => {
-            setLastSave(null);
-            setDraft((current) => setLineOverride(current, lineId, patch, defaults));
-        },
-        [],
-    );
-
-    const handleResetLine = useCallback((lineId: string) => {
+    const edit = useCallback<Edit>((change) => {
         setLastSave(null);
-        setDraft((current) => resetLineOverride(current, lineId));
-    }, []);
-
-    const handleChangeLocale = useCallback(
-        (localeId: string, value: string) => {
-            if (!snapshot) return;
-            setLastSave(null);
-            setDraft((current) => setLocaleOverride(current, localeId, value, snapshot.locale));
-        },
-        [snapshot],
-    );
-
-    const handleResetLocale = useCallback((localeId: string) => {
-        setLastSave(null);
-        setDraft((current) => resetLocaleOverride(current, localeId));
-    }, []);
-
-    const handleChangePhrase = useCallback((key: string, value: string) => {
-        setLastSave(null);
-        setDraft((current) => setPhraseOverride(current, key, value));
-    }, []);
-
-    const handleResetPhrase = useCallback((key: string) => {
-        setLastSave(null);
-        setDraft((current) => resetPhraseOverride(current, key));
-    }, []);
-
-    const handleResetCard = useCallback((stat: StatId) => {
-        setLastSave(null);
-        setDraft((current) => {
-            let next = resetStatOrder(current, stat);
-            const linePrefix = stat + '.';
-            const localePrefix = stat === 'Mobility' ? 'Movement.' : stat + '.';
-            const nextLines = { ...next.lines };
-            for (const key of Object.keys(nextLines)) {
-                if (key.startsWith(linePrefix)) delete nextLines[key];
-            }
-            const nextLocale = { ...next.locale };
-            for (const key of Object.keys(nextLocale)) {
-                if (key.startsWith(localePrefix)) delete nextLocale[key];
-            }
-            const nextCustom = { ...(next.customLines ?? {}) };
-            delete nextCustom[stat];
-            const nextCards = { ...(next.cards ?? {}) };
-            delete nextCards[stat];
-            next = { ...next, lines: nextLines, locale: nextLocale };
-            if (Object.keys(nextCustom).length > 0) next.customLines = nextCustom;
-            else delete next.customLines;
-            if (Object.keys(nextCards).length > 0) next.cards = nextCards;
-            else delete next.cards;
-            return next;
-        });
+        setDraft(change);
     }, []);
 
     const handleSave = useCallback(
@@ -381,99 +307,47 @@ export default function App() {
         setDraft(draftFromLayout(activeLayout));
     }, [activeLayout]);
 
-    // A pin holds its tooltip open while the pointer goes to the loadout controls.
-    const open = sheet ? null : (pinned ?? hovered ?? focused);
-    const sheetStat = sheet ? pinned : null;
     const isEditing = Boolean(backend && editMode);
+    // A pin holds its tooltip open while the pointer goes to the loadout controls.
+    const open = sheet || isEditing ? null : (pinned ?? hovered ?? focused);
+    const sheetStat = sheet && !isEditing ? pinned : null;
+    const shown = open ?? sheetStat;
+    useEffect(() => {
+        if (shown)
+            setSeen((current) => (current.has(shown) ? current : new Set([...current, shown])));
+    }, [shown]);
+    const editedStat = pinned ?? 'Health';
 
-    const legendEditor: LegendEditorProps | undefined = isEditing
-        ? {
-              onUpdateMeta: (patch) => {
-                  setLastSave(null);
-                  setDraft((current) => setLegendMetaOverride(current, patch));
-              },
-              onUpdateEntry: (id, patch: Partial<LegendEntryOverride>) => {
-                  setLastSave(null);
-                  setDraft((current) => setLegendEntryOverride(current, id, patch));
-              },
-              onMoveEntry: (id, delta) => {
-                  setLastSave(null);
-                  setDraft((current) => moveLegendEntry(current, id, delta));
-              },
-              onReset: () => {
-                  setLastSave(null);
-                  setDraft((current) => resetLegendOverride(current));
-              },
-          }
-        : undefined;
-
-    const cards = [
-        ...statIds.map((stat) => {
-            const state = applied[stat];
-            const firstIsDefaultHead =
-                state.model.lines[0]?.kind === 'head' && !state.lineMeta[0]?.isCustom;
-            const minIndex = firstIsDefaultHead ? 1 : 0;
-            const editorProps: TooltipEditorProps | undefined = isEditing
-                ? {
-                      loadout,
-                      draft,
-                      liveLocale: snapshot?.locale ?? null,
-                      syncing,
-                      lineMeta: state.lineMeta,
-                      editCount: state.editCount,
-                      onUpdateLine: handleUpdateLine,
-                      onResetLine: handleResetLine,
-                      onMoveLine: (lineId, delta) => {
-                          setLastSave(null);
-                          setDraft((current) =>
-                              moveLineOrder(
-                                  current,
-                                  stat,
-                                  state.naturalOrder,
-                                  state.logicalOrder,
-                                  lineId,
-                                  delta,
-                                  minIndex,
-                              ),
-                          );
-                      },
-                      onAddCustomLine: (kind: CustomLine['kind']) => {
-                          setLastSave(null);
-                          setDraft((current) => addCustomLine(current, stat, kind));
-                      },
-                      onUpdateCustomLine: (id, patch) => {
-                          setLastSave(null);
-                          setDraft((current) => updateCustomLine(current, stat, id, patch));
-                      },
-                      onRemoveCustomLine: (id) => {
-                          setLastSave(null);
-                          setDraft((current) => removeCustomLine(current, stat, id));
-                      },
-                      onUpdateCard: (patch: Partial<CardOverride>) => {
-                          setLastSave(null);
-                          setDraft((current) => setCardOverride(current, stat, patch));
-                      },
-                      onChangeLocale: handleChangeLocale,
-                      onResetLocale: handleResetLocale,
-                      onResetCard: () => handleResetCard(stat),
-                  }
-                : undefined;
-            return (
-                <div className="slot" key={stat} data-linked={open === stat}>
-                    <StatTooltipCard
-                        model={state.model}
-                        layout={effectiveDraft}
-                        lineMeta={state.lineMeta}
-                        onHold={hold}
-                        editor={editorProps}
-                    />
-                </div>
-            );
+    const noteOptions = useMemo(
+        () => ({
+            baseLocale: activeLocale,
+            ...(backend ? { localeOverrides: draft.locale } : {}),
         }),
-        <div className="slot" key="legend">
-            <LegendCard layout={effectiveDraft} editor={legendEditor} />
-        </div>,
-    ];
+        [activeLocale, backend, draft.locale],
+    );
+
+    const cards = statIds.map((stat) => (
+        <StatTooltipCard
+            key={stat}
+            model={previewModels[stat]}
+            layout={effectiveDraft}
+            lineMeta={previewLineMeta[stat]}
+            onHold={hold}
+        />
+    ));
+    const compareButton = (
+        <button
+            type="button"
+            className="compare-toggle"
+            aria-pressed={compare}
+            onClick={() => setCompare(!compare)}
+        >
+            Compare ±10
+        </button>
+    );
+    const deck = (
+        <LoadoutDeck loadout={loadout} setLoadout={setLoadout} noteOptions={noteOptions} />
+    );
 
     const showSignInNotice = authChecked && !backend && wantsEditParam();
 
@@ -481,38 +355,31 @@ export default function App() {
         <>
             <header className="bar">
                 <img src={logo} width={18} height={18} alt="" />
-                <h1>
-                    Character Stats <small>stat tooltips</small>
-                </h1>
+                <h1>Character Stats</h1>
                 {backend && (
                     <button
                         type="button"
                         aria-pressed={editMode}
-                        aria-label="Edit default tooltip layouts and live locale strings"
                         onClick={() => setEditMode(!editMode)}
                     >
-                        Edit{unsavedCount > 0 ? ` (${unsavedCount})` : ''}
+                        Edit tooltips{unsavedCount > 0 ? ` (${unsavedCount})` : ''}
                     </button>
                 )}
-                <button
-                    type="button"
-                    aria-pressed={compare}
-                    aria-label="Compare ±10: also show the values ten stat points below and above"
-                    onClick={() => setCompare(!compare)}
-                >
-                    <span className="bar-word">Compare </span>±10
-                </button>
+                {sheet && compareButton}
             </header>
-            <main data-sheet={sheetStat !== null}>
+            <main
+                data-sheet={sheetStat !== null}
+                data-editing={isEditing}
+                data-unsaved={unsavedCount > 0}
+            >
                 {showSignInNotice && (
                     <section className="edit-bar" aria-label="Owner sign-in required">
                         <div className="edit-bar-row">
                             <span className="edit-bar-hint">
-                                Sign in with an authorized GitHub account in the Editor to edit
-                                default layouts and live strings.
+                                Sign in to the editor with GitHub to edit these tooltips.
                             </span>
                             <a className="edit-signin-link" href="/editor/">
-                                Open Editor sign-in
+                                Open the editor
                             </a>
                         </div>
                     </section>
@@ -528,9 +395,8 @@ export default function App() {
                         staleHead={staleHead}
                         lastSave={lastSave}
                         payload={savePayload}
-                        phrases={draft.phrases}
-                        onChangePhrase={handleChangePhrase}
-                        onResetPhrase={handleResetPhrase}
+                        draft={draft}
+                        edit={edit}
                         onSelectBranch={(branch) => void loadLive(backend, branch)}
                         onReload={() => void loadLive(backend, snapshot?.branch)}
                         onSave={(options) => void handleSave(options)}
@@ -538,47 +404,83 @@ export default function App() {
                         onDone={() => setEditMode(false)}
                     />
                 )}
-                <LoadoutDeck loadout={loadout} setLoadout={setLoadout} />
-                <StatStrip
-                    models={previewModels}
-                    layout={effectiveDraft}
-                    lineMetaByStat={previewLineMeta}
-                    open={open}
-                    pinned={pinned}
-                    focused={focused}
-                    onPin={setPinned}
-                    onHover={setHovered}
-                    onFocusStat={setFocused}
-                    onHold={hold}
-                    sheet={sheet}
-                />
-                <section aria-labelledby="all-tooltips">
-                    <h2 className="label" id="all-tooltips">
-                        All seven tooltips{' '}
-                        <small>
-                            ·{' '}
+                {!isEditing && deck}
+                <section className="stats-section" aria-labelledby="stats-heading">
+                    <div className="stats-head">
+                        <h2 id="stats-heading">
                             {isEditing
-                                ? 'editing committed defaults & live locale/en.json'
-                                : 'worked out live for this loadout'}
-                        </small>
-                    </h2>
+                                ? 'Choose a tooltip to edit'
+                                : sheet
+                                  ? 'Tap a stat below to see its tooltip'
+                                  : 'Hover a stat to see its tooltip, click to keep it open'}
+                        </h2>
+                        {!sheet && !isEditing && compareButton}
+                    </div>
+                    <StatStrip
+                        models={previewModels}
+                        layout={effectiveDraft}
+                        lineMetaByStat={previewLineMeta}
+                        open={open}
+                        pinned={isEditing ? editedStat : pinned}
+                        focused={focused}
+                        seen={seen}
+                        onPin={(stat) => {
+                            setPinned(stat);
+                            if (stat !== editedStat) setSelectedLine(null);
+                        }}
+                        onHover={setHovered}
+                        onFocusStat={setFocused}
+                        onHold={hold}
+                        mode={isEditing ? 'edit' : sheet ? 'sheet' : 'hover'}
+                    />
+                    {isEditing && (
+                        <div className="workspace">
+                            <div className="workspace-card">
+                                <StatTooltipCard
+                                    model={previewModels[editedStat]}
+                                    layout={effectiveDraft}
+                                    lineMeta={previewLineMeta[editedStat]}
+                                    onHold={hold}
+                                    {...(snapshot ? { onSelect: setSelectedLine } : {})}
+                                    selected={selectedLine}
+                                />
+                            </div>
+                            {snapshot ? (
+                                <EditPanel
+                                    applied={applied[editedStat]}
+                                    loadout={loadout}
+                                    draft={draft}
+                                    liveLocale={snapshot.locale}
+                                    edit={edit}
+                                    selected={selectedLine}
+                                    onSelect={setSelectedLine}
+                                />
+                            ) : (
+                                <p className="edit-waiting" role="status">
+                                    {syncError
+                                        ? 'The texts could not be loaded from GitHub. Retry above.'
+                                        : 'Loading the current texts…'}
+                                </p>
+                            )}
+                        </div>
+                    )}
+                    <Legend layout={effectiveDraft} />
+                </section>
+                {isEditing && deck}
+                <details className="all">
+                    <summary>All seven tooltips</summary>
                     {/*
                      * Cards are dealt across the columns in reading order, and each column
-                     * stacks its own, so a short tooltip never leaves a gap under it. An open
-                     * popover spotlights its card here: opacity and outline only paint.
+                     * stacks its own, so a short tooltip never leaves a gap under it.
                      */}
-                    <div
-                        className="grid"
-                        data-dim={open !== null}
-                        style={{ '--cols': columns } as CSSProperties}
-                    >
+                    <div className="grid" style={{ '--cols': columns } as CSSProperties}>
                         {dealColumns(cards, columns).map((columnCards, column) => (
                             <div className="grid-col" key={column}>
                                 {columnCards}
                             </div>
                         ))}
                     </div>
-                </section>
+                </details>
                 <IntegrationNote />
             </main>
             {sheetStat && (

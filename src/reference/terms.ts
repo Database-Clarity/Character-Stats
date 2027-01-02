@@ -8,16 +8,19 @@ import {
     superOverrideRuleSpec,
 } from '../core/entities';
 import type { FieldSpec } from '../core/fields';
+import type { Line } from './lines';
 import { locale as bundledLocale, stats, type Stat } from './data';
 
 /** What a name on a tooltip means, and where its number is in the data. */
 export interface Explanation {
+    /** Identifies the explanation, for the owner's own wording of it. */
+    key: string;
     title: string;
     text: string;
     /** Paths in the published data file, such as `Grenade.CooldownScalars`. */
     data?: string[];
-    /** The `locale/en.json` entry the text comes from. Without it, the text is written here. */
-    localeId?: string;
+    /** The `locale/en.json` entries the text comes from. Without them, it is written here. */
+    localeIds?: readonly string[];
 }
 
 const entityFields: Record<string, readonly FieldSpec[]> = {
@@ -28,7 +31,7 @@ const entityFields: Record<string, readonly FieldSpec[]> = {
     Rules: movementRulesSpec.fields,
 };
 
-const small = new Set(['a', 'and', 'of', 'the', 'vs.', 'max', 'min']);
+const small = new Set(['a', 'and', 'of', 'the', 'per', 'vs.', 'max', 'min', 'while']);
 const capitalize = (word: string) =>
     small.has(word) ? word : word[0]!.toUpperCase() + word.slice(1);
 
@@ -71,7 +74,7 @@ const texts: Record<string, string> = {
         'The Shield part of your HP bar. It is the same at every Health stat value.',
     'Health.PVEBonusShieldHP': 'Extra Shield HP from a Health stat above 100. Only in PvE.',
     'Health.PVEDamageResistance':
-        'Combatants deal this much less damage to your Health. It does not protect your Shields.',
+        'Combatants deal this much less damage to your Health. Shields and hits to the head do not get it.',
     'Health.OrbOfPowerHealthRestore':
         'HP you get back over 1.5 seconds after you pick up an Orb of Power.',
     'Health.FlinchResistance':
@@ -141,8 +144,9 @@ const texts: Record<string, string> = {
     'Class.ClassAbilityDamageIncrease':
         'Extra damage from Class Abilities that deal damage, above 100 Class.',
     'Class.OvershieldHP':
-        'Casting your Class Ability gives you this much Overshield. The hit that breaks it is reduced by up to twice the HP it had left.',
-    'Class.OvershieldDamageResistance': 'How much less damage the Overshield takes.',
+        'Casting your Class Ability gives you this much Overshield, for 5 seconds after a Dodge or Thruster and 10 seconds after a Rift or Barricade. The hit that breaks it is reduced by up to twice the HP it had left.',
+    'Class.OvershieldDamageResistance':
+        'How much less damage the Overshield takes from combatants. It has no resistance against Players.',
     'Super.SuperDamageIncrease': 'Extra damage from your Super above 100 Super.',
     SuperDuration:
         'How long this Super lasts. Well of Radiance and Ward of Dawn last longer above 100 Super.',
@@ -153,7 +157,7 @@ const texts: Record<string, string> = {
     'Weapons.ReloadSpeed': 'Reload animations are this much shorter.',
     'Weapons.Handling': 'Ready, stow and aim animations are this much shorter.',
     'Weapons.NonBossDamageIncrease':
-        'Extra weapon damage against Minor and Elite combatants. Minibosses, Champions and Bosses do not count.',
+        'Extra weapon damage against Minor and Elite combatants. Minibosses, Champions and Bosses do not count. It stops growing at 100.',
     'Weapons.SpecialDamageIncrease':
         'Extra damage from Primary and Special weapons against Minibosses, Champions and Bosses.',
     'Weapons.PowerDamageIncrease':
@@ -169,26 +173,76 @@ const texts: Record<string, string> = {
     'Movement.Mobility': 'This source adds to your hidden Mobility.',
 };
 
+/** The wording this page ships with. */
+export const defaultTerm = (key: string): string | undefined => texts[key];
+
 /** Every explanation written here, for the tests. */
 export const explanationKeys = Object.keys(texts);
 
 export function explain(title: string, key: string, ...data: string[]): Explanation {
     const text = texts[key];
     if (text === undefined) throw new Error('No explanation for ' + key);
-    return { title, text, ...(data.length ? { data } : {}) };
+    return { key, title, text, ...(data.length ? { data } : {}) };
 }
 
-/** An explanation whose text is a `locale/en.json` entry, including the owner's unsaved edits. */
+/** An explanation made of `locale/en.json` entries, including the owner's unsaved edits. */
 export function explainLocale(
     title: string,
-    localeId: string,
+    localeIds: readonly string[],
     data: string[],
     localeOverrides?: Readonly<Record<string, string>>,
     source: LocaleData = bundledLocale,
 ): Explanation {
-    const text =
-        localeOverrides && Object.hasOwn(localeOverrides, localeId)
-            ? localeOverrides[localeId]
-            : resolveLocale(source, localeId);
-    return { title, text: text ?? '', localeId, ...(data.length ? { data } : {}) };
+    const text = localeIds.map((id) =>
+        localeOverrides && Object.hasOwn(localeOverrides, id)
+            ? localeOverrides[id]
+            : resolveLocale(source, id),
+    );
+    return {
+        key: localeIds.join(' '),
+        title,
+        text: text.filter(Boolean).join('\n\n'),
+        localeIds,
+        ...(data.length ? { data } : {}),
+    };
+}
+
+/** The owner's own name or wording for an explanation, from `layout.json`. */
+export interface TermOverride {
+    title?: string;
+    text?: string;
+}
+
+export type TermOverrides = Readonly<Record<string, TermOverride>>;
+
+const reworded = (explanation: Explanation, terms: TermOverrides): Explanation => {
+    const own = terms[explanation.key];
+    return own ? { ...explanation, ...own } : explanation;
+};
+
+/** Applies the owner's wording to every name and explanation of a tooltip's lines. */
+export function applyTerms(lines: readonly Line[], terms: TermOverrides | undefined): Line[] {
+    if (!terms) return [...lines];
+    return lines.map((line) => {
+        if (line.kind !== 'row') return line;
+        const steps = line.steps?.map((step) => {
+            const own = step.explain && terms[step.explain.key];
+            if (!own || !step.explain) return step;
+            const from = step.explain.title;
+            const name = (text: string) => (own.title ? text.replace(from, own.title) : text);
+            return {
+                ...step,
+                // A step without a field is named by its source.
+                ...(step.field ? { field: name(step.field) } : { source: name(step.source) }),
+                explain: reworded(step.explain, terms),
+            };
+        });
+        return {
+            ...line,
+            ...(line.explain
+                ? { explain: { ...reworded(line.explain, terms), title: line.explain.title } }
+                : {}),
+            ...(steps ? { steps } : {}),
+        };
+    });
 }

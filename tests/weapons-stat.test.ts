@@ -21,16 +21,13 @@ describe('Weapons stat fields', () => {
     it('labels damage increases by their target combatants and weapon type', () => {
         expect(weaponsSpec.fields.map((field) => [field.key, field.label])).toEqual(
             expect.arrayContaining([
-                ['NonBossDamageIncrease', 'Minor/Elite PvE damage increase (%)'],
+                ['NonBossDamageIncrease', 'Damage vs. Minors and Elites (%)'],
                 [
                     'SpecialDamageIncrease',
-                    'Primary/Special weapon vs. Miniboss/Champion/Boss damage increase (%)',
+                    'Primary and Special damage vs. Minibosses, Champions and Bosses (%)',
                 ],
-                [
-                    'PowerDamageIncrease',
-                    'Power weapon vs. Miniboss/Champion/Boss damage increase (%)',
-                ],
-                ['PVPDamageIncrease', 'PvP damage increase vs. Players (%)'],
+                ['PowerDamageIncrease', 'Power damage vs. Minibosses, Champions and Bosses (%)'],
+                ['PVPDamageIncrease', 'Damage vs. Players (%)'],
             ]),
         );
     });
@@ -51,7 +48,7 @@ describe('Weapons stat fields', () => {
         for (const key of ['ReloadSpeed', 'Handling']) {
             const field = weaponsSpec.fields.find((candidate) => candidate.key === key)!;
             const curve = source.Fields[key];
-            expect(field.label).toContain('animation duration decrease (%)');
+            expect(field.label).toContain('time reduction (%)');
             expect(field.items).toMatchObject({ min: 0, max: 100 });
             expect(validateField(field, curve)).toEqual([]);
             const sources = fixture();

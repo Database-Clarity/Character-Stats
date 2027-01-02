@@ -35,6 +35,7 @@ import {
     perActivity,
     plain,
     row,
+    rowFormat,
     statRow,
     times,
     type Cell,
@@ -98,8 +99,8 @@ export interface TooltipModel {
 
 export interface TooltipOptions {
     /**
-     * Adds the values ten points below and above. With them, a stat within ten points of 101
-     * previews its enhanced rows. Defaults to false.
+     * Adds the values ten points below and above to every row. With them, a stat within ten
+     * points of 101 also has its enhanced rows. Defaults to false.
      */
     compare?: boolean;
     /** Live `locale/en.json` object synced from GitHub or local disk; defaults to the bundled copy. */
@@ -108,6 +109,8 @@ export interface TooltipOptions {
     localeOverrides?: Readonly<Record<string, string>>;
     /** Presentation phrase overrides from `src/reference/layout.json`. */
     phrases?: Readonly<Record<string, string>>;
+    /** Lists PvE and PvP movement apart even where they are the same, to compare two loadouts. */
+    splitMobility?: boolean;
     /** Per-row numeric display format overrides from `src/reference/layout.json`. */
     lineFormats?: Readonly<Record<string, ValueFormatOverride>>;
 }
@@ -133,17 +136,9 @@ const percent: Format = { unit: 'percent' };
 const bonusPercent: Format = { unit: 'percent', sign: '+' };
 const seconds = (value: number): Cell => formatValue(value, { unit: 'seconds' });
 
-const baseHead = (label: string, { phrases }: RenderConfig) =>
-    head(label, { hint: formatPhrase('hint.base', {}, phrases) });
-
-/** The section's heading. Until the stat itself passes 100, it previews the values above it. */
-const enhancedHead = (statValue: number, { phrases }: RenderConfig) =>
-    head(
-        'Enhanced',
-        statValue > 100
-            ? { hint: formatPhrase('hint.enhancedActive', {}, phrases), tone: 'gold' }
-            : { hint: formatPhrase('hint.enhancedInactive', {}, phrases), tone: 'off' },
-    );
+/** The heading over bonuses that need more than 100: gold once they count. */
+const enhancedHead = (label: string, statValue: number) =>
+    head(label, { tone: enhancedTone(statValue) });
 
 /** A row for one stat field, named by the registry and explained under the field's own path. */
 function fieldRow(
@@ -178,13 +173,13 @@ function fieldRow(
 /** A `PVE…` and `PVP…` field pair as one row. */
 const pair = (name: string) => ({ key: 'PVE' + name, pvpKey: 'PVP' + name });
 
-function healthLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): Line[] {
+function healthLines(loadout: Loadout, config: RenderConfig): Line[] {
     const points = loadout.points.Health;
     const constant = (key: string) => fieldValue('Health', key, 0);
     const bonus = field('Health', 'PVEBonusShieldHP');
     const hp: Format = { unit: 'hp' };
-    const show = (spec: Parameters<typeof fieldRow>[2], format: Format, gold = false) =>
-        fieldRow('Health', points, spec, format, config, gold);
+    const show = (spec: Parameters<typeof fieldRow>[2], format: Format) =>
+        fieldRow('Health', points, spec, format, config);
     const step = (key: string, term: string, cells: Step['cells'], data: string[]): Step => {
         const name = statFieldName('Health', key);
         return { source: name, field: '', explain: explain(name, term, ...data), cells };
@@ -208,7 +203,7 @@ function healthLines(loadout: Loadout, enhanced: boolean, config: RenderConfig):
         );
     });
     return [
-        baseHead('Base', config),
+        head('Health and Shields'),
         statRow(
             'Health',
             points,
@@ -252,16 +247,11 @@ function healthLines(loadout: Loadout, enhanced: boolean, config: RenderConfig):
             },
         ),
         show({ key: 'PVEDamageResistance', only: 'PVE' }, { unit: 'percent', decimals: 2 }),
-        show({ key: 'OrbOfPowerHealthRestore' }, hp),
         show({ key: 'FlinchResistance' }, percent),
+        head('Recovery'),
+        show({ key: 'OrbOfPowerHealthRestore' }, hp),
         show({ key: 'HealthRegenDelay' }, { unit: 'seconds' }),
         show({ key: 'HealthRegenSpeed' }, { unit: 'rate' }),
-        ...(enhanced
-            ? [
-                  enhancedHead(points, config),
-                  show({ key: 'PVEBonusShieldHP', only: 'PVE' }, { unit: 'hp', sign: '+' }, true),
-              ]
-            : []),
         ...recharge,
     ];
 }
@@ -336,12 +326,14 @@ function cooldownSteps(
     stat: AbilityStat,
     ability: Ability | SuperAbility,
     rules: RuleEffect[],
-    { phrases }: RenderConfig,
+    config: RenderConfig,
 ): Step[] {
+    const { phrases } = config;
     const points = loadout.points[stat];
     const entity = stat === 'Super' ? 'SuperAbility' : 'Ability';
     const baseName = entityFieldName(entity, 'BaseCooldown');
-    const duration = (value: number) => formatValue(value, cooldownFormat(stat));
+    const format = rowFormat(stat, 'Passive Cooldown', cooldownFormat(stat), config);
+    const duration = (value: number) => formatValue(value, format);
     const steps = markReplaced([
         {
             source: displayName(ability.Name),
@@ -521,7 +513,7 @@ function abilityLines(
             ...options,
         });
     const lines: Line[] = [
-        baseHead('Base', config),
+        head('Recharge'),
         computed('Passive Cooldown', 'PassiveCooldown', cooldown, cooldownFormat(stat), {
             steps: cooldownSteps(loadout, stat, ability, rules, config),
         }),
@@ -550,6 +542,7 @@ function abilityLines(
                 },
             );
         }),
+        head('Energy from Perks and Mods'),
         computed(
             'Chunk Energy Gain',
             'ChunkEnergy',
@@ -578,13 +571,14 @@ function abilityLines(
     if (!enhanced) return lines;
     const show = (spec: Parameters<typeof fieldRow>[2], format: Format) =>
         fieldRow(stat, points, spec, format, config, true);
-    lines.push(enhancedHead(points, config));
     if (stat === 'Class')
         lines.push(
+            enhancedHead('Overshield', points),
             show(pair('OvershieldHP'), { unit: 'hp', sign: '+' }),
             fieldRow(stat, points, pair('OvershieldDamageResistance'), percent, config),
         );
     lines.push(
+        enhancedHead('Damage', points),
         show(
             pair(stat === 'Class' ? 'ClassAbilityDamageIncrease' : stat + 'DamageIncrease'),
             bonusPercent,
@@ -638,7 +632,7 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
             ...(gold ? { tone: enhancedTone } : {}),
         });
     const lines: Line[] = [
-        baseHead('Base', config),
+        head('Recharge'),
         computed(
             'Passive Cooldown',
             'SuperCooldown',
@@ -647,8 +641,9 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
             cooldownFormat('Super'),
             cooldownSteps(loadout, 'Super', ability, rules, config),
         ),
+        head('Super Energy'),
         computed(
-            'Super Energy from Damage Dealt',
+            'From Damage Dealt',
             'SuperDamageEnergy',
             (activity, statValue) =>
                 loadoutActiveRegen(source, ability, statValue, options(activity)),
@@ -666,7 +661,7 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
             ],
         ),
         computed(
-            'Super Energy from Orbs, Perks and Mods',
+            'From Orbs, Perks and Mods',
             'SuperOrbEnergy',
             (activity, statValue) =>
                 loadoutSuperEnergyGain(source, ability, statValue, options(activity)),
@@ -676,7 +671,7 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
     ];
     if (!enhanced) return lines;
     lines.push(
-        enhancedHead(points, config),
+        enhancedHead('Damage', points),
         fieldRow(
             'Super',
             points,
@@ -690,6 +685,7 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
         const baseName = entityFieldName('SuperAbility', 'BaseDuration');
         const increaseName = statFieldName('Super', 'SuperDurationIncrease');
         lines.push(
+            enhancedHead('Duration', points),
             computed(
                 'Super Duration',
                 'SuperDuration',
@@ -738,18 +734,18 @@ function weaponsLines(loadout: Loadout, enhanced: boolean, config: RenderConfig)
     const points = loadout.points.Weapons;
     const show = (spec: Parameters<typeof fieldRow>[2], format: Format, gold = false) =>
         fieldRow('Weapons', points, spec, format, config, gold);
-    const shorter: Format = { unit: 'percent', sign: '−' };
     return [
-        baseHead('Base', config),
-        show({ key: 'ReloadSpeed' }, shorter),
-        show({ key: 'Handling' }, shorter),
+        head('Reload and Handling'),
+        show({ key: 'ReloadSpeed' }, percent),
+        show({ key: 'Handling' }, percent),
+        head('Damage'),
         show({ key: 'NonBossDamageIncrease', only: 'PVE' }, bonusPercent),
         ...(enhanced
             ? [
-                  enhancedHead(points, config),
                   show({ key: 'SpecialDamageIncrease', only: 'PVE' }, bonusPercent, true),
                   show({ key: 'PowerDamageIncrease', only: 'PVE' }, bonusPercent, true),
                   show({ key: 'PVPDamageIncrease', only: 'PVP' }, bonusPercent, true),
+                  enhancedHead('Ammo', points),
                   // Ammo bricks have one size in PvP and Gambit, so the chance does nothing there.
                   show({ key: 'LargeAmmoBrickChance', only: 'PVE' }, percent, true),
               ]
@@ -937,7 +933,7 @@ function summaryEntriesForStat(
 function armorLines(loadout: Loadout, stat: Stat, enhanced: boolean, config: RenderConfig): Line[] {
     switch (stat) {
         case 'Health':
-            return healthLines(loadout, enhanced, config);
+            return healthLines(loadout, config);
         case 'Super':
             return superLines(loadout, enhanced, config);
         case 'Weapons':
@@ -986,11 +982,13 @@ export function buildTooltip(
         localeOverrides,
         phrases,
         lineFormats,
+        splitMobility = false,
     }: TooltipOptions = {},
 ): TooltipModel {
     const config: RenderConfig = {
         compare,
         baseLocale,
+        splitMobility,
         ...(localeOverrides ? { localeOverrides } : {}),
         ...(phrases ? { phrases } : {}),
         ...(lineFormats ? { lineFormats } : {}),
@@ -1011,9 +1009,10 @@ export function buildTooltip(
         ...(overview
             ? {
                   about: {
+                      key: overview.localeId,
                       title: stat,
                       text: overview.paragraphs.join('\n\n'),
-                      localeId: overview.localeId,
+                      localeIds: [overview.localeId],
                   },
               }
             : {}),

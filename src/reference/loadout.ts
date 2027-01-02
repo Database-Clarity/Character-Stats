@@ -676,10 +676,12 @@ export function weaponPairing(loadout: Loadout, weapon: Weapon) {
     const entry = movement.Sources.find(({ Hash }) => Hash === weapon.movementSourceHash);
     const required = entry?.BoostRequiresAll ?? [];
     if (!entry || !required.length) return undefined;
+    const paired = required.every((hash) => loadout.weapons.includes(hash));
     return {
         partner: andList(required.map((hash) => requiredItem(hash).name)),
-        paired: required.every((hash) => loadout.weapons.includes(hash)),
-        inert: !movementSourceHasEffect(entry),
+        paired,
+        /** The perk does nothing until its partner is equipped too. */
+        inert: !paired && !movementSourceHasEffect(entry),
     };
 }
 
