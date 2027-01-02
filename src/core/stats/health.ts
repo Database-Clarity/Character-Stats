@@ -7,10 +7,10 @@ export const healthSpec: StatSpec = {
     collections: {},
     fields: [
         curve('FlinchResistance', {
-            help: 'Flinch resistance while aiming down sights, in %, at each Health stat value (0–100). Stat values above 100 use the value at 100.',
+            help: 'Flinch resistance down sights, in %, at each Health stat value (0–100). Stat values above 100 use the value at 100.',
             domain: [0, 100],
             items: { min: 0 },
-            label: 'Flinch resistance while aiming (%)',
+            label: 'Flinch resistance (%)',
             description:
                 'Percentage ADS-only flinch resistance at each Health stat value. ' +
                 'Stat values above 100 use the value at 100.',
@@ -124,7 +124,7 @@ export const healthSpec: StatSpec = {
         numberField('PVEDamageResistance', {
             help: 'Damage resistance of Health (not Shields) against combatants, in %. Hits to the head ignore it. It does not change with the Health stat.',
             min: 0,
-            label: 'Health damage resistance vs. combatants (%)',
+            label: 'Health damage resistance (%)',
             description:
                 'This number represents the percentage damage resistance applied ' +
                 'to Health, not Shields, against combatants. Hits to the head ignore it. ' +

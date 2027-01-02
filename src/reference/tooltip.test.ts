@@ -266,10 +266,10 @@ describe('breakdowns', () => {
                 if (stat === 'Super') {
                     const { source } = stats.Super;
                     const own = ability as SuperAbility;
-                    check('From Damage Dealt', (activity) =>
+                    check('Energy from Damage', (activity) =>
                         loadoutActiveRegen(source, own, points, options(activity)),
                     );
-                    check('From Orbs, Perks and Mods', (activity) =>
+                    check('Energy from Orbs and Perks', (activity) =>
                         loadoutSuperEnergyGain(source, own, points, options(activity)),
                     );
                     if (points > 100 && own.BaseDuration)
@@ -359,7 +359,7 @@ describe('breakdowns', () => {
         const steps = findRow(model, 'Passive Cooldown').steps!;
         expect(steps.map(({ source, field, override }) => [source, field, override])).toEqual([
             ['Fusion Grenade', 'Base Cooldown', undefined],
-            ['Warlock class', 'Cooldown Scalar', true],
+            ['Warlock', 'Cooldown Scalar', true],
             ['150 Grenade', 'Cooldown Scalar', undefined],
             [name, 'Flat Regeneration Bonus +0.2', true],
             ['Crucible', 'PvP Cooldown Scalar', undefined],
@@ -411,7 +411,7 @@ describe('breakdowns', () => {
 
     it('leave a replacement out of the activity where it sets the same value', () => {
         // Celestial Nighthawk changes Golden Gun's energy from damage in PvE alone.
-        const line = findRow(buildTooltip(hunter, 'Super'), 'From Damage Dealt');
+        const line = findRow(buildTooltip(hunter, 'Super'), 'Energy from Damage');
         const [own, nighthawk] = line.steps!;
         expect(own!.cells.map((cell) => cell?.replaced ?? false)).toEqual([true, false]);
         expect(nighthawk).toMatchObject({ source: 'Celestial Nighthawk', override: true });
@@ -551,7 +551,7 @@ describe('Mobility tooltip', () => {
             ['100', true],
         ]);
         expect(receipt(line.steps)).toEqual([
-            ['Hunter class', 'Base Mobility', '70', '40'],
+            ['Hunter', 'Base Mobility', '70', '40'],
             ['Enhanced Athletics', 'Mobility', '+50', '+50'],
             ['Rose', 'Mobility', '+20', '+20'],
         ]);
@@ -733,8 +733,8 @@ describe('tooltip text', () => {
         expect(enhanced.filter((paragraph) => paragraph.startsWith('Enhanced:'))).toHaveLength(1);
         expect(enhanced.join(' ')).toContain('increased damage against Players');
         expect(base[0]).toBe(
-            "Your weapons' Reload and Handling animation durations are reduced by 10% and 10%, " +
-                'respectively.',
+            "Passively decreases your weapons' Reload Animation Duration by 10% and Handling " +
+                'Animation Duration by 10%.',
         );
         // The same numbers as the lines above the text.
         const model = buildTooltip(warlock, 'Health');
@@ -789,8 +789,8 @@ describe('tooltip text', () => {
             )!;
             const { summary } = buildTooltip(loadout, 'Super');
             const text = summary.find((paragraph) => paragraph.includes("'s duration by"))!;
-            expect(text).toContain('Enhanced Super stat increases ' + displayName(ability.Name));
-            expect(text).toContain('from 30s to ' + trimDecimal(duration, 2) + 's.');
+            expect(text).toContain('the Super stat increases ' + displayName(ability.Name));
+            expect(text).toContain('from 30s to ' + trimDecimal(duration, 2) + 's)');
             // At 100 or below there is no duration bonus to describe.
             const base = buildTooltip(withPoints(loadout, { Super: 100 }), 'Super').summary;
             expect(base.join(' ')).not.toContain('duration by');

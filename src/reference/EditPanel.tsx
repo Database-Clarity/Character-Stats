@@ -1,3 +1,4 @@
+import { stepShowsField } from './Breakdown';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { resolveLocale, type LocaleData } from '../core/locale';
 import { TemplateEditor } from '../editor/components/TemplateEditor';
@@ -423,12 +424,16 @@ function LineSettings({ line, meta, props }: { line: Line; meta: DisplayLineMeta
             {steps.length > 0 && (
                 <fieldset className="edit-steps">
                     <legend>How it is worked out</legend>
-                    {steps.map(({ explain, source, field }) => (
+                    {steps.map(({ explain, source, field, ...step }) => (
                         <div key={explain!.key}>
                             {field && <b>{source}</b>}
                             {!explain!.localeIds && (
                                 <TextField
-                                    label="Name"
+                                    label={
+                                        !field || stepShowsField({ source, field, ...step })
+                                            ? 'Name'
+                                            : 'Name in its note'
+                                    }
                                     value={explain!.title}
                                     onChange={(title) =>
                                         edit((current) =>
@@ -475,7 +480,15 @@ function Lines(props: Props) {
     const root = useRef<HTMLElement>(null);
     const entries = model.lines.flatMap((line, index) => {
         const meta = lineMeta[index];
-        return meta ? [{ line, meta, name: line.kind === 'note' ? line.text : line.label }] : [];
+        return meta
+            ? [
+                  {
+                      line,
+                      meta,
+                      name: line.kind === 'note' ? line.text : line.label || 'PvE and PvP headings',
+                  },
+              ]
+            : [];
     });
     useEffect(() => {
         root.current

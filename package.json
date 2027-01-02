@@ -13,6 +13,7 @@
         "dev": "vite --config config/vite.config.ts",
         "dev:reference": "vite --config config/vite.reference.config.ts --port 5174",
         "build": "vite build --config config/vite.config.ts && vite build --config config/vite.reference.config.ts",
+        "build:preview": "vite build --mode preview --config config/vite.config.ts && vite build --mode preview --config config/vite.reference.config.ts && node scripts/assemble-preview.mjs",
         "test": "vitest run --config config/vitest.config.ts",
         "typecheck": "tsc --noEmit && tsc --noEmit -p config/tsconfig.core.json",
         "validate": "tsx src/cli/validate.ts",

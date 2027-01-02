@@ -184,21 +184,8 @@ span.stat-icon {
     text-decoration: underline;
 }
 
-/*
- * The text and the sections. As a popover they flow into as many columns as it takes to fit the
- * screen; anywhere else there is one. A section never breaks, so values stay under their heading.
- */
 .tip-flow {
-    columns: var(--tip-cols, 1);
-    column-gap: 0;
-    column-rule: 1px solid var(--line);
-    /* A section at the top of a column lays its line over the one above it. */
-    margin-top: -1px;
     padding-bottom: 8px;
-}
-
-.tip-flow > * {
-    break-inside: avoid;
 }
 
 /* The stat's locale text, filled in: what a partner app shows as the tooltip's description. */
@@ -233,7 +220,7 @@ span.stat-icon {
  */
 .ln {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(76px, auto));
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(64px, auto));
     align-items: baseline;
     column-gap: 4px;
     min-height: var(--row);
@@ -248,7 +235,7 @@ span.stat-icon {
 /* A narrow card, as on a small phone: slimmer value columns leave the names their room. */
 @container (max-width: 380px) {
     .ln {
-        grid-template-columns: minmax(0, 1fr) repeat(2, minmax(70px, auto));
+        grid-template-columns: minmax(0, 1fr) repeat(2, minmax(60px, auto));
     }
 }
 
@@ -519,6 +506,11 @@ span.stat-icon {
 }
 
 /* Edit mode: every line of the tooltip opens its settings. */
+.pick:has(> .block.worked) + .pick:has(> .block),
+.pick:has(> .block) + .pick:has(> .block.worked) {
+    border-top: 1px solid var(--line);
+}
+
 .pick {
     cursor: pointer;
 }

@@ -17,7 +17,7 @@ describe('placeholder options', () => {
         const options = placeholderOptions('Health.BaseStatTooltip', spec('Health'));
         expect(optionFor(options, 'FlinchResistance')).toEqual({
             key: 'FlinchResistance',
-            label: 'Flinch resistance while aiming',
+            label: 'Flinch resistance',
             token: '{{FlinchResistance}}{{Percent}}',
         });
         expect(labelParts('Health (HP)')).toEqual({ name: 'Health', unit: 'HP' });

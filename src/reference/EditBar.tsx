@@ -216,7 +216,9 @@ export function EditBar({
                             : syncing
                               ? 'Syncing…'
                               : snapshot
-                                ? 'Live synced'
+                                ? backend.mode === 'preview'
+                                    ? 'Not saved'
+                                    : 'Live synced'
                                 : 'Connecting…'}
                     </span>
                     {snapshot && (
@@ -314,7 +316,9 @@ export function EditBar({
                             <span>
                                 {backend.mode === 'github'
                                     ? `Saved ${lastSave.sha.slice(0, 7)} to ${lastSave.branch}`
-                                    : 'Saved directly to local repository files'}
+                                    : backend.mode === 'preview'
+                                      ? 'Kept in this tab. The preview never changes the repository.'
+                                      : 'Saved directly to local repository files'}
                             </span>
                             {lastSave.commitUrl && (
                                 <a href={lastSave.commitUrl} target="_blank" rel="noreferrer">
@@ -408,7 +412,9 @@ export function EditBar({
                                       ? useNewBranch
                                           ? 'Save to branch'
                                           : `Save to ${snapshot?.branch ?? 'master'}`
-                                      : 'Save to repo'}
+                                      : backend.mode === 'preview'
+                                        ? 'Try saving'
+                                        : 'Save to repo'}
                             </button>
                         </div>
                     )}

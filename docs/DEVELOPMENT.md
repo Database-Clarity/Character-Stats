@@ -31,8 +31,16 @@ Use Node.js 24 and npm 11. Install dependencies with `npm install`.
 | `npm run validate`                           | Validate sources, English placeholders, and exported JSON against `schema.json`.                                                                                                              |
 | `npm run schema`                             | Generate `schema.json` and `character-stats.d.ts` from the core registry.                                                                                                                     |
 | `npm run format:data [-- --check]`           | Rewrite `sources/**/*.json` and `locale/en.json` exactly as the editor saves them (canonical key order, 4-space JSON, trailing LF), or list drift with `--check` (CI). Run it after hand-editing data. |
+| `npm run build:preview` | Build both sites into `dist-preview/` for a pull request's preview. |
 | `npm run crowdin:context [-- --dry-run]` | Write the translator notes to Crowdin, or print them with `--dry-run`. Runs in CI after each English text upload. |
 | `npm run build:data [--release-notes "text"] [--out-dir dir]` | Validate and build data, automatically choosing the next published version. |
+
+Pull request previews run on Cloudflare (`wrangler.jsonc`, Worker `character-stats-preview`) at
+`https://<branch>.stats-preview.d2clarity.com`. Workers Builds runs `npm run build:preview` and then
+`npx wrangler preview` for every branch except `master`, and posts the link on the pull request.
+Run the same two commands to deploy one by hand. In a preview, Edit mode and the editor work on
+the branch's own data without signing in, and nothing is ever saved to the repository. The live
+site stays on GitHub Pages.
 
 Translator notes are generated from the registries and the source data
 (`src/cli/translator-notes.ts`): where a string appears in apps, a worked example with real
@@ -57,15 +65,15 @@ you can edit in place: what a partner app would attach to each stat.
   Mobility the overview and the class).
 - The model's conventions, which partner apps are meant to copy:
   - A card reads from top to bottom: the stat and the equipped ability, the Clarity credit,
-    the filled-in text, then the values. The text is always shown. A popover spreads its
-    sections over as many columns as it needs to fit on the screen (`placePopover` in
-    `geometry.ts`), so it never runs off the edge.
+    the filled-in text, then the values. The text is always shown. It is one
+    column of at most 420px everywhere, as in an app on a phone, so it has to be short: one
+    PvE and PvP heading for the whole tooltip and no section titles, except in Mobility.
   - Every row has a PvE and a PvP column. A dash means the row does not apply in that activity
     (Bonus Shield in PvP). PvP targets are called Players.
   - A calculated value is a bold row with its breakdown under it: the base value, then
-    everything that changes it, in the order the core applies it. Each step names who
-    contributes (`Fusion Grenade`, `150 Grenade`, `Starfire Protocol`), the data field, and the
-    amount in each activity. An override's step is highlighted, and a value it replaces is
+    everything that changes it, in the order the core applies it. Each step is one
+    line with one name: the data field for the equipped ability (`Base Cooldown`), otherwise
+    who contributes (`150 Grenade`, `Starfire Protocol`). Its note has both. An override's step is highlighted, and a value it replaces is
     crossed out. A step that changes nothing has no line. The tests work every breakdown out
     and compare it with the core calculators, so a new rule field needs a step here.
   - Movement speeds have the icons of the items that change them, and their breakdown is in the
@@ -79,9 +87,8 @@ you can edit in place: what a partner app would attach to each stat.
     they are written for this page and are not translated.
   - Ability cooldowns are in seconds, so a breakdown can be checked by hand. Supers and their
     base cooldowns are in minutes and seconds.
-  - The `Enhanced 101–200` section and its rows appear only when the stat is above 100, or when
-    **Compare ±10** is on and ten points more reach 101 (`showsEnhanced`). In that preview the
-    heading reads `not active yet`. Gold means an enhanced value in effect now.
+  - The enhanced rows appear only when the stat is above 100, or when
+    **Compare ±10** is on and ten points more reach 101 (`showsEnhanced`). Gold means an enhanced value in effect now.
   - **Compare ±10** is off by default. It puts the values at ten points less, now, and ten
     points more side by side. Each row keeps one precision for its whole field, so values do
     not change width while a stat is scrubbed.
@@ -113,7 +120,8 @@ you can edit in place: what a partner app would attach to each stat.
   needs instead.
 - On phones the stat strip docks at the bottom of the screen and opens the pinned tooltip in a
   sheet above it, as tall as the tooltip up to a share of the screen. On wider screens
-  hovering a stat opens a popover and clicking keeps it open. Every stat that has not been
+  hovering a stat opens a popover below it. Clicking keeps the tooltip open: from 1358px on it
+  docks beside the loadout and updates while the loadout changes. Every stat that has not been
   opened yet has a pulsing dot. **All seven tooltips** below the legend is collapsed by default.
 - The collapsed integration note at the bottom of the page describes the published JSON layout
   and its expanded curve arrays.

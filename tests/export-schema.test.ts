@@ -82,10 +82,10 @@ describe('exports and generated schema', () => {
     it('labels percentage and scalar inputs with their units', () => {
         const fields = statRegistry.flatMap((spec) => spec.fields);
         expect(healthSpec.fields.find((field) => field.key === 'PVEDamageResistance')?.label).toBe(
-            'Health damage resistance vs. combatants (%)',
+            'Health damage resistance (%)',
         );
         expect(healthSpec.fields.find((field) => field.key === 'FlinchResistance')?.label).toBe(
-            'Flinch resistance while aiming (%)',
+            'Flinch resistance (%)',
         );
         for (const key of [
             'FlinchResistance',

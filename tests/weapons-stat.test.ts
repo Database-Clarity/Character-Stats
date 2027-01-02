@@ -80,14 +80,14 @@ describe('Weapons stat fields', () => {
         const enhanced = renderTooltip(en.Weapons.EnhancedStatTooltip, source, weaponsSpec, 200);
 
         expect(base).toContain(
-            'Reload and Handling animation durations are reduced by 10% and 10%',
+            'Reload Animation Duration by 10% and Handling Animation Duration by 10%',
         );
         expect(enhanced).toContain(
-            'Reload and Handling animation durations are reduced by 10% and 10%',
+            'Reload Animation Duration by 10% and Handling Animation Duration by 10%',
         );
         expect(base).toContain('increased damage against Minor and Elite combatants');
         expect(enhanced).toContain(
-            'Primary and Special weapons deal 15% increased damage and Power weapons deal 10% increased damage against Minibosses, Champions, and Bosses',
+            'Against Minibosses, Champions, and Bosses, Primary and Special weapons deal 15% increased damage and Power weapons deal 10%',
         );
         expect(enhanced).toContain('increased damage against Players');
     });

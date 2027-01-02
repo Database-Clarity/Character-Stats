@@ -1,4 +1,5 @@
 import type { LocaleData } from '../core/locale';
+import { defaultLayout, locale as bundledLocale } from './data';
 import {
     GitHubClient,
     GitHubError,
@@ -46,7 +47,7 @@ export interface SaveResult {
 }
 
 export interface ReferenceBackend {
-    mode: 'github' | 'dev-disk';
+    mode: 'github' | 'dev-disk' | 'preview';
     user?: GitHubUser;
     load(branch?: string): Promise<LiveSnapshot>;
     save(options: SaveOptions): Promise<SaveResult>;
@@ -159,6 +160,31 @@ export function createDevDiskBackend(): ReferenceBackend {
 }
 
 /**
+ * A pull request's preview site: everyone can try Edit mode on the branch's own text. Saving
+ * keeps the changes until the page is reloaded and never reaches the repository.
+ */
+export function createPreviewBackend(): ReferenceBackend {
+    let saved: Pick<LiveSnapshot, 'locale' | 'layout'> = {
+        locale: bundledLocale,
+        layout: parseLayoutJson(JSON.stringify(defaultLayout)),
+    };
+    const branch = 'changes stay in this tab';
+    return {
+        mode: 'preview',
+        load: () => Promise.resolve({ ...saved, head: 'preview', branch, targetLabel: 'Preview' }),
+        save({ files }) {
+            const locale = files[LOCALE_FILE];
+            const layout = files[LAYOUT_FILE];
+            saved = {
+                locale: locale ? (JSON.parse(locale) as LocaleData) : saved.locale,
+                layout: layout ? parseLayoutJson(layout) : saved.layout,
+            };
+            return Promise.resolve({ sha: 'preview', branch });
+        },
+    };
+}
+
+/**
  * Checks whether the current viewer is authorized to edit the committed default layouts & live
  * strings: whitelisted GitHub OAuth session first, falling back to local dev disk sync only
  * when running the local Vite dev server. Anonymous production visitors always get `null`.
@@ -166,7 +192,9 @@ export function createDevDiskBackend(): ReferenceBackend {
 export async function detectOwnerBackend(
     session: OAuthSession,
     isDev = import.meta.env.DEV,
+    isPreview = import.meta.env.MODE === 'preview',
 ): Promise<ReferenceBackend | null> {
+    if (isPreview) return createPreviewBackend();
     if (!session.configurationError) {
         try {
             const user = await session.restore();

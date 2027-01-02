@@ -8,7 +8,7 @@ export interface PlaceholderOption {
     token: string;
     /** The placeholder's own name, `FlinchResistance`. */
     key: string;
-    /** A readable name, such as "Flinch resistance while aiming". */
+    /** A readable name, such as "Flinch resistance". */
     label: string;
     /** What it stands for, when the label alone does not say. */
     hint?: string;

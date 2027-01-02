@@ -32,7 +32,7 @@ describe('translator notes', () => {
 
     it('explain what a placeholder reads as', () => {
         expect(notes['Health.BaseStatTooltip']).toContain(
-            '• {{FlinchResistance}}{{Percent}} = 7% (Flinch resistance while aiming)',
+            '• {{FlinchResistance}}{{Percent}} = 7% (Flinch resistance)',
         );
         expect(notes['Super.SuperAbilities.2274196887.EnhancedDurationTooltip']).toMatch(
             /Example at 150 with (Well of Radiance|Ward of Dawn):/,

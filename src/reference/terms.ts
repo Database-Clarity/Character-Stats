@@ -63,112 +63,108 @@ export const entityFieldName = (entity: keyof typeof entityFields, key: string) 
 /** `LongitudinalMultiplier` in words. Movement effect types have no label of their own. */
 export const splitName = (key: string) => key.replace(/([a-z])([A-Z])/g, '$1 $2');
 
-const chunkExample = 'For example, at ×0.5 a perk that gives 10% energy gives this ability 5%.';
-
 /** Plain explanations, one per data field and per calculated value. Keys are data paths. */
 const texts: Record<string, string> = {
     // Health
-    'Health.Total': 'Health plus Shields: the damage you can take before damage resistance.',
-    'Health.HealthHP': 'The Health part of your HP bar. It is the same at every Health stat value.',
-    'Health.BaseShieldHP':
-        'The Shield part of your HP bar. It is the same at every Health stat value.',
-    'Health.PVEBonusShieldHP': 'Extra Shield HP from a Health stat above 100. Only in PvE.',
+    'Health.Total':
+        'Your combined Health and Shields: the damage you can take before Damage Resistance.',
+    'Health.HealthHP': 'The Health portion of your HP bar, unaffected by the Health stat.',
+    'Health.BaseShieldHP': 'The Shield portion of your HP bar, unaffected by the Health stat.',
+    'Health.PVEBonusShieldHP': 'Additional Shield HP granted above 100 Health in PvE activities.',
     'Health.PVEDamageResistance':
-        'Combatants deal this much less damage to your Health. Shields and hits to the head do not get it.',
+        'Damage Resistance for your Health against PvE Combatants. Does not apply to Shields or hits to the head.',
     'Health.OrbOfPowerHealthRestore':
-        'HP you get back over 1.5 seconds after you pick up an Orb of Power.',
+        'HP restored over 1.5 seconds after picking up an Orb of Power.',
     'Health.FlinchResistance':
-        'How much less your aim moves when you are shot while aiming down sights.',
-    'Health.HealthRegenDelay': 'Time without taking damage before your Health starts to come back.',
-    'Health.HealthRegenSpeed': 'How much of your total Health comes back each second.',
+        'How much aim movement is reduced when shot while Aiming Down Sights.',
+    'Health.HealthRegenDelay':
+        'How long it takes for your Health to start regenerating after taking damage.',
+    'Health.HealthRegenSpeed': 'How much of your total Health regenerates per second.',
     'Health.ShieldRechargeDelay':
-        'Time without taking damage before your Shields start to recharge. It gets shorter above 100 Health.',
+        'How long it takes for your Shields to start recharging after taking damage. Decreases above 100 Health.',
     'Health.ShieldRechargeSpeed':
-        'How much of your total Shields recharge each second. It gets faster above 100 Health.',
+        'How much of your total Shields recharge per second. Increases above 100 Health.',
 
     // Cooldowns
     PassiveCooldown:
-        'Time to recharge one charge with no energy from perks, mods or Orbs of Power. The lines below show how it is worked out.',
+        'Time to recharge one charge without energy from perks, mods, or Orbs of Power.',
     SuperCooldown:
-        'Time to fill your Super with no energy from damage, Orbs of Power, perks or mods. The Super stat does not change it.',
+        'Time to charge your Super passively, without energy from damage, Orbs of Power, perks, or mods. Unaffected by the Super stat.',
     'Ability.BaseCooldown':
-        'The cooldown of this ability at 0 in the stat, with nothing else equipped.',
+        'The cooldown of this ability at 0 in its stat with nothing else equipped.',
     'SuperAbility.BaseCooldown': 'The cooldown of this Super with nothing else equipped.',
     CooldownScalars:
-        'What the stat does to the cooldown. 0.5 is half the cooldown. It stops improving at 100.',
+        'Scales the ability cooldown based on your stat (0.5 halves the cooldown). Caps at 100.',
     PVPCooldownScalar:
-        'Standard Crucible modes recharge abilities more slowly, so they multiply the cooldown. Gambit does not. Checkmate and Mayhem use their own values.',
-    'Rule.CooldownOverride':
-        'This item gives the ability a new base cooldown. The crossed-out value above no longer counts.',
-    'Rule.Scalar': 'This multiplies the cooldown. Below 1 is faster, above 1 is slower.',
+        'Multiplies ability cooldowns in standard Crucible modes. Gambit is unaffected, and Checkmate and Mayhem use their own values.',
+    'Rule.CooldownOverride': "Replaces the ability's base cooldown.",
+    'Rule.Scalar': 'Multiplies the cooldown (below 1 is faster, above 1 is slower).',
     'Rule.FlatRegenBonus':
-        'This adds to the recharge rate and does not multiply the cooldown, so it helps less when the stat already recharges you quickly. The value shown is what it comes to at your stat.',
+        'Adds to the recharge rate rather than multiplying the cooldown, so it has less effect when your stat already recharges the ability quickly. The displayed value reflects your current stat.',
     'Rule.ScaledRegenBonus':
-        'This adds to the recharge rate, after the stat’s Energy Gain Scalar multiplies it. The value shown is what it comes to at your stat.',
+        "Adds to the recharge rate after being multiplied by the stat's Energy Gain Scalar. The displayed value reflects your current stat.",
     Charges: 'How many charges of this ability you can store.',
-    'Ability.Charges': 'The charges this ability has by itself: one per entry in the list.',
-    'Rule.ExtraCharges': 'This adds to the charges you can store.',
+    'Ability.Charges': 'The base charges this ability has on its own.',
+    'Rule.ExtraCharges': 'Adds to the number of charges you can store.',
     'Ability.ChargeBasedScaling':
-        'Some abilities recharge faster while you have charges stored. The recharge rate is multiplied, so the cooldown is divided by it.',
+        'Some abilities recharge faster while charges are stored. Multiplies the recharge rate, dividing the cooldown by this value.',
 
     // Energy
     ChunkEnergy:
-        'How much you get from perks and mods that give this ability a fixed amount of energy. ' +
-        chunkExample,
+        'How much Ability Energy you receive from perks and mods that grant a chunk of energy at once. For example, at ×0.5, a perk granting 10% energy grants this ability 5%.',
     'Ability.ChunkEnergyScalar':
-        'The share of a fixed energy gain this ability keeps, before the stat. Every ability has its own value: at ×0.5, a perk that gives 10% energy gives this ability 5%.',
-    'Rule.ChunkEnergyOverride':
-        'This item gives the ability a new Chunk Energy Scalar. The crossed-out value above no longer counts.',
+        'How much of a chunk energy gain this ability receives before your stat applies. Each ability has its own value (for example, at ×0.5, a perk granting 10% energy grants this ability 5%).',
+    'Rule.ChunkEnergyOverride': "Replaces the ability's Chunk Energy Scalar.",
     EnergyGainScalar:
-        'What the stat does to energy from perks and mods. It goes from 0.4 at 0 to 0.9 at 100.',
+        'Scales Ability Energy gained from perks and mods, ranging from 0.4 at 0 to 0.9 at 100.',
     SuperEnergyGainScalar:
-        'What the Super stat does to Super energy from Orbs of Power, perks, mods and damage. PvE and PvP each have their own values.',
+        'Scales Super Energy gained from Orbs of Power, perks, mods, and damage, with separate values in PvE and PvP.',
     SuperEnergyGainTwice:
-        'The game applies the Super stat twice to energy from damage, so this is the Energy Gain Scalar times itself.',
+        'The Super stat applies twice to Super Energy from damage, multiplying the Energy Gain Scalar by itself.',
     SuperDamageEnergy:
-        'How much Super energy you get from dealing damage. Most Bosses give 0.4 times as much in PvE.',
+        'How much Super Energy you gain from dealing damage. Most Bosses grant 0.4 times as much in PvE.',
     SuperOrbEnergy:
-        'How much Super energy you get from Orbs of Power, perks and mods. At ×1 you get the full amount.',
+        'How much Super Energy you gain from Orbs of Power, perks, and mods. At ×1, you receive the full amount.',
     'SuperAbility.ActiveRegenScalar':
-        'Every Super has its own value here. Roaming Supers get more energy from damage in PvE. 1 is a Super that does not roam.',
-    'Rule.ActiveRegenOverride':
-        'This gives the Super a new Active Regeneration Scalar. The crossed-out value above no longer counts.',
+        'Each Super has its own scalar. Roaming Supers gain more Super Energy from damage in PvE, while non-roaming Supers have a value of 1.',
+    'Rule.ActiveRegenOverride': "Replaces the Super's Active Regeneration Scalar.",
     'Rule.EnergyGainMultiplier':
-        'This multiplies Super energy from Orbs of Power, perks and mods. Energy from damage is not affected.',
+        'Multiplies Super Energy gained from Orbs of Power, perks, and mods. Does not affect Super Energy from damage.',
 
     // Enhanced bonuses
-    'Melee.MeleeDamageIncrease': 'Extra damage from your Melee Ability above 100 Melee.',
-    'Grenade.GrenadeDamageIncrease': 'Extra damage from your Grenade Ability above 100 Grenade.',
+    'Melee.MeleeDamageIncrease': 'Increased Melee Ability damage above 100 Melee.',
+    'Grenade.GrenadeDamageIncrease': 'Increased Grenade Ability damage above 100 Grenade.',
     'Grenade.PVEGrappleMeleeBossDamageIncrease':
-        'Extra damage from Grapple melee hits on bosses. Other targets get the Grenade Damage Increase instead.',
+        'Increased Grapple Melee damage against Bosses. Other targets use the Grenade Damage Increase instead.',
     'Class.ClassAbilityDamageIncrease':
-        'Extra damage from Class Abilities that deal damage, above 100 Class.',
+        'Increased damage from Class Abilities that deal damage, granted above 100 Class.',
     'Class.OvershieldHP':
-        'Casting your Class Ability gives you this much Overshield, for 5 seconds after a Dodge or Thruster and 10 seconds after a Rift or Barricade. The hit that breaks it is reduced by up to twice the HP it had left.',
+        'Overshield HP granted on Class Ability cast, lasting 5 seconds after Dodge or Thruster and 10 seconds after Rift or Barricade. The hit that breaks the Overshield is reduced by up to twice its remaining HP.',
     'Class.OvershieldDamageResistance':
-        'How much less damage the Overshield takes from combatants. It has no resistance against Players.',
-    'Super.SuperDamageIncrease': 'Extra damage from your Super above 100 Super.',
+        'Overshield Damage Resistance against PvE Combatants. Does not apply against Players.',
+    'Super.SuperDamageIncrease': 'Increased Super Damage above 100 Super.',
     SuperDuration:
         'How long this Super lasts. Well of Radiance and Ward of Dawn last longer above 100 Super.',
     'SuperAbility.BaseDuration': 'How long this Super lasts at 100 Super or below.',
     'Super.SuperDurationIncrease': 'How much longer the Super lasts above 100 Super.',
 
     // Weapons
-    'Weapons.ReloadSpeed': 'Reload animations are this much shorter.',
-    'Weapons.Handling': 'Ready, stow and aim animations are this much shorter.',
+    'Weapons.ReloadSpeed': 'How much Reload Animation Duration is decreased.',
+    'Weapons.Handling':
+        'How much Ready, Stow, and Aim Down Sights Animation Durations are decreased.',
     'Weapons.NonBossDamageIncrease':
-        'Extra weapon damage against Minor and Elite combatants. Minibosses, Champions and Bosses do not count. It stops growing at 100.',
+        'Increased weapon damage against Minor and Elite PvE Combatants (excludes Minibosses, Champions, and Bosses). Caps at 100.',
     'Weapons.SpecialDamageIncrease':
-        'Extra damage from Primary and Special weapons against Minibosses, Champions and Bosses.',
+        'Increased Primary and Special weapon damage against Minibosses, Champions, and Bosses.',
     'Weapons.PowerDamageIncrease':
-        'Extra damage from Power weapons against Minibosses, Champions and Bosses.',
-    'Weapons.PVPDamageIncrease': 'Extra weapon damage against other Players.',
+        'Increased Power weapon damage against Minibosses, Champions, and Bosses.',
+    'Weapons.PVPDamageIncrease': 'Increased weapon damage against Players.',
     'Weapons.LargeAmmoBrickChance':
-        'Chance that an ammo brick holds more ammo. It does nothing in PvP and Gambit.',
+        'Chance for an ammo brick to contain more ammo. Does not apply in PvP or Gambit.',
 
     // Movement
     Mobility:
-        'Your class’s base value plus every active source, up to 100. The game does not show this stat.',
+        "Hidden stat equal to your class's base value plus all active sources, capped at 100.",
     'Class.BaseMobility': 'The hidden Mobility your class starts with.',
     'Movement.Mobility': 'This source adds to your hidden Mobility.',
 };

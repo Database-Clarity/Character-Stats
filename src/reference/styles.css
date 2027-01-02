@@ -23,7 +23,7 @@
     --tip-w: 428px;
     --page-w: 1748px;
     /* The most a phone's tooltip sheet takes of the screen. */
-    --sheet-max: 62dvh;
+    --sheet-max: 76dvh;
     color-scheme: dark;
     scrollbar-gutter: stable;
     background: var(--canvas);
@@ -704,7 +704,7 @@ select {
 .stats-section {
     display: grid;
     gap: 10px;
-    margin-top: 20px;
+    margin-top: 16px;
 }
 
 .stats-head {
@@ -852,10 +852,30 @@ select {
     }
 }
 
-/*
- * The tooltip of a stat. StatStrip.tsx places it on the screen and gives it as many columns as it
- * needs to be seen whole.
- */
+/* The loadout, and beside it the tooltip that was clicked, where the page has the room. */
+.build-loadout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.build[data-docked='true'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    align-items: start;
+    gap: 12px;
+}
+
+.build[data-docked='true'] .deck-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.build-tip {
+    position: sticky;
+    top: calc(var(--bar) + 8px);
+}
+
+/* The tooltip of a stat. StatStrip.tsx places it on the screen. */
 .popover {
     position: fixed;
     top: 0;
@@ -1502,14 +1522,8 @@ span.grip {
         height: 7px;
     }
 
-    /* The invitation to tap a stat comes first: the stats themselves are always in reach. */
     .stats-section {
-        order: -1;
         margin-top: 14px;
-    }
-
-    .edit-bar {
-        order: -2;
     }
 
     .edit-bar[data-open='false'] {

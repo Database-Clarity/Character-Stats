@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropIndex, placePopover } from './geometry';
+import { dropIndex, popoverSide } from './geometry';
 
 describe('dragging a line', () => {
     const boxes = [0, 40, 80, 120].map((top) => ({ top, height: 40 }));
@@ -15,13 +15,9 @@ describe('dragging a line', () => {
 });
 
 describe('placing a tooltip', () => {
-    it('uses the fewest columns that fit below, then above', () => {
-        expect(placePopover([300, 200], 400, 800)).toEqual({ columns: 1, side: 'below' });
-        expect(placePopover([700, 380, 300], 400, 800)).toEqual({ columns: 2, side: 'below' });
-        expect(placePopover([700, 500], 400, 800)).toEqual({ columns: 1, side: 'above' });
-    });
-
-    it('takes the roomier side, as short as possible, when it fits nowhere', () => {
-        expect(placePopover([900, 600], 300, 500)).toEqual({ columns: 2, side: 'above' });
+    it('opens below, and above only when it does not fit and there is more room', () => {
+        expect(popoverSide(500, 600, 700)).toBe('below');
+        expect(popoverSide(500, 400, 700)).toBe('above');
+        expect(popoverSide(900, 400, 300)).toBe('below');
     });
 });

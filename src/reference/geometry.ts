@@ -11,22 +11,6 @@ export function dropIndex(
         .length;
 }
 
-/**
- * The fewest columns with which a tooltip fits below its stat, or else above it. When it fits
- * nowhere, the roomier side with every column, where it scrolls.
- */
-export function placePopover(
-    heights: readonly number[],
-    below: number,
-    above: number,
-): { columns: number; side: 'below' | 'above' } {
-    for (const [side, room] of [
-        ['below', below],
-        ['above', above],
-    ] as const) {
-        const index = heights.findIndex((height) => height <= room);
-        if (index >= 0) return { columns: index + 1, side };
-    }
-    const shortest = heights.indexOf(Math.min(...heights));
-    return { columns: shortest + 1, side: below >= above ? 'below' : 'above' };
-}
+/** A tooltip opens below its stat, or above it when it does not fit and that side has more room. */
+export const popoverSide = (height: number, below: number, above: number): 'below' | 'above' =>
+    height <= below || below >= above ? 'below' : 'above';

@@ -21,7 +21,6 @@ import type {
 } from '../core/entities';
 import { trimDecimal as trim } from '../core/format';
 import { formatChargeList, renderTooltip, resolveLocale, type LocaleData } from '../core/locale';
-import { isSubclassHash } from '../core/subclasses';
 import { MAX_STAT, fieldValue, locale, movement, stats, type Stat, type StatId } from './data';
 import type { ValueFormatOverride } from './draft';
 import { iconFor, type Icon } from './icons';
@@ -136,9 +135,8 @@ const percent: Format = { unit: 'percent' };
 const bonusPercent: Format = { unit: 'percent', sign: '+' };
 const seconds = (value: number): Cell => formatValue(value, { unit: 'seconds' });
 
-/** The heading over bonuses that need more than 100: gold once they count. */
-const enhancedHead = (label: string, statValue: number) =>
-    head(label, { tone: enhancedTone(statValue) });
+/** The PvE and PvP headings. They stand over the whole tooltip, so no value repeats them. */
+const columnHead = () => head('');
 
 /** A row for one stat field, named by the registry and explained under the field's own path. */
 function fieldRow(
@@ -203,7 +201,7 @@ function healthLines(loadout: Loadout, config: RenderConfig): Line[] {
         );
     });
     return [
-        head('Health and Shields'),
+        columnHead(),
         statRow(
             'Health',
             points,
@@ -248,7 +246,6 @@ function healthLines(loadout: Loadout, config: RenderConfig): Line[] {
         ),
         show({ key: 'PVEDamageResistance', only: 'PVE' }, { unit: 'percent', decimals: 2 }),
         show({ key: 'FlinchResistance' }, percent),
-        head('Recovery'),
         show({ key: 'OrbOfPowerHealthRestore' }, hp),
         show({ key: 'HealthRegenDelay' }, { unit: 'seconds' }),
         show({ key: 'HealthRegenSpeed' }, { unit: 'rate' }),
@@ -256,12 +253,8 @@ function healthLines(loadout: Loadout, config: RenderConfig): Line[] {
     ];
 }
 
-const classHashes = new Set(movement.Classes.map(({ ClassHash }) => ClassHash));
-
-/** Names an override the way the deck does, saying when it comes with the class or subclass. */
-const overrideLabel = ({ Hash, Name }: Override | SuperOverride) =>
-    displayName(Name) +
-    (classHashes.has(Hash) ? ' class' : isSubclassHash(Hash) ? ' subclass' : '');
+/** Names an override the way the deck does. */
+const overrideLabel = ({ Name }: Override | SuperOverride) => displayName(Name);
 
 type AbilityStat = 'Melee' | 'Grenade' | 'Super' | 'Class';
 type Rule = OverrideRule & SuperOverrideRule;
@@ -513,7 +506,7 @@ function abilityLines(
             ...options,
         });
     const lines: Line[] = [
-        head('Recharge'),
+        columnHead(),
         computed('Passive Cooldown', 'PassiveCooldown', cooldown, cooldownFormat(stat), {
             steps: cooldownSteps(loadout, stat, ability, rules, config),
         }),
@@ -542,7 +535,6 @@ function abilityLines(
                 },
             );
         }),
-        head('Energy from Perks and Mods'),
         computed(
             'Chunk Energy Gain',
             'ChunkEnergy',
@@ -573,12 +565,10 @@ function abilityLines(
         fieldRow(stat, points, spec, format, config, true);
     if (stat === 'Class')
         lines.push(
-            enhancedHead('Overshield', points),
             show(pair('OvershieldHP'), { unit: 'hp', sign: '+' }),
             fieldRow(stat, points, pair('OvershieldDamageResistance'), percent, config),
         );
     lines.push(
-        enhancedHead('Damage', points),
         show(
             pair(stat === 'Class' ? 'ClassAbilityDamageIncrease' : stat + 'DamageIncrease'),
             bonusPercent,
@@ -632,7 +622,7 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
             ...(gold ? { tone: enhancedTone } : {}),
         });
     const lines: Line[] = [
-        head('Recharge'),
+        columnHead(),
         computed(
             'Passive Cooldown',
             'SuperCooldown',
@@ -641,9 +631,8 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
             cooldownFormat('Super'),
             cooldownSteps(loadout, 'Super', ability, rules, config),
         ),
-        head('Super Energy'),
         computed(
-            'From Damage Dealt',
+            'Energy from Damage',
             'SuperDamageEnergy',
             (activity, statValue) =>
                 loadoutActiveRegen(source, ability, statValue, options(activity)),
@@ -661,7 +650,7 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
             ],
         ),
         computed(
-            'From Orbs, Perks and Mods',
+            'Energy from Orbs and Perks',
             'SuperOrbEnergy',
             (activity, statValue) =>
                 loadoutSuperEnergyGain(source, ability, statValue, options(activity)),
@@ -671,7 +660,6 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
     ];
     if (!enhanced) return lines;
     lines.push(
-        enhancedHead('Damage', points),
         fieldRow(
             'Super',
             points,
@@ -685,7 +673,6 @@ function superLines(loadout: Loadout, enhanced: boolean, config: RenderConfig): 
         const baseName = entityFieldName('SuperAbility', 'BaseDuration');
         const increaseName = statFieldName('Super', 'SuperDurationIncrease');
         lines.push(
-            enhancedHead('Duration', points),
             computed(
                 'Super Duration',
                 'SuperDuration',
@@ -735,17 +722,15 @@ function weaponsLines(loadout: Loadout, enhanced: boolean, config: RenderConfig)
     const show = (spec: Parameters<typeof fieldRow>[2], format: Format, gold = false) =>
         fieldRow('Weapons', points, spec, format, config, gold);
     return [
-        head('Reload and Handling'),
+        columnHead(),
         show({ key: 'ReloadSpeed' }, percent),
         show({ key: 'Handling' }, percent),
-        head('Damage'),
         show({ key: 'NonBossDamageIncrease', only: 'PVE' }, bonusPercent),
         ...(enhanced
             ? [
                   show({ key: 'SpecialDamageIncrease', only: 'PVE' }, bonusPercent, true),
                   show({ key: 'PowerDamageIncrease', only: 'PVE' }, bonusPercent, true),
                   show({ key: 'PVPDamageIncrease', only: 'PVP' }, bonusPercent, true),
-                  enhancedHead('Ammo', points),
                   // Ammo bricks have one size in PvP and Gambit, so the chance does nothing there.
                   show({ key: 'LargeAmmoBrickChance', only: 'PVE' }, percent, true),
               ]

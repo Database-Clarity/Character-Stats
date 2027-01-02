@@ -308,10 +308,20 @@ export default function App() {
     }, [activeLayout]);
 
     const isEditing = Boolean(backend && editMode);
-    // A pin holds its tooltip open while the pointer goes to the loadout controls.
-    const open = sheet || isEditing ? null : (pinned ?? hovered ?? focused);
+    // A click keeps a tooltip open while the loadout changes. With the room for it, it then has a
+    // place of its own beside the loadout, and the other stats can still be hovered.
+    const docked = columns > 2 && !isEditing ? pinned : null;
+    const pointed = hovered ?? focused;
+    const open =
+        sheet || isEditing
+            ? null
+            : docked
+              ? pointed === docked
+                  ? null
+                  : pointed
+              : (pinned ?? pointed);
     const sheetStat = sheet && !isEditing ? pinned : null;
-    const shown = open ?? sheetStat;
+    const shown = open ?? docked ?? sheetStat;
     useEffect(() => {
         if (shown)
             setSeen((current) => (current.has(shown) ? current : new Set([...current, shown])));
@@ -404,7 +414,6 @@ export default function App() {
                         onDone={() => setEditMode(false)}
                     />
                 )}
-                {!isEditing && deck}
                 <section className="stats-section" aria-labelledby="stats-heading">
                     <div className="stats-head">
                         <h2 id="stats-heading">
@@ -464,9 +473,24 @@ export default function App() {
                             )}
                         </div>
                     )}
-                    <Legend layout={effectiveDraft} />
                 </section>
-                {isEditing && deck}
+                <div className="build" data-docked={docked !== null}>
+                    <div className="build-loadout">
+                        {deck}
+                        <Legend layout={effectiveDraft} />
+                    </div>
+                    {docked && (
+                        <aside className="build-tip" aria-label="Open tooltip">
+                            <StatTooltipCard
+                                model={previewModels[docked]}
+                                layout={effectiveDraft}
+                                lineMeta={previewLineMeta[docked]}
+                                onHold={hold}
+                                onClose={() => setPinned(null)}
+                            />
+                        </aside>
+                    )}
+                </div>
                 <details className="all">
                     <summary>All seven tooltips</summary>
                     {/*

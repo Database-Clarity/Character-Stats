@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { statIds, type StatId } from './data';
 import type { DisplayLineMeta, ReferenceLayout } from './draft';
-import { placePopover } from './geometry';
+import { popoverSide } from './geometry';
 import { StatIcon, StatTooltipCard } from './StatTooltipCard';
 import type { TooltipModel } from './tooltip';
 
@@ -35,16 +35,15 @@ const CLOSE_DELAY = 160;
 
 const GAP = 10;
 const EDGE = 8;
-const COLUMN = 420;
-const MAX_COLUMNS = 4;
+const WIDTH = 420;
 
 /** A stat's value as speech: Mobility can differ between the two activities. */
 const spokenValue = ({ value, pvpValue }: TooltipModel) =>
     pvpValue === undefined ? String(value) : `${value} in PvE, ${pvpValue} in PvP`;
 
 /**
- * Keeps a tooltip whole on the screen: below its stat when it fits there, and in as many columns
- * side by side as that takes. It is measured again whenever its content or the window changes.
+ * Keeps a tooltip on the screen, next to its stat. It is measured again whenever its content or the
+ * window changes.
  */
 function usePlacement(
     anchor: RefObject<HTMLElement | null>,
@@ -58,30 +57,18 @@ function usePlacement(
         const { clientWidth } = document.body;
         const { clientHeight } = document.documentElement;
         const bar = document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0;
-        const limit = clientWidth - 2 * EDGE;
-        const most = Math.max(1, Math.min(MAX_COLUMNS, Math.floor(limit / (COLUMN - 40))));
-        const width = (columns: number) => Math.min(columns * COLUMN, limit);
-        const apply = (columns: number) => {
-            box.style.width = width(columns) + 'px';
-            box.style.setProperty('--tip-cols', String(columns));
-        };
+        const width = Math.min(WIDTH, clientWidth - 2 * EDGE);
         const scrolled = box.scrollTop;
+        box.style.width = width + 'px';
         box.style.maxHeight = 'none';
-        const heights = Array.from({ length: most }, (_, index) => {
-            apply(index + 1);
-            return box.scrollHeight + 2;
-        });
+        const full = box.scrollHeight + 2;
         const below = clientHeight - stat.bottom - GAP - EDGE;
         const above = stat.top - bar - GAP - EDGE;
-        const { columns, side } = placePopover(heights, below, above);
-        apply(columns);
+        const side = popoverSide(full, below, above);
         const room = Math.max(160, side === 'below' ? below : above);
-        const height = Math.min(heights[columns - 1]!, room);
+        const height = Math.min(full, room);
         const center = (stat.left + stat.right) / 2;
-        const left = Math.max(
-            EDGE,
-            Math.min(center - width(columns) / 2, clientWidth - width(columns) - EDGE),
-        );
+        const left = Math.max(EDGE, Math.min(center - width / 2, clientWidth - width - EDGE));
         box.style.maxHeight = room + 'px';
         box.style.left = left + 'px';
         box.style.top = (side === 'below' ? stat.bottom + GAP : stat.top - GAP - height) + 'px';

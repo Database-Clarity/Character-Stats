@@ -446,7 +446,7 @@ export function mobilityLines(loadout: Loadout, config: RenderConfig): Line[] {
                 explain: explain('Effective Mobility', 'Mobility', 'Movement.Rules.MaxMobility'),
                 steps: [
                     {
-                        source: character.Name + ' class',
+                        source: character.Name,
                         icon: guardianIcon(character.Name),
                         field: baseName,
                         explain: explain(

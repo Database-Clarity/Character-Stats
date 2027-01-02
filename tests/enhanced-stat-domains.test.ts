@@ -141,13 +141,13 @@ describe('enhanced stat curve domains', () => {
             ),
         ).toEqual([
             expect.stringContaining(
-                '0 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 0 HP raw Overshield HP in PvP.',
+                'an Overshield with 0|0 HP in PvE|PvP and 25% Damage Resistance against PvE Combatants.',
             ),
             expect.stringContaining(
-                '20 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 5 HP raw Overshield HP in PvP.',
+                'an Overshield with 20|5 HP in PvE|PvP and 25% Damage Resistance against PvE Combatants.',
             ),
             expect.stringContaining(
-                '40 HP raw Overshield HP in PvE (25% damage resistance against combatants) and 10 HP raw Overshield HP in PvP.',
+                'an Overshield with 40|10 HP in PvE|PvP and 25% Damage Resistance against PvE Combatants.',
             ),
         ]);
         expect(tooltip).toContain('{{PVEOvershieldDamageResistance}}{{Percent}}');
@@ -255,8 +255,8 @@ describe('enhanced stat curve domains', () => {
                         ((statValue - 100) * maximums[pvpKey as keyof typeof maximums]) / 100;
                     return expect.stringContaining(
                         name === 'Melee'
-                            ? `Your melee damage increases by ${pve}% in PvE and ${pvp}% in PvP`
-                            : `deals ${pve}% increased damage in PvE and ${pvp}% increased damage in PvP`,
+                            ? `Increases Melee Damage by ${pve}%|${pvp}% in PvE|PvP`
+                            : `deals ${pve}%|${pvp}% increased damage in PvE|PvP`,
                     );
                 }),
             );
@@ -271,7 +271,7 @@ describe('enhanced stat curve domains', () => {
                     ),
                 ).toEqual([0, 16.25, 32.5]);
                 expect(renderTooltip(tooltip, source, spec, 200, { Cooldown: 1 })).toContain(
-                    'on top of your Melee stat bonus, but 32.5% against bosses',
+                    'Grapple Melee receives this bonus (32.5% against Bosses)',
                 );
             }
         }
