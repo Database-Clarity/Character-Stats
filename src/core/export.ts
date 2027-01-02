@@ -62,13 +62,7 @@ export function exportSources(sources: SourceSet, options: Partial<ExportConfig>
         };
         for (const [key, entity] of Object.entries(spec.collections)) {
             const entities = (source as unknown as Record<string, object[]>)[key] ?? [];
-            const values = entities.map((v) => exportEntity(entity, v, config));
-            if (config.placement === 'inStat') {
-                stat[key] = values;
-            } else {
-                const collection = (result[key] ??= {}) as Record<string, unknown>;
-                collection[String(spec.hash)] = values;
-            }
+            stat[key] = entities.map((v) => exportEntity(entity, v, config));
         }
         result[String(spec.hash)] = stat;
     }
@@ -84,5 +78,3 @@ export function exportSources(sources: SourceSet, options: Partial<ExportConfig>
     };
     return result;
 }
-
-export const exportSourceSet = exportSources;

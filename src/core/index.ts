@@ -14,5 +14,3 @@ export * from './locale';
 export * from './placeholders';
 export * from './calc';
 export * from './format';
-
-export { descriptions } from './legacyDescriptions';

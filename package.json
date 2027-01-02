@@ -26,19 +26,18 @@
     },
     "dependencies": {
         "react": "^19.2.0",
-        "react-dom": "^19.2.0",
-        "recharts": "^3.3.0"
+        "react-dom": "^19.2.0"
     },
     "devDependencies": {
-        "typescript": "^5.9.3",
-        "vite": "^7.1.12",
-        "@vitejs/plugin-react": "^5.0.4",
-        "vitest": "^3.2.4",
-        "tsx": "^4.20.6",
-        "ajv": "^8.17.1",
         "@types/node": "^24.0.0",
         "@types/react": "^19.2.0",
         "@types/react-dom": "^19.2.0",
-        "prettier": "^3.6.2"
+        "@vitejs/plugin-react": "^5.0.4",
+        "ajv": "^8.17.1",
+        "prettier": "^3.6.2",
+        "tsx": "^4.20.6",
+        "typescript": "^5.9.3",
+        "vite": "^7.1.12",
+        "vitest": "^3.2.4"
     }
 }

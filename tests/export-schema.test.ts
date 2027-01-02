@@ -125,15 +125,6 @@ describe('exports and generated schema', () => {
             'Cooldown scalar',
         );
     });
-    it('supports the single top-level placement switch in both export and schema', () => {
-        const data = exportSources(fixture(), { placement: 'topLevel' });
-        expect((data['4244567218'] as Record<string, unknown>).Abilities).toBeUndefined();
-        expect(data.Abilities).toHaveProperty('4244567218');
-        expect(data.Abilities).toHaveProperty(
-            String(statRegistry.find(({ name }) => name === 'Super')!.hash),
-        );
-        expect(validateExport(data, generateSchema({ placement: 'topLevel' }))).toEqual([]);
-    });
     it('documents explicit scalar-percent formatting in the consumer schema', () => {
         const definitions = generateSchema().definitions as Record<string, { description: string }>;
         const dynamicLocale = definitions.DynamicLocaleString;

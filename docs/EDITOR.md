@@ -621,13 +621,3 @@ branch update changes tracked source files, use the offered **Reload and keep
 pending edits** path to merge it per path and resolve any conflicts in the Save
 dialog, or cancel and resolve the change separately. Save/Publish remain disabled for local dev data; browser verification
 does not make GitHub writes or dispatch workflows.
-
-Viewport captures from the redesign walkthrough are in [editor-screenshots](editor-screenshots/).
-
-Movement captures: [Rules, 1440px](editor-screenshots/16-wide-movement-rules.png),
-[Sources, 1440px](editor-screenshots/17-wide-movement-sources.png),
-[Sources, 1024px](editor-screenshots/18-narrow-movement-sources.png), and
-[Context overlay, 1024px](editor-screenshots/19-narrow-movement-context.png).
-
-Captures use 1440x900 and 1024x768 CSS viewports. The integrated browser may
-scale raster output to its display surface; the original captures are retained.

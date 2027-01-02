@@ -197,7 +197,6 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
         }
         definitions[spec.name] = entitySchema(spec);
     }
-    const topLevelCollections: Record<string, Record<string, JsonSchema>> = {};
     for (const stat of statRegistry) {
         const collections = Object.fromEntries(
             Object.entries(stat.collections).map(([key, entity]) => [
@@ -205,11 +204,6 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
                 { type: 'array', items: { $ref: '#/definitions/' + entity.name } },
             ]),
         );
-        if (config.placement === 'topLevel') {
-            for (const [key, schema] of Object.entries(collections)) {
-                (topLevelCollections[key] ??= {})[String(stat.hash)] = schema;
-            }
-        }
         definitions[stat.name] = {
             title: stat.name + ' Stat',
             ...objectSchema(
@@ -219,7 +213,7 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
                     ),
                     ...stat.fields,
                 ],
-                config.placement === 'inStat' ? collections : {},
+                collections,
             ),
         };
     }
@@ -243,14 +237,6 @@ export function generateSchema(options: Partial<ExportConfig> = {}): JsonSchema 
         ),
         Movement: { $ref: '#/definitions/Movement' },
     };
-    for (const [key, collections] of Object.entries(topLevelCollections)) {
-        properties[key] = {
-            type: 'object',
-            additionalProperties: false,
-            properties: collections,
-            required: Object.keys(collections),
-        };
-    }
     definitions.CharacterStats = {
         title: 'CharacterStats',
         description:

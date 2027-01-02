@@ -480,4 +480,4 @@ or the console logs an error. `--screenshots <dir>` saves a PNG per viewport, st
 (Playwright is not a dependency; see the script header). Run `npm run schema` and check `git diff -- schema.json` when
 changing spec hints. Pure regression tests live in `state/editing.test.ts`,
 `state/store.test.ts`, `state/merge.test.ts`, `state/conflictLabels.test.ts`, `github/client.test.ts` and `github/refNames.test.ts`; manifest tests are colocated
-with its module. Redesign captures live in `docs/editor-screenshots/`.
+with its module.
